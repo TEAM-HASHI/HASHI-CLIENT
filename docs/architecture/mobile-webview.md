@@ -10,7 +10,8 @@ HASHI Mobile (`apps/mobile`)은 Expo 기반 iOS/Android 앱입니다. 단일 Web
 - HASHI 카카오 채널 링크는 카카오톡 1:1 채팅을 먼저 열고, 열 수 없으면 HTTPS 채널 페이지로 이동합니다. 기존 웹의 HASHI 채널 HTTP 주소도 같은 방식으로 처리하며, 다른 HTTP 주소나 임의의 앱 스킴은 허용하지 않습니다.
 - iOS TestFlight용 EAS 프로젝트 연결, Apple 배포 서명 및 내부 테스트 배포 완료
 - Android 실기기용 QA APK 빌드, Google Play 내부 테스트는 후속 작업
-- 앱 뒤로가기 브리지, 스와이프, 네이티브 인증 및 운영 배포는 후속 작업
+- 앱의 카카오 로그인은 RN에서 처리하고, WebView는 일회용 코드 교환 후 기존 웹 인증 API를 사용합니다. 일반 브라우저 로그인은 그대로입니다.
+- 앱 뒤로가기 브리지, 스와이프, 신규 가입 및 운영 배포는 후속 작업
 
 ## Run
 
@@ -23,6 +24,23 @@ pnpm dev:mobile
 ```
 
 `EXPO_PUBLIC_WEB_URL`에는 폰에서 접근할 수 있는 HTTPS 주소만 설정합니다. 공개 환경변수이므로 비밀 값을 넣지 않습니다. 예시 파일은 QA 웹을 가리킵니다. 로컬 웹을 연결하려면 별도로 접근 가능한 HTTPS 주소가 필요합니다.
+
+## App Login QA
+
+- EAS 개발 빌드와 iOS·Android 내부 QA 빌드는 `https://mobile-qa.hashi.kr`을 사용합니다. 이 주소는 기존 Vercel QA 프로젝트에 직접 연결하고 기존 `vercel.app` 주소로 리다이렉트하지 않습니다. 도메인 연결, QA 웹 코드 반영, dev API Origin 허용이 완료된 뒤 사용합니다.
+- 기존 회원의 RN SDK 로그인에는 웹 OAuth 리다이렉트 URI 변경이 필요하지 않습니다. 일반 브라우저 로그인과 신규 가입은 이 QA 범위에서 제외합니다. TestFlight 프로필과 로컬 `.env.local`은 변경하지 않습니다.
+- EAS의 `preview` 환경과 로컬 설정에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정합니다. `ios-qa`와 `android-qa`는 키가 비어 있으면 빌드를 중단합니다. 네이티브 앱 키만 사용하고 카카오 Admin 키나 client secret은 넣지 않습니다.
+- `EXPO_PUBLIC_API_URL`과 WebView 웹의 API 설정이 같은 QA 서버를 가리키는지 확인합니다. QA 웹에도 앱 로그인 연동 코드가 배포되어야 합니다.
+- 카카오 콘솔에서 `kr.hashi.app`의 iOS 번들 ID, Android 패키지와 개발 빌드 서명 키 해시를 등록하고, dev 서버의 `KAKAO_APP_ID`가 같은 카카오 앱의 숫자 ID인지 확인합니다.
+- 카카오 SDK 로그인은 Expo Go에서 테스트할 수 없습니다. `apps/mobile`에서 `pnpm dlx eas-cli@latest build --platform ios --profile development` 또는 같은 명령의 `--platform android`로 개발 빌드를 만들고, 설치 후 `pnpm dev:client`를 실행합니다.
+- iOS 개발 빌드에서는 카카오 SDK의 네트워크 요청과 충돌하는 Expo 네트워크 검사기를 비활성화합니다. 이 설정을 반영하려면 iOS 개발 빌드를 다시 설치해야 합니다.
+- WebView 세션 연결이 실패하면 로그인 버튼으로 재시도할 수 있습니다. 유효한 RN 세션이 있으면 카카오톡을 다시 열지 않고 WebView 세션을 연결합니다.
+- 인증 브리지는 WebView 최상위 프레임의 메시지만 처리합니다. Android에서 발신 프레임을 확인할 수 없는 구형 System WebView는 앱 인증을 지원하지 않으므로 업데이트가 필요합니다. WebView 네이티브 패치 변경은 새 앱 빌드를 설치해야 반영됩니다.
+- iOS·Android에서 로그인과 취소, 앱 재실행 후 복원, WebView 계정 조회, 로그아웃 후 재실행을 확인합니다. 코드 교환의 CORS가 성공해도 WebView가 교차 사이트 쿠키를 저장·전송하는지는 실기기에서 별도로 확인합니다.
+
+## iOS QA
+
+등록된 iPhone에서 Metro 없이 QA 웹을 확인할 때는 `apps/mobile`에서 `pnpm dlx eas-cli@latest build --platform ios --profile ios-qa`를 실행합니다. 빌드 완료 후 등록된 기기에서 EAS 설치 링크를 열면 됩니다. 이 빌드는 TestFlight나 App Store에 업로드하지 않습니다.
 
 ## TestFlight
 
