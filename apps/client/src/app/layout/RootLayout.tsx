@@ -68,7 +68,9 @@ export const RootLayout = () => {
     previousPathnameRef.current = pathname
     const shouldPreserveListScroll =
       navigationType === 'POP' &&
-      (pathname === ROUTES.magazines || pathname === ROUTES.search)
+      (pathname === ROUTES.magazines ||
+        pathname === ROUTES.search ||
+        pathname === ROUTES.notifications)
 
     if (!hasPathnameChanged || shouldPreserveListScroll) {
       return

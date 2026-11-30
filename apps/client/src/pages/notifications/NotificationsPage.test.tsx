@@ -7,7 +7,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
@@ -23,14 +29,37 @@ vi.mock('@/shared/hooks/useAuthStatus', () => ({ useAuthStatus: () => auth }))
 const renderPage = (entry = '/notifications?tab=notice') =>
   render(
     <MemoryRouter initialEntries={[entry]}>
-      <NotificationsPage />
+      <Routes>
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="*" element={<Destination />} />
+      </Routes>
       <ToastRegion />
     </MemoryRouter>,
   )
+const Destination = () => {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <h1>{pathname}</h1>
+      <button onClick={() => navigate(-1)}>알림으로 돌아가기</button>
+    </>
+  )
+}
+const HistoryControls = () => {
+  const navigate = useNavigate()
+  return (
+    <>
+      <button onClick={() => navigate(-1)}>브라우저 뒤로</button>
+      <button onClick={() => navigate(1)}>브라우저 앞으로</button>
+    </>
+  )
+}
 const firstNotice = () =>
   screen.getByRole('button', { name: /하시의 공지사항 안내합니다/ })
 
 beforeEach(() => {
+  sessionStorage.clear()
   startKakaoOAuth.mockClear()
   auth.isAuthenticated = false
 })
@@ -225,6 +254,39 @@ describe('NotificationsPage publishing', () => {
 })
 
 describe('통합 소식 알림', () => {
+  it('일반 목록 이탈 후 앞으로가기로 돌아와도 공지 개수와 읽음·스크롤을 복원한다', async () => {
+    const observer = mockIntersectionObserver()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    render(
+      <MemoryRouter
+        initialEntries={['/', '/notifications?tab=notice&previewUser=member']}
+        initialIndex={1}
+      >
+        <Routes>
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="*" element={<Destination />} />
+        </Routes>
+        <HistoryControls />
+      </MemoryRouter>,
+    )
+    observer.triggerAllIntersects()
+    const noticeList = () =>
+      screen.getByRole('list', { name: '서비스 공지 목록' })
+    await waitFor(() =>
+      expect(within(noticeList()).getAllByRole('listitem')).toHaveLength(20),
+    )
+    fireEvent.click(firstNotice())
+    fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
+    vi.stubGlobal('scrollY', 400)
+    fireEvent.scroll(window)
+    fireEvent.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+    expect(screen.getByRole('heading', { name: '/' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '브라우저 앞으로' }))
+    expect(within(noticeList()).getAllByRole('listitem')).toHaveLength(20)
+    expect(firstNotice()).toHaveAttribute('data-read', 'true')
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 400, behavior: 'auto' })
+  })
   it('일반 비회원 진입에서 로그인 유도를 보여주고 소식 탭 복귀 경로를 전달한다', () => {
     renderPage('/notifications')
     fireEvent.click(screen.getByRole('button', { name: '카카오로 로그인하기' }))
@@ -246,6 +308,7 @@ describe('통합 소식 알림', () => {
     fireEvent.click(
       screen.getByRole('button', { name: '안 읽음: 예약 요청이 접수되었어요' }),
     )
+    fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
     observer.triggerAllIntersects()
     await waitFor(() =>
       expect(within(list()).getAllByRole('listitem')).toHaveLength(14),
@@ -262,5 +325,98 @@ describe('통합 소식 알림', () => {
     renderPage('/notifications?previewNews=error&previewUser=member')
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
     expect(screen.getByRole('list', { name: '소식 알림 목록' })).toBeVisible()
+  })
+
+  it('환불 완료 알림은 예약 상세로 이동하고 복귀하면 읽음 상태를 유지한다', () => {
+    renderPage('/notifications?previewNews=list&previewUser=member')
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '안 읽음: 예약 수수료 4,000원이 환불됐어요',
+      }),
+    )
+    expect(
+      screen.getByRole('heading', { name: '/reservations/preview-6' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
+    expect(
+      screen.getByRole('button', {
+        name: '읽음: 예약 수수료 4,000원이 환불됐어요',
+      }),
+    ).toBeEnabled()
+  })
+
+  it('추가 조회 후 목적지에서 돌아오면 목록 개수와 스크롤을 복원한다', async () => {
+    const observer = mockIntersectionObserver()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    vi.stubGlobal('scrollY', 610)
+    renderPage('/notifications?previewNews=list&previewUser=member')
+    observer.triggerAllIntersects()
+    await waitFor(() =>
+      expect(
+        within(
+          screen.getByRole('list', { name: '소식 알림 목록' }),
+        ).getAllByRole('listitem'),
+      ).toHaveLength(14),
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '안 읽음: 예약 수수료 4,000원이 환불됐어요',
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
+    expect(
+      within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(14)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 610, behavior: 'auto' })
+  })
+
+  it('미구현 입금 안내는 준비 중 화면으로 연결한다', () => {
+    renderPage('/notifications?previewNews=list&previewUser=member')
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '안 읽음: 예약이 가능해요. 수수료를 입금해 주세요',
+      }),
+    )
+    expect(screen.getByRole('heading', { name: '/coming-soon' })).toBeVisible()
+  })
+
+  it('비회원 소식 화면에만 하단 내비게이션이 있고 공지 탭에서는 숨긴다', () => {
+    renderPage('/notifications')
+    expect(
+      screen.getByRole('navigation', { name: '하단 내비게이션' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: '서비스 공지' }))
+    expect(
+      screen.queryByRole('navigation', { name: '하단 내비게이션' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('비회원 화면의 활성 홈 탭을 눌러 홈으로 이동한다', () => {
+    renderPage('/notifications')
+    fireEvent.click(
+      within(
+        screen.getByRole('navigation', { name: '하단 내비게이션' }),
+      ).getByRole('button', { name: '홈' }),
+    )
+    expect(screen.getByRole('heading', { name: '/' })).toBeVisible()
+  })
+
+  it('소식 추가 조회 오류 재시도는 기존 항목을 보존하고 중복 없이 추가한다', () => {
+    renderPage('/notifications?previewNews=more-error&previewUser=member')
+    expect(
+      within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(10)
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
+    expect(
+      within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(14)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
