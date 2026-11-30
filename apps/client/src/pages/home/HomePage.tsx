@@ -40,7 +40,7 @@ export const HomePage = () => {
     hotSnsRestaurantsQuery,
     quickLinks,
     searchPath,
-  } = useHomePage()
+  } = useHomePage({ suppressAuthGate: isConsentPreview })
 
   return (
     <>
@@ -92,7 +92,7 @@ export const HomePage = () => {
         </Suspense>
       ) : null}
       <AuthGateBottomSheet
-        open={authGate.open && !isConsentPreview}
+        open={authGate.open}
         onKakaoPress={authGate.onKakaoPress}
         onOpenChange={authGate.onOpenChange}
       />
