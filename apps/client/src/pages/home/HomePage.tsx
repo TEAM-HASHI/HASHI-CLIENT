@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
@@ -9,7 +11,20 @@ import { HotSnsRestaurantSection } from '@/pages/home/components/HotSnsRestauran
 import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
+const NotificationConsentPreview = import.meta.env.DEV
+  ? lazy(
+      () =>
+        import('@/pages/home/components/notificationConsent/NotificationConsentPreview'),
+    )
+  : null
+
 export const HomePage = () => {
+  const [params] = useSearchParams()
+  const isConsentPreview =
+    import.meta.env.DEV &&
+    ['granted', 'denied', 'dismissed'].includes(
+      params.get('previewNotificationConsent') ?? '',
+    )
   const {
     authGate,
     getRestaurantDetailPath,
@@ -20,7 +35,7 @@ export const HomePage = () => {
     hotSnsRestaurantsQuery,
     quickLinks,
     searchPath,
-  } = useHomePage()
+  } = useHomePage({ suppressAuthGate: isConsentPreview })
 
   return (
     <>
@@ -54,6 +69,11 @@ export const HomePage = () => {
           restaurants={hotSnsRestaurants}
         />
       </div>
+      {NotificationConsentPreview ? (
+        <Suspense fallback={null}>
+          <NotificationConsentPreview />
+        </Suspense>
+      ) : null}
       <AuthGateBottomSheet
         open={authGate.open}
         onKakaoPress={authGate.onKakaoPress}
