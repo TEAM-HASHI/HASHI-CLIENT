@@ -108,7 +108,7 @@ export const HomeLogo = () => {
 
 ## Requirements
 
-- 홈 로고 오른쪽의 `shared/assets/icons/notification-bell.svg`를 public `ROUTES.notifications` 링크로 연결한다. [Figma 홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799)의 `icon_bell` (`11320:170406`) 24 × 24px 원본 자산을 사용한다. 실제 미읽음 조회와 빨간 점은 후속 범위다. 기존 로고/검색바 높이는 유지한다.
+- 홈 로고 오른쪽의 `@hashi/hds-icons`의 `NotificationBellIcon`를 public `ROUTES.notifications` 링크로 연결한다. [Figma 홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799)의 `icon_bell` (`11320:170406`) 24 × 24px 형태를 React 아이콘 컴포넌트로 사용한다. 별도 SVG 이미지 파일은 추가하지 않는다. 실제 미읽음 조회와 빨간 점은 후속 범위다. 기존 로고/검색바 높이는 유지한다.
 
 - [x] 상단 상태바 영역 아래에 Hashi 로고를 노출합니다.
 - [x] 검색 진입 영역을 노출하고, 탭 또는 클릭 시 `ROUTES.search`로 이동합니다.

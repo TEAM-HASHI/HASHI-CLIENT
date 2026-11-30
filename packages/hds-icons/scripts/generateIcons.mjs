@@ -35,19 +35,6 @@ const formatCode = async (code, parser) => {
   })
 }
 
-const removeGeneratedIconFiles = async () => {
-  await fs.mkdir(ICONS_DIR, { recursive: true })
-
-  const files = await fs.readdir(ICONS_DIR)
-  const generatedIconFiles = files.filter((file) =>
-    GENERATED_ICON_FILE_REGEX.test(file),
-  )
-
-  await Promise.all(
-    generatedIconFiles.map((file) => fs.rm(path.join(ICONS_DIR, file))),
-  )
-}
-
 const checkComponentNameDuplicated = (svgFiles) => {
   const componentNames = new Map()
 
@@ -82,9 +69,7 @@ const generateIcons = async () => {
   const svgFiles = files.filter((file) => file.endsWith('.svg')).sort()
 
   validateSvgFiles(svgFiles)
-  await removeGeneratedIconFiles()
-
-  const exports = []
+  await fs.mkdir(ICONS_DIR, { recursive: true })
 
   for (const svgFile of svgFiles) {
     const componentName = `${convertToPascalCase(svgFile)}Icon`
@@ -109,10 +94,16 @@ const generateIcons = async () => {
     const formattedComponentCode = await formatCode(componentCode, 'typescript')
 
     await fs.writeFile(outputPath, formattedComponentCode)
-    exports.push(
-      `export { default as ${componentName} } from './${componentName}'`,
-    )
   }
+
+  // 원본 SVG 없이 관리하는 React 아이콘도 재생성 후 유지한다.
+  const iconFiles = (await fs.readdir(ICONS_DIR))
+    .filter((file) => GENERATED_ICON_FILE_REGEX.test(file))
+    .sort()
+  const exports = iconFiles.map((file) => {
+    const componentName = file.replace('.tsx', '')
+    return `export { default as ${componentName} } from './${componentName}'`
+  })
 
   const barrelCode = `${exports.join('\n')}\n`
   const formattedBarrelCode = await formatCode(barrelCode, 'typescript')
