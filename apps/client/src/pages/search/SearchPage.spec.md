@@ -11,15 +11,14 @@
 ## HASHI-259 검색 리디자인 (2026-11-23)
 
 - 기준: Figma `11720:73901`(초기 화면), `11720:73668`(결과 없음), 최신 PLAN `RESTAURANT_SEARCH`.
-- 최근 검색어 → 추천 검색어 → 최근 본 맛집 순서로 배치한다. 기존 이력 전체 삭제 기능과 가로 스크롤은 유지한다.
+- 최근 검색어 → 추천 검색어 → 최근 본 맛집 순서로 배치한다. 최근 검색어의 전체 삭제와 가로 스크롤은 유지한다. 최근 본 맛집은 검색 화면과 마이 목록 모두 개별 삭제·전체 삭제를 제공하지 않는 최신 기획명세를 따른다.
 - 최근 본 맛집은 기존 요약 query를 재사용해 대표 사진과 전체 주소·음식 종류·식당명을 카드로 표시한다. 새 이력 API·계정 병합은 이번 리디자인에 포함하지 않는다.
 - 서버 반영 전 임시 표시: 현재 재사용하는 요약 응답에 지역명 필드가 없어 전체 주소를 음식 종류 앞에 표시한다. 목록 응답에는 `area`가 있으나 요약 응답에는 없음을 실제 개발 서버 응답으로 확인했다. 주소는 카드 안에서 한 줄 말줄임하며 전체 값은 title에 유지한다. 요약 API의 `area` 필드 추가를 서버에 요청할 예정이며, 서버 반영 후 `지역명 · 음식 종류`로 후속 수정한다. 이번 PR에는 지역명 연동을 포함하지 않는다.
-- 카드 폭은 120px, 썸네일은 106×80px·모서리 3px, 카드 간격은 13px이다. 긴 이름은 한 줄 말줄임하고 이미지 실패 시 기존 HDS Thumbnail fallback을 사용한다.
+- 최근 본 맛집의 사진과 텍스트 폭을 맞추고 마지막 카드의 구분선을 표시하지 않는다. 카드는 Link로 상세 경로를 제공하며, 이미지 실패 시 기존 HDS Thumbnail fallback을 사용한다.
 - 결과 없음은 원본 SVG, `찾는 식당이 검색되지 않나요?`, `식당명과 주소를 알려주시면 / 예약 가능 여부를 확인해 드려요.`, `어디든 예약 요청` 버튼으로 구성한다.
-- 빈 상태는 기존 검색 헤더·필터 아래 148px 간격으로 시작한다. 버튼은 152×42px·Cool Gray 900으로 표시한다. SVG의 내보내기 영역은 94×77px이며 원본 레이어 93.125×73.003px 기준으로 stroke 여백을 보정한다.
 - 버튼 선택 시 로그인 사용자는 기존 `ROUTES.anywhereReservation`으로 이동하고 비로그인 사용자는 기존 AuthGateBottomSheet를 연다. 카카오 로그인 완료 목적지는 어디든 예약으로 전달한다.
-- 검색 입력·초기화·정렬·장르·추가 조회·지도 검색 전달·오류 재시도는 기존 동작을 유지한다. 라우트·API 변경은 없다. 기존 HDS BottomSheet의 focus trap은 panel DOM 마운트 후 활성화하도록 보완한다.
-- 검증: 기존 검색 페이지 및 최근 본 맛집 테스트에 예약 CTA의 로그인 분기와 카드 데이터·이동 확인만 추가한다. CSS 전용 테스트 파일은 만들지 않고 320px·393px 브라우저로 확인한다.
+- 검색 입력·초기화·정렬·장르·추가 조회·지도 검색 전달·오류 재시도는 기존 동작을 유지한다. 라우트·API 변경은 없다. 기존 HDS BottomSheet의 포커스 이동 동작을 유지한다.
+- 검증: 기존 검색 페이지 및 최근 본 맛집 테스트에 예약 CTA의 로그인 분기·카카오 로그인 목적지와 카드 데이터·이동을 확인한다. CSS 전용 테스트 파일은 만들지 않고 320px·393px 브라우저로 확인한다.
 
 ## Purpose
 
@@ -249,7 +248,7 @@ export const searchRestaurantQueryKeys = {
 
 - recent search keywords:
   - 저장 위치는 app-local storage helper 또는 page-local localStorage adapter로 시작합니다.
-  - 서버 동기화, 계정별 최근 검색어, 삭제/전체 삭제 기능은 이번 설계 범위에 포함하지 않습니다.
+  - 서버 동기화와 계정별 최근 검색어는 이번 설계 범위에 포함하지 않습니다. 최근 검색어 전체 삭제는 기존 동작을 유지합니다. 최신 명세의 최근 검색어 개별 삭제는 현재 미구현이며, 사용자 합의에 따라 리뷰 9개 반영 후 별도 논의할 후속 작업으로 남깁니다.
   - 중복 키워드는 최신 검색 시점으로 이동합니다.
   - 최대 저장 개수는 화면에 노출할 수 있는 수보다 넉넉한 10개로 제한합니다.
   - `localStorage.getItem` 또는 `localStorage.setItem` 실패 시 검색 페이지 전체가 깨지지 않도록 메모리 상태만 유지합니다.
@@ -568,79 +567,9 @@ SearchPage
 
 ## Styling
 
-- Tailwind layout:
-  - 모바일 우선 단일 컬럼 layout
-  - page max width는 기존 앱 layout 기준을 따릅니다.
-- page horizontal padding:
-  - 기본 좌우 여백은 `20px`입니다.
-- responsive:
-  - 첨부 설계는 모바일 viewport 기준입니다.
-  - 넓은 viewport에서는 콘텐츠 폭을 모바일 기준으로 제한하거나 기존 RootLayout 정책을 따릅니다.
-- fixed area:
-  - 검색창을 포함한 상단 검색 영역은 항상 고정합니다.
-  - 검색 결과 상태에서는 filter bar도 같은 `app-mobile-fixed-top z-fixed bg-white` 영역에 포함해 스크롤 중 결과 리스트보다 위에 표시합니다.
-  - 검색 전 본문은 `pt-[83px]`, 검색 결과 본문은 filter bar 높이까지 반영해 `pt-[122px]`로 보정합니다.
-- search header:
-  - top padding은 `30px`입니다.
-  - bottom padding은 `9px`입니다.
-  - 뒤로가기 아이콘은 `24px`입니다.
-  - 뒤로가기 버튼 터치 영역은 `44px * 44px`입니다.
-  - 뒤로가기 버튼과 `SearchBar` 사이 간격은 `10px`입니다.
-- filter bar:
-  - filter trigger는 page-local component로 조합합니다.
-  - `SearchBar`와 filter section 사이 간격은 fixed search header의 bottom padding `9px`로 확보합니다.
-  - 검색 결과 상태에서 fixed search header 아래에 렌더링합니다.
-  - filter section 내부 vertical padding은 `9px`입니다.
-  - trigger text는 `typo-sub-header-3 text-primary-200`입니다.
-  - text와 chevron icon 사이 간격은 `12px`입니다.
-  - chevron icon은 `TapDownIcon text-black`을 사용합니다.
-  - filter trigger 사이 간격은 `12px`입니다.
-- search result item:
-  - list item 사이 간격은 `30px`입니다.
-  - 결과 리스트 하단 padding은 `30px`입니다.
-  - 식당 이미지는 `92px * 92px`, radius `5px`입니다.
-  - 식당 이미지가 없거나 이미지 로드에 실패하면 `Thumbnail`이 같은 크기와 radius의 fallback을 렌더링합니다.
-  - 이미지와 내용 사이 간격은 `12px`입니다.
-  - 오른쪽 내용 영역은 이미지 높이 기준 vertical center로 정렬합니다.
-  - title은 `typo-sub-header-2 text-cool-gray-900`이며 최대 2줄입니다.
-  - title과 별점 row 사이 간격은 `8px`입니다.
-  - 별점 icon은 `StarFillIcon text-primary-400`, 별점 text는 `typo-body-4 text-black`입니다.
-  - 별점 text와 태그 사이 간격은 `4px`입니다.
-  - 태그는 `typo-body-6 text-point-300`이며 `# 아끼소바`처럼 `#` 뒤에 공백을 둡니다.
-  - 별점 row와 시간 row 사이 간격은 `2px`입니다.
-  - 시간 icon은 `ClockSmallIcon 16px`, icon과 text 사이 간격은 `6px`입니다.
-  - 시간 text는 `typo-body-7 text-primary-200`입니다.
-- empty state:
-  - page-local `SearchEmptyState`를 사용하고 호출부에서 기존 로그인 안내와 어디든 예약 경로를 연결합니다.
-  - 검색/필터 영역 아래 148px에서 일러스트를 시작합니다.
-  - 제목은 20px·semibold·30px 줄 높이, 설명은 Body 6·Cool Gray 500을 사용합니다.
-  - 설명과 버튼 사이 간격은 22.811px입니다.
-- bottom sheet:
-  - title은 `typo-sub-header-2 text-black`입니다.
-  - close icon은 HDS `BottomSheet` 기본 `CancelIcon`, `24px`를 사용합니다.
-  - option item 내부 vertical padding은 `10px`입니다.
-  - option item 사이 간격은 `5px`입니다.
-  - 마지막 option item과 footer button 사이 간격은 `20px`입니다.
-  - selected option text는 `typo-body-3 text-black`입니다.
-  - unselected option text는 `typo-body-4 text-black`입니다.
-  - selected option check icon은 `CheckIcon text-cool-gray-700`, `20px`입니다.
-- search idle state:
-  - `SearchBar`와 검색어 section title 사이 총 간격은 `30px`입니다.
-  - fixed search header의 bottom padding `9px`를 제외한 idle panel top padding은 `21px`입니다.
-  - 최근 검색어/추천 검색어 title은 `typo-sub-header-3 text-primary-200`입니다.
-  - title과 chip 사이 간격은 `16px`입니다.
-  - chip은 HDS `Chip`을 사용하고, 배경은 `warm-gray-50` (`#EFEFEF`), radius는 `100px`, text는 `typo-body-7 text-black`, padding은 vertical `8px` / horizontal `12px`입니다.
-  - chip 목록은 길어질 경우 horizontal scroll을 허용하며 시작 padding은 `20px`, chip 사이 간격은 `8px`입니다.
-  - chip 목록의 scrollbar는 노출하지 않습니다.
-  - 초기 화면 section 사이 간격은 `40px`입니다.
-- scroll area:
-  - 검색 전 최근/추천 검색어 영역과 검색 후 식당 리스트/상태 영역은 상단 고정 영역 아래에서 스크롤됩니다.
-- keyboard:
-  - 검색창 focus로 키보드가 올라오면 검색 전 영역은 남은 viewport 안에서 자연스럽게 보이고, keyboard height를 코드에서 직접 계산하지 않습니다.
-- empty/loading/error layout:
-  - 상단 고정 영역은 유지합니다.
-  - empty state는 결과 영역 중앙에 배치합니다.
-  - 바텀시트 open 시 배경 overlay로 본문을 dim 처리하고 `html`/`body` 배경 스크롤을 lock합니다.
+- 화면 배치는 Source Design의 Figma를 기준으로 확인합니다.
+- 검색어 칩은 기존 HDS Chip의 크기를 유지하며 가로 스크롤 시 잘리지 않도록 합니다.
+- 최근 본 맛집은 사진과 텍스트를 정렬하고 마지막 카드의 구분선을 생략합니다.
 
 ## Verification
 

@@ -1,12 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -22,12 +16,19 @@ import {
   startAuthenticatedSession,
 } from '@/shared/auth/authSession'
 
-const { mockGetRestaurants, mockGetSearchKeywordRecommendations } = vi.hoisted(
-  () => ({
-    mockGetRestaurants: vi.fn(),
-    mockGetSearchKeywordRecommendations: vi.fn(),
-  }),
-)
+const {
+  mockGetRestaurants,
+  mockGetSearchKeywordRecommendations,
+  mockStartKakaoOAuth,
+} = vi.hoisted(() => ({
+  mockStartKakaoOAuth: vi.fn(),
+  mockGetRestaurants: vi.fn(),
+  mockGetSearchKeywordRecommendations: vi.fn(),
+}))
+
+vi.mock('@/features/auth/hooks/useKakaoOAuthStart', () => ({
+  useKakaoOAuthStart: () => ({ startKakaoOAuth: mockStartKakaoOAuth }),
+}))
 
 vi.mock('@/features/restaurantList/api/getRestaurants', () => ({
   getRestaurants: mockGetRestaurants,
@@ -694,19 +695,11 @@ it.each([false, true])(
       expect(
         screen.getByRole('dialog', { name: '로그인 안내' }),
       ).toBeInTheDocument()
-      await waitFor(() =>
-        expect(
-          screen.getByRole('dialog', { name: '로그인 안내' }),
-        ).toHaveFocus(),
+      await user.click(
+        screen.getByRole('button', { name: '카카오로 로그인하기' }),
       )
-      await user.keyboard('{Escape}')
-      fireEvent.animationEnd(
-        screen.getByRole('dialog', { name: '로그인 안내' }),
-      )
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: '로그인 안내' }),
-        ).not.toBeInTheDocument(),
+      expect(mockStartKakaoOAuth).toHaveBeenCalledWith(
+        ROUTES.anywhereReservation,
       )
       expect(screen.getByRole('searchbox')).toHaveValue('없는식당')
     }

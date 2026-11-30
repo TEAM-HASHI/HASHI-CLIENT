@@ -26,7 +26,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-it('removes only confirmed missing restaurants and clears restaurant history independently of search keywords', async () => {
+it('removes only confirmed missing restaurants and does not offer history deletion', async () => {
   saveRecentRestaurant({ id: 1, name: '삭제된 식당' })
   saveRecentRestaurant({ id: 2, name: '일시 오류 식당' })
   localStorage.setItem('hashi:search:recent-keywords', JSON.stringify(['라멘']))
@@ -47,14 +47,10 @@ it('removes only confirmed missing restaurants and clears restaurant history ind
     expect(getRecentRestaurants().map(({ id }) => id)).toEqual([2]),
   )
   expect(
-    screen.getByRole('button', { name: '일시 오류 식당' }),
+    screen.getByRole('link', { name: '일시 오류 식당' }),
   ).toBeInTheDocument()
-  fireEvent.click(
-    screen.getByRole('button', { name: '최근 본 맛집 전체 삭제' }),
-  )
-  expect(getRecentRestaurants()).toEqual([])
   expect(
-    screen.queryByRole('heading', { name: '최근 본 맛집' }),
+    screen.queryByRole('button', { name: '최근 본 맛집 전체 삭제' }),
   ).not.toBeInTheDocument()
   expect(localStorage.getItem('hashi:search:recent-keywords')).toBe(
     JSON.stringify(['라멘']),
@@ -86,10 +82,9 @@ it('shows summary image and category and opens the selected restaurant', async (
     </QueryClientProvider>,
   )
   expect(await screen.findByText('스시')).toBeInTheDocument()
-  expect(screen.getByTitle('일본 도쿄도 주오구')).toHaveTextContent(
-    '일본 도쿄도 주오구',
-  )
-  const card = screen.getByRole('button', { name: '스시 하루' })
+  expect(screen.getByText('일본 도쿄도 주오구')).toBeInTheDocument()
+  const card = screen.getByRole('link', { name: '스시 하루' })
+  expect(card).toHaveAttribute('href', '/restaurants/3')
   expect(card.querySelector('img')).toHaveAttribute(
     'src',
     'https://example.com/sushi.jpg',

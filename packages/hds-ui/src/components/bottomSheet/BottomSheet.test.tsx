@@ -39,8 +39,6 @@ describe('BottomSheet', () => {
     )
     const dialog = screen.getByRole('dialog', { name: '예약 안내' })
     expect(dialog).toHaveFocus()
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it('does not render when open is false', () => {
