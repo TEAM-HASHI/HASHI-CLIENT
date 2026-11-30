@@ -1,4 +1,3 @@
-import { showToast } from '@hashi/hds-ui'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -7,9 +6,9 @@ import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { createNotificationNewsFixtures } from '@/pages/notifications/data/notificationNewsFixtures'
 import type {
   NewsNotification,
-  NotificationDestination,
   NotificationNewsState,
 } from '@/pages/notifications/types/notificationNews'
+import type { NotificationNewsSnapshot } from '@/pages/notifications/utils/notificationHistory'
 
 const PREVIEW_SCENARIOS = new Set([
   'list',
@@ -23,7 +22,10 @@ const PREVIEW_SCENARIOS = new Set([
 ])
 
 /** API 통합 전의 페이지 조립. 예시 알림은 명시적인 개발 검수에서만 제공한다. */
-export const useNotificationNews = (isMember: boolean) => {
+export const useNotificationNews = (
+  isMember: boolean,
+  restoration?: NotificationNewsSnapshot,
+) => {
   const [params, setParams] = useSearchParams()
   const scenario = import.meta.env.DEV ? params.get('previewNews') : null
   const isPreview = scenario !== null && PREVIEW_SCENARIOS.has(scenario)
@@ -32,8 +34,12 @@ export const useNotificationNews = (isMember: boolean) => {
   const [fixtures] = useState(() =>
     import.meta.env.DEV ? createNotificationNewsFixtures(Date.now()) : [],
   )
-  const [visibleCount, setVisibleCount] = useState(10)
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set())
+  const [visibleCount, setVisibleCount] = useState(
+    restoration?.visibleCount ?? 10,
+  )
+  const [readIds, setReadIds] = useState<Set<string>>(
+    () => new Set(restoration?.readIds),
+  )
 
   useEffect(() => {
     if (!isPreview) return
@@ -81,17 +87,14 @@ export const useNotificationNews = (isMember: boolean) => {
     if (scenario === 'more-error') handleRetry()
     setVisibleCount((count) => Math.min(count + 10, fixtures.length))
   }
-  const handleSelect = (
-    notification: NewsNotification,
-    destination: NotificationDestination,
-  ) => {
+  const handleSelect = (notification: NewsNotification) => {
     if (!isPreview) return
     setReadIds((ids) => new Set([...ids, notification.id]))
-    showToast({ children: `개발 검수: ${destination.kind}` })
   }
 
   return {
     state: getState(),
+    snapshot: { visibleCount, readIds: [...readIds] },
     now,
     onSelect: handleSelect,
     onLogin: () => startKakaoOAuth(ROUTES.notifications),

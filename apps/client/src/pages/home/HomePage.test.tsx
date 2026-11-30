@@ -250,6 +250,14 @@ describe('HomePage', () => {
     )
   })
 
+  it('opens the public notification page from the home bell', () => {
+    renderHomePage()
+    fireEvent.click(screen.getByRole('link', { name: '알림 보기' }))
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      ROUTES.notifications,
+    )
+  })
+
   it('links SNS hot restaurants to restaurant detail pages', async () => {
     renderHomePage()
 

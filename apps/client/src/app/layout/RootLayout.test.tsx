@@ -241,6 +241,16 @@ describe('RootLayout', () => {
     expect(mockScrollTo).not.toHaveBeenCalled()
   })
 
+  it('leaves notification POP restoration to the notification page', () => {
+    mockLocationStore.pathname = '/reservations/12'
+    const { rerender } = render(<RootLayout />)
+    mockScrollTo.mockClear()
+    mockLocationStore.pathname = '/notifications'
+    mockNavigationType.value = 'POP'
+    rerender(<RootLayout />)
+    expect(mockScrollTo).not.toHaveBeenCalled()
+  })
+
   it('scrolls to the top on history navigation to another page', () => {
     const { rerender } = render(<RootLayout />)
 

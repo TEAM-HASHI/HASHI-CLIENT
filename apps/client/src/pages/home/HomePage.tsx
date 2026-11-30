@@ -1,4 +1,7 @@
+import { Link } from 'react-router-dom'
+
 import { ROUTES } from '@/app/router/path'
+import notificationBell from '@/shared/assets/icons/notification-bell.svg'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
 import { HomeCurationSection } from '@/pages/home/components/HomeCurationSection'
@@ -31,7 +34,22 @@ export const HomePage = () => {
             aria-label="홈 상단 영역"
             className="app-mobile-fixed-top z-fixed bg-white px-5 pt-[18px] pb-5"
           >
-            <HomeLogo />
+            <div className="flex h-5.75 items-center justify-between">
+              <HomeLogo />
+              <Link
+                aria-label="알림 보기"
+                className="flex size-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+                to={ROUTES.notifications}
+              >
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  src={notificationBell}
+                  width={24}
+                  height={24}
+                />
+              </Link>
+            </div>
             <HomeSearchEntry to={searchPath} />
           </header>
         </PageFixedArea>

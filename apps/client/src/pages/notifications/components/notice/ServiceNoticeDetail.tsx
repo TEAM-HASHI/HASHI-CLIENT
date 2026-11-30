@@ -5,7 +5,13 @@ import { NoticeContent } from '@/features/notice/components/NoticeContent'
 import { NoticeImageViewer } from '@/features/notice/components/NoticeImageViewer'
 import type { ServiceNotice } from '@/pages/notifications/types/serviceNotice'
 
-export const ServiceNoticeDetail = ({ notice }: { notice: ServiceNotice }) => {
+export const ServiceNoticeDetail = ({
+  notice,
+  onInternalNavigate,
+}: {
+  notice: ServiceNotice
+  onInternalNavigate?: () => void
+}) => {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   return (
@@ -18,7 +24,10 @@ export const ServiceNoticeDetail = ({ notice }: { notice: ServiceNotice }) => {
           {notice.displayDate}
         </p>
       </div>
-      <NoticeContent body={notice.body} />
+      <NoticeContent
+        body={notice.body}
+        onInternalNavigate={onInternalNavigate}
+      />
       <ul className="mt-5 flex flex-col gap-2">
         {notice.images.map((image, index) => (
           <li key={`${image.url}-${index}`}>
