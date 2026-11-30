@@ -3,44 +3,47 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
-import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
-import { getPathFromLocation } from '@/features/auth/utils/authRedirect'
 import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
+import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
-import { useRestaurantReviewWriteNavigation } from '@/features/restaurantDetail/hooks/useRestaurantReviewWriteNavigation'
-import { randomRestaurantRecommendationQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import {
+  randomRestaurantRecommendationQueryOptions,
+  restaurantSummaryQueryOptions,
+} from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import {
   getRestaurantDetailTabState,
-  getRestaurantMenuDetailPath,
-  getRestaurantReservationNewPath,
   navigateBackOrReplace,
 } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
-import { ComingSoonDialog } from '@/shared/components/comingSoonDialog'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
-import { useAuthStatus } from '@/shared/hooks'
 
 const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
 
 export const TodayRestaurantPage = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated } = useAuthStatus()
-  const { startKakaoOAuth } = useKakaoOAuthStart()
-  const initialTab = getRestaurantDetailTabState(location.state).activeTab
+  const [restoredState] = useState(() =>
+    getRestaurantDetailTabState(location.state),
+  )
+  const initialTab = restoredState.activeTab
   const [recommendedSummary, setRecommendedSummary] =
     useState<RestaurantSummary | null>(null)
-  const [isAuthGateOpen, setIsAuthGateOpen] = useState(false)
-  const [isComingSoonOpen, setIsComingSoonOpen] = useState(false)
 
-  const randomRecommendationQuery = useQuery(
-    randomRestaurantRecommendationQueryOptions(),
-  )
-  const summary = recommendedSummary ?? randomRecommendationQuery.data
+  const randomRecommendationQuery = useQuery({
+    ...randomRestaurantRecommendationQueryOptions(),
+    enabled: !restoredState.restaurantId,
+  })
+  const restoredSummaryQuery = useQuery({
+    ...restaurantSummaryQueryOptions(restoredState.restaurantId ?? 0),
+    enabled: !!restoredState.restaurantId,
+  })
+  const initialSummaryQuery = restoredState.restaurantId
+    ? restoredSummaryQuery
+    : randomRecommendationQuery
+  const summary = recommendedSummary ?? initialSummaryQuery.data
   const restaurantId = summary?.restaurantId ?? 0
   const hasRestaurantId = restaurantId > 0
   const detailContent = useRestaurantDetailContent({
@@ -50,27 +53,35 @@ export const TodayRestaurantPage = () => {
     restaurantId,
     summary,
   })
-  const reviewWriteNavigation = useRestaurantReviewWriteNavigation({
-    isAuthenticated,
-    onAuthRequired: () => setIsAuthGateOpen(true),
+  const detailActions = useRestaurantDetailActions({
+    menuDetailSource: 'today',
+    restaurantId: String(restaurantId),
+    activeTab: detailContent.activeTab,
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
-    restaurantId,
   })
   const recommendAgainMutation = useMutation({
-    mutationFn: ({ excludeRestaurantId }: { excludeRestaurantId?: number }) =>
+    mutationFn: ({
+      excludeRestaurantId,
+    }: {
+      excludeRestaurantId?: number
+      fromPhotoTab: boolean
+    }) =>
       getRandomRestaurantRecommendation(
         excludeRestaurantId === undefined ? undefined : { excludeRestaurantId },
       ),
     onSuccess: (nextSummary) => {
       setRecommendedSummary(nextSummary)
-      detailContent.resetDetailState()
+      detailContent.resetDetailState(
+        detailContent.activeTab === 'photo' ? 'photo' : 'info',
+      )
     },
   })
   const requestError =
-    randomRecommendationQuery.error ??
-    recommendAgainMutation.error ??
-    detailContent.error ??
-    reviewWriteNavigation.error
+    initialSummaryQuery.error ??
+    (recommendAgainMutation.variables?.fromPhotoTab
+      ? null
+      : recommendAgainMutation.error) ??
+    detailContent.error
 
   if (requestError) {
     if (checkIsNotFoundError(requestError)) {
@@ -81,7 +92,7 @@ export const TodayRestaurantPage = () => {
   }
 
   if (
-    randomRecommendationQuery.isPending ||
+    initialSummaryQuery.isPending ||
     !summary ||
     detailContent.isLoading ||
     !detailContent.restaurant
@@ -95,24 +106,6 @@ export const TodayRestaurantPage = () => {
     navigateBackOrReplace(navigate, ROUTES.home)
   }
 
-  const handlePressLike = () => {
-    if (!isAuthenticated) {
-      setIsAuthGateOpen(true)
-      return
-    }
-
-    setIsComingSoonOpen(true)
-  }
-
-  const handlePressReservation = () => {
-    if (!isAuthenticated) {
-      setIsAuthGateOpen(true)
-      return
-    }
-
-    navigate(getRestaurantReservationNewPath(restaurant.id))
-  }
-
   const handlePressRecommendAgain = () => {
     if (recommendAgainMutation.isPending) {
       return
@@ -120,64 +113,22 @@ export const TodayRestaurantPage = () => {
 
     recommendAgainMutation.mutate({
       excludeRestaurantId: restaurant.id ? Number(restaurant.id) : undefined,
-    })
-  }
-
-  const handlePressMenuItem = (menuId: string) => {
-    navigate(getRestaurantMenuDetailPath(restaurant.id, menuId), {
-      state: { source: 'today' },
+      fromPhotoTab: detailContent.activeTab === 'photo',
     })
   }
 
   return (
-    <>
-      <RestaurantDetailTemplate
-        activeTab={detailContent.activeTab}
-        hasMoreMenus={detailContent.hasMoreMenus}
-        hasMoreReviews={detailContent.hasMoreReviews}
-        isMenuListError={detailContent.isMenuListError}
-        isReviewImageViewerOpen={detailContent.isReviewImageViewerOpen}
-        isReviewListError={detailContent.isReviewListError}
-        isReviewListLoading={detailContent.isReviewListLoading}
-        isReviewUnavailableModalOpen={
-          detailContent.isReviewUnavailableModalOpen
-        }
-        menuLoadMoreRef={detailContent.menuLoadMoreRef}
-        onCloseReviewImageViewer={detailContent.onCloseReviewImageViewer}
-        onCloseReviewUnavailableModal={
-          detailContent.onCloseReviewUnavailableModal
-        }
-        onPressBack={handlePressBack}
-        onPressLike={handlePressLike}
-        onPressMenuItem={handlePressMenuItem}
-        onPressRecommendAgain={handlePressRecommendAgain}
-        onPressReservation={handlePressReservation}
-        onPressReviewImage={detailContent.onPressReviewImage}
-        onPressWriteReview={reviewWriteNavigation.onPressWriteReview}
-        onRetryMenuList={detailContent.onRetryMenuList}
-        onRetryReviewList={detailContent.onRetryReviewList}
-        onSelectReviewSort={detailContent.onSelectReviewSort}
-        onTabChange={detailContent.onTabChange}
-        restaurant={restaurant}
-        reviewImageViewerImageUrls={detailContent.reviewImageViewerImageUrls}
-        reviewImageViewerInitialIndex={
-          detailContent.reviewImageViewerInitialIndex
-        }
-        reviewLoadMoreRef={detailContent.reviewLoadMoreRef}
-        selectedReviewSort={detailContent.selectedReviewSort}
-        shareUrl={ROUTES.todayRestaurant}
-        title="오늘의 식당"
-        variant="today"
-      />
-      <AuthGateBottomSheet
-        onKakaoPress={() => startKakaoOAuth(getPathFromLocation(location))}
-        onOpenChange={setIsAuthGateOpen}
-        open={isAuthGateOpen}
-      />
-      <ComingSoonDialog
-        onOpenChange={setIsComingSoonOpen}
-        open={isComingSoonOpen}
-      />
-    </>
+    <RestaurantDetailTemplate
+      content={{ ...detailContent, restaurant }}
+      actions={detailActions}
+      onPressBack={handlePressBack}
+      onPressRecommendAgain={handlePressRecommendAgain}
+      shareUrl={ROUTES.todayRestaurant}
+      shouldScrollToInitialTab={
+        initialTab !== undefined && initialTab !== 'info'
+      }
+      title="오늘의 식당"
+      variant="today"
+    />
   )
 }

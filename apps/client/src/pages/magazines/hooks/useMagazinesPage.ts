@@ -1,10 +1,12 @@
+import { mergeSeoMagazines } from '@/shared/seo'
 import { useEffect, useMemo } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { useMagazineBannersQuery } from '@/features/magazine/hooks/useMagazineBannersQuery'
-import { normalizeInstagramUrl } from '@/features/magazine/utils/normalizeInstagramUrl'
-import { useMagazinesInfiniteQuery } from '@/pages/magazines/hooks/useMagazinesInfiniteQuery'
+import { magazineBannerQueryOptions } from '@/features/magazine/queries/magazineBannerQueryOptions'
+import { magazineListInfiniteQueryOptions } from '@/pages/magazines/queries/magazineListQueryOptions'
+import { useMagazineListRestoration } from '@/pages/magazines/hooks/useMagazineListRestoration'
 import type {
   MagazineHeroBanner,
   RecommendedMagazine,
@@ -12,8 +14,6 @@ import type {
 import { useInfiniteScrollTrigger } from '@/shared/hooks'
 
 const MAGAZINE_LIST_PAGE_SIZE = 10
-
-export { normalizeInstagramUrl }
 
 const formatMagazinePublishedDate = (createdAt: string) => {
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})/.exec(createdAt)
@@ -29,20 +29,37 @@ const formatMagazinePublishedDate = (createdAt: string) => {
 
 export const useMagazinesPage = () => {
   const navigate = useNavigate()
-  const magazineBannersQuery = useMagazineBannersQuery()
-  const magazinesQuery = useMagazinesInfiniteQuery({
-    size: MAGAZINE_LIST_PAGE_SIZE,
+  const magazineBannersQuery = useQuery({
+    ...magazineBannerQueryOptions(),
+    throwOnError: false,
   })
+  const magazinesQuery = useInfiniteQuery(
+    magazineListInfiniteQueryOptions({ size: MAGAZINE_LIST_PAGE_SIZE }),
+  )
   const { fetchNextPage } = magazinesQuery
+  const isRestoring = useMagazineListRestoration({
+    pageCount: magazinesQuery.data?.pages.length ?? 0,
+    hasNextPage: Boolean(magazinesQuery.hasNextPage),
+    isFetching: magazinesQuery.isFetching || magazineBannersQuery.isPending,
+    isError: magazinesQuery.isError,
+    fetchNextPage,
+  })
   const canFetchNextPage =
-    magazinesQuery.hasNextPage && !magazinesQuery.isFetchingNextPage
+    magazinesQuery.hasNextPage &&
+    !magazinesQuery.isFetching &&
+    !magazinesQuery.isError &&
+    !isRestoring
   const loadMoreRef = useInfiniteScrollTrigger<HTMLLIElement>({
-    enabled: Boolean(magazinesQuery.hasNextPage),
+    enabled: Boolean(canFetchNextPage),
     isLoading: magazinesQuery.isFetchingNextPage,
-    onIntersect: magazinesQuery.fetchNextPage,
+    onIntersect: fetchNextPage,
   })
 
   const heroBanners = useMemo<MagazineHeroBanner[]>(() => {
+    if (magazineBannersQuery.isError) {
+      return []
+    }
+
     return (magazineBannersQuery.data?.banners ?? []).flatMap((banner) => {
       const { bannerImageUrl, magazineId, title } = banner
 
@@ -50,16 +67,13 @@ export const useMagazinesPage = () => {
         return []
       }
 
-      const accessibilityLabel = title || '매거진 배너'
-
       return {
         id: String(magazineId),
+        title: title || '매거진 배너',
         imageUrl: bannerImageUrl,
-        instagramUrl: normalizeInstagramUrl(banner.instagramRedirectUrl ?? ''),
-        accessibilityLabel,
       }
     })
-  }, [magazineBannersQuery.data?.banners])
+  }, [magazineBannersQuery.data?.banners, magazineBannersQuery.isError])
 
   const normalizedRecommendedMagazines = useMemo<RecommendedMagazine[]>(() => {
     return (magazinesQuery.data?.pages ?? []).flatMap((page) =>
@@ -86,58 +100,23 @@ export const useMagazinesPage = () => {
           title,
           imageUrl: thumbnailImageUrl,
           publishedDate,
-          instagramUrl: normalizeInstagramUrl(
-            magazine.instagramRedirectUrl ?? '',
-          ),
         }
       }),
     )
   }, [magazinesQuery.data?.pages])
-  const firstMagazinePage = magazinesQuery.data?.pages[0]
-  const seoRecommendedMagazines = useMemo<RecommendedMagazine[]>(() => {
-    return (firstMagazinePage?.magazines ?? []).flatMap((magazine) => {
-      const { createdAt, magazineId, thumbnailImageUrl, title } = magazine
-
-      if (
-        magazineId === undefined ||
-        !title ||
-        !thumbnailImageUrl ||
-        !createdAt
-      ) {
-        return []
-      }
-
-      const publishedDate = formatMagazinePublishedDate(createdAt)
-      return publishedDate
-        ? [
-            {
-              id: String(magazineId),
-              imageUrl: thumbnailImageUrl,
-              instagramUrl: normalizeInstagramUrl(
-                magazine.instagramRedirectUrl ?? '',
-              ),
-              publishedDate,
-              title,
-            },
-          ]
-        : []
-    })
-  }, [firstMagazinePage])
 
   useEffect(() => {
     if (normalizedRecommendedMagazines.length > 0 || !canFetchNextPage) {
       return
     }
 
-    void fetchNextPage()
+    void fetchNextPage({ cancelRefetch: false })
   }, [canFetchNextPage, fetchNextPage, normalizedRecommendedMagazines.length])
 
-  const hasHeroBanners = heroBanners.length > 0
-  const hasRecommendedMagazines = normalizedRecommendedMagazines.length > 0
   const isHeroBannerLoading = magazineBannersQuery.isLoading
   const isRecommendedMagazineLoading = magazinesQuery.isLoading
-  const isHeroBannerError = magazineBannersQuery.isError
-  const isRecommendedMagazineError = magazinesQuery.isError
+  const isRecommendedMagazineError = magazinesQuery.isLoadingError
+  const isNextMagazinePageError = magazinesQuery.isFetchNextPageError
   const isFetchingNextMagazinePage = magazinesQuery.isFetchingNextPage
   const hasNextMagazinePage = magazinesQuery.hasNextPage
 
@@ -147,19 +126,39 @@ export const useMagazinesPage = () => {
 
   return {
     handleBackClick,
-    hasHeroBanners,
+    seoMagazines:
+      magazinesQuery.isSuccess &&
+      !magazineBannersQuery.isPending &&
+      !magazineBannersQuery.isError
+        ? mergeSeoMagazines(
+            heroBanners.map((banner) => ({
+              id: banner.id,
+              title: banner.title,
+              image: banner.imageUrl,
+            })),
+            normalizedRecommendedMagazines
+              .filter((magazine) =>
+                magazinesQuery.data.pages[0]?.magazines?.some(
+                  (item) => String(item.magazineId) === magazine.id,
+                ),
+              )
+              .map((magazine) => ({
+                id: magazine.id,
+                title: magazine.title,
+                image: magazine.imageUrl,
+              })),
+          ).slice(0, 10)
+        : undefined,
     hasNextMagazinePage,
-    hasRecommendedMagazines,
     heroBanners,
     isFetchingNextMagazinePage,
-    isHeroBannerError,
     isHeroBannerLoading,
     isRecommendedMagazineError,
+    isNextMagazinePageError,
     isRecommendedMagazineLoading,
     loadMoreRef,
-    refetchHeroBanners: magazineBannersQuery.refetch,
     refetchRecommendedMagazines: magazinesQuery.refetch,
+    retryNextMagazinePage: fetchNextPage,
     recommendedMagazines: normalizedRecommendedMagazines,
-    seoRecommendedMagazines,
   }
 }

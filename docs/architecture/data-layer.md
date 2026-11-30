@@ -2,6 +2,8 @@
 
 HASHI 앱의 데이터 레이어는 앱 내부에서 먼저 조립하고, 실제 재사용 근거가 생긴 뒤 공통 패키지로 승격합니다.
 
+컬렉션은 저장 화면·지도·식당 상세의 실제 재사용에 따라 `apps/client/src/features/collection`이 공용 endpoint·Query·Mutation·세션 보호를 소유합니다. 페이지별 화면 조립과 지도 전용 핀 adapter는 `pages/saved`에 유지합니다. 생성된 OpenAPI 타입과 공통 request의 소유권, API 계약 및 기존 query key 값은 바꾸지 않습니다.
+
 ## Current State
 
 현재 `apps/client`에는 다음 데이터 레이어가 설정되어 있습니다.
@@ -11,6 +13,8 @@ HASHI 앱의 데이터 레이어는 앱 내부에서 먼저 조립하고, 실제
 - API base URL: `VITE_API_BASE_URL`
 - OpenAPI type generation: `openapi-typescript`
 - 공통 request helper: `apps/client/src/shared/api`
+- 인메모리 인증 세션: `apps/client/src/shared/auth/authSession.ts`
+- token 재발급 endpoint: `apps/client/src/shared/api/requestTokenReissue.ts`
 - API error model: `ApiError`와 `HttpStatusError`가 HTTP status를 보존
 - generated API type output: `apps/client/src/shared/api/generated/openapi.ts`
 - Query provider/client: `apps/client/src/app/providers/QueryProvider.tsx`, `apps/client/src/shared/lib/queryClient.ts`
@@ -55,7 +59,7 @@ HASHI 앱의 데이터 레이어는 앱 내부에서 먼저 조립하고, 실제
 - cursor는 끝까지 순차 순회하고 반복 cursor 또는 `hasNext: true`인데 `nextCursor`가 없는 응답은 build 오류로 처리합니다.
 - 식당 상세 수집은 최대 4개 restaurant job만 동시에 실행합니다.
 - query key, mutation, runtime cache synchronization을 만들지 않습니다. 기존 페이지 query의 ownership과 동작은 그대로 유지합니다.
-- 매거진 외부 링크는 browser와 build가 `apps/client/src/shared/utils/normalizeInstagramUrl.ts`의 동일한 host/protocol 정책을 사용합니다.
+- 홈·매거진 SEO 링크는 browser와 build 모두 현재 UI와 같은 `/magazines/{id}` 내부 상세 URL을 사용합니다. 외부 Instagram 주소를 SEO 탐색 링크로 직렬화하지 않습니다.
 
 수집한 데이터는 정적 HTML, `sitemap.xml`, `robots.txt` 생성에만 사용하며 응답 봉투 전체를 산출물이나 로그에 직렬화하지 않습니다.
 
@@ -85,9 +89,19 @@ apps/admin/src/shared/api/
 ```
 
 - base URL, timeout, retry, header, 인증 토큰 주입 지점은 한 곳에서 조립합니다.
-- client 액세스 토큰은 `localStorage`의 `accessToken`을 우선 사용하고, 로컬 개발에서만 `VITE_DEV_USER_ACCESS_TOKEN`을 fallback으로 사용할 수 있습니다.
+- client access token은 `apps/client/src/shared/auth/authSession.ts`의 메모리 상태에서 조회하고, 로컬 개발의 일반 API 요청에서만 `VITE_DEV_USER_ACCESS_TOKEN`을 fallback으로 사용할 수 있습니다. 인증 endpoint와 앱 시작 시 세션 복원에는 개발용 토큰을 사용하지 않습니다.
+- `requestTokenReissue`는 공통 request의 인증 복구에 필요한 기반 endpoint로 `apps/client/src/shared/api`가 소유합니다.
+- 공통 request는 인증 필요 오류에서 token 재발급을 한 번 수행하고 원 요청을 한 번 재시도합니다. 앱 시작 시 복원과 동시 인증 오류는 동일 세션의 재발급 요청을 공유합니다. 재발급이 401로 실패할 때만 해당 세션을 초기화하고, 네트워크·5xx 오류에서는 세션을 유지합니다.
+- 재발급 실패로 만료된 요청 오류는 `checkIsCurrentSessionExpiredError`로 구분합니다. 같은 재발급을 기다린 요청들도 만료 결과를 공유하며, 이후 직접 로그아웃·새 로그인이 발생하면 이전 만료 표시는 무효화됩니다. 화면은 이 구분과 자신의 요청 수명을 함께 확인해 로그인 안내 여부를 결정합니다.
+- 브라우저가 BFCache에서 이전 문서를 복원하면(`pageshow.persisted`) 화면을 재마운트하거나 새로고침하지 않고 쿠키 기반 인증을 재확인합니다. 일반 SPA 뒤로가기에는 추가 요청을 하지 않으며, 같은 세션의 중복 확인 요청은 공유합니다. 확인 중 새 로그인·로그아웃·토큰 갱신이 발생하면 이전 응답을 무시합니다.
+- 로그인·가입·복원 시 사용자 ID를 메모리 세션에 기록합니다. BFCache 복원 결과가 기존 사용자와 다르거나 기존 사용자 ID를 확인할 수 없으면 새 세션 버전을 시작하고 비활성 Query와 Mutation 캐시를 제거합니다. 활성 Query는 이전 조회를 취소하고 초기화한 뒤 새 토큰으로 재조회해 표시 데이터도 갱신합니다. 화면은 재마운트하지 않으며, 같은 사용자의 재발급은 캐시와 세션 버전을 유지합니다.
+- BFCache 재확인 중에는 입력 화면을 유지하며, 네트워크·5xx 오류도 화면을 제거하지 않고 공통 토스트로 안내합니다. 인증 만료는 비로그인으로 반영하고, 인증이 복구되면 기존 로그인 안내 바텀시트를 숨깁니다. 보호 페이지의 인증 만료 등 라우트 정책에 따른 이동은 별개입니다.
+- Web Locks 지원 브라우저에서는 같은 출처의 탭들이 `hashi:user-token-reissue` 잠금으로 재발급 요청을 순차 실행합니다. 앞 요청의 응답 처리가 끝난 뒤 다음 요청이 갱신된 refresh 쿠키를 사용하며, 잠금 대기 중 세션이 변경된 요청은 전송하지 않습니다. 토큰을 저장소에 기록하거나 탭 간 전달하지 않습니다. Web Locks가 없는 환경에서는 기존 단일 탭 Promise 공유만 적용되며, 다른 출처·브라우저의 동시 재발급은 이 잠금의 보호 범위가 아닙니다.
+- 앱 시작 시 refresh 쿠키로 access token을 복원하고 USER 권한을 확인합니다. refresh 인증이 없으면 가입용 쿠키의 ONBOARDING 세션을 확인합니다. 일시적 복원 실패는 오류 경계에서 재시도하며, 복원 중 완료된 새 로그인이나 로그아웃을 이전 응답으로 덮어쓰지 않습니다.
+- 카카오 로그인·가입 완료는 `startAuthenticatedSession`으로 새 세션 버전을 시작합니다. 온보딩 세션 진입과 로그아웃도 버전을 변경하지만, 같은 세션의 access token 갱신은 `setAccessToken`으로 버전을 유지합니다. 콜백 응답은 현재 페이지와 세션 버전이 유지될 때만 반영합니다.
 - endpoint 함수는 `request` 같은 low-level helper를 사용합니다.
 - endpoint 함수는 React, TanStack Query, route, UI state를 알면 안 됩니다.
+- `clearAuthSession('expired')`는 재발급 또는 인증 재확인 실패로 종료한 기존 로그인 세션 버전을 기록합니다. `wasAuthSessionExpired(version)`은 해당 종료 직후의 미인증 상태만 허용하므로, 늦은 응답 처리 시 직접 로그아웃이나 다른 세션 전환과 구분할 수 있습니다. 초기 비로그인과 권한 전환은 만료로 기록하지 않습니다.
 - 인증, refresh, retry 정책은 실제 요구사항 없이 미리 복잡하게 만들지 않습니다.
 
 ## Error Handling Policy
@@ -108,11 +122,14 @@ apps/admin/src/shared/api/
 - mutation 오류는 공통 Sentry 필터를 거쳐 5xx status error, 405 integration error, 예상하지 못한 오류만 기록합니다.
 - page/form이 field error, NotFound, Forbidden, conflict UX를 소유하면 query/mutation option에서 전역 기본값을 명시적으로 override합니다.
 - ErrorBoundary가 소비한 오류는 공통 Sentry 필터를 거쳐 unknown/render error, 5xx status error, 405 integration error만 기록합니다.
-- 인증 token refresh, request replay, logout은 error boundary가 아니라 별도 auth flow가 소유합니다.
+- 인증 token refresh와 request replay는 error boundary가 아니라 `shared/api/request.ts`의 인증 복구 흐름이 소유하고, 인증 세션 상태 전이는 `shared/auth/authSession.ts`가 관리합니다.
 
 route content용 `AsyncBoundary`는 `RootLayout` 내부에서 `Outlet`을 감싸며,
 retry 시 React error state와 TanStack Query error state를 함께 reset합니다. 또한
-pathname이 변경되면 이전 route에서 잡힌 error state를 reset합니다.
+pathname 또는 search params가 변경되면 이전 route에서 잡힌 error state를
+reset합니다. hash만 변경되는 경우에는 route data가 바뀌지 않으므로 reset하지
+않습니다. `AsyncBoundary`는 기본적으로 `AsyncErrorFallback`을 사용하고, route나
+page에서 별도 error UX가 필요하면 `FallbackComponent`를 주입할 수 있습니다.
 
 ## API Integration Workflow
 
@@ -168,6 +185,101 @@ apps/client/src/shared/hooks/
 
 `apps/client/src/shared/api`에는 low-level client, request, error 처리만 둡니다.
 Admin console endpoint boundary는 `apps/admin/src/shared/api`에 두고 client generated type을 import하지 않습니다.
+
+### Page-local vs Feature-local API
+
+API 위치는 endpoint path만 보고 결정하지 않습니다. 실제 소유 화면, 재사용 범위,
+query key/cache 책임, request/response adapter 성격을 함께 보고 결정합니다.
+
+#### 위치별 역할
+
+`pages/{page}/api`
+
+- 특정 page의 진입, 제출, 화면 전용 adapter에 묶인 API를 둡니다.
+- 다른 page에서 같은 서버 상태를 공유하지 않는 경우 page-local로 유지합니다.
+- 예시:
+  - `pages/profileNew/api/requestOnboarding.ts`
+  - `pages/home/api/getHotSnsRestaurants.ts`
+  - `pages/search/api/getSearchKeywordRecommendations.ts`
+
+`features/{feature}/api`
+
+- 여러 page에서 같은 public API, 같은 서버 상태, 같은 cache synchronization 기준을
+  공유하는 API를 둡니다.
+- 예시:
+  - `features/restaurantList/api/getRestaurants.ts`
+  - `features/magazine/api/getMagazineBanners.ts`
+  - `features/review/api/deleteReview.ts`
+
+`shared/api`
+
+- 도메인 endpoint가 아니라 앱 공통 API 인프라만 둡니다.
+- HTTP client, request wrapper, response envelope, error model, generated OpenAPI
+  type이 여기에 해당합니다.
+- 예시:
+  - `shared/api/request.ts`
+  - `shared/api/apiError.ts`
+  - `shared/api/generated/openapi.ts`
+
+page-local API는 나쁜 구조가 아닙니다. 한 화면에서만 쓰는 API를 미리 feature로
+올리면 feature가 page 전용 흐름을 알게 되어 경계가 흐려질 수 있습니다. 반대로
+같은 API와 query key를 여러 page가 각자 page-local로 만들면 cache key,
+invalidation, error 처리 기준이 갈라질 수 있습니다.
+
+### Placement Decision Checklist
+
+새 endpoint 함수, query, mutation을 추가하거나 기존 위치를 바꿀 때는 아래 순서로
+판단합니다.
+
+1. 이 API가 현재 한 page에서만 사용되는지 확인합니다.
+2. 다른 page가 같은 서버 상태와 같은 cache key를 공유하는지 확인합니다.
+3. request body나 response mapping이 특정 page draft/view model에 강하게 묶여 있는지 확인합니다.
+4. mutation 성공 후 invalidate해야 하는 query key가 feature 전반에 걸쳐 있는지 확인합니다.
+5. 재사용 근거가 명확하면 feature로 두고, 근거가 아직 없으면 page-local에서 시작합니다.
+6. shared에는 endpoint 함수를 두지 않고 low-level API 인프라만 둡니다.
+
+### Promotion Rule
+
+page-local API를 feature로 승격할 때는 필수 조건과 승격 신호를 나누어
+판단합니다.
+
+필수 조건:
+
+- page 전용 draft, view model, route state, form state 의존성을 제거해도 API
+  함수의 의미와 request/response 계약이 유지됩니다.
+- feature로 이동한 뒤에도 특정 page의 제출 흐름이나 화면 adapter를 알지
+  않습니다.
+
+승격 신호:
+
+- 같은 endpoint 함수가 둘 이상의 page에서 필요해졌습니다.
+- 같은 query key factory를 여러 page가 공유해야 합니다.
+- mutation 성공 후 여러 page의 같은 도메인 cache를 일관되게 갱신해야 합니다.
+- feature 내부 component, hook, query가 같은 API 타입을 공통 계약으로 사용합니다.
+
+필수 조건을 만족하고 승격 신호가 명확할 때 feature로 승격합니다. 승격 신호가
+있어도 page 전용 의존성이 남아 있으면 page-local adapter를 유지하고, 공통
+endpoint나 query key만 feature로 분리할 수 있는지 검토합니다. 애매한 경우에는
+page-local에서 시작하고, page spec이나 PR에 "다른 page에서 재사용되면 feature로
+승격" 조건을 남깁니다.
+
+현재 코드 기준 예시는 다음과 같습니다.
+
+- `pages/home/api/getHotSnsRestaurants.ts`는 `getRestaurants`를 홈 전용
+  `type=sns-hot`, `size=5` 조건으로 감싼 adapter이므로 page-local에 둡니다.
+- `pages/magazines/api/getMagazines.ts`는 매거진 목록 page 전용 cursor list이므로
+  같은 목록 계약을 다른 page가 사용하기 전까지 page-local에 둡니다.
+- `features/magazine/api/getMagazineBanners.ts`는 Home과 Magazines가 공유하므로
+  feature-local에 둡니다.
+- `features/restaurantList/api/getRestaurants.ts`는 Search, HashiPick,
+  PopularRestaurants, Home adapter에서 공유하므로 feature-local에 둡니다.
+- `pages/reservationRequest/api/createReservation.ts`는 `ReservationRequestDraft`에
+  강하게 의존하는 제출 adapter이므로 page-local에 둡니다.
+- 리뷰 관련 `getMyReviews`, `getMyReviewDetail`은 삭제/수정/작성 후 같은
+  `myReviewQueryKeys` cache synchronization 기준을 공유하므로 `features/review`에
+  둡니다. `reviewNew`의 작성 context와 제출 adapter는 작성 page 전용으로
+  page-local에 둡니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
+  `features/review/api`에 둡니다.
 
 ## Query Key Rules
 

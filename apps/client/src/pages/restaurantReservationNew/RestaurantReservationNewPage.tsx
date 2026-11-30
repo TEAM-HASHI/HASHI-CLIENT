@@ -1,8 +1,10 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Calendar, Header, IconButton } from '@hashi/hds-ui'
+import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { ReservationExitDialog } from '@/features/reservation/components/ReservationExitDialog'
 import { ROUTES } from '@/app/router/path'
 import {
   GuestCounter,
@@ -15,18 +17,22 @@ import {
 import { ReservationRestaurantSummary } from '@/pages/restaurantReservationNew/components/ReservationRestaurantSummary'
 import { useReservationRestaurant } from '@/pages/restaurantReservationNew/hooks/useReservationRestaurant'
 import { useRestaurantReservationForm } from '@/pages/restaurantReservationNew/hooks/useRestaurantReservationForm'
+import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 const RESERVATION_FORM_ID = 'restaurant-reservation-new-form'
 
 export const RestaurantReservationNewPage = () => {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [isExitOpen, setIsExitOpen] = useState(false)
   const { restaurantId } = useParams()
   const restaurant = useReservationRestaurant(restaurantId)
-  const { calendar, fields, guestCounters, submit, timeSelector } =
+  const { calendar, fields, guestCounters, submit, timeSelector, hasChanges } =
     useRestaurantReservationForm({ restaurant })
 
   const handleBackClick = () => {
-    navigate(-1)
+    if (hasChanges) setIsExitOpen(true)
+    else navigate(-1)
   }
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -38,30 +44,33 @@ export const RestaurantReservationNewPage = () => {
       return
     }
 
+    navigate(location.pathname, { replace: true, state: reservationDraft })
     navigate(ROUTES.reservationRequest, {
       state: reservationDraft,
     })
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-[128px]">
-      <div
-        className="app-mobile-fixed-top z-fixed bg-white"
-        data-testid="reservation-header"
-      >
-        <Header
-          leftAction={
-            <IconButton
-              aria-label="뒤로가기"
-              onClick={handleBackClick}
-              size="xs"
-            >
-              <BackIcon className="size-6" />
-            </IconButton>
-          }
-          title="예약하기"
-        />
-      </div>
+    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+      <PageFixedArea>
+        <div
+          className="app-mobile-fixed-top z-fixed bg-white"
+          data-testid="reservation-header"
+        >
+          <Header
+            leftAction={
+              <IconButton
+                aria-label="뒤로가기"
+                onClick={handleBackClick}
+                size="xs"
+              >
+                <BackIcon className="size-6" />
+              </IconButton>
+            }
+            title="예약하기"
+          />
+        </div>
+      </PageFixedArea>
 
       <div className="px-6 pt-6.5">
         <ReservationRestaurantSummary
@@ -78,6 +87,7 @@ export const RestaurantReservationNewPage = () => {
             autoComplete="name"
             label="예약자명"
             name="guestName"
+            maxLength={50}
             onValueChange={fields.guestName.onValueChange}
             placeholder="예약자 성함을 입력해주세요."
             value={fields.guestName.value}
@@ -142,6 +152,14 @@ export const RestaurantReservationNewPage = () => {
         </form>
       </div>
 
+      <ReservationExitDialog
+        open={isExitOpen}
+        onOpenChange={setIsExitOpen}
+        onExit={() => {
+          navigate(location.pathname, { replace: true, state: null })
+          navigate(-1)
+        }}
+      />
       <ReservationBottomBar
         disabled={!submit.canSubmit}
         formId={RESERVATION_FORM_ID}

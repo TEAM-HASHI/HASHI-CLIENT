@@ -33,6 +33,8 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 
 | 페이지      | URL                                          | URL 생성 기준                       | 구조화 데이터                |
 | ----------- | -------------------------------------------- | ----------------------------------- | ---------------------------- |
+| 지도 대표   | `/map`                                       | 고정 공개 탐색 안내 URL             | `CollectionPage`             |
+| SNS 맛집    | `/restaurants/sns-hot`                       | 공개 SNS 맛집 첫 조회 범위          | `ItemList`                   |
 | 홈          | `/`                                          | 고정 URL                            | `Organization`, `WebSite`    |
 | 하시 PICK   | `/restaurants/hashi-pick`                    | 고정 URL                            | `ItemList`                   |
 | 인기 맛집   | `/restaurants/popular`                       | 고정 URL                            | `ItemList`                   |
@@ -44,11 +46,11 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 
 ### 비색인 대상
 
-| 분류                  | 대표 URL                                                                   | robots              | 링크 탐색 |
-| --------------------- | -------------------------------------------------------------------------- | ------------------- | --------- |
-| 검색·탐색·임시 화면   | `/search`, `/map`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}` | `noindex, follow`   | 허용      |
-| 인증·사용자 전용 화면 | `/mypage`, `/saved`, 예약·리뷰·OAuth 경로                                  | `noindex, nofollow` | 비권장    |
-| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                       | `noindex, nofollow` | 비권장    |
+| 분류                  | 대표 URL                                                                                 | robots              | 링크 탐색 |
+| --------------------- | ---------------------------------------------------------------------------------------- | ------------------- | --------- |
+| 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms` | `noindex, follow`   | 허용      |
+| 인증·사용자 전용 화면 | `/mypage`, `/saved`, 예약·리뷰·OAuth 경로                                                | `noindex, nofollow` | 비권장    |
+| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                     | `noindex, nofollow` | 비권장    |
 
 `noindex`는 검색결과 제외 요청이고, `follow`는 문서 안의 링크를 검색로봇이 탐색할 수 있게 하는 지시입니다. 민감정보 보호는 이 지시가 아니라 인증과 권한 검사로 처리합니다.
 
@@ -139,15 +141,17 @@ API에 없거나 화면에 표시하지 않는 사실을 구조화 데이터에 
 
 snapshot은 숨겨진 SEO 전용 콘텐츠가 아닙니다. 현재 화면의 첫 조회 범위에 있는 정보만 사용하고, React가 mount되면 기존 SPA 화면이 같은 URL을 이어받습니다.
 
-생성 문서는 snapshot과 빈 `#root`를 같은 transition shell의 형제로 두고 동일한 grid 영역에 겹칩니다. React는 빈 `#root`에 SPA를 처음 commit하므로 snapshot DOM을 중간에 지우지 않습니다. `PrerenderSnapshotCleanup`은 SPA commit 직후의 layout effect에서 snapshot만 제거해 `snapshot → 빈 화면 → SPA`가 아닌 `snapshot → SPA`로 전환합니다. JavaScript 실행이 실패하면 snapshot은 그대로 남습니다.
+생성 문서는 snapshot과 빈 `#root`를 같은 transition shell의 형제로 두고 동일한 grid 영역에 겹칩니다. React는 빈 `#root`에 SPA를 처음 commit하므로 snapshot DOM을 중간에 지우지 않습니다. `PrerenderSnapshotCleanup`은 `RootLayout`의 인증 gate 안에서 route content가 commit된 layout effect에서 snapshot만 제거해 `snapshot → 빈 화면 → SPA`가 아닌 `snapshot → SPA`로 전환합니다. JavaScript 실행이 실패하면 snapshot은 그대로 남습니다.
 
-| 페이지              | snapshot 범위                                             |
-| ------------------- | --------------------------------------------------------- |
-| 홈                  | 매거진 배너와 현재 노출하는 인기 식당                     |
-| 하시 PICK·인기 맛집 | 식당 첫 페이지 최대 10개                                  |
-| 식당 상세           | 요약·주소·평점·가격대·영업시간과 메뉴 첫 페이지 최대 10개 |
-| 메뉴 상세           | 선택 메뉴와 다른 메뉴 첫 페이지 최대 10개                 |
-| 매거진              | 배너 우선 병합 후 추천 매거진을 포함한 최대 10개          |
+| 페이지              | snapshot 범위                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| 지도 대표           | 고정 도쿄 탐색 설명과 홈·검색 링크. 사용자 검색·좌표·선택 식당·컬렉션은 직렬화하지 않음 |
+| SNS 맛집            | 홈과 같은 공개 SNS 식당 snapshot 최대 5개                                               |
+| 홈                  | 매거진 배너와 현재 노출하는 인기 식당                                                   |
+| 하시 PICK·인기 맛집 | 식당 첫 페이지 최대 10개                                                                |
+| 식당 상세           | 요약·주소·평점·가격대·영업시간과 메뉴 첫 페이지 최대 10개                               |
+| 메뉴 상세           | 선택 메뉴와 다른 메뉴 첫 페이지 최대 10개                                               |
+| 매거진              | 배너 우선 병합 후 추천 매거진을 포함한 최대 10개                                        |
 
 전체 URL 발견은 snapshot 크기를 늘리는 대신 sitemap이 담당합니다. 사용자가 무한 스크롤로 다음 페이지를 불러와도 runtime `ItemList`와 head는 최초 페이지 기준으로 유지해 metadata가 스크롤에 따라 계속 바뀌지 않게 합니다.
 
@@ -158,7 +162,7 @@ snapshot은 숨겨진 SEO 전용 콘텐츠가 아닙니다. 현재 화면의 첫
 ### 정적 URL로 직접 접근
 
 1. Vercel이 URL별 프리렌더 HTML을 반환합니다.
-2. 공개 route는 인증 세션 복원과 병렬로 SPA loading UI를 즉시 commit합니다.
+2. 인증 세션 복원과 재검증은 develop의 `authSessionRestorePolicy.ts` 기준을 유지합니다. SEO 때문에 개인화 화면을 복원 전에 렌더링하지 않습니다.
 3. layout effect가 프리렌더 snapshot을 제거하고 동일한 영역의 SPA가 화면을 이어받습니다.
 4. `SeoProvider`는 현재 pathname과 정적 canonical이 일치하고 robots가 `index, follow`인지 확인합니다.
 5. API loading 또는 일시적인 5xx 동안 검증된 정적 head를 유지합니다.
@@ -190,8 +194,8 @@ SEO build는 `VITE_API_BASE_URL`의 공개 endpoint만 사용합니다.
 
 - API 문자열은 HTML text, attribute, XML과 JSON-LD 문맥별로 escape합니다.
 - JSON-LD의 `<` 문자를 escape해 `</script>` 주입을 방지합니다.
-- 매거진 외부 URL은 build와 browser가 같은 정규화 함수를 사용합니다.
-- HTTP(S) Instagram host가 아닌 외부 URL과 위험한 scheme은 링크 및 JSON-LD에서 제외합니다.
+- 매거진 SEO 링크는 build와 browser가 같은 내부 상세 URL 생성 규칙을 사용합니다.
+- 홈·매거진 snapshot과 JSON-LD는 현재 UI처럼 `/magazines/{id}` 내부 상세 링크를 사용합니다. 외부 Instagram URL은 SEO 탐색 링크로 직렬화하지 않습니다.
 - 인증 token, 사용자 응답과 API 응답 봉투 전체를 HTML에 직렬화하지 않습니다.
 
 ## 생성 파일과 HTTP 전달
@@ -204,10 +208,12 @@ apps/client/dist/
 ├── public-noindex-shell.html
 ├── private-noindex-shell.html
 ├── 404.html
+├── map/index.html
 ├── magazines/index.html
 └── restaurants/
     ├── hashi-pick/index.html
     ├── popular/index.html
+    ├── sns-hot/index.html
     └── {restaurantId}/
         ├── index.html
         └── menus/{menuId}/index.html
@@ -291,8 +297,19 @@ canonical이나 robots를 한쪽에서 직접 수정하지 않습니다. 먼저 
 ## 현재 제외 범위
 
 - 매거진 상세 자체 콘텐츠와 상세 URL 색인
-- 검색결과, 지도, 오늘의 식당, 예약·리뷰·사용자 화면 색인
+- 검색결과, 지도 필터/좌표/개인 컬렉션 상태, 오늘의 식당, 예약·리뷰·사용자 화면 색인
 - React SSR 서버 또는 검색로봇 전용 동적 렌더링
 - 콘텐츠 게시 이벤트 기반 Vercel 자동 재배포
 - Search Console·서치어드바이저 제출 자동화
 - 검색 순위와 색인 완료 시점 보장
+
+## 2026-12-01 develop 통합 기준
+
+- 최신 `ROUTES`의 모든 명시적 경로는 서버 rewrite와 runtime SEO 정책으로 함께 분류합니다. 신규 컬렉션·프로필 수정·예약 완료·공지·약관 경로를 404로 오인하지 않습니다. 알려지지 않은 경로의 실제 HTTP 404 정책은 유지합니다.
+- `/map`은 고정 대표 URL만 색인합니다. 제목은 `도쿄 맛집 지도 | 지역별 식당 탐색·예약 | HASHI`, canonical은 `https://www.hashi.kr/map`입니다. 지도 SDK 좌표, 만료 시각, 검색 세션, 개인 컬렉션은 build/runtime 구조화 데이터에 넣지 않습니다.
+- 지도 카드 제목은 `/restaurants/{id}`의 실제 anchor입니다. 일반 클릭은 기존 패널을 열고, 수정 키 클릭·새 탭·링크 복사는 native anchor 동작을 유지합니다. 지도 패널 선택은 canonical을 식당 URL로 바꾸지 않습니다.
+- 목록의 최초 조회 범위와 기존 lazy-tab 정책을 유지합니다. SEO를 위해 메뉴·리뷰 탭 API를 선조회하지 않습니다. 메뉴 목록은 실제 로드된 첫 범위만 등록합니다.
+- 메뉴/식당의 확인된 404만 `NotFoundPage`를 등록합니다. 503·네트워크 등 일시 오류는 error boundary로 전달해 검증된 정적 head를 보존합니다.
+- HTML 삽입은 `String.replace` callback을 사용해 `$&`, `$``, `$'`를 치환 명령이 아닌 원문으로 보존합니다.
+- 변경되지 않은 page model의 재렌더는 SEO 등록 effect를 다시 실행하지 않습니다.
+- 검증: `seoRegression.test.ts`, route coverage, 산출물 생성, 지도 카드 클릭, 메뉴 서버 오류 및 기존 화면 회귀 테스트를 함께 실행합니다.

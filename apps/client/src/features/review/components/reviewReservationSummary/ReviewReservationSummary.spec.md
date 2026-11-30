@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`ReviewReservationSummary`는 리뷰 작성/수정 흐름에서 사용자가 어떤 예약 방문에 대해 리뷰를 작성하는지 확인할 수 있도록 식당 이미지, 식당명, 방문 일시, 방문 인원 요약을 보여주는 review feature 전용 컴포넌트입니다.
+`ReviewReservationSummary`는 리뷰 작성/수정/상세 흐름에서 사용자가 어떤 예약 방문에 대해 리뷰를 작성하거나 확인하는지 알 수 있도록 식당 이미지, 식당명, 방문 일시, 방문 인원 요약을 보여주는 review feature 전용 컴포넌트입니다.
 
 이 컴포넌트는 표시 UI만 담당합니다. 예약 상세 조회, 날짜 포맷 변환, route param 해석, 리뷰 작성 가능 여부 판단은 호출부가 소유합니다.
 
@@ -19,8 +19,10 @@
 
 ## Usage Location
 
-- route: `/restaurants/:restaurantId/reviews/new`, `/reviews/:reviewId/edit`
-- page: `reviewNew`, `reviewEdit`
+- current route: `/restaurants/:restaurantId/reviews/new`, `/reviews/:reviewId`
+- current page: `reviewNew`, `reviewDetail`
+- expected route: `/reviews/:reviewId/edit`
+- expected page: `reviewEdit`
 - feature: `review`
 - expected path: `apps/client/src/features/review/components/reviewReservationSummary/ReviewReservationSummary.tsx`
 
@@ -28,6 +30,7 @@
 
 ```tsx
 <ReviewReservationSummary
+  density="comfortable"
   restaurantName="야키토리 무사시"
   visitedAt="2026. 6. 22 17:00 방문"
   guestSummary="어른 2명"
@@ -43,9 +46,11 @@
 ## Requirements
 
 - [x] root는 부모 너비를 따르고 좌우 `20px` padding을 가집니다.
-- [x] 본문 row는 높이 `120px`, 하단 `Warm_Gray_50` border를 가집니다.
+- [x] `density="default"`(기본값) 본문 row는 높이 `120px`, 하단 `Warm_Gray_50` border를 가집니다.
+- [x] `density="compact"` 본문 row는 상하 `12px` 여백과 `92px` 썸네일로 높이 `116px`을 유지합니다.
+- [x] `density="comfortable"`이면 고정 높이 대신 92px 썸네일 위아래에 각각 20px 여백을 둡니다.
 - [x] 썸네일은 `92px` 정사각형, `5px` radius, cover fit으로 표시합니다.
-- [x] `thumbnailSrc`가 없으면 같은 크기의 공통 `DefaultImage`를 표시합니다.
+- [x] 식당 대표 이미지는 HDS `Thumbnail`을 사용하며, `thumbnailSrc`가 없으면 내부 fallback을 표시합니다.
 - [x] 식당명은 `Sub Header 2`, `Cool_Gray_900` 스타일로 최대 2줄까지 표시합니다.
 - [x] 방문 일시와 인원 요약은 `Body 7`, `Cool_Gray_600` 스타일로 표시합니다.
 - [x] 긴 식당명은 텍스트 영역 안에서 줄바꿈되고 레이아웃을 깨지 않습니다.
@@ -57,7 +62,7 @@
 ReviewReservationSummary
   section
     row
-      thumbnail image or DefaultImage fallback
+      Thumbnail
       info
         restaurant name
         visited at
@@ -65,6 +70,13 @@ ReviewReservationSummary
 ```
 
 ## Props
+
+### `density`
+
+- type: `default | comfortable | compact`
+- required: `false`
+- default: `default`
+- description: 기본값은 기존 120px row를 유지합니다. 리뷰 작성은 `comfortable`로 상하 20px, 리뷰 상세는 `compact`로 상하 12px 여백을 사용합니다. 리뷰 수정 폼 구현 시에는 `comfortable`을 사용합니다.
 
 ### `restaurantName`
 
@@ -88,7 +100,7 @@ ReviewReservationSummary
 
 - type: `string`
 - required: `false`
-- description: 식당 대표 이미지 URL입니다. 없으면 공통 `DefaultImage`를 표시합니다.
+- description: 식당 대표 이미지 URL입니다. 없으면 `Thumbnail` 내부 fallback을 표시합니다.
 
 ### Native section props
 
@@ -109,7 +121,7 @@ ReviewReservationSummary
 
 1. 컴포넌트가 렌더링되면 썸네일 영역과 예약 정보 텍스트를 표시합니다.
 2. `thumbnailSrc`가 있으면 `img`를 렌더링합니다.
-3. `thumbnailSrc`가 없으면 접근 가능한 `DefaultImage` fallback 영역을 렌더링합니다.
+3. `thumbnailSrc`가 없으면 `Thumbnail`이 접근 가능한 fallback 영역을 렌더링합니다.
 4. 컴포넌트는 클릭, navigation, mutation을 실행하지 않습니다.
 
 ## Validation
@@ -121,14 +133,14 @@ ReviewReservationSummary
 ## Error Handling
 
 - 자체 에러 표시 없음.
-- 이미지 URL 누락은 공통 `DefaultImage`로 처리합니다.
+- 이미지 URL 누락과 로드 실패는 HDS `Thumbnail`에서 처리합니다.
 - 데이터 조회 실패나 예약 없음 상태는 호출부가 처리합니다.
 
 ## Styling
 
 - styling 기준: Tailwind CSS utility class와 HDS token class를 사용합니다.
 - layout: root `section`은 full width, row는 flex layout입니다.
-- spacing: root `px-5`, row `gap-3`, info `gap-2`를 사용합니다.
+- spacing: root `px-5`, row `gap-3`, info `gap-2`를 사용합니다. `default` row는 `h-30`, `comfortable` row는 `py-5`, `compact` row는 `h-[116px] py-3`를 사용합니다.
 - responsive: 부모 너비를 따르고 내부 텍스트는 `min-w-0`으로 overflow를 방지합니다.
 - hover/focus/active/disabled: 상호작용이 없으므로 별도 상태 없음.
 - layout shift 방지 조건: 썸네일은 `size-[92px]` 고정 크기를 유지합니다.
@@ -143,7 +155,7 @@ ReviewReservationSummary
 
 ## Dependencies
 
-- components: `DefaultImage`
+- components: `Thumbnail`
 - icons: 없음
 - hooks: 없음
 - APIs: 없음
@@ -161,7 +173,7 @@ HDS component가 아니므로 Storybook story를 작성하지 않습니다.
 
 ## Verification
 
-- [x] `corepack pnpm --filter @hashi/client test -- src/pages/reviewNew/ReviewNewPage.test.tsx`
+- [x] `corepack pnpm --filter @hashi/client exec vitest run src/features/review/components/reviewReservationSummary/ReviewReservationSummary.test.tsx`
 - [x] `corepack pnpm --filter @hashi/client lint`
 - [x] `corepack pnpm --filter @hashi/client typecheck`
 - [x] `corepack pnpm --filter @hashi/client build`

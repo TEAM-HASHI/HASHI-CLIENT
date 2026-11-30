@@ -7,6 +7,7 @@ import type {
 import type { RestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import type { RestaurantDetail } from '@/features/restaurantDetail/types/restaurantDetail'
+import type { components } from '@/shared/api/generated/openapi'
 
 const DAY_LABEL_BY_API_DAY = {
   MONDAY: '월',
@@ -29,6 +30,10 @@ const API_DAY_BY_DATE_DAY = [
 ] as const
 
 type BusinessHoursViewModel = RestaurantDetail['businessHours'][number]
+type OpenBusinessHours = RestaurantStoreInformation['businessHours'][number] & {
+  closeTime: string
+  openTime: string
+}
 
 const formatNumber = (value: number) => value.toLocaleString('ko-KR')
 
@@ -52,7 +57,9 @@ const formatBusinessHours = (
   const dayLabel = dayOfWeek ? DAY_LABEL_BY_API_DAY[dayOfWeek] : undefined
 
   if (hours.closed || !hours.openTime || !hours.closeTime) {
-    return dayLabel ? { day: dayLabel, hours: '휴무' } : null
+    return dayLabel
+      ? { day: dayLabel, hours: hours.closed ? '휴무' : '영업시간 정보 없음' }
+      : null
   }
 
   const breakHours =
@@ -68,37 +75,26 @@ const formatBusinessHours = (
     : null
 }
 
+const hasOpenBusinessHours = (
+  hours: RestaurantStoreInformation['businessHours'][number] | undefined,
+): hours is OpenBusinessHours =>
+  Boolean(hours && !hours.closed && hours.openTime && hours.closeTime)
+
 const formatBusinessHoursSummary = (
   businessHours: RestaurantStoreInformation['businessHours'],
+  now: Date,
 ) => {
-  const today = new Date()
-  const todayApiDay = API_DAY_BY_DATE_DAY[today.getDay()]
+  const todayApiDay = API_DAY_BY_DATE_DAY[now.getDay()]
   const todayHours = businessHours.find(
     (hours) => normalizeDayOfWeek(hours.dayOfWeek) === todayApiDay,
   )
-  const dateLabel = formatDateLabel(today)
+  const dateLabel = formatDateLabel(now)
 
-  if (
-    !todayHours ||
-    todayHours.closed ||
-    !todayHours.openTime ||
-    !todayHours.closeTime
-  ) {
-    return `${dateLabel} 휴무`
+  if (!hasOpenBusinessHours(todayHours)) {
+    return `${dateLabel} ${todayHours?.closed ? '휴무' : '영업시간 정보 없음'}`
   }
 
   return `${dateLabel} ${todayHours.openTime} ~ ${todayHours.closeTime}`
-}
-
-const formatLastOrderTime = (
-  businessHours: RestaurantStoreInformation['businessHours'],
-) => {
-  const todayApiDay = API_DAY_BY_DATE_DAY[new Date().getDay()]
-  const todayHours = businessHours.find(
-    (hours) => normalizeDayOfWeek(hours.dayOfWeek) === todayApiDay,
-  )
-
-  return todayHours?.closeTime ?? '영업시간 정보 없음'
 }
 
 const formatPriceRange = (
@@ -145,8 +141,18 @@ const createRatingDistribution = (
   one: ratingDistribution?.one ?? 0,
 })
 
+const getImageUrl = (
+  image: components['schemas']['MediaImage'] | undefined,
+  legacyUrl: string | undefined,
+) =>
+  image
+    ? image.status === 'READY'
+      ? image.defaultSource?.url
+      : undefined
+    : legacyUrl
+
 export const createRestaurantMenusViewModel = (
-  menus: RestaurantMenuResponse[],
+  menus: (RestaurantMenuResponse | RestaurantMenuDetailResponse)[],
 ) =>
   menus.flatMap((menu) => {
     if (menu.menuId === undefined || !menu.name) {
@@ -160,7 +166,14 @@ export const createRestaurantMenusViewModel = (
       priceCurrency: menu.currency ?? 'JPY',
       price: menu.price === undefined ? '' : formatNumber(menu.price),
       isRepresentative: menu.main,
-      imageUrl: menu.imageUrl,
+      imageUrl: getImageUrl(
+        'detailImage' in menu
+          ? menu.detailImage
+          : 'listImage' in menu
+            ? menu.listImage
+            : undefined,
+        menu.imageUrl,
+      ),
     }
   })
 
@@ -179,8 +192,10 @@ const createReviews = (reviews: ReviewSummaryResponse[]) =>
     return {
       id: String(review.reviewId),
       reviewerName,
-      reviewerProfileImageUrl:
+      reviewerProfileImageUrl: getImageUrl(
+        review.reviewerProfileImage,
         review.reviewerProfileImageUrl ?? review.profileImageUrl,
+      ),
       rating: review.rating ?? 0,
       date: formatReviewDate(review.createdAt),
       content: review.content ?? '',
@@ -197,6 +212,7 @@ interface CreateRestaurantDetailViewModelParams {
   averageRating?: number
   reviewCount?: number
   ratingDistribution?: RatingDistributionResponse
+  now?: Date
 }
 
 export const createRestaurantDetailViewModel = ({
@@ -207,6 +223,7 @@ export const createRestaurantDetailViewModel = ({
   averageRating,
   reviewCount,
   ratingDistribution,
+  now = new Date(),
 }: CreateRestaurantDetailViewModelParams): RestaurantDetail => {
   const businessHours = storeInformation.businessHours.reduce<
     RestaurantDetail['businessHours']
@@ -226,19 +243,27 @@ export const createRestaurantDetailViewModel = ({
     localName: summary.localName ?? '',
     rating: averageRating ?? summary.rating ?? 0,
     reviewCount: reviewCount ?? summary.reviewCount ?? 0,
+    saveCount: summary.saveCount,
     ratingDistribution: createRatingDistribution(ratingDistribution),
-    likeCount: '0',
     summary: summary.summary ?? '',
     address: summary.address,
     businessHoursSummary: formatBusinessHoursSummary(
       storeInformation.businessHours,
+      now,
     ),
     deposit: formatWon(summary.reservationFee),
     detailDescription: storeInformation.description ?? summary.summary ?? '',
-    lastOrderTime: formatLastOrderTime(storeInformation.businessHours),
     businessHours,
     priceRange: formatPriceRange(storeInformation.priceRange),
-    heroImages: summary.imageUrls,
+    heroImages:
+      Array.isArray(summary.heroImages) && summary.heroImages.length
+        ? [...summary.heroImages]
+            .sort(
+              (first, second) =>
+                (first?.displayOrder ?? 0) - (second?.displayOrder ?? 0),
+            )
+            .map((hero) => getImageUrl(hero?.image, hero?.legacyUrl))
+        : [...summary.imageUrls],
     menus: createRestaurantMenusViewModel(menus),
     reviews: createReviews(reviews),
   }

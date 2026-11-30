@@ -8,8 +8,12 @@ import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/r
 
 import { RestaurantReservationNewPage } from '@/pages/restaurantReservationNew/RestaurantReservationNewPage'
 
-const { mockNavigate } = vi.hoisted(() => ({
+const { mockNavigate, mockLocation } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
+  mockLocation: {
+    pathname: '/restaurants/10/reservations/new',
+    state: null as unknown,
+  },
 }))
 
 vi.mock('react-router-dom', async () => {
@@ -19,6 +23,7 @@ vi.mock('react-router-dom', async () => {
   return {
     ...actual,
     useNavigate: () => mockNavigate,
+    useLocation: () => mockLocation,
     useParams: () => ({ restaurantId: '10' }),
   }
 })
@@ -113,6 +118,7 @@ describe('RestaurantReservationNewPage', () => {
   afterEach(() => {
     cleanup()
     mockNavigate.mockClear()
+    mockLocation.state = null
     vi.useRealTimers()
   })
 
@@ -134,7 +140,7 @@ describe('RestaurantReservationNewPage', () => {
     expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
   })
 
-  it('shows the black Hashi placeholder when the restaurant image fails to load', () => {
+  it('shows ImageFallback when the restaurant image fails to load', () => {
     renderPage()
 
     const restaurantImage = screen.getByRole('img', {
@@ -143,15 +149,13 @@ describe('RestaurantReservationNewPage', () => {
 
     fireEvent.error(restaurantImage)
 
-    expect(
-      screen.queryByRole('img', { name: '하시 스시 식당 이미지' }),
-    ).not.toBeInTheDocument()
+    expect(restaurantImage).not.toBeInTheDocument()
     const placeholder = screen.getByRole('img', {
-      name: '하시 스시 식당 기본 이미지',
+      name: '하시 스시 식당 이미지',
     })
 
-    expect(placeholder.tagName).toBe('svg')
-    expect(placeholder.querySelector('rect')).toHaveAttribute('fill', 'black')
+    expect(placeholder).toHaveClass('bg-warm-gray-50')
+    expect(placeholder.querySelector('svg')).toHaveClass('text-primary-100')
   })
 
   it('renders the shared 1000-character request note textarea', () => {

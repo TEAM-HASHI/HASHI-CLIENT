@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { generatePath, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { getRestaurantReviewNewPath } from '@/app/router/routePaths'
 import { useDeleteReviewMutation } from '@/features/review/mutations/useDeleteReviewMutation'
 import { useMyReviewCountQuery } from '@/features/review/queries/useMyReviewCountQuery'
 import { useVisitedReservationsInfiniteQuery } from '@/features/review/queries/visitedReservations'
@@ -26,8 +27,6 @@ export const useMyReviewsPage = () => {
   const [openedMenuReviewId, setOpenedMenuReviewId] = useState<string | null>(
     null,
   )
-  const [isEditComingSoonDialogOpen, setIsEditComingSoonDialogOpen] =
-    useState(false)
   const isWritableTab = activeTab === MY_REVIEW_TAB_ITEMS.writable.value
   const writableQuery = useVisitedReservationsInfiniteQuery(
     { reviewStatus: 'unreviewed', size: 20 },
@@ -99,22 +98,15 @@ export const useMyReviewsPage = () => {
     restaurantId: string,
     reservationId: string,
   ) => {
-    const pathname = generatePath(ROUTES.reviewNew, { restaurantId })
-    const searchParams = new URLSearchParams({ reservationId })
-
-    navigate(`${pathname}?${searchParams.toString()}`)
+    navigate(getRestaurantReviewNewPath(restaurantId, reservationId))
   }
 
   const handleNavigateToReviewDetail = (reviewId: string) => {
     navigate(generatePath(ROUTES.reviewDetail, { reviewId }))
   }
 
-  const handleOpenReviewEditComingSoonDialog = () => {
-    setIsEditComingSoonDialogOpen(true)
-  }
-
-  const handleReviewEditComingSoonDialogOpenChange = (open: boolean) => {
-    setIsEditComingSoonDialogOpen(open)
+  const handleNavigateToReviewEdit = (reviewId: string) => {
+    navigate(generatePath(ROUTES.reviewEdit, { reviewId }))
   }
 
   const handleNavigateToTodayRestaurant = () => {
@@ -144,7 +136,6 @@ export const useMyReviewsPage = () => {
     activeTab,
     currentCount: isWritableTab ? writableCount : writtenCount,
     isDeletePending: deleteReviewMutation.isPending,
-    isEditComingSoonDialogOpen,
     isError: activeQuery.isError,
     isFetchingNextPage,
     isPending: activeQuery.isPending,
@@ -160,11 +151,10 @@ export const useMyReviewsPage = () => {
     handleCloseReviewMenu,
     handleDeleteReview,
     handleNavigateToReviewDetail,
+    handleNavigateToReviewEdit,
     handleNavigateToReviewNew,
     handleNavigateToTodayRestaurant,
-    handleOpenReviewEditComingSoonDialog,
     handleRetry,
-    handleReviewEditComingSoonDialogOpenChange,
     handleToggleReviewMenu,
   }
 }

@@ -2,6 +2,7 @@ import { BottomSheet } from '@hashi/hds-ui'
 
 import loginImage from '@/shared/assets/images/login.webp'
 import { KakaoStartButton } from '@/shared/components/kakaoStartButton'
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 
 type AuthGateBottomSheetProps = {
   open: boolean
@@ -14,16 +15,17 @@ export const AuthGateBottomSheet = ({
   onOpenChange,
   onKakaoPress,
 }: AuthGateBottomSheetProps) => {
+  const { isAuthenticated } = useAuthStatus()
   return (
     <BottomSheet
       aria-label="로그인 안내"
       className="rounded-t-[20px]"
-      open={open}
+      open={open && !isAuthenticated}
       onOpenChange={onOpenChange}
       showCloseButton={false}
       showHandle={false}
     >
-      <div className="relative h-[387px]" data-testid="auth-gate-content">
+      <div className="relative h-96.75">
         <p className="absolute inset-x-[5px] top-[33px] text-black">
           <span className="typo-body-1 block leading-[29px] font-normal">
             간편하게 로그인하고

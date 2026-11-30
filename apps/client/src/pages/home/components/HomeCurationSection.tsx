@@ -1,5 +1,7 @@
-import { Carousel } from '@hashi/hds-ui'
+import { Banner, Carousel } from '@hashi/hds-ui'
+import { Link } from 'react-router-dom'
 
+import { getMagazineDetailPath } from '@/app/router/routePaths'
 import type { HomeBanner } from '@/pages/home/homeContent'
 
 interface HomeCurationSectionProps {
@@ -26,7 +28,7 @@ export const HomeCurationSection = ({
         </h2>
         <div
           aria-label="맛집 큐레이션 배너 로딩 중"
-          className="bg-secondary-200 mt-2.5 aspect-[353/160] w-full rounded-[8px]"
+          className="bg-secondary-200 mt-2.5 aspect-[353/160] w-full rounded-[5px]"
         />
       </section>
     )
@@ -41,7 +43,7 @@ export const HomeCurationSection = ({
         >
           맛집 큐레이션을 둘러보세요!
         </h2>
-        <div className="bg-cool-gray-50 mt-2.5 rounded-[8px] px-5 py-8 text-center">
+        <div className="bg-cool-gray-50 mt-2.5 rounded-[5px] px-5 py-8 text-center">
           <p className="typo-body-3 text-cool-gray-600">
             큐레이션 배너를 불러오지 못했어요.
           </p>
@@ -61,10 +63,6 @@ export const HomeCurationSection = ({
     return null
   }
 
-  const renderBannerImage = ({ imageAlt, imageUrl }: HomeBanner) => (
-    <img alt={imageAlt} className="size-full object-cover" src={imageUrl} />
-  )
-
   return (
     <section className="mt-5" aria-labelledby="home-curation-heading">
       <h2
@@ -78,33 +76,24 @@ export const HomeCurationSection = ({
         className="mt-2.5"
         defaultIndex={0}
       >
-        <Carousel.Viewport className="aspect-[353/160] w-full overflow-y-hidden rounded-[8px]">
+        <Carousel.Viewport className="aspect-[353/160] w-full overflow-y-hidden rounded-[5px]">
           <Carousel.Track>
             {banners.map((banner) => (
               <Carousel.Item key={banner.id}>
-                {banner.instagramUrl ? (
-                  <a
-                    className="block size-full"
-                    href={banner.instagramUrl}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {renderBannerImage(banner)}
-                  </a>
-                ) : (
-                  <div aria-disabled="true" className="block size-full">
-                    {renderBannerImage(banner)}
-                  </div>
-                )}
+                <Link
+                  className="block size-full"
+                  to={getMagazineDetailPath(banner.id)}
+                >
+                  <Banner
+                    imageAlt={banner.imageAlt}
+                    imageSrc={banner.imageUrl}
+                  />
+                </Link>
               </Carousel.Item>
             ))}
           </Carousel.Track>
         </Carousel.Viewport>
-        <Carousel.Indicator
-          activeDotClassName="h-1 w-3 bg-cool-gray-700"
-          className="bottom-3"
-          dotClassName="size-1 bg-warm-gray-300"
-        />
+        <Carousel.Indicator align="end" className="right-5 bottom-5.75" />
       </Carousel.Root>
     </section>
   )

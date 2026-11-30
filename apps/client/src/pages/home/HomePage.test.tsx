@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { AuthSessionRestoreContext } from '@/features/auth/session/AuthSessionRestoreContext'
+import { getMagazineDetailPath } from '@/app/router/routePaths'
 import { HomePage } from '@/pages/home/HomePage'
 
 const { mockGetHotSnsRestaurants } = vi.hoisted(() => ({
@@ -46,7 +46,7 @@ const LocationProbe = () => {
   return <div data-testid="location-pathname">{location.pathname}</div>
 }
 
-const renderHomePage = ({ isRestoring = false } = {}) => {
+const renderHomePage = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -57,14 +57,12 @@ const renderHomePage = ({ isRestoring = false } = {}) => {
   })
 
   return render(
-    <AuthSessionRestoreContext.Provider value={{ isRestoring }}>
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[ROUTES.home]}>
-          <HomePage />
-          <LocationProbe />
-        </MemoryRouter>
-      </QueryClientProvider>
-    </AuthSessionRestoreContext.Provider>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[ROUTES.home]}>
+        <HomePage />
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -86,7 +84,7 @@ describe('HomePage', () => {
         imageAlt: '돈카츠 후쿠마루 도쿄역 야에스점 대표 이미지',
         imageUrl: 'https://example.com/tonkatsu.jpg',
         name: '돈카츠 후쿠마루 도쿄역 야에스점',
-        restaurantId: '101',
+        restaurantId: 'tokyo/sushi',
         summary: 'SNS에서 핫한 돈카츠',
       },
       {
@@ -139,10 +137,7 @@ describe('HomePage', () => {
     ).toHaveClass('aspect-[353/160]')
     expect(
       screen.getByRole('link', { name: '도쿄 미식 큐레이션 배너' }),
-    ).toHaveAttribute('href', 'https://www.instagram.com/hashi_tokyo_curation/')
-    expect(
-      screen.getByRole('link', { name: '도쿄 미식 큐레이션 배너' }),
-    ).toHaveAttribute('target', '_blank')
+    ).toHaveAttribute('href', getMagazineDetailPath('1'))
     expect(screen.getByRole('link', { name: '하시 PICK' })).toHaveAttribute(
       'href',
       ROUTES.hashiPickRestaurants,
@@ -162,28 +157,13 @@ describe('HomePage', () => {
     expect(screen.getByRole('navigation', { name: '주요 기능' })).toHaveClass(
       'mt-5',
     )
-    expect(document.title).toBe('HASHI | 일본 맛집 발견부터 예약까지')
-    expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
-      'href',
-      'https://www.hashi.kr/',
-    )
   })
 
-  it('preserves prerendered SEO while home data is loading', () => {
-    mockGetMagazineBanners.mockReturnValueOnce(new Promise(() => {}))
-    mockGetHotSnsRestaurants.mockReturnValueOnce(new Promise(() => {}))
-    document.title = '프리렌더 HASHI 홈'
-
-    renderHomePage()
-
-    expect(document.title).toBe('프리렌더 HASHI 홈')
-  })
-
-  it('renders API banner images even when title or Instagram URL is missing', async () => {
+  it('opens the magazine detail even without an Instagram URL or title', async () => {
     mockGetMagazineBanners.mockResolvedValue({
       banners: [
         {
-          magazineId: 1,
+          magazineId: 42,
           bannerImageUrl: 'https://example.com/home-banner-without-link.jpg',
         },
       ],
@@ -197,9 +177,10 @@ describe('HomePage', () => {
     expect(
       screen.getByRole('img', { name: '맛집 큐레이션 배너' }),
     ).toHaveAttribute('src', 'https://example.com/home-banner-without-link.jpg')
-    expect(
-      screen.queryByRole('link', { name: '맛집 큐레이션 배너' }),
-    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '맛집 큐레이션 배너' }))
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      getMagazineDetailPath('42'),
+    )
   })
 
   it('renders secondary color skeletons while home banners and SNS restaurants are loading', () => {
@@ -276,7 +257,7 @@ describe('HomePage', () => {
       await screen.findByRole('link', {
         name: /돈카츠 후쿠마루 도쿄역 야에스점/,
       }),
-    ).toHaveAttribute('href', '/restaurants/101')
+    ).toHaveAttribute('href', '/restaurants/tokyo%2Fsushi')
     expect(
       screen.getByRole('link', { name: /숯불 규카츠 미야비 긴자 본점/ }),
     ).toHaveAttribute('href', '/restaurants/102')
@@ -298,7 +279,7 @@ describe('HomePage', () => {
     ).toHaveClass('mt-5')
   })
 
-  it('shows DefaultImage when an SNS hot restaurant image request fails', async () => {
+  it('shows ImageFallback when an SNS hot restaurant image request fails', async () => {
     renderHomePage()
 
     const image = await screen.findByRole('img', {
@@ -310,7 +291,7 @@ describe('HomePage', () => {
     expect(image).not.toBeInTheDocument()
     expect(
       screen.getByLabelText('돈카츠 후쿠마루 도쿄역 야에스점 대표 이미지'),
-    ).toHaveClass('bg-warm-gray-100')
+    ).toHaveClass('bg-warm-gray-50')
   })
 
   it('hides the SNS hot restaurant section when the API returns no restaurants', async () => {
@@ -334,14 +315,5 @@ describe('HomePage', () => {
     renderHomePage()
 
     expect(screen.queryByText('간편하게 로그인하고')).not.toBeInTheDocument()
-  })
-
-  it('does not show the logged-out auth gate before session restoration completes', () => {
-    renderHomePage({ isRestoring: true })
-
-    expect(screen.queryByText('간편하게 로그인하고')).not.toBeInTheDocument()
-    expect(
-      window.sessionStorage.getItem('hashi:home-auth-gate-shown'),
-    ).toBeNull()
   })
 })

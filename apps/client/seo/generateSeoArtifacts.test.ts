@@ -137,6 +137,8 @@ describe('generateSeoArtifacts', () => {
 
     const expectedFiles = [
       'index.html',
+      'map/index.html',
+      'restaurants/sns-hot/index.html',
       'public-noindex-shell.html',
       'private-noindex-shell.html',
       '404.html',
@@ -173,10 +175,8 @@ describe('generateSeoArtifacts', () => {
     expect(detailHtml).toContain('<dt>가격대</dt><dd>JPY 3,000 - 5,000</dd>')
     expect(detailHtml).toContain('<dt>월</dt><dd>11:00 - 20:00</dd>')
     expect(detailHtml).toContain('alt="히마와리 스시 대표 이미지"')
-    expect(homeHtml).toContain(
-      'href="https://www.instagram.com/p/hashi-home-banner"',
-    )
+    expect(homeHtml).toContain('href="/magazines/32"')
     expect(privateShell).toContain('content="noindex, nofollow"')
-    expect(result).toEqual({ magazines: 1, menus: 1, restaurants: 1, urls: 6 })
+    expect(result).toEqual({ magazines: 1, menus: 1, restaurants: 1, urls: 8 })
   })
 })

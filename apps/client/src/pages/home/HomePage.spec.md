@@ -115,8 +115,9 @@ export const HomeLogo = () => {
 - [x] Hashi 로고와 검색 진입 영역, 검색바 아래 여백은 홈 본문 스크롤과 무관하게 상단에 고정합니다.
 - [x] 메인 배너 섹션 타이틀 `맛집 큐레이션을 둘러보세요!`를 노출합니다.
 - [x] 메인 배너는 여러 장 carousel로 노출합니다.
+- [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다. 모서리 5px, indicator 오른쪽 20px/아래 23px, 활성 12×4px/비활성 4×4px, 간격 7px입니다.
 - [x] 메인 배너는 매거진 상단 대표 배너와 같은 `353:160` 이미지 비율을 사용합니다.
-- [x] 메인 배너 데이터는 서버에서 받은 이미지와 인스타그램 이동 대상 정보로 구성합니다.
+- [x] 메인 배너는 서버에서 받은 이미지와 매거진 ID를 사용해 해당 매거진 상세로 연결합니다.
 - [x] 퀵 버튼 4개를 노출합니다.
   - 하시 PICK: `ROUTES.hashiPickRestaurants`
   - 인기 맛집: `ROUTES.popularRestaurants`
@@ -124,6 +125,7 @@ export const HomeLogo = () => {
   - 오늘의 식당: `ROUTES.todayRestaurant`
 - [x] 어디든 예약 CTA를 노출하고, `예약하기` 버튼 클릭 시에만 `ROUTES.anywhereReservation`으로 이동합니다.
 - [x] `SNS에서 핫한 일본 식당` 섹션을 노출합니다.
+- [x] `SNS에서 핫한 일본 식당` 제목 줄 전체를 누르면 `ROUTES.hotSnsRestaurants`로 이동합니다.
 - [x] SNS 기반 맛집 콘텐츠는 이미지, 식당명, 한 줄 요약을 리스트 형태로 보여주고, 항목 클릭 시 식당 상세 화면으로 이동합니다.
 - [x] 하단 네비게이션은 홈, 저장, 지도, 내 예약, 마이 탭을 제공합니다.
 - [x] 저장과 지도는 MVP 범위에서 준비중/임시 화면일 수 있으며, 홈 페이지 내부에서는 별도 구현하지 않습니다.
@@ -152,10 +154,8 @@ export const HomeLogo = () => {
     - `magazineId`
     - `title`
     - `bannerImageUrl`
-    - `instagramRedirectUrl`
   - `magazineId`와 `bannerImageUrl`이 있으면 홈 배너로 렌더링합니다.
   - `title`이 없으면 `맛집 큐레이션 배너`를 이미지 대체 텍스트 fallback으로 사용합니다.
-  - `instagramRedirectUrl`이 없거나 유효한 Instagram URL이 아니면 배너 이미지는 렌더링하되 외부 링크로 만들지 않습니다.
   - source: `RestaurantListResponse.content`
   - `restaurantId` -> link id
   - `name` -> list title
@@ -198,7 +198,7 @@ export const HomeLogo = () => {
 2. 페이지가 인증 세션 복원과 병렬로 홈 콘텐츠를 구성합니다.
 3. 세션 복원이 완료된 뒤 비로그인 상태이고 현재 브라우저 세션에서 아직 표시한 적이 없다면 기존 로그인 유도 바텀시트를 표시합니다.
 4. 사용자가 검색 영역을 선택하면 홈에서 입력을 받지 않고 `/search`로 이동합니다.
-5. 사용자가 메인 배너를 선택하면 해당 인스타그램 링크로 이동합니다.
+5. 사용자가 메인 배너를 선택하면 해당 매거진 상세로 이동합니다.
 6. 사용자가 퀵 버튼을 선택하면 연결된 앱 내부 화면으로 이동합니다.
 7. 사용자가 어디든 예약 CTA의 `예약하기` 버튼을 선택하면 `/reservations/anywhere`로 이동합니다.
 8. 사용자가 SNS 맛집 항목을 선택하면 해당 식당 상세로 이동합니다.
@@ -270,8 +270,8 @@ BottomNavigationLayout
 ### 1. Search entry
 
 - Reuse:
-  - `SearchField` from `@hashi/hds-ui`
-  - `SearchIcon` is already included in `SearchField`
+  - `SearchBar` from `@hashi/hds-ui`
+  - `SearchIcon` is already included in `SearchBar`
   - `ROUTES.search`
 - Do not create:
   - 새 검색 input primitive
@@ -279,13 +279,13 @@ BottomNavigationLayout
 - Page-local:
   - `HomeSearchEntry`
 - Behavior:
-  - 사용자가 홈에서 검색어를 입력하는 플로우가 아니라면 `SearchField`를 실제 form input으로 운영하지 않습니다.
-  - `SearchField`를 `readOnly` 시각 요소로 렌더링하고, 실제 이동 컨트롤은 `ROUTES.search`로 이동하는 page-local `Link`가 담당합니다.
+  - 사용자가 홈에서 검색어를 입력하는 플로우가 아니라면 `SearchBar`를 실제 form input으로 운영하지 않습니다.
+  - `SearchBar`를 `readOnly` 시각 요소로 렌더링하고, 실제 이동 컨트롤은 `ROUTES.search`로 이동하는 page-local `Link`가 담당합니다.
   - 아이콘/패딩을 포함한 검색 박스 전체가 클릭 진입점이 되도록 `HomeSearchEntry`에서 링크 클릭 영역을 제공합니다.
   - 접근 가능한 컨트롤 이름은 `식당 또는 메뉴 검색하기`로 제공합니다.
 - Risk:
-  - `SearchField` 내부는 `input type="search"`입니다. `div onClick` navigation만 붙이면 의미상 클릭 가능한 컨트롤이 불명확합니다.
-  - 이 충돌을 줄이기 위해 홈에서는 `SearchField`를 `readOnly`와 `tabIndex={-1}`로 렌더링하고, 실제 검색어 입력은 검색 페이지가 소유합니다.
+  - `SearchBar` 내부는 `input type="search"`입니다. `div onClick` navigation만 붙이면 의미상 클릭 가능한 컨트롤이 불명확합니다.
+  - 이 충돌을 줄이기 위해 홈에서는 `SearchBar`를 `readOnly`와 `tabIndex={-1}`로 렌더링하고, 실제 검색어 입력은 검색 페이지가 소유합니다.
 
 ### 2. Main banner
 
@@ -302,12 +302,8 @@ BottomNavigationLayout
 - Data:
   - 최종 서버 응답은 `GET /api/v1/magazines/banners`의 `MagazineBannerResponse`를 사용합니다.
   - 문구는 이미지에 포함되어 있으므로 홈 UI가 별도 제목/설명 copy를 배너 위에 덧씌우지 않습니다.
-  - 이동 대상은 서버가 내려주는 `instagramRedirectUrl`입니다.
 - Behavior:
-  - 배너 항목은 `instagramUrl`을 데이터에 포함합니다.
-  - 외부 링크이므로 React Router `Link`가 아니라 `<a>`를 사용합니다.
-  - 유효한 `instagramUrl`이 있으면 클릭 영역 전체가 하나의 링크로 동작합니다.
-  - 유효한 `instagramUrl`이 없으면 배너 이미지는 노출하되 클릭 가능한 링크로 렌더링하지 않습니다.
+  - 배너 전체가 `magazineId`에 해당하는 매거진 상세로 이동하는 내부 링크로 동작합니다. 인스타그램 URL이 없어도 동일하게 이동합니다.
   - carousel은 여러 장을 지원하고, 단일 배너 데이터만 있을 때도 구조는 `Carousel` 기반으로 유지합니다.
 
 ### 3. Quick buttons
@@ -360,7 +356,7 @@ BottomNavigationLayout
 
 - Reuse:
   - 현재 재사용 가능한 식당 리스트/카드 컴포넌트는 확인되지 않았습니다.
-  - 이미지 렌더링은 `ImageWithDefaultFallback`을 사용해 URL 누락과 이미지 로드 실패 모두 공통 `DefaultImage` fallback으로 처리합니다.
+  - 이미지 렌더링은 HDS `Thumbnail`을 사용해 URL 누락과 이미지 로드 실패를 내부 fallback으로 처리합니다.
 - Do not create:
   - 초기부터 `shared/components/RestaurantCard`
   - HDS 식당 카드
@@ -375,8 +371,8 @@ BottomNavigationLayout
     - `imageUrl`
     - `imageAlt`
   - 이동 대상은 식당 상세로 통일합니다.
-  - `ROUTES.restaurantDetail`에 `restaurantId`를 주입하는 page-local path helper가 필요합니다.
-  - `restaurantId`는 URL path segment로 들어가므로 `encodeURIComponent`로 인코딩합니다.
+  - 공통 `getRestaurantDetailPath(restaurantId)` helper로 `ROUTES.restaurantDetail`의 동적 URL을 생성합니다.
+  - `restaurantId`는 사전 인코딩하지 않은 원본 값을 전달하고, helper 내부의 `generatePath`가 URL path segment를 인코딩합니다.
 - Behavior:
   - 항목 전체를 링크로 만들고, 제목과 요약은 1줄 말줄임으로 처리합니다.
   - 이미지 alt는 식당명만 반복하지 말고 이미지 의미가 있으면 `돈카츠 후쿠마루 도쿄역 야에스점 대표 메뉴`처럼 작성합니다.
@@ -397,7 +393,7 @@ BottomNavigationLayout
 ## Component Boundary Decisions
 
 - HDS 사용:
-  - `SearchField`
+  - `SearchBar`
   - `Button`
   - `Carousel`
   - `BottomNavigation` through `BottomNavigationLayout`
@@ -438,7 +434,7 @@ BottomNavigationLayout
   - `/`
 - links:
   - Search entry: `ROUTES.search`
-  - Main banner: banner data의 `instagramUrl`
+  - Main banner: `ROUTES.magazineDetail`
   - 하시 PICK: `ROUTES.hashiPickRestaurants`
   - 인기 맛집: `ROUTES.popularRestaurants`
   - 매거진: `ROUTES.magazines`
@@ -447,7 +443,7 @@ BottomNavigationLayout
   - SNS 리스트 항목: `ROUTES.restaurantDetail`
 - route params:
   - SNS 리스트 식당 상세 이동: `restaurantId`
-  - 메인 배너 이동: 서버가 내려준 Instagram URL
+  - 메인 배너의 매거진 상세 이동: `magazineId`
 - search params:
   - 없음
 - success redirect:
@@ -502,7 +498,7 @@ BottomNavigationLayout
   - 없음
 - exceptional case:
   - 이미지 로드 실패 시 레이아웃이 깨지지 않도록 고정 크기/비율과 배경색을 유지합니다.
-  - SNS 맛집 이미지는 URL이 없거나 이미지 요청이 403/404/CORS 등으로 실패하면 공통 `DefaultImage`를 렌더링합니다.
+  - SNS 맛집 이미지는 URL이 없거나 이미지 요청이 403/404/CORS 등으로 실패하면 HDS `Thumbnail`의 내부 fallback을 렌더링합니다.
   - route target이 확정되지 않은 콘텐츠는 클릭 가능한 UI로 노출하지 않습니다.
 - user-facing message:
   - 홈 전체 error message는 만들지 않습니다.
@@ -551,3 +547,5 @@ BottomNavigationLayout
 - browser runtime은 배너와 SNS 맛집 첫 조회가 모두 성공한 뒤 같은 SEO model을 등록합니다. loading 또는 API error 중에는 빌드에서 검증한 정적 head를 빈 model로 덮어쓰지 않습니다.
 - 프리렌더 snapshot은 빈 React root와 겹쳐진 전환 shell에 있다가 홈 SPA의 첫 commit 직후 제거됩니다. 인증 복원 동안 홈이 `null`을 렌더하지 않아 중간 빈 화면과 그에 따른 CLS를 만들지 않습니다.
 - 상세 설계는 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`를 따릅니다.
+
+- 2026-12-01 HASHI-152: 최신 develop의 내부 매거진 상세 이동과 화면 상태를 유지하고, 필수 데이터 성공 후 최초 조회 범위의 PageSeo를 등록합니다. 로딩·일시 오류에서 기존 정적 head를 빈 데이터로 덮지 않습니다.

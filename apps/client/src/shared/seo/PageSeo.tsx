@@ -13,19 +13,22 @@ export const PageSeo = ({ page }: PageSeoProps) => {
   const registrationId = useId()
   const pathname = new URL(page.canonical).pathname
 
+  const serializedPage = JSON.stringify(page)
+
   useLayoutEffect(() => {
+    const currentPage = JSON.parse(serializedPage) as SeoPage
     if (registration) {
       return registration.registerPage({
         id: registrationId,
-        page,
+        page: currentPage,
         pathname,
       })
     }
 
-    applySeoPage(page)
+    applySeoPage(currentPage)
 
     return undefined
-  }, [page, pathname, registration, registrationId])
+  }, [serializedPage, pathname, registration, registrationId])
 
   return null
 }

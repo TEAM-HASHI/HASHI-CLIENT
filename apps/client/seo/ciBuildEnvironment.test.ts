@@ -8,7 +8,7 @@ import { parse } from 'yaml'
 
 interface CiWorkflow {
   jobs?: {
-    build?: {
+    quality?: {
       env?: Record<string, string>
     }
   }
@@ -23,7 +23,7 @@ describe('client SEO build environment', () => {
       ),
     ) as CiWorkflow
 
-    expect(workflow.jobs?.build?.env?.VITE_API_BASE_URL).toBe(
+    expect(workflow.jobs?.quality?.env?.VITE_API_BASE_URL).toBe(
       '${{ vars.VITE_API_BASE_URL }}',
     )
   })

@@ -1,6 +1,7 @@
 import {
   createCanonicalUrl,
   createHomeSeoPage,
+  createMapSeoPage,
   createMagazineListSeoPage,
   createNoindexSeoPage,
   createNotFoundSeoPage,
@@ -13,13 +14,17 @@ const INDEXABLE_RESTAURANT_PATTERN = /^\/restaurants\/[1-9]\d*$/
 const INDEXABLE_MENU_PATTERN = /^\/restaurants\/[1-9]\d*\/menus\/[1-9]\d*$/
 const PUBLIC_NOINDEX_PATTERNS = [
   /^\/search$/,
+  /^\/notices(?:\/[^/]+)?$/,
+  /^\/terms(?:\/[^/]+)?$/,
   /^\/restaurants\/today$/,
-  /^\/map$/,
   /^\/coming-soon$/,
   /^\/magazines\/[^/]+$/,
 ]
 const PRIVATE_NOINDEX_PATTERNS = [
-  /^\/saved$/,
+  /^\/saved(?:\/collections\/(?:new|[^/]+(?:\/(?:edit|restaurants\/edit))?))?$/,
+  /^\/mypage\/saved(?:\/[^/]+)?$/,
+  /^\/profile\/edit$/,
+  /^\/reservations\/[^/]+\/complete$/,
   /^\/mypage$/,
   /^\/profile\/new$/,
   /^\/withdrawal$/,
@@ -62,6 +67,12 @@ const createDynamicLoadingFallback = (
 }
 
 export const getRouteSeoFallback = (pathname: string): SeoPage => {
+  if (pathname === '/map') return createMapSeoPage()
+
+  if (pathname === '/restaurants/sns-hot') {
+    return createRestaurantListSeoPage({ restaurants: [], type: 'sns-hot' })
+  }
+
   if (pathname === '/') {
     return createHomeSeoPage({ restaurants: [] })
   }

@@ -128,11 +128,12 @@ export const renderSeoDocument = (template: string, page: SeoPage) => {
   const withoutExistingSeo = removeExistingSeoHead(template)
   const withHead = withoutExistingSeo.replace(
     /<\/head>/i,
-    `    ${renderHead(page)}\n  </head>`,
+    () => `    ${renderHead(page)}\n  </head>`,
   )
 
   return withHead.replace(
     /<div\s+id=["']root["']\s*><\/div>/i,
-    `<div data-hashi-prerender-shell>${renderSnapshot(page)}<div id="root"></div></div>`,
+    () =>
+      `<div data-hashi-prerender-shell>${renderSnapshot(page)}<div id="root"></div></div>`,
   )
 }

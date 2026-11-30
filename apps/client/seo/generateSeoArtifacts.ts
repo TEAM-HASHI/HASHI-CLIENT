@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import {
   createHomeSeoPage,
+  createMapSeoPage,
   createMagazineListSeoPage,
   createMenuDetailSeoPage,
   createNoindexSeoPage,
@@ -74,6 +75,11 @@ export const generateSeoArtifacts = async ({
     inventory.magazines,
   ).slice(0, 10)
   const indexablePages: SeoPage[] = [
+    createMapSeoPage(),
+    createRestaurantListSeoPage({
+      restaurants: inventory.homeRestaurants,
+      type: 'sns-hot',
+    }),
     createHomeSeoPage({
       magazines: inventory.banners,
       restaurants: inventory.homeRestaurants,

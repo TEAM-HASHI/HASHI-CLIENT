@@ -1,11 +1,17 @@
 import { BackIcon } from '@hashi/hds-icons'
-import { Button, Header, IconButton } from '@hashi/hds-ui'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { Button, Header, IconButton, showToast } from '@hashi/hds-ui'
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { generatePath, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { getReservationCompletePath } from '@/app/router/routePaths'
+import { reservationCompletionQueryKeys } from '@/features/reservation/queries/reservationCompletion'
 import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
+import {
+  formatReservationDraftDateTime,
+  formatReservationGuestSummary,
+} from '@/features/reservation/utils/formatReservation'
 import { ReservationConfirmDialog } from '@/pages/reservationRequest/components/ReservationConfirmDialog'
 import { ReservationNoticeSection } from '@/pages/reservationRequest/components/ReservationNoticeSection'
 import { ReservationPointSection } from '@/pages/reservationRequest/components/ReservationPointSection'
@@ -14,8 +20,10 @@ import { useCreateReservationMutation } from '@/pages/reservationRequest/hooks/u
 import { useReservationPoint } from '@/pages/reservationRequest/hooks/useReservationPoint'
 import { useReservationRequestDraft } from '@/pages/reservationRequest/hooks/useReservationRequestDraft'
 import type { ReservationRequestDraft } from '@/pages/reservationRequest/hooks/useReservationRequestDraft'
-import { formatReservationDateTime } from '@/pages/reservationRequest/utils/formatReservationDateTime'
-import { formatReservationGuests } from '@/pages/reservationRequest/utils/formatReservationGuests'
+
+import { checkIsTodayOrBefore } from '@/shared/utils/date'
+import { BottomActionBar } from '@/shared/components/bottomActionBar'
+import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 const ANYWHERE_RESERVATION_FEE = 4_000
 
@@ -27,6 +35,7 @@ const ReservationRequestContent = ({
   reservationDraft,
 }: ReservationRequestContentProps) => {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const isRequestLockedRef = useRef(false)
   const { data: pointBalance } = useSuspenseQuery(myPointBalanceQueryOptions)
@@ -40,8 +49,9 @@ const ReservationRequestContent = ({
     paymentAmount,
   })
 
-  const guestText = formatReservationGuests(reservationDraft.guests)
-  const visitDateTime = formatReservationDateTime({
+  const guestText =
+    formatReservationGuestSummary(reservationDraft.guests) ?? '0명'
+  const visitDateTime = formatReservationDraftDateTime({
     date: reservationDraft.date,
     time: reservationDraft.time,
   })
@@ -62,6 +72,16 @@ const ReservationRequestContent = ({
       return
     }
 
+    if (checkIsTodayOrBefore(new Date(`${reservationDraft.date}T00:00:00`))) {
+      setIsConfirmOpen(false)
+      showToast({
+        children: '내일부터 예약할 수 있어요. 날짜를 다시 선택해주세요.',
+      })
+      // 입력 화면이 저장한 draft와 기존 history entry를 그대로 복원합니다.
+      navigate(-1)
+      return
+    }
+
     isRequestLockedRef.current = true
     createReservationMutation.mutate(
       {
@@ -69,14 +89,16 @@ const ReservationRequestContent = ({
         usedPoint: reservationPoint.usedPoint,
       },
       {
-        onSuccess: ({ reservationId }) => {
-          setIsConfirmOpen(false)
-          navigate(
-            generatePath(ROUTES.reservationDetail, {
-              reservationId: String(reservationId),
-            }),
-            { replace: true, state: { fromReservationRequest: true } },
+        onSuccess: (response) => {
+          const { reservationId } = response
+          queryClient.setQueryData(
+            reservationCompletionQueryKeys.detail(reservationId),
+            response,
           )
+          setIsConfirmOpen(false)
+          navigate(getReservationCompletePath(String(reservationId)), {
+            replace: true,
+          })
         },
         onSettled: () => {
           isRequestLockedRef.current = false
@@ -86,16 +108,22 @@ const ReservationRequestContent = ({
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-[128px]">
-      <Header
-        className="app-mobile-fixed-top z-fixed fixed"
-        leftAction={
-          <IconButton aria-label="뒤로가기" onClick={handleBackClick} size="xs">
-            <BackIcon className="size-6" />
-          </IconButton>
-        }
-        title="예약하기"
-      />
+    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+      <PageFixedArea>
+        <Header
+          className="app-mobile-fixed-top z-fixed fixed"
+          leftAction={
+            <IconButton
+              aria-label="뒤로가기"
+              onClick={handleBackClick}
+              size="xs"
+            >
+              <BackIcon className="size-6" />
+            </IconButton>
+          }
+          title="예약하기"
+        />
+      </PageFixedArea>
 
       <ReservationRequestInfoSection
         guestName={reservationDraft.guestName}
@@ -117,16 +145,20 @@ const ReservationRequestContent = ({
 
       <ReservationNoticeSection />
 
-      <div className="app-mobile-fixed-bottom z-fixed bg-white px-5 pt-[17px] pb-[calc(17px+var(--safe-area-bottom,0px))]">
-        <Button
-          className="h-[46px]"
-          onClick={handleRequestClick}
-          size="lg"
-          width="full"
-        >
-          예약 요청
-        </Button>
-      </div>
+      <BottomActionBar
+        aria-label="예약 요청 액션"
+        layout="padded"
+        endAction={
+          <Button
+            className="h-[46px]"
+            onClick={handleRequestClick}
+            size="lg"
+            width="full"
+          >
+            예약 요청
+          </Button>
+        }
+      />
 
       <ReservationConfirmDialog
         finalPaymentAmount={reservationPoint.finalPaymentAmount}

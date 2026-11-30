@@ -75,7 +75,7 @@ describe('SEO page builders', () => {
     expect(page.snapshot.links).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          href: 'https://www.instagram.com/p/hashi-banner',
+          href: '/magazines/banner-1',
           label: '도쿄 미식 배너',
         }),
         expect.objectContaining({
@@ -230,5 +230,22 @@ describe('SEO page builders', () => {
     expect(JSON.parse(serialized)).toEqual({
       description: '</script><script>alert(1)</script>',
     })
+  })
+})
+
+it('links magazine snapshots to the current internal detail route', () => {
+  const magazine = {
+    id: '7',
+    title: '도쿄 여행',
+    image: 'https://cdn.hashi.kr/7.webp',
+  }
+  const home = createHomeSeoPage({ magazines: [magazine], restaurants: [] })
+  const list = createMagazineListSeoPage({ magazines: [magazine] })
+  expect(home.snapshot.links[0]?.href).toBe('/magazines/7')
+  expect(list.snapshot.links[0]?.href).toBe('/magazines/7')
+  expect(list.structuredData[1]).toMatchObject({
+    itemListElement: [
+      expect.objectContaining({ item: 'https://www.hashi.kr/magazines/7' }),
+    ],
   })
 })

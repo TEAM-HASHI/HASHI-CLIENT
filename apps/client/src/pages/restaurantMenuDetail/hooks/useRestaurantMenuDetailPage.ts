@@ -1,11 +1,19 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { scrollPageTo } from '@/shared/utils/pageScroll'
 
 import { ROUTES } from '@/app/router/path'
+import {
+  getRestaurantDetailPath,
+  getRestaurantMenuDetailPath,
+  getRestaurantReservationNewPath,
+} from '@/app/router/routePaths'
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { getPathFromLocation } from '@/features/auth/utils/authRedirect'
 import type { RestaurantMenuListData } from '@/features/restaurantDetail/api/getRestaurantMenus'
+import { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
+import { useRestaurantSaveSummary } from '@/features/restaurantDetail/hooks/useRestaurantSaveSummary'
 import {
   restaurantMenuQueryOptions,
   restaurantMenusInfiniteQueryOptions,
@@ -17,13 +25,11 @@ import {
   createRestaurantMenuViewModel,
 } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
 import {
-  getRestaurantDetailPath,
-  getRestaurantMenuDetailPath,
   getRestaurantMenuDetailSourceState,
-  getRestaurantReservationNewPath,
   navigateBackOrReplace,
 } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { checkIsNotFoundError } from '@/shared/api'
+import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
 
 const MENU_DETAIL_OTHER_MENU_PAGE_SIZE = 10
@@ -43,10 +49,16 @@ export const useRestaurantMenuDetailPage = () => {
   const { isAuthenticated } = useAuthStatus()
   const { startKakaoOAuth } = useKakaoOAuthStart()
   const [isAuthGateOpen, setIsAuthGateOpen] = useState(false)
-  const [isComingSoonOpen, setIsComingSoonOpen] = useState(false)
   const parsedRestaurantId = parsePositiveIntegerParam(restaurantId)
   const parsedMenuId = parsePositiveIntegerParam(menuId)
   const hasValidParams = parsedRestaurantId !== null && parsedMenuId !== null
+  const saves = useRestaurantSaveSummary(
+    hasValidParams ? parsedRestaurantId : 0,
+  )
+  const photos = useRestaurantPhotos(
+    hasValidParams ? parsedRestaurantId : 0,
+    false,
+  )
   const currentRestaurantId = String(parsedRestaurantId ?? '')
   const currentMenuId = String(parsedMenuId ?? '')
   const sourceState = getRestaurantMenuDetailSourceState(location.state)
@@ -67,7 +79,7 @@ export const useRestaurantMenuDetailPage = () => {
     enabled: hasValidParams,
   })
   const canFetchNextOtherMenuPage =
-    menusQuery.hasNextPage && !menusQuery.isFetchingNextPage
+    menusQuery.hasNextPage && !menusQuery.isFetching && !menusQuery.isError
   const { fetchNextPage: fetchNextOtherMenuPage } = menusQuery
   const handleIntersectOtherMenu = useCallback(() => {
     if (canFetchNextOtherMenuPage) {
@@ -79,10 +91,7 @@ export const useRestaurantMenuDetailPage = () => {
     isLoading: menusQuery.isFetchingNextPage,
     onIntersect: handleIntersectOtherMenu,
   })
-  const selectedMenu = useMemo(
-    () => createRestaurantMenuViewModel(menuQuery.data ?? null),
-    [menuQuery.data],
-  )
+  const selectedMenu = createRestaurantMenuViewModel(menuQuery.data ?? null)
   const menus = useMemo(
     () =>
       menusQuery.data?.pages.flatMap((page: RestaurantMenuListData) =>
@@ -90,42 +99,27 @@ export const useRestaurantMenuDetailPage = () => {
       ) ?? [],
     [menusQuery.data?.pages],
   )
-  const firstOtherMenuPage = menusQuery.data?.pages[0]
-  const otherMenusForSeo = useMemo(
-    () =>
-      firstOtherMenuPage
-        ? createRestaurantMenusViewModel(firstOtherMenuPage.menus)
-        : [],
-    [firstOtherMenuPage],
-  )
 
   const otherMenuTotalCount = menuQuery.data?.otherMenuCount ?? menus.length
   const shareUrl = getRestaurantMenuDetailPath(
     currentRestaurantId,
     currentMenuId,
   )
-  const requestError = summaryQuery.error ?? menuQuery.error ?? menusQuery.error
+  const requestError = summaryQuery.error ?? menuQuery.error
   const isNotFound =
     !hasValidParams ||
     checkIsNotFoundError(requestError) ||
-    (!menuQuery.isPending && selectedMenu === null)
-  const isLoading =
-    summaryQuery.isPending || menuQuery.isPending || menusQuery.isPending
-  const restaurant = useMemo(
-    () =>
-      summaryQuery.data
-        ? {
-            id: String(summaryQuery.data.restaurantId),
-            name: summaryQuery.data.name,
-            likeCount: '0',
-            reviewCount: summaryQuery.data.reviewCount ?? 0,
-          }
-        : null,
-    [summaryQuery.data],
-  )
+    (menuQuery.isSuccess && selectedMenu === null)
+  const isLoading = summaryQuery.isPending || menuQuery.isPending
+  const restaurant = summaryQuery.data
+    ? {
+        name: summaryQuery.data.name,
+        reviewCount: summaryQuery.data.reviewCount ?? 0,
+      }
+    : null
 
   useEffect(() => {
-    window.scrollTo({ top: 0 })
+    scrollPageTo({ top: 0 })
   }, [menuId])
 
   const getReturnPath = () => {
@@ -135,6 +129,13 @@ export const useRestaurantMenuDetailPage = () => {
   }
 
   const handlePressBack = () => {
+    if (sourceState.source === 'map') {
+      navigate(ROUTES.map, {
+        replace: true,
+        state: { mapRestaurantId: currentRestaurantId, activeTab: 'menu' },
+      })
+      return
+    }
     navigateBackOrReplace(navigate, getReturnPath())
   }
 
@@ -144,7 +145,13 @@ export const useRestaurantMenuDetailPage = () => {
       return
     }
 
-    setIsComingSoonOpen(true)
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      {
+        replace: true,
+        state: getCollectionSaveState(location.state, currentRestaurantId),
+      },
+    )
   }
 
   const handlePressReservation = () => {
@@ -168,6 +175,7 @@ export const useRestaurantMenuDetailPage = () => {
     }
 
     navigate(nextPath, {
+      ...(sourceState.source === 'map' ? { replace: true } : {}),
       state: { source: sourceState.source },
     })
   }
@@ -177,8 +185,18 @@ export const useRestaurantMenuDetailPage = () => {
       return
     }
 
+    if (sourceState.source === 'map') {
+      navigate(ROUTES.map, {
+        replace: true,
+        state: { mapRestaurantId: currentRestaurantId, activeTab: tab },
+      })
+      return
+    }
+
     navigate(getReturnPath(), {
-      state: { activeTab: tab },
+      state: {
+        activeTab: tab,
+      },
     })
   }
 
@@ -186,20 +204,26 @@ export const useRestaurantMenuDetailPage = () => {
     currentRestaurantId,
     error: requestError,
     isAuthGateOpen,
-    isComingSoonOpen,
     isLoading,
     isNotFound,
     hasMoreOtherMenus: menusQuery.hasNextPage,
+    isOtherMenusError: menusQuery.isError && !menusQuery.data,
+    isOtherMenusLoading: menusQuery.isPending,
+    isOtherMenusNextPageError: menusQuery.isFetchNextPageError,
+    onRetryOtherMenus: () =>
+      menusQuery.isFetchNextPageError
+        ? menusQuery.fetchNextPage()
+        : menusQuery.refetch(),
+    saveCount: saves.saveCount,
+    saved: saves.saved,
     otherMenus: menus,
-    otherMenusForDisplay: menus,
-    otherMenusForSeo,
     otherMenuLoadMoreRef,
     otherMenuTotalCount,
+    photoCount: photos.enabled ? photos.counts?.all : undefined,
     restaurant,
     selectedMenu,
     shareUrl,
     onAuthGateOpenChange: setIsAuthGateOpen,
-    onComingSoonOpenChange: setIsComingSoonOpen,
     onPressBack: handlePressBack,
     onPressKakao: () => startKakaoOAuth(getPathFromLocation(location)),
     onPressLike: handlePressLike,

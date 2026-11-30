@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
+import { NextIcon } from '@hashi/hds-icons'
+import { Thumbnail } from '@hashi/hds-ui'
 
 import type { HotSnsRestaurant } from '@/pages/home/homeContent'
-import { ImageWithDefaultFallback } from '@/shared/components/defaultImage'
 
 interface HotSnsRestaurantSectionProps {
   getRestaurantDetailPath: (restaurantId: string) => string
   isLoading: boolean
+  listPath: string
   restaurants: HotSnsRestaurant[]
 }
 
@@ -29,6 +31,7 @@ const renderSkeletonItems = () => {
 export const HotSnsRestaurantSection = ({
   getRestaurantDetailPath,
   isLoading,
+  listPath,
   restaurants,
 }: HotSnsRestaurantSectionProps) => {
   if (!isLoading && restaurants.length === 0) {
@@ -37,9 +40,20 @@ export const HotSnsRestaurantSection = ({
 
   return (
     <section className="mt-[29px]" aria-labelledby="home-sns-heading">
-      <h2 className="typo-sub-header-1 text-primary-200" id="home-sns-heading">
-        SNS에서 핫한 일본 식당
-      </h2>
+      <Link
+        className="flex min-h-6 w-full items-center justify-between gap-2"
+        to={listPath}
+      >
+        <h2
+          className="typo-sub-header-1 text-primary-200"
+          id="home-sns-heading"
+        >
+          SNS에서 핫한 일본 식당
+        </h2>
+        <span className="text-primary-200 flex size-6 shrink-0 items-center justify-center">
+          <NextIcon aria-hidden="true" className="size-5" />
+        </span>
+      </Link>
       <ul className="mt-5 flex flex-col gap-[14px]">
         {isLoading
           ? renderSkeletonItems()
@@ -50,11 +64,7 @@ export const HotSnsRestaurantSection = ({
                     className="grid grid-cols-[60px_minmax(0,1fr)] gap-4"
                     to={getRestaurantDetailPath(restaurantId)}
                   >
-                    <ImageWithDefaultFallback
-                      alt={imageAlt}
-                      className="size-[60px] rounded-[5px] object-cover"
-                      src={imageUrl}
-                    />
+                    <Thumbnail alt={imageAlt} size="sm" src={imageUrl} />
                     <span className="flex min-w-0 flex-col justify-center gap-1.5">
                       <span className="typo-sub-header-2 text-primary-200 truncate">
                         {name}

@@ -1,48 +1,43 @@
-import { useState } from 'react'
-
-import {
-  DefaultImage,
-  type DefaultImageLogoSize,
-} from '@/shared/components/defaultImage'
+import { ImageFallback, type ImageFallbackMarkSize } from '@hashi/hds-ui'
+import { useState, type ReactEventHandler } from 'react'
 
 interface RestaurantImageProps {
-  alt?: string
   className: string
-  defaultImageTestId: string
-  logoSize: DefaultImageLogoSize
+  markSize: ImageFallbackMarkSize
   src?: string
+  onLoad?: ReactEventHandler<HTMLImageElement>
 }
 
 const RestaurantImageContent = ({
-  alt = '',
   className,
-  defaultImageTestId,
-  logoSize,
+  markSize,
   src,
+  onLoad,
 }: RestaurantImageProps) => {
   const [hasError, setHasError] = useState(false)
 
   if (src && !hasError) {
     return (
       <img
-        alt={alt}
+        alt=""
+        aria-hidden="true"
         className={className}
         onError={() => setHasError(true)}
+        onLoad={onLoad}
         src={src}
       />
     )
   }
 
   return (
-    <DefaultImage
+    <ImageFallback
       aria-hidden="true"
       className={className}
-      data-testid={defaultImageTestId}
-      logoSize={logoSize}
+      markSize={markSize}
     />
   )
 }
 
-export const RestaurantImage = (props: RestaurantImageProps) => {
-  return <RestaurantImageContent key={props.src ?? 'fallback'} {...props} />
-}
+export const RestaurantImage = (props: RestaurantImageProps) => (
+  <RestaurantImageContent key={props.src} {...props} />
+)

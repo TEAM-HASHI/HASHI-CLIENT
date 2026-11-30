@@ -1,3 +1,4 @@
+import { generatePath } from 'react-router-dom'
 import type {
   SeoMagazine,
   SeoMenu,
@@ -20,10 +21,7 @@ const formatPrice = (price: number, currency: string) =>
   `${currency} ${price.toLocaleString('ko-KR')}`
 
 const createPath = (template: string, params: Record<string, string>) =>
-  Object.entries(params).reduce(
-    (path, [key, value]) => path.replace(`:${key}`, encodeURIComponent(value)),
-    template,
-  )
+  generatePath(template, params)
 
 export const createCanonicalUrl = (path: string) => {
   const url = new URL(path, SEO_SITE_ORIGIN)
@@ -101,20 +99,16 @@ export const createHomeSeoPage = ({
     snapshot: {
       heading: 'HASHI',
       links: [
-        ...magazines.flatMap((magazine) =>
-          magazine.externalUrl
-            ? [
-                {
-                  href: magazine.externalUrl,
-                  image: magazine.image,
-                  imageAlt: `${magazine.title} 배너`,
-                  imageHeight: 160,
-                  imageWidth: 353,
-                  label: magazine.title,
-                },
-              ]
-            : [],
-        ),
+        ...magazines.map((magazine) => ({
+          href: createPath('/magazines/:magazineId', {
+            magazineId: magazine.id,
+          }),
+          image: magazine.image,
+          imageAlt: `${magazine.title} 배너`,
+          imageHeight: 160,
+          imageWidth: 353,
+          label: magazine.title,
+        })),
         ...restaurants.map((restaurant) => ({
           href: getRestaurantPath(restaurant.id),
           image: restaurant.images[0],
@@ -147,10 +141,17 @@ export const createHomeSeoPage = ({
 
 interface CreateRestaurantListSeoPageParams {
   restaurants: SeoRestaurant[]
-  type: 'hashi-pick' | 'popular'
+  type: 'hashi-pick' | 'popular' | 'sns-hot'
 }
 
 const RESTAURANT_LIST_SEO_BY_TYPE = {
+  'sns-hot': {
+    description:
+      'SNS에서 주목받는 일본 맛집의 위치와 메뉴, 예약 정보를 확인하세요.',
+    heading: 'SNS 맛집 리스트',
+    path: '/restaurants/sns-hot',
+    title: 'SNS 맛집 리스트 | 일본 맛집 추천 | HASHI',
+  },
   'hashi-pick': {
     description:
       'HASHI가 직접 고른 일본 현지 맛집을 지역과 장르별로 만나보세요.',
@@ -192,6 +193,32 @@ export const createRestaurantListSeoPage = ({
     title: config.title,
   })
 }
+
+export const createMapSeoPage = () =>
+  createSeoPage({
+    canonicalPath: '/map',
+    title: '도쿄 맛집 지도 | 지역별 식당 탐색·예약 | HASHI',
+    description:
+      '도쿄 맛집을 지도에서 찾아보세요. 지역과 카테고리로 식당을 탐색하고 위치, 메뉴, 리뷰와 예약 정보를 확인할 수 있습니다.',
+    snapshot: {
+      heading: '도쿄 맛집 지도',
+      summary:
+        '도쿄 맛집을 지역과 카테고리로 탐색하고, 식당을 선택해 위치와 메뉴, 리뷰 및 예약 정보를 확인하세요.',
+      links: [
+        { href: '/search', label: '식당 검색' },
+        { href: '/', label: 'HASHI 홈' },
+      ],
+    },
+    structuredData: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: '도쿄 맛집 지도',
+        url: createCanonicalUrl('/map'),
+        inLanguage: 'ko-KR',
+      },
+    ],
+  })
 
 export const createRestaurantDetailSeoPage = (restaurant: SeoRestaurant) => {
   const canonicalPath = getRestaurantPath(restaurant.id)
@@ -377,39 +404,21 @@ export const createMagazineListSeoPage = ({
 }) => {
   const canonicalPath = '/magazines'
   const description = 'HASHI가 소개하는 일본 미식과 여행 콘텐츠를 만나보세요.'
-  const itemList = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    itemListElement: magazines.map((magazine, index) => ({
-      '@type': 'ListItem',
-      item: magazine.externalUrl || createCanonicalUrl(canonicalPath),
-      name: magazine.title,
-      position: index + 1,
-    })),
-    numberOfItems: magazines.length,
-  }
-
   return createSeoPage({
     canonicalPath,
     description,
     image: magazines[0]?.image,
     snapshot: {
       heading: 'HASHI 매거진',
-      links: magazines.flatMap((magazine) =>
-        magazine.externalUrl
-          ? [
-              {
-                href: magazine.externalUrl,
-                image: magazine.image,
-                imageAlt: `${magazine.title} 대표 이미지`,
-                imageHeight: MAGAZINE_IMAGE_HEIGHT,
-                imageWidth: MAGAZINE_IMAGE_WIDTH,
-                label: magazine.title,
-              },
-            ]
-          : [],
-      ),
       summary: description,
+      links: magazines.map((magazine) => ({
+        href: createPath('/magazines/:magazineId', { magazineId: magazine.id }),
+        image: magazine.image,
+        imageAlt: `${magazine.title} 대표 이미지`,
+        imageHeight: MAGAZINE_IMAGE_HEIGHT,
+        imageWidth: MAGAZINE_IMAGE_WIDTH,
+        label: magazine.title,
+      })),
     },
     structuredData: [
       {
@@ -419,7 +428,19 @@ export const createMagazineListSeoPage = ({
         name: 'HASHI 매거진',
         url: createCanonicalUrl(canonicalPath),
       },
-      itemList,
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        numberOfItems: magazines.length,
+        itemListElement: magazines.map((magazine, index) => ({
+          '@type': 'ListItem',
+          item: createCanonicalUrl(
+            createPath('/magazines/:magazineId', { magazineId: magazine.id }),
+          ),
+          name: magazine.title,
+          position: index + 1,
+        })),
+      },
     ],
     title: 'HASHI 매거진 | 일본 미식·여행 콘텐츠',
   })

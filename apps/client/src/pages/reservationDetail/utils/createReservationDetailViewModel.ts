@@ -1,68 +1,17 @@
-import type { ReservationProgressStep } from '@/pages/reservationDetail/components/ReservationProgressSection'
-import type { ReservationReceiptInfoItem } from '@/pages/reservationDetail/components/ReservationReceiptInfoCard'
-import type { ReservationDetailResponse } from '@/pages/reservationDetail/api/getReservationDetail'
-import { formatDotDateTime, formatMonthDay } from '@/shared/utils'
+import type { ReservationDetailResponse } from '@/features/reservation/api/getReservationDetail'
+import { createReservationReceiptInfoItems } from '@/features/reservation/utils/createReservationReceiptInfoItems'
+import {
+  formatReservationDate,
+  formatReservationMonthDay,
+} from '@/features/reservation/utils/formatReservation'
+import type {
+  ReservationProgressStep,
+  ReservationReceiptInfoItem,
+} from '@/pages/reservationDetail/types'
 
 type ReservationStatus = NonNullable<
   ReservationDetailResponse['reservationStatus']
 >
-
-const createDate = (value: string | undefined) => {
-  if (!value) {
-    return null
-  }
-
-  return new Date(value)
-}
-
-const formatDotDate = (date: Date | null) => {
-  if (!date) {
-    return '-'
-  }
-
-  const year = date.getFullYear()
-  const month = date.getMonth() + 1
-  const day = date.getDate()
-
-  return `${year}.${month}.${day}`
-}
-
-const formatOptionalDotDateTime = (date: Date | null) => {
-  if (!date) {
-    return '-'
-  }
-
-  return formatDotDateTime(date)
-}
-
-const formatOptionalMonthDay = (date: Date | null) => {
-  if (!date) {
-    return undefined
-  }
-
-  return formatMonthDay(date)
-}
-
-const formatPeopleCount = ({
-  adultCount,
-  teenCount,
-  childCount,
-}: Pick<
-  ReservationDetailResponse,
-  'adultCount' | 'teenCount' | 'childCount'
->) => {
-  const countItems = [
-    { label: '어른', count: adultCount ?? 0 },
-    { label: '청소년', count: teenCount ?? 0 },
-    { label: '어린이', count: childCount ?? 0 },
-  ].filter((item) => item.count > 0)
-
-  if (countItems.length === 0) {
-    return '-'
-  }
-
-  return countItems.map((item) => `${item.label} ${item.count}명`).join(', ')
-}
 
 const formatAmount = (amount: number | undefined) => {
   if (amount === undefined) {
@@ -74,10 +23,7 @@ const formatAmount = (amount: number | undefined) => {
 
 const getStepStatuses = (
   reservationStatus: ReservationStatus | undefined,
-): Record<
-  'received' | 'contacting' | 'confirmed',
-  ReservationProgressStep['status']
-> => {
+): Record<ReservationProgressStep['id'], ReservationProgressStep['status']> => {
   if (reservationStatus === 'REQUESTED') {
     return {
       received: 'current',
@@ -104,17 +50,18 @@ const getStepStatuses = (
 const createReservationProgressSteps = (
   reservationDetail: ReservationDetailResponse,
 ): ReservationProgressStep[] => {
-  const receivedAt = createDate(reservationDetail.receivedAt)
-  const confirmExpectedAt = createDate(reservationDetail.confirmExpectedAt)
   const stepStatuses = getStepStatuses(reservationDetail.reservationStatus)
-  const confirmExpectedDate = formatOptionalMonthDay(confirmExpectedAt)
+  const confirmExpectedDate = formatReservationMonthDay(
+    reservationDetail.confirmExpectedAt,
+  )
 
   return [
     {
       id: 'received',
       title: '예약 접수',
       description: '예약 요청이 접수되었어요',
-      requestedAt: formatOptionalMonthDay(receivedAt),
+      requestedAt:
+        formatReservationMonthDay(reservationDetail.receivedAt) ?? undefined,
       status: stepStatuses.received,
     },
     {
@@ -139,22 +86,7 @@ const createReservationProgressSteps = (
 const createReceiptInfoItems = (
   reservationDetail: ReservationDetailResponse,
 ): ReservationReceiptInfoItem[] => [
-  {
-    label: '예약자',
-    value: reservationDetail.reserverName ?? '-',
-  },
-  {
-    label: '인원',
-    value: formatPeopleCount(reservationDetail),
-  },
-  {
-    label: '식당 주소',
-    value: reservationDetail.restaurantAddress ?? '-',
-  },
-  {
-    label: '식당 방문 일정',
-    value: formatOptionalDotDateTime(createDate(reservationDetail.reservedAt)),
-  },
+  ...createReservationReceiptInfoItems(reservationDetail),
   {
     label: '수수료',
     value: formatAmount(reservationDetail.amount),
@@ -164,7 +96,7 @@ const createReceiptInfoItems = (
 export const createReservationDetailViewModel = (
   reservationDetail: ReservationDetailResponse,
 ) => ({
-  requestedDate: formatDotDate(createDate(reservationDetail.receivedAt)),
+  requestedDate: formatReservationDate(reservationDetail.receivedAt) ?? '-',
   reservationProgressSteps: createReservationProgressSteps(reservationDetail),
   reservationReceiptInfoItems: createReceiptInfoItems(reservationDetail),
   reservationRestaurant: {

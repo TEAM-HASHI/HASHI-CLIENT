@@ -2,7 +2,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createRestaurantDetailSeoPage } from '@/shared/seo/pageBuilders'
+import { useState } from 'react'
+import {
+  createNotFoundSeoPage,
+  createRestaurantDetailSeoPage,
+} from '@/shared/seo/pageBuilders'
 import { PageSeo } from '@/shared/seo/PageSeo'
 import { SeoProvider } from '@/shared/seo/SeoProvider'
 
@@ -122,4 +126,42 @@ describe('SeoProvider', () => {
       document.querySelectorAll('script[type="application/ld+json"]'),
     ).toHaveLength(0)
   })
+})
+
+it('preserves the last verified page on transient unmount but lets a confirmed 404 override it', () => {
+  const Content = () => {
+    const [status, setStatus] = useState('success')
+    return (
+      <>
+        {status === 'success' ? (
+          <PageSeo page={restaurantPage} />
+        ) : status === 'notFound' ? (
+          <PageSeo page={createNotFoundSeoPage('/restaurants/123')} />
+        ) : (
+          <p>일시 오류</p>
+        )}
+        <button onClick={() => setStatus('error')}>재조회 실패</button>
+        <button onClick={() => setStatus('notFound')}>삭제 확인</button>
+      </>
+    )
+  }
+  const view = render(
+    <MemoryRouter initialEntries={['/restaurants/123']}>
+      <SeoProvider>
+        <Content />
+      </SeoProvider>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByText('재조회 실패'))
+  expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'index, follow',
+  )
+  expect(document.title).toContain('스시 하시')
+  fireEvent.click(screen.getByText('삭제 확인'))
+  expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'noindex, nofollow',
+  )
+  view.unmount()
 })

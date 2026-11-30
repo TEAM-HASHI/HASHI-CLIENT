@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/app/router/path'
 import { deleteReview } from '@/features/review/api/deleteReview'
+import { getMyReviewDetail } from '@/features/review/api/getMyReviewDetail'
 import { REVIEW_PHOTO_MAX_COUNT } from '@/features/review/constants'
-import { getMyReviewDetail } from '@/pages/reviewDetail/api/getMyReviewDetail'
 import { ReviewDetailContentCard } from '@/pages/reviewDetail/components/ReviewDetailContentCard'
 import { ReviewDetailPage } from '@/pages/reviewDetail/ReviewDetailPage'
 
@@ -24,13 +24,19 @@ const { locationState, navigateMock, reviewIdParam } = vi.hoisted(() => ({
   reviewIdParam: { current: '5' },
 }))
 
-vi.mock('react-router-dom', () => ({
-  useLocation: () => ({ state: locationState.current }),
-  useNavigate: () => navigateMock,
-  useParams: () => ({ reviewId: reviewIdParam.current }),
-}))
+vi.mock('react-router-dom', async () => {
+  const actual =
+    await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
 
-vi.mock('@/pages/reviewDetail/api/getMyReviewDetail', () => ({
+  return {
+    ...actual,
+    useLocation: () => ({ state: locationState.current }),
+    useNavigate: () => navigateMock,
+    useParams: () => ({ reviewId: reviewIdParam.current }),
+  }
+})
+
+vi.mock('@/features/review/api/getMyReviewDetail', () => ({
   getMyReviewDetail: vi.fn(),
 }))
 
@@ -44,7 +50,7 @@ const reviewDetailResponse = {
   content: '정말 맛있습니다. 다음에도 방문하고 싶어요.',
   createdAt: '2026-07-12T13:11:01.19277',
   imageUrls: ['https://cdn.hashi.kr/review-1.jpg'],
-  keywords: ['음식이 맛있어요', '직원분이 친절해요', '가성비가 좋아요'],
+  keywords: ['음식이 맛있어요', '친절해요', '전통적이에요'],
   rating: 4,
   reviewId: 5,
   restaurantName: '아키토리 라멘',
@@ -87,25 +93,22 @@ describe('ReviewDetailPage', () => {
     renderPage()
 
     expect(screen.getByText('리뷰 정보를 불러오는 중입니다.')).toBeVisible()
+    expect(await screen.findByRole('banner')).toHaveTextContent('마이 리뷰')
     expect(await screen.findByText('아키토리 라멘')).toBeVisible()
     expect(screen.getByText('2026. 6. 12 18:30 방문')).toBeVisible()
     expect(screen.getByText('어른 2명 · 어린이 1명')).toBeVisible()
     expect(screen.getByRole('img', { name: '평점 4점' })).toBeVisible()
     expect(screen.getByText('2026.07.12')).toBeVisible()
     expect(screen.getByText('음식이 맛있어요')).toBeVisible()
-    expect(screen.getByText('직원분이 친절해요')).toBeVisible()
-    expect(screen.getByText('가성비가 좋아요')).toBeVisible()
+    expect(
+      screen.getByText('친절해요').closest('li')?.querySelector('svg'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('전통적이에요')).toBeVisible()
     const keywordList = screen.getByRole('list', {
       name: '선택한 리뷰 키워드',
     })
 
-    expect(keywordList).toHaveClass(
-      'overflow-x-auto',
-      '[scrollbar-width:none]',
-      '[&::-webkit-scrollbar]:hidden',
-    )
-    expect(keywordList).not.toHaveClass('flex-wrap')
-    expect(keywordList.querySelectorAll('svg')).toHaveLength(3)
+    expect(keywordList.querySelectorAll('svg')).toHaveLength(2)
     expect(getMyReviewDetail).toHaveBeenCalledWith(5)
   })
 
@@ -214,17 +217,39 @@ describe('ReviewDetailPage', () => {
     },
   )
 
-  it('opens the coming soon dialog from the edit button', async () => {
+  it('navigates to the review edit page from the edit button', async () => {
     renderPage()
 
     await screen.findByText('아키토리 라멘')
     fireEvent.click(screen.getByRole('button', { name: '수정하기' }))
 
-    expect(screen.getByText('서비스를 준비하고 있어요.')).toBeVisible()
+    expect(navigateMock).toHaveBeenCalledWith('/reviews/5/edit')
   })
 })
 
 describe('ReviewDetailContentCard', () => {
+  it('keeps overflowing review content fully visible without a collapse action', () => {
+    const content =
+      '여기 진짜 맛있어요! 면은 쫄깃하고 국물은 깔끔한데 감칠맛이 제대로예요. 차슈도 부드럽고 잡내가 없어서 마지막 한 점까지 맛있게 먹었습니다. 다음에 도쿄 오면 또 방문하고 싶어요. 여유 있게 다시 방문하고 싶은 식당이에요.'
+
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+
+    render(
+      <ReviewDetailContentCard
+        content={content}
+        images={[]}
+        keywords={[]}
+        rating={4}
+        writtenDate="2026.06.28"
+      />,
+    )
+
+    expect(screen.getByText(content)).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '더보기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('renders up to ten review images in the horizontal image list', () => {
     const images = Array.from(
       { length: REVIEW_PHOTO_MAX_COUNT + 1 },
@@ -239,7 +264,7 @@ describe('ReviewDetailContentCard', () => {
       <ReviewDetailContentCard
         content="정말 맛있습니다. 다음에도 또 방문하고 싶은 곳이에요."
         images={images}
-        keywordIds={[]}
+        keywords={[]}
         rating={4}
         writtenDate="2026.06.28"
       />,

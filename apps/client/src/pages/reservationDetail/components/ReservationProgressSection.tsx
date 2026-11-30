@@ -1,15 +1,9 @@
 import { ReservationRestaurantSummary } from '@/pages/reservationDetail/components/ReservationRestaurantSummary'
+import type {
+  ReservationProgressStatus,
+  ReservationProgressStep,
+} from '@/pages/reservationDetail/types'
 import { cn } from '@/shared/utils'
-
-export type ReservationProgressStatus = 'completed' | 'current' | 'pending'
-
-export type ReservationProgressStep = {
-  id: string
-  title: string
-  description: string
-  requestedAt?: string
-  status: ReservationProgressStatus
-}
 
 export type ReservationProgressSectionProps = {
   requestedDate: string
@@ -94,7 +88,7 @@ export const ReservationProgressSection = ({
   steps,
 }: ReservationProgressSectionProps) => {
   return (
-    <section className="pt-5 pb-7">
+    <section className="py-6">
       <ReservationRestaurantSummary
         requestedDate={requestedDate}
         requestedLabel={requestedLabel}

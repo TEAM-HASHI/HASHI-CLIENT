@@ -1,22 +1,9 @@
 import '@testing-library/jest-dom/vitest'
 
 import { cleanup, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { App } from '@/app/App'
-
-vi.mock('@/app/providers/AuthSessionRestoreGate', () => ({
-  AuthSessionRestoreGate: ({ children }: { children: ReactNode }) => children,
-}))
-
-vi.mock('@/app/router', () => ({
-  router: {},
-}))
-
-vi.mock('react-router-dom', () => ({
-  RouterProvider: () => <div>SPA route content</div>,
-}))
+import { PrerenderSnapshotCleanup } from '@/app/providers/PrerenderSnapshotCleanup'
 
 describe('App prerender transition', () => {
   afterEach(() => {
@@ -31,7 +18,13 @@ describe('App prerender transition', () => {
 
     expect(root).not.toBeNull()
 
-    render(<App />, { container: root! })
+    render(
+      <>
+        <PrerenderSnapshotCleanup />
+        <div>SPA route content</div>
+      </>,
+      { container: root! },
+    )
 
     expect(screen.getByText('SPA route content')).toBeInTheDocument()
     expect(

@@ -5,12 +5,14 @@ import { useRestaurantPrefillQuery } from '@/pages/restaurants/queries/useRestau
 import {
   createRestaurantForm,
   createRestaurantFormFromPrefill,
+  getDuplicateRestaurantField,
   toCreateRestaurantBody,
   toUpdateRestaurantBody,
   validateRestaurantForm,
   type FormUploadStatus,
   type RestaurantBusinessHourForm,
   type RestaurantDirtyFields,
+  type RestaurantFormErrors,
   type RestaurantFormState,
   type RestaurantMenuForm,
   type RestaurantReplacementFlags,
@@ -21,6 +23,7 @@ import {
   CURRENCY_OPTIONS,
   FOOD_CATEGORY_OPTIONS,
   GENRE_OPTIONS,
+  PLACE_TYPE_OPTIONS,
 } from '@/pages/restaurants/restaurantOptions'
 import {
   useCreateRestaurantMutation,
@@ -32,6 +35,11 @@ import { Drawer } from '@/shared/components/Drawer'
 import type { AdminImageUploadStatus } from '@/shared/hooks/useAdminImageUpload'
 import { RestaurantFormStepper } from '@/pages/restaurants/components/RestaurantFormStepper'
 import { RestaurantReplacementSection } from '@/pages/restaurants/components/RestaurantReplacementSection'
+import { RestaurantLocationPanel } from '@/features/restaurantLocation/components/RestaurantLocationPanel'
+import { PlaceCandidates } from '@/features/restaurantLocation/components/PlaceCandidates'
+import { useLocationPreview } from '@/features/restaurantLocation/useLocationPreview'
+import { AdminApiRequestError } from '@/shared/api/request'
+import { RestaurantRegionAssignment } from '@/features/mapRegion/components/RestaurantRegionAssignment'
 
 const emptyReplacements: RestaurantReplacementFlags = {
   images: false,
@@ -49,6 +57,13 @@ interface RestaurantFormDrawerProps {
   loadPrefill: boolean
   onClose: () => void
 }
+
+// 앱 기준 화면(393px)에서 잘려 보이는 비율: 상세는 전체 너비 × 234px(RestaurantDetailHero·메뉴 상세),
+// 목록은 정사각형 썸네일(Thumbnail·메뉴 목록)
+const RESTAURANT_IMAGE_FRAMES = [
+  { label: '상세', aspectRatio: '393 / 234' },
+  { label: '목록', aspectRatio: '1 / 1' },
+] as const
 
 export const RestaurantFormDrawer = ({
   open,
@@ -75,6 +90,7 @@ export const RestaurantFormDrawer = ({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const createMutation = useCreateRestaurantMutation()
   const updateMutation = useUpdateRestaurantMutation()
+  const preview = useLocationPreview()
   const prefillQuery = useRestaurantPrefillQuery(
     open && mode === 'update' && loadPrefill ? restaurantId : null,
     listItem,
@@ -82,6 +98,7 @@ export const RestaurantFormDrawer = ({
 
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- drawer props and asynchronous prefill data define the editing session state. */
   useEffect(() => {
+    preview.clear()
     if (!open) return
     setStep(0)
     setDirtyFields(new Set())
@@ -118,6 +135,8 @@ export const RestaurantFormDrawer = ({
     key: TKey,
     value: RestaurantScalarFields[TKey],
   ) => {
+    if (['name', 'localName', 'address'].includes(key) && form[key] !== value)
+      preview.clear()
     setForm((current) => ({ ...current, [key]: value }))
     setDirtyFields((current) => new Set(current).add(key))
   }
@@ -138,10 +157,40 @@ export const RestaurantFormDrawer = ({
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
+    // 식당명·주소 중복(409)은 입력한 기본 정보 단계로 돌려보내 해당 칸을 표시한다
+    const onError = (error: Error) => {
+      if (
+        mode === 'create' &&
+        error instanceof AdminApiRequestError &&
+        ['RESTAURANT-027', 'RESTAURANT-028'].includes(
+          error.responseBody?.code ?? '',
+        )
+      ) {
+        preview.clear()
+        setStep(0)
+        return
+      }
+      const field = getDuplicateRestaurantField(error)
+      if (!field) return
+      activeMutation.reset()
+      setErrors({ [field]: error.message })
+      setStep(0)
+    }
+
     if (mode === 'create') {
-      createMutation.mutate(toCreateRestaurantBody(form), {
-        onSuccess: onClose,
-      })
+      try {
+        const token = preview.getToken()
+        createMutation.mutate(
+          {
+            ...toCreateRestaurantBody(form),
+            ...(token ? { locationSelectionToken: token } : {}),
+          },
+          { onSuccess: onClose, onError },
+        )
+      } catch (error) {
+        setErrors({ submit: getErrorMessage(error) })
+        setStep(0)
+      }
       return
     }
     if (restaurantId == null) return
@@ -151,7 +200,7 @@ export const RestaurantFormDrawer = ({
           restaurantId,
           input: toUpdateRestaurantBody(form, dirtyFields, replacements),
         },
-        { onSuccess: onClose },
+        { onSuccess: onClose, onError },
       )
     } catch (error) {
       setErrors({ submit: getErrorMessage(error) })
@@ -177,6 +226,7 @@ export const RestaurantFormDrawer = ({
           'area',
           'genre',
           'foodCategory',
+          'placeType',
         ],
         ['priceCurrency', 'priceRange', 'images', 'uploads'],
         ['businessHours'],
@@ -260,7 +310,88 @@ export const RestaurantFormDrawer = ({
               {getErrorMessage(activeMutation.error)}
             </p>
           ) : null}
-          {step === 0 ? <BasicStep form={form} setScalar={setScalar} /> : null}
+          {step === 0 ? (
+            <>
+              <BasicStep form={form} errors={errors} setScalar={setScalar} />
+              {mode === 'create' && (
+                <section
+                  className="border-cool-gray-100 mt-6 space-y-4 border-t pt-5"
+                  aria-label="등록 전 위치 미리보기"
+                >
+                  <h3 className="text-cool-gray-900 text-sm font-bold">
+                    등록 전 위치 확인
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="neutral"
+                      loading={preview.busy}
+                      disabled={activeMutation.isPending || preview.busy}
+                      onClick={() =>
+                        void preview.search({
+                          name: form.name.trim(),
+                          localName: form.localName.trim(),
+                          address: form.address.trim(),
+                        })
+                      }
+                    >
+                      위치 미리보기
+                    </Button>
+                    {preview.selected && (
+                      <Button
+                        size="sm"
+                        variant="neutral"
+                        onClick={preview.clear}
+                      >
+                        선택 해제
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-cool-gray-500 text-xs leading-5">
+                    장소를 선택하지 않아도 등록할 수 있습니다. 선택한 위치는
+                    등록 후 검증이 완료되면 지도에 표시됩니다.
+                  </p>
+                  {preview.error && (
+                    <p role="alert" className="text-error text-sm">
+                      {preview.error}
+                    </p>
+                  )}
+                  {preview.selected && (
+                    <p role="status" className="text-cool-gray-900 text-sm">
+                      선택한 장소: {preview.selected.displayName} —{' '}
+                      {preview.selected.address}
+                    </p>
+                  )}
+                  {preview.candidates && (
+                    <PlaceCandidates
+                      candidates={preview.candidates}
+                      disabled={preview.busy || activeMutation.isPending}
+                      onSelect={preview.select}
+                    />
+                  )}
+                </section>
+              )}
+              {mode === 'update' && restaurantId != null && (
+                <div className="border-cool-gray-100 mt-6 border-t pt-5">
+                  <RestaurantLocationPanel
+                    key={restaurantId}
+                    restaurantId={restaurantId}
+                    disabled={
+                      activeMutation.isPending ||
+                      ['name', 'localName', 'address'].some((field) =>
+                        dirtyFields.has(field as keyof RestaurantScalarFields),
+                      )
+                    }
+                  />
+                  <RestaurantRegionAssignment
+                    key={`region-${restaurantId}`}
+                    restaurantId={restaurantId}
+                    disabled={activeMutation.isPending}
+                  />
+                </div>
+              )}
+            </>
+          ) : null}
           {step === 1 ? (
             <MediaStep
               mode={mode}
@@ -308,9 +439,11 @@ export const RestaurantFormDrawer = ({
 
 const BasicStep = ({
   form,
+  errors,
   setScalar,
 }: {
   form: RestaurantFormState
+  errors: RestaurantFormErrors
   setScalar: <TKey extends keyof RestaurantScalarFields>(
     key: TKey,
     value: RestaurantScalarFields[TKey],
@@ -322,6 +455,7 @@ const BasicStep = ({
         label="식당명"
         value={form.name}
         maxLength={100}
+        invalid={Boolean(errors.name)}
         onChange={(value) => setScalar('name', value)}
       />
       <Field
@@ -340,6 +474,7 @@ const BasicStep = ({
         label="주소"
         value={form.address}
         maxLength={255}
+        invalid={Boolean(errors.address)}
         onChange={(value) => setScalar('address', value)}
       />
       <AdminSelect
@@ -353,6 +488,12 @@ const BasicStep = ({
         value={form.foodCategory}
         options={[...FOOD_CATEGORY_OPTIONS]}
         onChange={(value) => setScalar('foodCategory', value)}
+      />
+      <AdminSelect
+        label="음식점 분류"
+        value={form.placeType}
+        options={[...PLACE_TYPE_OPTIONS]}
+        onChange={(value) => setScalar('placeType', value)}
       />
     </div>
     <Field
@@ -399,6 +540,7 @@ const MediaStep = ({
       label="식당 이미지 선택"
       usage="restaurant"
       value={form.images}
+      previewFrames={RESTAURANT_IMAGE_FRAMES}
       multiple
       representativeLabel
       onChange={(images) => setForm((current) => ({ ...current, images }))}
@@ -585,7 +727,7 @@ const MenuAndExposureStep = ({
     <Field
       label="해시태그"
       value={form.hashtags}
-      placeholder="쉼표로 구분"
+      placeholder="최대 3개, 각 20자 이하 · # 없이 쉼표로 구분"
       onChange={(hashtags) => setForm((current) => ({ ...current, hashtags }))}
     />
   )
@@ -719,6 +861,7 @@ const MenuEditor = ({
           label={`${menu.name || index + 1} 메뉴 이미지`}
           usage="restaurant-menu"
           value={menu.image ? [menu.image] : []}
+          previewFrames={RESTAURANT_IMAGE_FRAMES}
           onChange={(images) =>
             updateMenu(menus, index, { image: images[0] ?? null }, onChange)
           }
@@ -766,6 +909,7 @@ const Field = ({
   multiline = false,
   placeholder,
   disabled = false,
+  invalid = false,
   onChange,
 }: {
   label: string
@@ -775,6 +919,7 @@ const Field = ({
   multiline?: boolean
   placeholder?: string
   disabled?: boolean
+  invalid?: boolean
   onChange: (value: string) => void
 }) => (
   <label className="flex min-w-0 flex-col gap-1">
@@ -787,8 +932,9 @@ const Field = ({
         placeholder={placeholder}
         disabled={disabled}
         rows={5}
+        aria-invalid={invalid || undefined}
         onChange={(event) => onChange(event.target.value)}
-        className="border-cool-gray-100 focus:border-primary-200 disabled:bg-cool-gray-50 rounded-md border px-3 py-2 text-sm outline-none"
+        className="border-cool-gray-100 focus:border-primary-200 disabled:bg-cool-gray-50 aria-invalid:border-error rounded-md border px-3 py-2 text-sm outline-none"
       />
     ) : (
       <input
@@ -799,8 +945,9 @@ const Field = ({
         maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(event) => onChange(event.target.value)}
-        className="border-cool-gray-100 focus:border-primary-200 disabled:bg-cool-gray-50 h-10 rounded-md border px-3 text-sm outline-none"
+        className="border-cool-gray-100 focus:border-primary-200 disabled:bg-cool-gray-50 aria-invalid:border-error h-10 rounded-md border px-3 text-sm outline-none"
       />
     )}
   </label>

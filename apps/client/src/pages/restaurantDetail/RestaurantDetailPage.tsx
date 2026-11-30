@@ -1,32 +1,26 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
-
-import { ROUTES } from '@/app/router/path'
-import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
-import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
-import { getPathFromLocation } from '@/features/auth/utils/authRedirect'
-import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
-import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
-import { useRestaurantReviewWriteNavigation } from '@/features/restaurantDetail/hooks/useRestaurantReviewWriteNavigation'
-import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import {
-  getRestaurantDetailPath,
-  getRestaurantDetailTabState,
-  getRestaurantMenuDetailPath,
-  getRestaurantReservationNewPath,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
-import { ComingSoonDialog } from '@/shared/components/comingSoonDialog'
-import { LoadingScreen } from '@/shared/components/loadingScreen'
-import { checkIsNotFoundError } from '@/shared/api'
-import { useAuthStatus } from '@/shared/hooks'
 import {
   createRestaurantDetailSeoPage,
   PageSeo,
   parseSeoPrice,
 } from '@/shared/seo'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { removeRecentRestaurants } from '@/features/recentRestaurants/recentRestaurants'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+
+import { ROUTES } from '@/app/router/path'
+import { getRestaurantDetailPath } from '@/app/router/routePaths'
+import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
+import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
+import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
+import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import {
+  getRestaurantDetailTabState,
+  navigateBackOrReplace,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound'
+import { checkIsNotFoundError } from '@/shared/api'
 
 const RESTAURANT_DETAIL_MENU_PAGE_SIZE = 10
 
@@ -47,70 +41,32 @@ const RestaurantDetailContent = ({
 }: RestaurantDetailContentProps) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated } = useAuthStatus()
-  const { startKakaoOAuth } = useKakaoOAuthStart()
-  const initialTab = getRestaurantDetailTabState(location.state).activeTab
-  const [isAuthGateOpen, setIsAuthGateOpen] = useState(false)
-  const [isComingSoonOpen, setIsComingSoonOpen] = useState(false)
+  const [initialTab] = useState(
+    () => getRestaurantDetailTabState(location.state).activeTab,
+  )
 
   const summaryQuery = useQuery(restaurantSummaryQueryOptions(restaurantId))
+  useEffect(() => {
+    if (checkIsNotFoundError(summaryQuery.error))
+      removeRecentRestaurants([restaurantId])
+  }, [restaurantId, summaryQuery.error])
   const detailContent = useRestaurantDetailContent({
     initialTab: initialTab ?? undefined,
     menuPageSize: RESTAURANT_DETAIL_MENU_PAGE_SIZE,
     restaurantId,
     summary: summaryQuery.data,
   })
-  const reviewWriteNavigation = useRestaurantReviewWriteNavigation({
-    isAuthenticated,
-    onAuthRequired: () => setIsAuthGateOpen(true),
+  const detailActions = useRestaurantDetailActions({
+    menuDetailSource: 'detail',
+    restaurantId: String(restaurantId),
+    activeTab: detailContent.activeTab,
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
-    restaurantId,
   })
 
-  const requestError =
-    summaryQuery.error ?? detailContent.error ?? reviewWriteNavigation.error
-  const seoPage = useMemo(() => {
-    const restaurant = detailContent.restaurant
-
-    if (!restaurant) {
-      return null
-    }
-
-    return createRestaurantDetailSeoPage({
-      address: restaurant.address,
-      businessHours: restaurant.businessHours.map(({ day, hours }) => ({
-        label: day,
-        value: hours,
-      })),
-      cuisine: summaryQuery.data?.foodCategory ?? '',
-      description: restaurant.detailDescription || restaurant.summary,
-      id: restaurant.id,
-      images: restaurant.heroImages,
-      menus: detailContent.seoMenus.map((menu) => {
-        return {
-          currency: menu.priceCurrency,
-          description: menu.description,
-          id: menu.id,
-          image: menu.imageUrl,
-          name: menu.name,
-          price: parseSeoPrice(menu.price),
-        }
-      }),
-      name: restaurant.name,
-      priceRange:
-        restaurant.priceRange === '가격 정보 없음'
-          ? undefined
-          : restaurant.priceRange,
-      rating: restaurant.rating,
-      reviewCount: restaurant.reviewCount,
-    })
-  }, [detailContent.restaurant, detailContent.seoMenus, summaryQuery.data])
+  const requestError = summaryQuery.error ?? detailContent.error
 
   if (requestError) {
-    if (checkIsNotFoundError(requestError)) {
-      return <NotFoundPage />
-    }
-
+    if (checkIsNotFoundError(requestError)) return <NotFoundPage />
     throw requestError
   }
 
@@ -124,81 +80,49 @@ const RestaurantDetailContent = ({
     navigateBackOrReplace(navigate, ROUTES.home)
   }
 
-  const handlePressLike = () => {
-    if (!isAuthenticated) {
-      setIsAuthGateOpen(true)
-      return
-    }
-
-    setIsComingSoonOpen(true)
-  }
-
-  const handlePressReservation = () => {
-    if (!isAuthenticated) {
-      setIsAuthGateOpen(true)
-      return
-    }
-
-    navigate(getRestaurantReservationNewPath(restaurant.id))
-  }
-
-  const handlePressMenuItem = (menuId: string) => {
-    navigate(getRestaurantMenuDetailPath(restaurant.id, menuId), {
-      state: { source: 'detail' },
-    })
-  }
-
   return (
     <>
-      {seoPage ? <PageSeo page={seoPage} /> : null}
+      <PageSeo
+        page={createRestaurantDetailSeoPage({
+          id: restaurant.id,
+          name: restaurant.name,
+          address: restaurant.address,
+          businessHours: restaurant.businessHours.map(({ day, hours }) => ({
+            label: day,
+            value: hours,
+          })),
+          cuisine: summaryQuery.data?.foodCategory ?? '',
+          description: restaurant.detailDescription || restaurant.summary,
+          images: restaurant.heroImages.filter(
+            (image): image is string =>
+              typeof image === 'string' && image.length > 0,
+          ),
+          menus: detailContent.seoMenus.map((menu) => ({
+            id: menu.id,
+            name: menu.name,
+            description: menu.description,
+            image: menu.imageUrl,
+            currency: menu.priceCurrency,
+            price: parseSeoPrice(menu.price),
+          })),
+          priceRange:
+            restaurant.priceRange === '가격 정보 없음'
+              ? undefined
+              : restaurant.priceRange,
+          rating: restaurant.rating,
+          reviewCount: restaurant.reviewCount,
+        })}
+      />
       <RestaurantDetailTemplate
-        activeTab={detailContent.activeTab}
-        hasMoreMenus={detailContent.hasMoreMenus}
-        hasMoreReviews={detailContent.hasMoreReviews}
-        isMenuListError={detailContent.isMenuListError}
-        isReviewImageViewerOpen={detailContent.isReviewImageViewerOpen}
-        isReviewListError={detailContent.isReviewListError}
-        isReviewListLoading={detailContent.isReviewListLoading}
-        isReviewUnavailableModalOpen={
-          detailContent.isReviewUnavailableModalOpen
-        }
-        menuLoadMoreRef={detailContent.menuLoadMoreRef}
-        onCloseReviewImageViewer={detailContent.onCloseReviewImageViewer}
-        onCloseReviewUnavailableModal={
-          detailContent.onCloseReviewUnavailableModal
-        }
+        content={{ ...detailContent, restaurant }}
+        actions={detailActions}
         onPressBack={handlePressBack}
-        onPressLike={handlePressLike}
-        onPressMenuItem={handlePressMenuItem}
-        onPressReservation={handlePressReservation}
-        onPressReviewImage={detailContent.onPressReviewImage}
-        onPressWriteReview={reviewWriteNavigation.onPressWriteReview}
-        onRetryMenuList={detailContent.onRetryMenuList}
-        onRetryReviewList={detailContent.onRetryReviewList}
-        onSelectReviewSort={detailContent.onSelectReviewSort}
-        onTabChange={detailContent.onTabChange}
-        restaurant={restaurant}
-        reviewImageViewerImageUrls={detailContent.reviewImageViewerImageUrls}
-        reviewImageViewerInitialIndex={
-          detailContent.reviewImageViewerInitialIndex
-        }
-        reviewLoadMoreRef={detailContent.reviewLoadMoreRef}
-        selectedReviewSort={detailContent.selectedReviewSort}
         shareUrl={getRestaurantDetailPath(restaurant.id)}
         shouldScrollToInitialTab={
-          initialTab === 'menu' || initialTab === 'review'
+          initialTab !== undefined && initialTab !== 'info'
         }
         title="식당 상세 정보"
         variant="detail"
-      />
-      <AuthGateBottomSheet
-        onKakaoPress={() => startKakaoOAuth(getPathFromLocation(location))}
-        onOpenChange={setIsAuthGateOpen}
-        open={isAuthGateOpen}
-      />
-      <ComingSoonDialog
-        onOpenChange={setIsComingSoonOpen}
-        open={isComingSoonOpen}
       />
     </>
   )
@@ -215,5 +139,10 @@ export const RestaurantDetailPage = () => {
     return <NotFoundPage />
   }
 
-  return <RestaurantDetailContent restaurantId={parsedRestaurantId} />
+  return (
+    <RestaurantDetailContent
+      key={parsedRestaurantId}
+      restaurantId={parsedRestaurantId}
+    />
+  )
 }

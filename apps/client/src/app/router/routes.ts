@@ -1,16 +1,24 @@
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
 import { BottomNavigationLayout } from '@/app/layout/BottomNavigationLayout'
 import { RootLayout } from '@/app/layout/RootLayout'
-import {
-  lazyPages,
-  withLazyFallback,
-  withSilentLazyFallback,
-} from '@/app/router/lazy'
+import { lazyPages } from '@/app/router/lazy'
 import { ROUTES } from '@/app/router/path'
+import {
+  RouteLoadingBoundary,
+  SilentRouteLoadingBoundary,
+} from '@/app/router/RouteLoadingBoundary'
 import { AuthOnlyRoute, GuestOnlyRoute } from '@/app/router/RouteGuards'
 import { HomePage } from '@/pages/home'
+
+const withLazyFallback = (element: ReactNode) => {
+  return createElement(RouteLoadingBoundary, null, element)
+}
+
+const withSilentLazyFallback = (element: ReactNode) => {
+  return createElement(SilentRouteLoadingBoundary, null, element)
+}
 
 export const appRoutes: RouteObject[] = [
   {
@@ -26,7 +34,27 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: ROUTES.map,
-            element: lazyPages.comingSoon(),
+            element: lazyPages.map(),
+          },
+          {
+            path: ROUTES.notices,
+            element: lazyPages.notices(),
+          },
+          {
+            path: ROUTES.noticeDetail,
+            element: lazyPages.noticeDetail(),
+          },
+          {
+            path: ROUTES.collectionDetail,
+            element: lazyPages.saved(),
+          },
+          {
+            path: ROUTES.terms,
+            element: lazyPages.terms(),
+          },
+          {
+            path: ROUTES.termsDetail,
+            element: lazyPages.termsDetail(),
           },
         ],
       },
@@ -59,6 +87,10 @@ export const appRoutes: RouteObject[] = [
         element: withSilentLazyFallback(lazyPages.popularRestaurants()),
       },
       {
+        path: ROUTES.hotSnsRestaurants,
+        element: withSilentLazyFallback(lazyPages.hotSnsRestaurants()),
+      },
+      {
         path: ROUTES.magazines,
         element: withLazyFallback(lazyPages.magazines()),
       },
@@ -89,13 +121,19 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.reviewEdit,
             element: lazyPages.reviewEdit(),
           },
+          { path: ROUTES.collectionNew, element: lazyPages.collectionForm() },
+          {
+            path: ROUTES.collectionRestaurantEdit,
+            element: lazyPages.collectionEditor(),
+          },
+          { path: ROUTES.collectionEdit, element: lazyPages.collectionForm() },
           {
             path: ROUTES.saved,
             element: createElement(BottomNavigationLayout),
             children: [
               {
                 index: true,
-                element: lazyPages.comingSoon(),
+                element: lazyPages.saved(),
               },
             ],
           },
@@ -106,6 +144,11 @@ export const appRoutes: RouteObject[] = [
               {
                 index: true,
                 element: lazyPages.mypage(),
+              },
+              { path: ROUTES.mypageSaved, element: lazyPages.saved() },
+              {
+                path: ROUTES.mypageCollectionDetail,
+                element: lazyPages.saved(),
               },
             ],
           },
@@ -122,6 +165,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: ROUTES.profileNew,
             element: lazyPages.profileNew(),
+          },
+          {
+            path: ROUTES.profileEdit,
+            element: lazyPages.profileEdit(),
           },
           {
             path: ROUTES.withdrawal,
@@ -141,7 +188,11 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: ROUTES.reservationDetail,
-            element: lazyPages.reservationDetail(),
+            element: withSilentLazyFallback(lazyPages.reservationDetail()),
+          },
+          {
+            path: ROUTES.reservationComplete,
+            element: lazyPages.reservationComplete(),
           },
         ],
       },

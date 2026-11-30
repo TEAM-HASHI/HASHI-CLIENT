@@ -1,24 +1,25 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { showToast } from '@hashi/hds-ui'
+import {
+  saveRecentRestaurant,
+  removeRecentRestaurants,
+} from '@/features/recentRestaurants/recentRestaurants'
+import { checkIsNotFoundError } from '@/shared/api'
 
-import type { RestaurantMenuListData } from '@/features/restaurantDetail/api/getRestaurantMenus'
-import type { RestaurantReviewListData } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
+import { useRestaurantDetailListQueries } from '@/features/restaurantDetail/hooks/useRestaurantDetailListQueries'
+import {
+  restaurantStoreInformationQueryOptions,
+  restaurantReviewsInfiniteQueryOptions,
+} from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 import {
   REVIEW_PAGE_SIZE,
   type ReviewSortValue,
 } from '@/features/restaurantDetail/constants/restaurantReview'
-import {
-  restaurantMenusInfiniteQueryOptions,
-  restaurantReviewsInfiniteQueryOptions,
-  restaurantStoreInformationQueryOptions,
-} from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
-import {
-  createRestaurantDetailViewModel,
-  createRestaurantMenusViewModel,
-} from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
-import { useInfiniteScrollTrigger } from '@/shared/hooks'
+import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
 
 interface UseRestaurantDetailContentParams {
   enabled?: boolean
@@ -48,93 +49,88 @@ export const useRestaurantDetailContent = ({
     useState(0)
   const [isReviewUnavailableModalOpen, setIsReviewUnavailableModalOpen] =
     useState(false)
+  const client = useQueryClient()
+  const sortRequest = useRef(0)
+  const [isSortPending, setIsSortPending] = useState(false)
+  useEffect(
+    () => () => {
+      sortRequest.current += 1
+    },
+    [restaurantId],
+  )
+  const resetTabList = useCallback(
+    (tab: RestaurantDetailTab) => {
+      const queryKey =
+        tab === 'menu'
+          ? restaurantDetailQueryKeys.menus(restaurantId, menuPageSize)
+          : tab === 'review'
+            ? restaurantDetailQueryKeys.reviews(
+                restaurantId,
+                REVIEW_PAGE_SIZE,
+                'latest',
+              )
+            : undefined
+      if (queryKey && client.getQueryData(queryKey)) {
+        void client.resetQueries({ queryKey, exact: true })
+      }
+    },
+    [client, restaurantId, menuPageSize],
+  )
+
+  useEffect(() => {
+    if (enabled && initialTab) resetTabList(initialTab)
+  }, [enabled, initialTab, resetTabList])
 
   const storeInformationQuery = useQuery({
     ...restaurantStoreInformationQueryOptions(restaurantId),
     enabled,
   })
-  const menusQuery = useInfiniteQuery({
-    ...restaurantMenusInfiniteQueryOptions(restaurantId, menuPageSize),
+  const infiniteLists = useRestaurantDetailListQueries({
+    activeTab,
     enabled,
-  })
-  const reviewsQuery = useInfiniteQuery({
-    ...restaurantReviewsInfiniteQueryOptions({
-      restaurantId,
-      size: REVIEW_PAGE_SIZE,
-      sort: selectedReviewSort,
-    }),
-    enabled,
-  })
-
-  const canFetchNextMenuPage =
-    menusQuery.hasNextPage && !menusQuery.isFetchingNextPage
-  const canFetchNextReviewPage =
-    reviewsQuery.hasNextPage && !reviewsQuery.isFetchingNextPage
-  const { fetchNextPage: fetchNextMenuPage } = menusQuery
-  const { fetchNextPage: fetchNextReviewPage } = reviewsQuery
-
-  const handleIntersectMenu = useCallback(() => {
-    if (canFetchNextMenuPage) {
-      return fetchNextMenuPage()
-    }
-  }, [canFetchNextMenuPage, fetchNextMenuPage])
-
-  const handleIntersectReview = useCallback(() => {
-    if (canFetchNextReviewPage) {
-      return fetchNextReviewPage()
-    }
-  }, [canFetchNextReviewPage, fetchNextReviewPage])
-
-  const menuLoadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
-    enabled: activeTab === 'menu' && canFetchNextMenuPage,
-    isLoading: menusQuery.isFetchingNextPage,
-    onIntersect: handleIntersectMenu,
-  })
-  const reviewLoadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
-    enabled: activeTab === 'review' && canFetchNextReviewPage,
-    isLoading: reviewsQuery.isFetchingNextPage,
-    onIntersect: handleIntersectReview,
+    menuPageSize,
+    restaurantId,
+    selectedReviewSort,
   })
 
   const storeInformation = storeInformationQuery.data
-  const menuPages = useMemo(
-    () => menusQuery.data?.pages ?? [],
-    [menusQuery.data?.pages],
-  )
-  const reviewPages = useMemo(
-    () => reviewsQuery.data?.pages ?? [],
-    [reviewsQuery.data?.pages],
-  )
-  const menus = useMemo(
-    () => menuPages.flatMap((page: RestaurantMenuListData) => page.menus),
-    [menuPages],
-  )
-  const reviews = useMemo(
-    () => reviewPages.flatMap((page: RestaurantReviewListData) => page.reviews),
-    [reviewPages],
-  )
-  const firstReviewPage = reviewPages[0]
-  const firstMenuPage = menuPages[0]
-  const seoMenus = useMemo(
-    () =>
-      firstMenuPage ? createRestaurantMenusViewModel(firstMenuPage.menus) : [],
-    [firstMenuPage],
-  )
-  const restaurant = useMemo(
-    () =>
-      summary && storeInformation
-        ? createRestaurantDetailViewModel({
-            summary,
-            storeInformation,
-            menus,
-            reviews,
-            averageRating: firstReviewPage?.averageRating ?? 0,
-            reviewCount: firstReviewPage?.reviewCount ?? 0,
-            ratingDistribution: firstReviewPage?.ratingDistribution,
-          })
-        : null,
-    [firstReviewPage, menus, reviews, storeInformation, summary],
-  )
+  const recordedId = useRef<number | null>(null)
+  useEffect(() => {
+    if (checkIsNotFoundError(storeInformationQuery.error)) {
+      removeRecentRestaurants([restaurantId])
+      return
+    }
+    if (
+      enabled &&
+      summary?.restaurantId === restaurantId &&
+      storeInformation &&
+      !storeInformationQuery.error &&
+      !infiniteLists.isMenuListPending &&
+      recordedId.current !== restaurantId
+    ) {
+      saveRecentRestaurant({ id: restaurantId, name: summary.name })
+      recordedId.current = restaurantId
+    }
+  }, [
+    enabled,
+    summary,
+    storeInformation,
+    storeInformationQuery.error,
+    infiniteLists.isMenuListPending,
+    restaurantId,
+  ])
+  const restaurant =
+    summary && storeInformation
+      ? createRestaurantDetailViewModel({
+          summary,
+          storeInformation,
+          menus: infiniteLists.menus,
+          reviews: infiniteLists.reviews,
+          averageRating: infiniteLists.firstReviewPage?.averageRating,
+          reviewCount: infiniteLists.firstReviewPage?.reviewCount,
+          ratingDistribution: infiniteLists.firstReviewPage?.ratingDistribution,
+        })
+      : null
 
   const handlePressReviewImage = (reviewId: string, imageIndex: number) => {
     const selectedReview = restaurant?.reviews.find(
@@ -146,54 +142,80 @@ export const useRestaurantDetailContent = ({
     setIsReviewImageViewerOpen(true)
   }
 
-  const handleCloseReviewImageViewer = () => {
-    setIsReviewImageViewerOpen(false)
-  }
-
-  const handleOpenReviewUnavailableModal = () => {
-    setIsReviewUnavailableModalOpen(true)
-  }
-
-  const handleCloseReviewUnavailableModal = () => {
-    setIsReviewUnavailableModalOpen(false)
-  }
-
-  const resetDetailState = () => {
-    setActiveTab('info')
+  const resetDetailState = (tab: RestaurantDetailTab = 'info') => {
+    sortRequest.current += 1
+    setIsSortPending(false)
+    setActiveTab(tab)
     setSelectedReviewSort('latest')
     setIsReviewImageViewerOpen(false)
-    setIsReviewUnavailableModalOpen(false)
     setReviewImageViewerImageUrls([])
     setReviewImageViewerInitialIndex(0)
+    setIsReviewUnavailableModalOpen(false)
+  }
+
+  const handleTabChange = (tab: RestaurantDetailTab) => {
+    if (tab === activeTab) return
+    sortRequest.current += 1
+    setIsSortPending(false)
+    resetTabList(tab)
+    if (tab === 'review') {
+      setSelectedReviewSort('latest')
+    }
+    setActiveTab(tab)
+  }
+
+  const handleSelectReviewSort = async (sort: ReviewSortValue) => {
+    if (sort === selectedReviewSort || isSortPending) return
+    const request = ++sortRequest.current
+    setIsSortPending(true)
+    try {
+      await client.fetchInfiniteQuery({
+        ...restaurantReviewsInfiniteQueryOptions({
+          restaurantId,
+          size: REVIEW_PAGE_SIZE,
+          sort,
+        }),
+        staleTime: 0,
+        pages: 1,
+      })
+      if (request === sortRequest.current) setSelectedReviewSort(sort)
+    } catch {
+      if (request === sortRequest.current)
+        showToast({ children: '리뷰를 불러오지 못했어요.' })
+    } finally {
+      if (request === sortRequest.current) setIsSortPending(false)
+    }
   }
 
   return {
     activeTab,
     error: storeInformationQuery.error,
-    hasMoreMenus: menusQuery.hasNextPage,
-    hasMoreReviews: reviewsQuery.hasNextPage,
-    isLoading:
-      enabled && (!summary || !storeInformation || menusQuery.isPending),
-    isMenuListError: menusQuery.isError && menuPages.length === 0,
+    hasMoreMenus: infiniteLists.hasMoreMenus,
+    hasMoreReviews: infiniteLists.hasMoreReviews,
+    isLoading: enabled && (!summary || !storeInformation),
+    isMenuListError: infiniteLists.isMenuListError,
+    isMenuListLoading: infiniteLists.isMenuListPending,
+    isMenuNextPageError: infiniteLists.isMenuNextPageError,
+    isReviewNextPageError: infiniteLists.isReviewNextPageError,
     isReviewImageViewerOpen,
-    isReviewListError: reviewsQuery.isError && reviewPages.length === 0,
-    isReviewListLoading: reviewsQuery.isPending,
+    isReviewListError: infiniteLists.isReviewListError,
+    isReviewListLoading: infiniteLists.isReviewListLoading || isSortPending,
     isReviewUnavailableModalOpen,
-    menuLoadMoreRef,
-    onCloseReviewImageViewer: handleCloseReviewImageViewer,
-    onCloseReviewUnavailableModal: handleCloseReviewUnavailableModal,
-    onOpenReviewUnavailableModal: handleOpenReviewUnavailableModal,
+    menuLoadMoreRef: infiniteLists.menuLoadMoreRef,
+    onCloseReviewImageViewer: () => setIsReviewImageViewerOpen(false),
+    onCloseReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(false),
+    onOpenReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(true),
     onPressReviewImage: handlePressReviewImage,
-    onRetryMenuList: () => void menusQuery.refetch(),
-    onRetryReviewList: () => void reviewsQuery.refetch(),
-    onSelectReviewSort: setSelectedReviewSort,
-    onTabChange: setActiveTab,
+    onRetryMenuList: infiniteLists.onRetryMenuList,
+    onRetryReviewList: infiniteLists.onRetryReviewList,
+    onSelectReviewSort: handleSelectReviewSort,
+    onTabChange: handleTabChange,
     resetDetailState,
     restaurant,
+    seoMenus: restaurant?.menus.slice(0, menuPageSize) ?? [],
     reviewImageViewerImageUrls,
     reviewImageViewerInitialIndex,
-    reviewLoadMoreRef,
+    reviewLoadMoreRef: infiniteLists.reviewLoadMoreRef,
     selectedReviewSort,
-    seoMenus,
   }
 }

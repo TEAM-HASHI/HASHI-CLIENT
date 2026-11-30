@@ -1,5 +1,6 @@
 export {
   createHomeSeoPage,
+  createMapSeoPage,
   createMagazineListSeoPage,
   createMenuDetailSeoPage,
   createNotFoundSeoPage,

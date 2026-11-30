@@ -89,6 +89,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
             'icons/pwa-*.png',
             'restaurants/**/*.html',
             'magazines/index.html',
+            'map/index.html',
             'public-noindex-shell.html',
             'private-noindex-shell.html',
             '404.html',

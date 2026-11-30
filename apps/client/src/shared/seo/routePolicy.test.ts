@@ -7,6 +7,8 @@ describe('getRouteSeoFallback', () => {
     '/',
     '/restaurants/hashi-pick',
     '/restaurants/popular',
+    '/restaurants/sns-hot',
+    '/map',
     '/magazines',
   ])('keeps an indexable fallback for %s', (pathname) => {
     expect(getRouteSeoFallback(pathname).robots).toBe('index, follow')
@@ -22,15 +24,12 @@ describe('getRouteSeoFallback', () => {
     },
   )
 
-  it.each([
-    '/search',
-    '/restaurants/today',
-    '/map',
-    '/coming-soon',
-    '/magazines/10',
-  ])('uses noindex, follow for public utility route %s', (pathname) => {
-    expect(getRouteSeoFallback(pathname).robots).toBe('noindex, follow')
-  })
+  it.each(['/search', '/restaurants/today', '/coming-soon', '/magazines/10'])(
+    'uses noindex, follow for public utility route %s',
+    (pathname) => {
+      expect(getRouteSeoFallback(pathname).robots).toBe('noindex, follow')
+    },
+  )
 
   it.each([
     '/saved',

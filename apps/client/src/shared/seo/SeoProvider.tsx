@@ -40,6 +40,7 @@ export const SeoProvider = ({ children }: SeoProviderProps) => {
   const shouldPreserveInitialSeo = useRef(
     hasMatchingInitialPrerenderedSeo(pathname),
   )
+  const lastVerifiedPathname = useRef<string | null>(null)
   const [registration, setRegistration] = useState<SeoRegistration | null>(null)
   const registerPage = useCallback((nextRegistration: SeoRegistration) => {
     setRegistration(nextRegistration)
@@ -58,6 +59,17 @@ export const SeoProvider = ({ children }: SeoProviderProps) => {
   const contextValue = useMemo(() => ({ registerPage }), [registerPage])
 
   useLayoutEffect(() => {
+    if (registration?.pathname === pathname) {
+      lastVerifiedPathname.current =
+        registration.page.robots === 'index, follow' ? pathname : null
+    } else if (lastVerifiedPathname.current !== pathname) {
+      lastVerifiedPathname.current = null
+    }
+
+    if (registration === null && lastVerifiedPathname.current === pathname) {
+      return
+    }
+
     if (
       shouldPreserveInitialSeo.current &&
       pathname === initialPathname.current &&
