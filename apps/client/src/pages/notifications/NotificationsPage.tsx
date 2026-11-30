@@ -1,4 +1,4 @@
-import { NoteIcon } from '@hashi/hds-icons'
+import { WarningToastIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -8,14 +8,14 @@ import {
   NotificationHeader,
   NotificationLayout,
   NotificationLoadError,
-  type NotificationTab,
+  type NotificationTabTypes,
 } from '@/features/notification/components'
-import { NotificationNewsPanel } from '@/pages/notifications/components/news/NotificationNewsPanel'
-import { useNotificationNews } from '@/pages/notifications/hooks/useNotificationNews'
-import { ServiceNoticeDetail } from '@/pages/notifications/components/notice/ServiceNoticeDetail'
-import { ServiceNoticeList } from '@/pages/notifications/components/notice/ServiceNoticeList'
+import { NotificationNewsPanel } from '@/pages/notifications/components/NotificationNewsPanel'
+import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNoticeDetail'
+import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
 import { SERVICE_NOTICE_FIXTURES } from '@/pages/notifications/data/serviceNoticeFixtures'
-import type { ServiceNotice } from '@/pages/notifications/types/serviceNotice'
+import { useNotificationNews } from '@/pages/notifications/hooks/useNotificationNews'
+import type { ServiceNotice } from '@/pages/notifications/types'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
@@ -59,9 +59,7 @@ export const NotificationsPage = () => {
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
-      icon: (
-        <NoteIcon aria-hidden="true" className="text-primary-100 size-full" />
-      ),
+      icon: <WarningToastIcon aria-hidden="true" className="size-full" />,
     })
 
   useEffect(() => {
@@ -188,7 +186,7 @@ export const NotificationsPage = () => {
     )
   }
 
-  const handleTabChange = (tab: NotificationTab) => {
+  const handleTabChange = (tab: NotificationTabTypes) => {
     if (activeTab === 'news') newsScroll.current = getPageScrollY()
     const next = new URLSearchParams(params)
     next.set('tab', tab)

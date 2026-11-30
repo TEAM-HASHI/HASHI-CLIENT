@@ -1,3 +1,18 @@
+import type { NoticeBlock, NoticeImage } from '@/features/notice/types'
+
+export type ServiceNoticeTypes = 'notice' | 'event' | 'update'
+
+// 퍼블리싱 표시 모델이며, 아직 확정되지 않은 서버 응답 타입이 아니다.
+export interface ServiceNotice {
+  id: number
+  type: ServiceNoticeTypes
+  title: string
+  displayDate: string
+  isRead: boolean
+  body: NoticeBlock[]
+  images: NoticeImage[]
+}
+
 /** 퍼블리싱 표시 모델. 확정되지 않은 서버 DTO와 구분한다. */
 interface NewsNotificationBase {
   id: string
@@ -7,7 +22,7 @@ interface NewsNotificationBase {
   isRead: boolean
 }
 
-type ReservationNewsKind =
+type ReservationNewsKindTypes =
   | 'reservationRequested'
   | 'newTimeRequested'
   | 'reservationChecking'
@@ -19,9 +34,9 @@ type ReservationNewsKind =
   | 'canceledByRestaurant'
   | 'paymentExpired'
 
-export type NewsNotification = NewsNotificationBase &
+export type NewsNotificationTypes = NewsNotificationBase &
   (
-    | { kind: ReservationNewsKind; reservationId: string }
+    | { kind: ReservationNewsKindTypes; reservationId: string }
     | {
         kind: 'paymentRequested' | 'paymentReminder'
         reservationId: string
@@ -36,7 +51,7 @@ export type NewsNotification = NewsNotificationBase &
     | { kind: 'pointsGranted' }
   )
 
-export type NotificationDestination =
+export type NotificationDestinationTypes =
   | {
       kind: 'reservationDetail' | 'paymentInfo' | 'reservationAlternatives'
       reservationId: string
@@ -44,13 +59,13 @@ export type NotificationDestination =
   | { kind: 'reviewWrite'; reservationId: string; restaurantId: string }
   | { kind: 'mypage' }
 
-export type NotificationNewsState =
+export type NotificationNewsStateTypes =
   | { status: 'guest' }
   | { status: 'loading' }
   | { status: 'error' }
   | {
       status: 'success'
-      notifications: NewsNotification[]
+      notifications: NewsNotificationTypes[]
       hasNextPage: boolean
       isFetchingNextPage: boolean
       isFetchNextPageError: boolean

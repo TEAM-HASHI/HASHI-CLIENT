@@ -1,15 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { NotificationNewsPanel } from '@/pages/notifications/components/news/NotificationNewsPanel'
+import { NotificationNewsPanel } from '@/pages/notifications/components/NotificationNewsPanel'
 import type {
-  NewsNotification,
-  NotificationNewsState,
-} from '@/pages/notifications/types/notificationNews'
+  NewsNotificationTypes,
+  NotificationNewsStateTypes,
+} from '@/pages/notifications/types'
 
 afterEach(cleanup)
 
-const notification: NewsNotification = {
+const notification: NewsNotificationTypes = {
   id: 'one',
   kind: 'feeRefunded',
   reservationId: '42',
@@ -18,14 +18,14 @@ const notification: NewsNotification = {
   createdAt: '2026-11-24T00:00:00Z',
   isRead: false,
 }
-const success: NotificationNewsState = {
+const success: NotificationNewsStateTypes = {
   status: 'success',
   notifications: [notification],
   hasNextPage: false,
   isFetchingNextPage: false,
   isFetchNextPageError: false,
 }
-const setup = (state: NotificationNewsState) => {
+const setup = (state: NotificationNewsStateTypes) => {
   const onSelect = vi.fn(),
     onLogin = vi.fn(),
     onRetry = vi.fn(),

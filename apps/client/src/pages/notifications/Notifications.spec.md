@@ -17,7 +17,7 @@
 
 - `ROUTES.notifications`: `/notifications`, `lazyPages.notifications`, `appRoutes` public route, guard 없음.
 - `RootLayout` 아래, `BottomNavigationLayout` 밖. 서비스 공지는 비회원도 조회한다.
-- 기본 탭은 `news`, `?tab=notice`로 서비스 공지를 연다. 소식 패널은 components/news, 공지 목록·상세는 components/notice에 둔다. 일반 회원의 소식 API 미연결 상태는 준비 안내로 표시하고 비회원은 로그인 유도를 표시한다.
+- 기본 탭은 `news`, `?tab=notice`로 서비스 공지를 연다. 소식 패널과 공지 목록·상세는 261번과 같은 page-local components/에 둔다. 일반 회원의 소식 API 미연결 상태는 준비 안내로 표시하고 비회원은 로그인 유도를 표시한다.
 - 목 상세는 `?tab=notice&notice=1`. API 연동 시 최종 상세 URL을 확정한다.
 - 목록 뒤로가기: 이전 화면, 직접 진입은 홈 replace. 상세 복귀: 서비스 공지 탭·스크롤·불러온 개수 유지.
 
@@ -42,10 +42,10 @@
 
 ## Component Mapping
 
-- 페이지: URL·탭·목 흐름 조립. page-local `components/notice`의 ServiceNoticeList·ServiceNoticeDetail 및 `components/news`의 NotificationNewsPanel.
+- 페이지: URL·탭·목 흐름 조립. page-local `components/`의 ServiceNoticeList·ServiceNoticeDetail·NotificationNewsPanel. 기존 261번 공지 파일과 `types.ts` 위치를 유지한다.
 - `features/notice/components`: 기존·신규 공지 화면이 공유하는 본문·첨부 이미지·확대 뷰어와 테스트를 이동한다.
 - `features/notification/components`: 260·261이 공유하는 `NotificationLayout`·`NotificationHeader`·`NotificationLoadError`. 탭·뒤로가기는 콜백으로 위임하고 라우트·API·목 데이터는 페이지가 소유한다. 공통 계약은 `NotificationLayout.spec.md`를 따른다.
-- HDS UI public API 변경 없음. 오류 마크는 `@hashi/hds-icons`의 SVGR `LoadErrorIcon`을 사용한다. 상세 예시 이미지는 목 데이터 검수용 Figma 자산이다.
+- HDS UI public API 변경 없음. 오류 마크는 `@hashi/hds-icons`의 SVGR `LoadErrorIcon`, 확인 불가 토스트는 `WarningToastIcon`을 사용한다. 상세 예시 이미지는 목 데이터 검수용 Figma 자산이다.
 
 ## Verification
 
@@ -64,8 +64,8 @@
 - 소식 개발 검수: `?previewNews=list|read|empty|guest|loading|error|more-error|long&previewUser=member`. 실제 회원 인증을 변경하지 않는다. production에서는 이 예시 데이터를 사용하지 않는다.
 - 일반 비회원의 소식 로그인 버튼은 기존 Kakao OAuth 시작 함수를 사용하고 `/notifications`로 복귀한다. 소식 API는 아직 연결하지 않아 일반 회원은 준비 안내를 본다.
 - 소식 fixture 선택은 읽음 표시와 목적지 토스트만 제공하며 가짜 예약 화면으로 이동하지 않는다.
-- components/news|notice, data, types, utils로 배치 규칙을 통일한다. 공통 UI는 features/notification을 재사용한다.
-- 소식 제품 자산은 기존 shared/HDS 재사용을 먼저 확인하고 고유 자산만 shared/assets/images/notifications/news에 둔다. 체크무늬 공지 첨부 이미지는 제품 자산이 아닌 data/assets의 퍼블리싱 fixture다. 261번의 기존 공지 fixture 노출 정책은 변경하지 않는다.
+- 기존 261번의 `components/`, `data/`, `types.ts`를 유지하며 소식 UI와 타입을 같은 위치에 추가한다. 소식 상태·순수 helper는 page-local `hooks/`, `utils/`에 두고 공통 UI는 features/notification을 재사용한다.
+- 소식의 순수 벡터 그림은 `packages/hds-icons/src/rawIcons`와 SVGR 생성 컴포넌트로 관리하고 `@hashi/hds-icons`에서 import한다. 상태별 아이콘 선택·크기·읽음 처리는 페이지가 소유한다. 기존 CalendarIcon·MoneyIcon·MoneySmallIcon을 재사용한다. 공지 예시 이미지는 261번의 `shared/assets/images/notifications/notice-example.png`를 유지하며 운영 콘텐츠가 아닌 퍼블리싱 fixture다. 별도 자산 README는 두지 않는다.
 
 ## 통합 검증 기록 — 2026-11-24
 

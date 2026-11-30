@@ -20,7 +20,9 @@ HASHI-PLAN c7d2b3a NOTIFICATION_NEWS.md 및 Figma UHaom01PvoRx2wRCYa1kS1: 목록
 
 공통 헤더·탭·오류는 features/notification을 재사용한다. 패널은 하단 내비게이션을 포함하지 않는다.
 좌우20px·아이콘34px·간격12px·최소104px 행. 제목 한 줄 말줄임, 본문 줄바꿈, 날짜 열 고정. 읽음과 발송 시각을 접근 가능한 이름/설명으로 전달한다.
-기존 CalendarIcon·MoneyIcon·empty.webp·KakaoStartButton을 재사용한다. 동일한 기존 자산이 없는 소식 아이콘과 빈 상태 일러스트만 shared/assets/images/notifications/news에 보관한다. 출처는 같은 폴더 README.md에 기록한다. fixture 이미지와 화면 스크린샷은 제품 아이콘으로 사용하지 않는다.
+기존 CalendarIcon·MoneyIcon·MoneySmallIcon·empty.webp·KakaoStartButton을 재사용한다. 새 순수 그림은 HDS의 rawIcons → SVGR 생성 컴포넌트 → public export 경로를 따른다. 알림 종류별 선택과 읽음 스타일은 NewsNotificationIcon에 유지하고 HDS는 알림 타입·라우트·데이터에 의존하지 않는다. PNG 아이콘·SVG img·별도 자산 README는 추가하지 않는다.
+
+Figma 원본: calendar-new 11954:53282, calendar-pending 11954:53273, calendar-check 12105:53127, warning-outline 11954:53300, clock-line 11954:53291, calendar-cancel 11954:53404, checklist 11954:53248, checklist-success 11954:53249, paper-plane 11954:53458. 24px 아이콘 슬롯과 리뷰/포인트 20px 그림의 우측 정렬, 빈 상태 133×120 비율을 유지한다. 입금 2종은 MoneySmallIcon의 기존 경로를 재사용하고 호출부에서 24px viewBox와 임박 색상을 지정한다.
 Figma 회색 텍스트 대비 개선은 디자인 후속 검토 사항이다.
 
 ## Integration / preview

@@ -7,7 +7,7 @@
 
 ## Public API
 
-- `NotificationTab = 'news' | 'notice'`.
+- `NotificationTabTypes = 'news' | 'notice'`.
 - `NotificationLayout({ activeTab, onTabChange, onBack, children })`: 두 탭의 선택값·탭 전환·뒤로가기는 호출부가 제어한다. 선택 탭을 임의로 저장하지 않는다.
 - `NotificationHeader({ onBack, title = '알림', elevated = false })`: 기본 헤더. 상세에서는 `title="서비스 공지"`, `elevated`로 재사용한다.
 - `NotificationLoadError({ onRetry, className? })`: 최초·추가·상세 오류의 공통 문구와 재시도 버튼. 조회·재시도 상태는 호출부가 소유한다.

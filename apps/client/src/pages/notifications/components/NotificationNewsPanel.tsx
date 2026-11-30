@@ -1,23 +1,23 @@
 import { Button } from '@hashi/hds-ui'
 import type { ReactNode } from 'react'
 
-import { NewsEmptyState } from '@/pages/notifications/components/news/NewsEmptyState'
-import { NewsNotificationItem } from '@/pages/notifications/components/news/NewsNotificationItem'
+import { NewsEmptyState } from '@/pages/notifications/components/NewsEmptyState'
+import { NewsNotificationItem } from '@/pages/notifications/components/NewsNotificationItem'
 import type {
-  NewsNotification,
-  NotificationDestination,
-  NotificationNewsState,
-} from '@/pages/notifications/types/notificationNews'
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+  NotificationNewsStateTypes,
+} from '@/pages/notifications/types'
 import emptyBook from '@/shared/assets/images/empty.webp'
 import { KakaoStartButton } from '@/shared/components/kakaoStartButton'
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
 
 export interface NotificationNewsPanelProps {
-  state: NotificationNewsState
+  state: NotificationNewsStateTypes
   now: number
   onSelect: (
-    notification: NewsNotification,
-    destination: NotificationDestination,
+    notification: NewsNotificationTypes,
+    destination: NotificationDestinationTypes,
   ) => void
   onLogin: () => void
   onRetry: () => void

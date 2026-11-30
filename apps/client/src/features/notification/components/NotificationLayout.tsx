@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { NotificationHeader } from '@/features/notification/components/NotificationHeader'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
-export type NotificationTab = 'news' | 'notice'
+export type NotificationTabTypes = 'news' | 'notice'
 
 const NOTIFICATION_TABS = [
   { value: 'news', label: '소식 알림' },
@@ -12,8 +12,8 @@ const NOTIFICATION_TABS = [
 ]
 
 interface NotificationLayoutProps {
-  activeTab: NotificationTab
-  onTabChange: (tab: NotificationTab) => void
+  activeTab: NotificationTabTypes
+  onTabChange: (tab: NotificationTabTypes) => void
   onBack: () => void
   children: ReactNode
 }

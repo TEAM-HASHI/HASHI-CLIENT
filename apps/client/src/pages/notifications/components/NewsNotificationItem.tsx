@@ -1,10 +1,10 @@
 import { useId } from 'react'
 
-import { NewsNotificationIcon } from '@/pages/notifications/components/news/NewsNotificationIcon'
+import { NewsNotificationIcon } from '@/pages/notifications/components/NewsNotificationIcon'
 import type {
-  NewsNotification,
-  NotificationDestination,
-} from '@/pages/notifications/types/notificationNews'
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+} from '@/pages/notifications/types'
 import {
   formatNotificationTime,
   getNotificationDestination,
@@ -12,11 +12,11 @@ import {
 import { cn } from '@/shared/utils'
 
 interface NewsNotificationItemProps {
-  notification: NewsNotification
+  notification: NewsNotificationTypes
   now: number
   onSelect: (
-    notification: NewsNotification,
-    destination: NotificationDestination,
+    notification: NewsNotificationTypes,
+    destination: NotificationDestinationTypes,
   ) => void
 }
 
