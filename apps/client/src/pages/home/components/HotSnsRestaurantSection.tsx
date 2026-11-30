@@ -16,7 +16,6 @@ const renderSkeletonItems = () => {
     <li
       aria-hidden="true"
       className="grid grid-cols-[60px_minmax(0,1fr)] gap-4"
-      data-testid="home-sns-skeleton-item"
       key={index}
     >
       <div className="bg-secondary-200 size-[60px] animate-pulse rounded-[5px]" />

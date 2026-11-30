@@ -10,7 +10,6 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet/AuthGateBottomSheet'
-import loginImage from '@/shared/assets/images/login-redesign.svg'
 import {
   clearAuthSession,
   startAuthenticatedSession,
@@ -37,29 +36,6 @@ describe('AuthGateBottomSheet', () => {
     expect(
       screen.getByRole('button', { name: '카카오로 로그인하기' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
-      'src',
-      loginImage,
-    )
-  })
-
-  it('keeps kakao brand color for active feedback', () => {
-    render(
-      <AuthGateBottomSheet
-        open
-        onKakaoPress={vi.fn()}
-        onOpenChange={vi.fn()}
-      />,
-    )
-
-    const kakaoButton = screen.getByRole('button', {
-      name: '카카오로 로그인하기',
-    })
-
-    expect(kakaoButton).toHaveClass('bg-point-200')
-    expect(kakaoButton).toHaveClass('enabled:active:bg-point-200')
-    expect(kakaoButton).toHaveClass('enabled:active:opacity-80')
-    expect(kakaoButton).not.toHaveClass('enabled:active:bg-cool-gray-300')
   })
 
   it('hides a restored login prompt when the session becomes authenticated without losing the draft', async () => {

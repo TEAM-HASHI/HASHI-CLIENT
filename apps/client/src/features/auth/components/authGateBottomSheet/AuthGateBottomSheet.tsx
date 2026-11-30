@@ -27,8 +27,8 @@ export const AuthGateBottomSheet = ({
       showHandle={false}
     >
       <div className="relative h-96.75">
-        <p className="absolute inset-x-1 top-[31px] text-[#000000]">
-          <span className="typo-body-1 block leading-[27px] font-normal">
+        <p className="absolute inset-x-1 top-[31px] text-black">
+          <span className="typo-body-1 block leading-[29px] font-normal">
             간편하게 로그인하고
           </span>
           <span className="typo-header-3 block leading-[1.5]">
@@ -44,7 +44,7 @@ export const AuthGateBottomSheet = ({
           src={loginImage}
         />
         <KakaoStartButton
-          className="absolute top-[300px] left-1/2 -translate-x-1/2 text-[#000000]"
+          className="absolute top-[300px] left-1/2 -translate-x-1/2 text-black"
           onPress={onKakaoPress}
         >
           카카오로 로그인하기
