@@ -1,7 +1,8 @@
 import { BellIcon } from '@hashi/hds-icons'
 import { IconButton } from '@hashi/hds-ui'
-import { useState } from 'react'
 
+import { lazy, Suspense, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
@@ -14,8 +15,21 @@ import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { ComingSoonDialog } from '@/shared/components/comingSoonDialog'
 
+const NotificationConsentPreview = import.meta.env.DEV
+  ? lazy(
+      () =>
+        import('@/pages/home/components/notificationConsent/NotificationConsentPreview'),
+    )
+  : null
+
 export const HomePage = () => {
   const [isNotificationGuideOpen, setIsNotificationGuideOpen] = useState(false)
+  const [params] = useSearchParams()
+  const isConsentPreview =
+    import.meta.env.DEV &&
+    ['granted', 'denied', 'dismissed'].includes(
+      params.get('previewNotificationConsent') ?? '',
+    )
   const {
     authGate,
     getRestaurantDetailPath,
@@ -72,8 +86,13 @@ export const HomePage = () => {
           restaurants={hotSnsRestaurants}
         />
       </div>
+      {NotificationConsentPreview ? (
+        <Suspense fallback={null}>
+          <NotificationConsentPreview />
+        </Suspense>
+      ) : null}
       <AuthGateBottomSheet
-        open={authGate.open}
+        open={authGate.open && !isConsentPreview}
         onKakaoPress={authGate.onKakaoPress}
         onOpenChange={authGate.onOpenChange}
       />
