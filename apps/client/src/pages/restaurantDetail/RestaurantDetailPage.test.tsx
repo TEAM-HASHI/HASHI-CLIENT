@@ -284,6 +284,42 @@ describe('RestaurantDetailPage', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each(['pending', 'failed', 'different-success'] as const)(
+    'keeps summary aggregateRating when reviews are %s',
+    async (state) => {
+      if (state === 'pending') {
+        mockedGetRestaurantReviews.mockReturnValue(new Promise(() => {}))
+      } else if (state === 'failed') {
+        mockedGetRestaurantReviews.mockRejectedValue(
+          new Error('reviews unavailable'),
+        )
+      }
+      const readRating = () => {
+        const schemas = Array.from(
+          document.head.querySelectorAll('script[type="application/ld+json"]'),
+        ).map((node) => JSON.parse(node.textContent ?? '{}'))
+        return schemas.find((schema) => schema['@type'] === 'Restaurant')
+          ?.aggregateRating
+      }
+      renderPage()
+      await screen.findByRole('main')
+      await waitFor(() =>
+        expect(readRating()).toMatchObject({
+          ratingValue: 4.7,
+          reviewCount: 2,
+        }),
+      )
+      fireEvent.click(screen.getByRole('tab', { name: /리뷰/ }))
+      if (state === 'pending')
+        await screen.findByRole('status', { name: '리뷰 목록 로딩 중' })
+      if (state === 'failed')
+        await screen.findByRole('button', { name: '리뷰 다시 불러오기' })
+      if (state === 'different-success')
+        await screen.findByText('정말 맛있습니다.')
+      expect(readRating()).toMatchObject({ ratingValue: 4.7, reviewCount: 2 })
+    },
+  )
+
   it('renders restaurant detail from API responses without recommend again action', async () => {
     renderPage()
 

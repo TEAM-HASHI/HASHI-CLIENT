@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { useState } from 'react'
 import {
   createNotFoundSeoPage,
+  createMenuDetailSeoPage,
   createRestaurantDetailSeoPage,
 } from '@/shared/seo/pageBuilders'
+import { applySeoPage } from '@/shared/seo/seoHead'
 import { PageSeo } from '@/shared/seo/PageSeo'
 import { SeoProvider } from '@/shared/seo/SeoProvider'
 
@@ -105,6 +107,55 @@ describe('SeoProvider', () => {
     expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://www.hashi.kr/restaurants/123',
+    )
+  })
+
+  it('preserves a noindex menu through initial loading and transient unmount until confirmed 404', () => {
+    const page = createMenuDetailSeoPage({
+      restaurant: { id: '123', name: '스시 하시' },
+      menu: { id: '10', name: '런치 정식', description: '런치 메뉴' },
+      otherMenus: [],
+    })
+    applySeoPage(page)
+    const Content = () => {
+      const [status, setStatus] = useState('loading')
+      return (
+        <>
+          {status === 'success' ? (
+            <PageSeo page={page} />
+          ) : status === 'notFound' ? (
+            <PageSeo
+              page={createNotFoundSeoPage('/restaurants/123/menus/10')}
+            />
+          ) : (
+            <p>대기 또는 일시 오류</p>
+          )}
+          <button onClick={() => setStatus('success')}>메뉴 준비</button>
+          <button onClick={() => setStatus('error')}>메뉴 실패</button>
+          <button onClick={() => setStatus('notFound')}>메뉴 삭제</button>
+        </>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/restaurants/123/menus/10']}>
+        <SeoProvider>
+          <Content />
+        </SeoProvider>
+      </MemoryRouter>,
+    )
+    expect(document.title).toBe('런치 정식 - 스시 하시 | HASHI')
+    fireEvent.click(screen.getByText('메뉴 준비'))
+    fireEvent.click(screen.getByText('메뉴 실패'))
+    expect(document.title).toBe('런치 정식 - 스시 하시 | HASHI')
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow',
+    )
+    fireEvent.click(screen.getByText('메뉴 삭제'))
+    expect(document.title).toBe('페이지를 찾을 수 없습니다 | HASHI')
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
     )
   })
 

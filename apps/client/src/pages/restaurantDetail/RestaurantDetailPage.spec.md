@@ -331,3 +331,5 @@ RestaurantDetailPage
 - 요약·매장 정보 성공 시 Restaurant metadata와 실제 로드된 첫 메뉴 범위를 등록한다. SEO만을 위해 메뉴·리뷰 탭을 선조회하지 않는다.
 - 확인된 404만 NotFound를 등록하며 일시적 API 오류는 error boundary로 전달해 기존 정적 head를 유지한다.
 - 가격 미제공 메뉴의 Offer와 존재하지 않는 평점/리뷰 수를 만들지 않는다. 현재 저장·사진·최근 식당·HDS 동작을 유지한다.
+
+- SEO `aggregateRating`은 summary API rating/reviewCount만 사용한다. 리뷰 탭 대기·실패·별도 집계값으로 대체하지 않는다. 해당 상태별 JSON-LD 회귀 테스트를 유지한다.

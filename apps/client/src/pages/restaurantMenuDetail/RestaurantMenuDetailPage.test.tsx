@@ -241,6 +241,27 @@ describe('RestaurantMenuDetailPage', () => {
     consoleError.mockRestore()
   })
 
+  it('keeps a loaded menu noindex while exposing its canonical and restaurant link', async () => {
+    renderPage()
+    await screen.findByTestId('restaurant-menu-detail-page')
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow',
+    )
+    expect(
+      document.head.querySelector('link[rel="canonical"]'),
+    ).toHaveAttribute('href', 'https://www.hashi.kr/restaurants/10/menus/100')
+    const schemas = Array.from(
+      document.head.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((node) => JSON.parse(node.textContent ?? '{}'))
+    expect(
+      schemas.find((schema) => schema['@type'] === 'BreadcrumbList')
+        .itemListElement,
+    ).toContainEqual(
+      expect.objectContaining({ item: 'https://www.hashi.kr/restaurants/10' }),
+    )
+  })
+
   it('requests menu detail with route params', async () => {
     renderPage()
 

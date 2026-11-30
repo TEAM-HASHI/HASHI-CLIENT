@@ -109,8 +109,8 @@ const RestaurantDetailContent = ({
             restaurant.priceRange === '가격 정보 없음'
               ? undefined
               : restaurant.priceRange,
-          rating: restaurant.rating,
-          reviewCount: restaurant.reviewCount,
+          rating: summaryQuery.data?.rating ?? 0,
+          reviewCount: summaryQuery.data?.reviewCount ?? 0,
         })}
       />
       <RestaurantDetailTemplate

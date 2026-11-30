@@ -169,7 +169,13 @@ describe('generateSeoArtifacts', () => {
     const homeHtml = await readFile(join(outputDir, 'index.html'), 'utf8')
 
     expect(sitemap).toContain('https://www.hashi.kr/restaurants/123')
-    expect(sitemap).toContain('https://www.hashi.kr/restaurants/123/menus/10')
+    expect(sitemap).not.toContain('/menus/')
+    const menuHtml = await readFile(
+      join(outputDir, 'restaurants/123/menus/10/index.html'),
+      'utf8',
+    )
+    expect(menuHtml).toContain('content="noindex, follow"')
+    expect(menuHtml).toContain('<h1>스시 런치</h1>')
     expect(sitemap).not.toContain('/magazines/31')
     expect(detailHtml).toContain('<h1>히마와리 스시</h1>')
     expect(detailHtml).toContain('<dt>가격대</dt><dd>JPY 3,000 - 5,000</dd>')
@@ -177,6 +183,6 @@ describe('generateSeoArtifacts', () => {
     expect(detailHtml).toContain('alt="히마와리 스시 대표 이미지"')
     expect(homeHtml).toContain('href="/magazines/32"')
     expect(privateShell).toContain('content="noindex, nofollow"')
-    expect(result).toEqual({ magazines: 1, menus: 1, restaurants: 1, urls: 8 })
+    expect(result).toEqual({ magazines: 1, menus: 1, restaurants: 1, urls: 7 })
   })
 })

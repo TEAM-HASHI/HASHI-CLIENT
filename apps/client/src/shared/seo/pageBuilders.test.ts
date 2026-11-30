@@ -155,7 +155,7 @@ describe('SEO page builders', () => {
 
     expect(page).toMatchObject({
       canonical: 'https://www.hashi.kr/restaurants/123/menus/10',
-      robots: 'index, follow',
+      robots: 'noindex, follow',
       title: '오마카세 - 스시 하시 | HASHI',
     })
     expect(page.structuredData).toEqual(

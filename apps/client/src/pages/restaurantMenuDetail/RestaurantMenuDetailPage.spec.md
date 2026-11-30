@@ -150,18 +150,22 @@
 
 ## SEO
 
-- 유효한 공개 메뉴 API 응답은 `index, follow`, 유효하지 않은 ID와 404는 `noindex, nofollow`입니다.
+- 유효한 공개 메뉴 API 응답은 `noindex, follow`, 유효하지 않은 ID와 404는 `noindex, nofollow`입니다.
 - canonical: `https://www.hashi.kr/restaurants/{restaurantId}/menus/{menuId}`
 - 제목과 설명은 메뉴명, 식당명, 화면에 실제 노출되는 메뉴 정보를 사용합니다.
 - 정적 HTML에 `MenuItem`, `BreadcrumbList` 구조화 데이터를 제공합니다.
 - 메뉴 가격이 실제 숫자와 통화로 존재할 때만 `Offer`와 snapshot 가격 정보를 제공합니다. 표시용 빈 가격은 `0`으로 변환하지 않습니다.
 - 다른 메뉴 SEO 링크는 첫 조회 페이지로 고정하며 무한스크롤 추가 페이지가 head를 다시 만들지 않습니다.
-- 직접 진입한 정적 문서는 API loading 또는 일시적인 5xx 동안 기존 `index, follow` head를 유지하고, API 성공 후 실제 메뉴 데이터로 교체합니다. 확인된 404는 `noindex, nofollow`로 전환합니다.
+- 직접 진입한 정적 문서는 API loading 또는 일시적인 5xx 동안 `noindex, follow` 정책을 유지하고, API 성공 후 실제 메뉴 데이터로 교체합니다. 확인된 404는 `noindex, nofollow`로 전환합니다.
 - 상세 설계는 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`를 따릅니다.
 
 ## SEO 오류 구분 (HASHI-152, 2026-12-01)
 
 - 선택 메뉴와 식당의 필수 API 성공 시 canonical·MenuItem·BreadcrumbList를 등록한다. 추가 메뉴 목록 실패는 기존 부분 오류 UI를 유지한다.
-- 잘못된 param·확인된 404·성공 응답의 빈 메뉴만 NotFound다. 503·네트워크 오류는 error boundary로 전달하며 기존 정적 SEO head를 noindex로 덮지 않는다.
+- 잘못된 param·확인된 404·성공 응답의 빈 메뉴만 NotFound다. 503·네트워크 오류는 error boundary로 전달하며 404로 오인하지 않고 `noindex, follow` 정책을 유지한다.
 - 지도 복귀, 저장/공유, 사진 수, lazy list와 현재 HDS Header API를 유지한다.
 - Verification: 503의 error boundary/기존 robots 보존 및 실제 404·성공·추가 조회 회귀 테스트.
+
+- 초기 SEO 범위에서 메뉴 상세를 sitemap에서 제외한다. 유효한 메뉴 ID만 비색인 HTML로 생성하여 기존 직접 접근과 잘못된 ID의 HTTP 404 계약을 유지한다.
+
+- SeoProvider는 유효한 메뉴의 비색인 metadata도 초기 로딩과 같은 경로 재조회 실패 시 보존한다. 다른 경로 이동이나 확인된 404는 이 보존을 해제한다.

@@ -74,7 +74,7 @@ export const generateSeoArtifacts = async ({
     inventory.banners,
     inventory.magazines,
   ).slice(0, 10)
-  const indexablePages: SeoPage[] = [
+  const pages: SeoPage[] = [
     createMapSeoPage(),
     createRestaurantListSeoPage({
       restaurants: inventory.homeRestaurants,
@@ -97,7 +97,7 @@ export const generateSeoArtifacts = async ({
 
   for (const { restaurant } of inventory.restaurants) {
     const visibleMenus = restaurant.menus.slice(0, 10)
-    indexablePages.push(
+    pages.push(
       createRestaurantDetailSeoPage({
         ...restaurant,
         menus: visibleMenus,
@@ -105,7 +105,7 @@ export const generateSeoArtifacts = async ({
     )
 
     for (const menu of restaurant.menus) {
-      indexablePages.push(
+      pages.push(
         createMenuDetailSeoPage({
           menu,
           otherMenus: restaurant.menus
@@ -117,7 +117,7 @@ export const generateSeoArtifacts = async ({
     }
   }
 
-  const artifacts: PageArtifact[] = indexablePages.map((page) => ({
+  const artifacts: PageArtifact[] = pages.map((page) => ({
     file: getOutputFile(outputDir, page),
     page,
   }))
@@ -152,7 +152,7 @@ export const generateSeoArtifacts = async ({
     await writeUtf8(file, html)
   }
 
-  const sitemap = renderSitemap(indexablePages)
+  const sitemap = renderSitemap(pages)
   await writeUtf8(join(outputDir, 'sitemap.xml'), sitemap)
   await writeUtf8(
     join(outputDir, 'robots.txt'),
@@ -172,6 +172,6 @@ export const generateSeoArtifacts = async ({
     magazines: inventory.magazines.length,
     menus: menuCount,
     restaurants: inventory.restaurants.length,
-    urls: indexablePages.length,
+    urls: pages.filter((page) => page.robots === 'index, follow').length,
   }
 }

@@ -329,6 +329,7 @@ export const createMenuDetailSeoPage = ({
 
   return createSeoPage({
     canonicalPath,
+    robots: 'noindex, follow',
     description,
     image: menu.image,
     snapshot: {

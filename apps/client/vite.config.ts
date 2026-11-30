@@ -84,6 +84,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           ],
         },
         workbox: {
+          navigateFallback: null,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,gif,woff,woff2}'],
           globIgnores: [
             'icons/pwa-*.png',

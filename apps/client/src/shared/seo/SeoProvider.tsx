@@ -19,7 +19,11 @@ const hasMatchingInitialPrerenderedSeo = (pathname: string) => {
     `link[rel="canonical"][${SEO_ATTRIBUTE}]`,
   )
 
-  if (robots?.content !== 'index, follow' || !canonical?.href) {
+  if (
+    (robots?.content !== 'index, follow' &&
+      robots?.content !== 'noindex, follow') ||
+    !canonical?.href
+  ) {
     return false
   }
 
@@ -61,7 +65,7 @@ export const SeoProvider = ({ children }: SeoProviderProps) => {
   useLayoutEffect(() => {
     if (registration?.pathname === pathname) {
       lastVerifiedPathname.current =
-        registration.page.robots === 'index, follow' ? pathname : null
+        registration.page.robots !== 'noindex, nofollow' ? pathname : null
     } else if (lastVerifiedPathname.current !== pathname) {
       lastVerifiedPathname.current = null
     }

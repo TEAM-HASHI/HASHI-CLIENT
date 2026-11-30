@@ -125,12 +125,13 @@ production build는 공개 API를 기준으로 다음 URL을 정적 HTML로 생�
 - `/restaurants/sns-hot`
 - `/map`
 - 실제로 존재하는 `/restaurants/{restaurantId}`
-- 실제로 존재하는 `/restaurants/{restaurantId}/menus/{menuId}`
 - `/magazines`
+
+메뉴 상세는 실제 API에서 확인한 ID의 정적 HTML을 유지하되 `noindex, follow`로 제공하며 sitemap에서는 제외합니다.
 
 Vercel은 canonical URL을 생성된 디렉터리형 `index.html`로 명시적으로 rewrite합니다. 식당과 메뉴의 동적 rewrite도 해당 ID의 실제 `index.html`만 가리키므로, 현재 build에 생성되지 않은 ID는 목적 파일을 찾지 못해 `404.html`과 HTTP 404로 응답합니다. 모든 경로를 SPA 홈으로 보내는 포괄 rewrite는 두지 않습니다. `cleanUrls: false`, `trailingSlash: false`를 사용해 디렉터리형 산출물을 정확히 제공하면서 canonical URL과 동일한 slash 없는 URL을 유지합니다.
 
-browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index, follow` 문서는 API loading과 일시적인 5xx 동안 기존 head를 유지합니다. API 성공 후 page model이 head를 갱신하고, 유효하지 않은 param 또는 확인된 404는 `NotFoundPage`의 `noindex, nofollow`가 우선합니다. SPA 내부 이동에는 대응 정적 문서가 없으므로 route별 안전한 fallback을 즉시 적용합니다.
+browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index, follow` 또는 `noindex, follow` 문서는 API loading과 일시적인 5xx 동안 기존 head를 유지합니다. API 성공 후 page model이 head를 갱신하고, 유효하지 않은 param 또는 확인된 404는 `NotFoundPage`의 `noindex, nofollow`가 우선합니다. SPA 내부 이동에는 대응 정적 문서가 없으므로 route별 안전한 fallback을 즉시 적용합니다.
 
 검색, 오늘의 식당, 공지·약관, 준비중 화면과 매거진 상세는 정적 `public-noindex-shell.html`로 rewrite하고 `noindex, follow`를 사용합니다. 인증·사용자 전용·OAuth callback route는 `private-noindex-shell.html`로 rewrite하고 `noindex, nofollow`를 사용합니다. 이 robots 정책은 접근 제어가 아니며 기존 route guard와 API 인증을 대체하지 않습니다.
 
@@ -172,3 +173,5 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 ### 이용약관 API route parameter (2026-10-17)
 
 `/terms/:policyId`의 parameter는 공개 목록 API가 제공하는 양의 정수 `termsId`를 사용한다. 정적 약관 slug가 아니라 서버 ID로 상세를 조회하며 잘못된 ID와 미게시/없는 약관의 404는 NotFound로 처리한다.
+
+서비스워커의 `navigateFallback`은 비활성화하여 navigation 요청이 Vercel의 정적 HTML과 실제 HTTP 404를 그대로 받게 합니다. SEO 공개 여부는 기존 auth restore non-blocking 정책과 독립적입니다.

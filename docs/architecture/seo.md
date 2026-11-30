@@ -31,23 +31,23 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 
 ### 색인 대상
 
-| 페이지      | URL                                          | URL 생성 기준                       | 구조화 데이터                |
-| ----------- | -------------------------------------------- | ----------------------------------- | ---------------------------- |
-| 지도 대표   | `/map`                                       | 고정 공개 탐색 안내 URL             | `CollectionPage`             |
-| SNS 맛집    | `/restaurants/sns-hot`                       | 공개 SNS 맛집 첫 조회 범위          | `ItemList`                   |
-| 홈          | `/`                                          | 고정 URL                            | `Organization`, `WebSite`    |
-| 하시 PICK   | `/restaurants/hashi-pick`                    | 고정 URL                            | `ItemList`                   |
-| 인기 맛집   | `/restaurants/popular`                       | 고정 URL                            | `ItemList`                   |
-| 식당 상세   | `/restaurants/{restaurantId}`                | 식당 목록 API의 양의 정수 ID        | `Restaurant`                 |
-| 메뉴 상세   | `/restaurants/{restaurantId}/menus/{menuId}` | 식당별 메뉴 목록 API의 양의 정수 ID | `MenuItem`, `BreadcrumbList` |
-| 매거진 목록 | `/magazines`                                 | 고정 URL                            | `CollectionPage`, `ItemList` |
+| 페이지      | URL                           | URL 생성 기준                | 구조화 데이터                |
+| ----------- | ----------------------------- | ---------------------------- | ---------------------------- |
+| 지도 대표   | `/map`                        | 고정 공개 탐색 안내 URL      | `CollectionPage`             |
+| SNS 맛집    | `/restaurants/sns-hot`        | 공개 SNS 맛집 첫 조회 범위   | `ItemList`                   |
+| 홈          | `/`                           | 고정 URL                     | `Organization`, `WebSite`    |
+| 하시 PICK   | `/restaurants/hashi-pick`     | 고정 URL                     | `ItemList`                   |
+| 인기 맛집   | `/restaurants/popular`        | 고정 URL                     | `ItemList`                   |
+| 식당 상세   | `/restaurants/{restaurantId}` | 식당 목록 API의 양의 정수 ID | `Restaurant`                 |
+| 매거진 목록 | `/magazines`                  | 고정 URL                     | `CollectionPage`, `ItemList` |
 
-사이트맵에는 `/restaurants/:restaurantId` 같은 pattern을 넣지 않습니다. 예를 들어 식당 ID가 `123`, `456`이면 두 URL을 각각 생성합니다. 메뉴도 실제 식당 ID와 메뉴 ID 조합마다 별도 URL을 생성합니다.
+사이트맵에는 `/restaurants/:restaurantId` 같은 pattern을 넣지 않습니다. 예를 들어 식당 ID가 `123`, `456`이면 두 URL을 각각 생성합니다. 메뉴는 실제 식당 ID와 메뉴 ID 조합마다 비색인 정적 HTML을 생성하지만 sitemap에 넣지 않습니다.
 
 ### 비색인 대상
 
 | 분류                  | 대표 URL                                                                                 | robots              | 링크 탐색 |
 | --------------------- | ---------------------------------------------------------------------------------------- | ------------------- | --------- |
+| 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                             | `noindex, follow`   | 허용      |
 | 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms` | `noindex, follow`   | 허용      |
 | 인증·사용자 전용 화면 | `/mypage`, `/saved`, 예약·리뷰·OAuth 경로                                                | `noindex, nofollow` | 비권장    |
 | 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                     | `noindex, nofollow` | 비권장    |
@@ -164,14 +164,14 @@ snapshot은 숨겨진 SEO 전용 콘텐츠가 아닙니다. 현재 화면의 첫
 1. Vercel이 URL별 프리렌더 HTML을 반환합니다.
 2. 인증 세션 복원과 재검증은 develop의 `authSessionRestorePolicy.ts` 기준을 유지합니다. SEO 때문에 개인화 화면을 복원 전에 렌더링하지 않습니다.
 3. layout effect가 프리렌더 snapshot을 제거하고 동일한 영역의 SPA가 화면을 이어받습니다.
-4. `SeoProvider`는 현재 pathname과 정적 canonical이 일치하고 robots가 `index, follow`인지 확인합니다.
+4. `SeoProvider`는 현재 pathname과 정적 canonical이 일치하고 robots가 `index, follow` 또는 `noindex, follow`인지 확인합니다.
 5. API loading 또는 일시적인 5xx 동안 검증된 정적 head를 유지합니다.
 6. 필수 API가 성공하면 페이지의 `PageSeo`가 최신 page model을 등록합니다.
 7. 유효하지 않은 param이나 확인된 404는 `NotFoundPage`의 `noindex, nofollow`로 교체합니다.
 
 ### SPA 내부 이동
 
-SPA 이동에는 새 정적 문서를 내려받지 않으므로 route가 바뀌는 즉시 안전한 fallback을 적용합니다. 식당·메뉴 같은 동적 페이지는 먼저 `noindex, follow`로 두고 필수 API 성공 후에만 `index, follow`로 전환합니다. 이전 페이지의 canonical, Open Graph와 JSON-LD는 모두 제거하고 현재 페이지 소유 element만 남깁니다.
+SPA 이동에는 새 정적 문서를 내려받지 않으므로 route가 바뀌는 즉시 안전한 fallback을 적용합니다. 동적 페이지는 먼저 `noindex, follow`로 둡니다. 식당은 필수 API 성공 후에만 `index, follow`로 전환하고 메뉴는 성공 후에도 `noindex, follow`를 유지합니다. 이전 페이지의 canonical, Open Graph와 JSON-LD는 모두 제거하고 현재 페이지 소유 element만 남깁니다.
 
 페이지 metadata는 데이터 준비 상태와 함께 등록합니다. loading, error 또는 불완전한 필수 데이터로 빈 SEO model을 만들어 기존 정적 head를 덮어쓰지 않습니다.
 
@@ -227,7 +227,7 @@ Vercel은 canonical URL을 build가 생성한 실제 HTML 파일로 명시적으
 - 생성되지 않은 식당·메뉴 ID는 rewrite 목적 파일이 없으므로, 알 수 없는 경로와 함께 `404.html` 및 HTTP 404를 반환합니다.
 - 디렉터리형 `index.html`은 `cleanUrls`가 자동 해석하지 않으므로 `cleanUrls: false`를 사용하고, `trailingSlash: false`로 canonical의 slash 없는 형태를 유지합니다.
 
-동적 식당·메뉴 HTML, sitemap, robots와 noindex shell은 PWA precache에서 제외합니다. service worker는 앱 실행에 필요한 JavaScript, CSS와 기본 asset만 cache해 콘텐츠 증가가 cache 크기 증가로 직결되지 않게 합니다.
+동적 식당·메뉴 HTML, sitemap, robots와 noindex shell은 PWA precache에서 제외합니다. service worker의 `navigateFallback`은 `null`로 비활성화합니다. navigation 요청은 캐시된 홈으로 대체하지 않고 서버의 route별 HTML 또는 실제 HTTP 404를 받습니다. 오프라인 navigation을 홈 화면으로 대체하는 동작은 제공하지 않습니다. service worker는 앱 실행에 필요한 JavaScript, CSS와 기본 asset을 cache해 콘텐츠 증가가 cache 크기 증가로 직결되지 않게 합니다.
 
 ## Sitemap과 Robots
 
@@ -313,3 +313,12 @@ canonical이나 robots를 한쪽에서 직접 수정하지 않습니다. 먼저 
 - HTML 삽입은 `String.replace` callback을 사용해 `$&`, `$``, `$'`를 치환 명령이 아닌 원문으로 보존합니다.
 - 변경되지 않은 page model의 재렌더는 SEO 등록 effect를 다시 실행하지 않습니다.
 - 검증: `seoRegression.test.ts`, route coverage, 산출물 생성, 지도 카드 클릭, 메뉴 서버 오류 및 기존 화면 회귀 테스트를 함께 실행합니다.
+
+## GitHub 리뷰 반영 정책 (HASHI-152)
+
+- 초기 색인 범위는 홈, 큐레이션 목록(SNS·PICK·인기), 지도 대표, 식당 상세, 매거진 목록이다. 메뉴 상세는 build/runtime 모두 `noindex, follow`이며 sitemap에서 제외한다.
+- 메뉴의 비색인 정적 HTML은 실제 공개 API inventory에서 확인된 ID만 생성한다. 따라서 기존 공유·직접 접근과 유효하지 않은 ID의 HTTP 404를 유지한다. 메뉴 API 전체 수집 비용은 이 단계에서 유지하며, 줄이는 작업은 404 계약을 대체할 방법과 함께 별도 검토한다.
+- 메뉴 색인은 식당별로 구별되는 설명·실제 가격/통화·공개 이미지 등 충분한 정보, 대표 메뉴 또는 확인된 검색 수요, 가격/공개 상태 변경 시 갱신 운영이 확보된 경우에만 다음 단계에서 검토한다. 현재는 대표 메뉴도 예외 없이 noindex다.
+- 식당 `aggregateRating`은 build/runtime 모두 summary API의 `rating`, `reviewCount`를 사용한다. 리뷰 탭의 대기·실패·다른 집계값은 SEO 평점에 영향을 주지 않는다. summary 자체에 유효한 평점/양수 리뷰 수가 없으면 구조화 데이터에 평점을 만들지 않는다.
+- 신규 식당/메뉴뿐 아니라 이름·설명·가격·평점·공개/삭제 상태가 바뀌어도 SEO inventory를 다시 수집하는 production build와 배포가 필요하다. 운영자가 콘텐츠 변경 후 재빌드·배포 성공 및 canonical/404/sitemap을 확인한다. 실패한 build는 배포하지 않고 직전 정상 배포를 유지한다. 자동 재배포 연결은 후속 범위다.
+- 검증은 실제 설정에서 생성한 SW의 catch-all `NavigationRoute` 부재, 메뉴의 noindex/사이트맵 제외/유효 HTML 유지, 리뷰 API 상태별 summary 평점 유지와 기존 인증 복원 정책 테스트로 수행한다.
