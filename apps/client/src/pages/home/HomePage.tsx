@@ -1,9 +1,9 @@
+import { NotificationBellIcon } from '@hashi/hds-icons'
 import { Link } from 'react-router-dom'
 
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
-import notificationBell from '@/shared/assets/icons/notification-bell.svg'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
 import { HomeCurationSection } from '@/pages/home/components/HomeCurationSection'
@@ -60,12 +60,9 @@ export const HomePage = () => {
                 className="flex size-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
                 to={ROUTES.notifications}
               >
-                <img
-                  alt=""
+                <NotificationBellIcon
                   aria-hidden="true"
-                  src={notificationBell}
-                  width={24}
-                  height={24}
+                  className="text-cool-gray-900 size-6"
                 />
               </Link>
             </div>
