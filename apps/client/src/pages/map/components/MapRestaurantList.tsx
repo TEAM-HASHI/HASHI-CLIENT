@@ -1,7 +1,6 @@
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
 
 import { MapRestaurantCard } from '@/pages/map/components/MapRestaurantCard'
-import { MapRestaurantListSkeleton } from '@/pages/map/components/MapRestaurantListSkeleton'
 import { MapStatusView } from '@/pages/map/components/MapStatusView'
 import type { MapRestaurant } from '@/pages/map/types'
 
@@ -54,7 +53,9 @@ export const MapRestaurantList = ({
       data-map-list=""
     >
       {status === 'loading' ? (
-        <MapRestaurantListSkeleton />
+        <div className="py-[67px]">
+          <MapStatusView loading message="식당 목록을 불러오고 있어요." />
+        </div>
       ) : status === 'error' ? (
         <div className="py-[67px]">
           <MapStatusView
@@ -89,7 +90,9 @@ export const MapRestaurantList = ({
           </div>
         ) : (
           <div ref={sentinelRef} className="min-h-px">
-            {loadingNext && <MapRestaurantListSkeleton count={1} />}
+            {loadingNext && (
+              <MapStatusView loading message="식당 목록을 불러오고 있어요." />
+            )}
           </div>
         ))}
     </div>
