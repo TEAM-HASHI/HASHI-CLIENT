@@ -74,6 +74,18 @@ describe('HomePage', () => {
       screen.queryByRole('dialog', { name: '로그인 안내', hidden: true }),
     ).not.toBeInTheDocument()
   })
+  it('동의 검수 후 일반 홈에 진입하면 로그인 안내를 표시한다', async () => {
+    const preview = renderHomePage('/?previewNotificationConsent=granted')
+    await screen.findByRole('alertdialog', {}, { timeout: 10000 })
+    preview.unmount()
+
+    renderHomePage()
+
+    expect(
+      await screen.findByRole('dialog', { name: '로그인 안내' }),
+    ).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     mockGetMagazineBanners.mockResolvedValue({
       banners: [

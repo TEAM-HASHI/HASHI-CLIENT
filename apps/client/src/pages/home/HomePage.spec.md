@@ -539,4 +539,4 @@ BottomNavigationLayout
 
 개발 환경의 `?previewNotificationConsent=granted|denied|dismissed`에서 최초 동의 모달·결과 안내를 확인한다. 일반 홈과 production에는 자동 표시하지 않는다. UI 검수 어댑터는 실제 기기 권한 요청이나 광고성 수신 동의를 저장하지 않으며 기존 홈 API 흐름을 변경하지 않는다. 컴포넌트 계약은 notificationSettings/NotificationSettingsPage.spec.md를 따른다.
 
-동의 모달 검수 URL에서는 기존 자동 로그인 안내를 표시하지 않는다. 일반 홈에서는 기존 조건을 유지한다.
+동의 모달 검수 URL에서는 기존 자동 로그인 안내를 표시하거나 표시 이력을 저장하지 않는다. 검수 후 일반 홈에 진입하면 기존 세션 최초 노출 조건을 유지한다.
