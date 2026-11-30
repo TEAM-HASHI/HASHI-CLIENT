@@ -3,7 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["EXPO_PUBLIC_WEB_URL"],
+      "env": [
+        "EXPO_PUBLIC_WEB_URL",
+        "EXPO_PUBLIC_API_URL",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"]
     }
   }

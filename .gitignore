@@ -49,13 +49,23 @@ storybook-static
 apps/mobile/ios/
 apps/mobile/android/
 
-# Mobile signing credentials
-apps/mobile/**/credentials.json
-apps/mobile/**/*.jks
-apps/mobile/**/*.keystore
-apps/mobile/**/*.p12
-apps/mobile/**/*.p8
-apps/mobile/**/*.mobileprovision
+# Mobile build artifacts and device profiles
+*.apk
+*.ipa
+*.mobileconfig
+*.mobileprovision
+
+# Signing credentials and certificates
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
 
 # Playwright
 playwright-report/

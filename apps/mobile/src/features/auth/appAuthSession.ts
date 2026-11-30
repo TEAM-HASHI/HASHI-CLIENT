@@ -1,0 +1,209 @@
+export type AppTokens = { accessToken: string; refreshToken: string }
+type AppProof = { codeChallenge: string; codeVerifier: string }
+type LoginResult =
+  | { registered: true; tokens: AppTokens }
+  | { registered: false }
+
+export type AppAuthResult =
+  | { status: 'exchange'; code: string; codeVerifier: string }
+  | {
+      status: 'signed-out' | 'cancelled' | 'unregistered' | 'logout-unconfirmed'
+    }
+
+export class AppSessionExpired extends Error {}
+
+const KAKAO_LOGIN_TIMEOUT_MS = 120_000
+
+type Dependencies = {
+  readRefresh: () => Promise<string | null>
+  writeRefresh: (token: string) => Promise<void>
+  clearRefresh: () => Promise<void>
+  readLogoutIntent: () => Promise<boolean>
+  writeLogoutIntent: (pending: boolean) => Promise<void>
+  getKakaoAccessToken: (signal: AbortSignal) => Promise<string | null>
+  login: (kakaoAccessToken: string) => Promise<LoginResult>
+  reissue: (refresh: string) => Promise<AppTokens>
+  logout: (refresh: string) => Promise<void>
+  createProof: () => Promise<AppProof>
+  issueCode: (access: string, challenge: string) => Promise<string>
+}
+
+export const createAppAuthSession = (deps: Dependencies) => {
+  let queue: Promise<unknown> = Promise.resolve()
+  let generation = 0
+  let restoreAllowed = true
+  let refreshForLogout: string | undefined
+  let unknownRevocation = false
+  let pendingRestore: Promise<AppAuthResult> | undefined
+  let pendingLogin:
+    | { result: Promise<AppAuthResult>; controller: AbortController }
+    | undefined
+
+  const enqueue = <T>(action: () => Promise<T>) => {
+    const result = queue.then(action)
+    queue = result.catch(() => undefined)
+    return result
+  }
+
+  const waitForKakao = async (controller: AbortController) => {
+    const { signal } = controller
+    let cancel!: () => void
+    let timer!: ReturnType<typeof setTimeout>
+    const interruption = new Promise<null>((resolve, reject) => {
+      cancel = () => resolve(null)
+      signal.addEventListener('abort', cancel)
+      timer = setTimeout(() => {
+        reject(new Error('Kakao login timed out'))
+        controller.abort()
+      }, KAKAO_LOGIN_TIMEOUT_MS)
+    })
+    try {
+      // Kakao does not expose cancellation. Only the winning result can reach HASHI.
+      return await Promise.race([
+        interruption,
+        deps.getKakaoAccessToken(signal),
+      ])
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+    }
+  }
+
+  const exchange = async (
+    accessToken: string,
+    version: number,
+  ): Promise<AppAuthResult> => {
+    if (version !== generation) return { status: 'signed-out' }
+    const { codeChallenge, codeVerifier } = await deps.createProof()
+    if (version !== generation) return { status: 'signed-out' }
+    const code = await deps.issueCode(accessToken, codeChallenge)
+    return version === generation
+      ? { status: 'exchange', code, codeVerifier }
+      : { status: 'signed-out' }
+  }
+
+  const saveAndExchange = async (tokens: AppTokens, version: number) => {
+    // Rotation invalidates the persisted token even if SecureStore cannot save its replacement.
+    refreshForLogout = tokens.refreshToken
+    unknownRevocation = false
+    if (version !== generation) {
+      return { status: 'signed-out' } as const
+    }
+    await deps.writeRefresh(tokens.refreshToken)
+    if (version !== generation) return { status: 'signed-out' } as const
+    // Only explicit login reaches this point while restore is blocked.
+    if (!restoreAllowed) await deps.writeLogoutIntent(false)
+    if (version === generation) restoreAllowed = true
+    return exchange(tokens.accessToken, version)
+  }
+
+  const restoreSavedSession = async (
+    version: number,
+  ): Promise<AppAuthResult | null> => {
+    if (version !== generation) return { status: 'signed-out' }
+    if (!restoreAllowed) return null
+    if (await deps.readLogoutIntent()) {
+      restoreAllowed = false
+      return null
+    }
+    if (version !== generation) return { status: 'signed-out' }
+    const refresh = refreshForLogout ?? (await deps.readRefresh())
+    if (!refresh || version !== generation) return null
+    try {
+      const tokens = await deps.reissue(refresh)
+      return await saveAndExchange(tokens, version)
+    } catch (error) {
+      if (!(error instanceof AppSessionExpired)) throw error
+      refreshForLogout = undefined
+      await deps.clearRefresh()
+      return null
+    }
+  }
+
+  return {
+    login() {
+      if (pendingLogin) return pendingLogin.result
+      const version = generation
+      const controller = new AbortController()
+      const result = enqueue(() => restoreSavedSession(version))
+        .then(async (restored): Promise<AppAuthResult> => {
+          if (version !== generation) return { status: 'signed-out' }
+          if (restored) return restored
+          const kakaoAccessToken = await waitForKakao(controller)
+          if (version !== generation) return { status: 'signed-out' }
+          if (!kakaoAccessToken) return { status: 'cancelled' }
+          return enqueue(async () => {
+            if (version !== generation) return { status: 'signed-out' }
+            const login = await deps.login(kakaoAccessToken)
+            if (!login.registered)
+              return {
+                status: version === generation ? 'unregistered' : 'signed-out',
+              }
+            return saveAndExchange(login.tokens, version)
+          })
+        })
+        .finally(() => {
+          if (pendingLogin?.result === result) pendingLogin = undefined
+        })
+      pendingLogin = { result, controller }
+      return result
+    },
+    restore() {
+      if (pendingRestore) return pendingRestore
+      const version = generation
+      const result = enqueue(async (): Promise<AppAuthResult> => {
+        return (await restoreSavedSession(version)) ?? { status: 'signed-out' }
+      }).finally(() => {
+        if (pendingRestore === result) pendingRestore = undefined
+      })
+      pendingRestore = result
+      return result
+    },
+    logout() {
+      generation += 1
+      restoreAllowed = false
+      pendingRestore = undefined
+      pendingLogin?.controller.abort()
+      pendingLogin = undefined
+      return enqueue(async (): Promise<AppAuthResult> => {
+        // Persist the restore block before attempting to remove or revoke the token.
+        let intentSaved = false
+        try {
+          await deps.writeLogoutIntent(true)
+          intentSaved = true
+        } catch {
+          // Still attempt both cleanup paths if persisting the block fails.
+        }
+        let refresh: string | null = refreshForLogout ?? null
+        if (!refresh) {
+          try {
+            refresh = await deps.readRefresh()
+          } catch {
+            unknownRevocation = true
+          }
+        }
+        const [cleanup, revocation] = await Promise.allSettled([
+          (async () => deps.clearRefresh())(),
+          (async () => {
+            if (refresh) await deps.logout(refresh)
+          })(),
+        ])
+        const revoked =
+          revocation.status === 'fulfilled' ||
+          revocation.reason instanceof AppSessionExpired
+        if (refresh) unknownRevocation = false
+        refreshForLogout = revoked ? undefined : (refresh ?? undefined)
+        if (
+          !intentSaved &&
+          cleanup.status === 'rejected' &&
+          (!revoked || unknownRevocation)
+        ) {
+          throw new Error('App logout could not be secured')
+        }
+        return !unknownRevocation && cleanup.status === 'fulfilled' && revoked
+          ? { status: 'signed-out' }
+          : { status: 'logout-unconfirmed' }
+      })
+    },
+  }
+}

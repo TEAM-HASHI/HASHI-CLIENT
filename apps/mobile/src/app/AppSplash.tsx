@@ -8,7 +8,7 @@ const fadeMs = 300
 const useNativeSplash = !isRunningInExpoGo()
 // Metro uses a static require to register the bundled image.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const logo = require('../assets/app-logo.png')
+const logo = require('../../assets/app-logo.png')
 
 if (useNativeSplash) {
   void SplashScreen.preventAutoHideAsync().catch(console.warn)

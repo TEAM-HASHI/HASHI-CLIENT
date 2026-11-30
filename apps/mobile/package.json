@@ -5,6 +5,7 @@
   "main": "index.ts",
   "scripts": {
     "dev": "expo start --go",
+    "dev:client": "expo start --dev-client",
     "android": "expo start --go --android",
     "ios": "expo start --go --ios",
     "build": "expo export --platform all",
@@ -13,9 +14,15 @@
     "test": "vitest run --environment node"
   },
   "dependencies": {
-    "expo": "~58.0.26",
+    "@react-native-kakao/core": "3.2.0",
+    "@react-native-kakao/user": "3.2.0",
+    "expo": "~58.1.0",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
     "expo-font": "~58.0.12",
-    "expo-splash-screen": "~58.0.14",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",

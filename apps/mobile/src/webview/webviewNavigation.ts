@@ -1,14 +1,3 @@
-export const getWebUrl = (value: string | undefined): string | null => {
-  try {
-    const url = new URL(value?.trim() ?? '')
-    return url.protocol === 'https:' && !url.username && !url.password
-      ? url.href
-      : null
-  } catch {
-    return null
-  }
-}
-
 export const getNavigationTarget = (
   value: string,
   origin: string,
