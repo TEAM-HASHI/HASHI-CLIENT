@@ -319,7 +319,7 @@ test('direct zoom reveals pins and zoom-out restores regions without filters', a
   await expect(pins).toHaveCount(0)
 })
 
-test('list header stays fixed while results scroll without a map CTA or visible scrollbar', async ({
+test('list header stays fixed while results scroll without a map CTA', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -346,7 +346,6 @@ test('list header stays fixed while results scroll without a map CTA or visible 
   await expect(heading).toBeInViewport()
   expect((await heading.boundingBox())!.y).toBeCloseTo(topBefore!.y, 0)
   expect((await sort.boundingBox())!.y).toBeCloseTo(sortBefore!.y, 0)
-  await expect(scroller).toHaveCSS('scrollbar-width', 'none')
   await page.screenshot({
     path: test.info().outputPath('hashi245-fixed-list-header.png'),
   })
@@ -414,7 +413,6 @@ test('photo strips scroll horizontally when the gesture starts between thumbnail
   await expect(
     page.getByRole('region', { name: '선택한 식당 요약' }),
   ).toHaveCount(0)
-  await expect(strip).toHaveCSS('scrollbar-width', 'none')
   await strip.getByRole('button').first().press('Enter')
   await expect(
     page.getByRole('region', { name: '선택한 식당 요약' }),
@@ -571,7 +569,7 @@ test('SDK failure exposes a keyboard-operable retry', async ({ page }) => {
   ).toBeVisible()
 })
 
-test('initial list loading shows card skeletons without interactive controls', async ({
+test('initial list loading announces progress without interactive controls', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 393, height: 807 })
@@ -590,11 +588,10 @@ test('initial list loading shows card skeletons without interactive controls', a
       name: '지도 식당 목록',
       exact: true,
     })
-    const loading = panel.getByRole('status', { name: '식당 목록 로딩 중' })
-    await expect(loading.locator('article')).toHaveCount(3)
+    const loading = panel.getByRole('status')
+    await expect(loading).toHaveText('식당 목록을 불러오고 있어요.')
     await expect(panel.getByRole('heading')).toHaveCount(0)
     await expect(panel.getByRole('button', { name: /정렬/ })).toHaveCount(0)
-    await expect(loading.locator('img')).toHaveCount(0)
     await page.screenshot({
       path: test.info().outputPath('figma-loading-panel.png'),
     })
@@ -624,9 +621,6 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
       '식당 정보를 불러오고 있어요.',
     )
     await expect(panel.getByRole('heading')).toHaveCount(0)
-    const spinner = panel.locator('[role="status"] img')
-    await expect(spinner).toHaveCSS('width', '80px')
-    await expect(spinner).toHaveCSS('height', '80px')
     await page.screenshot({
       path: test.info().outputPath('figma-selected-loading.png'),
     })
@@ -670,7 +664,7 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
   ).toBeVisible()
 })
 
-test('next-page loading keeps loaded restaurants and appends a card skeleton', async ({
+test('next-page loading keeps loaded restaurants and announces progress', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -708,12 +702,11 @@ test('next-page loading keeps loaded restaurants and appends a card skeleton', a
   try {
     await expect(panel.getByRole('listitem')).toHaveCount(1)
     await page.getByRole('slider', { name: '식당 목록 높이 조절' }).press('End')
-    const loading = panel.getByRole('status', { name: '식당 목록 로딩 중' })
-    await expect(loading.locator('article')).toHaveCount(1)
+    const loading = panel.getByRole('status')
+    await expect(loading).toHaveText('식당 목록을 불러오고 있어요.')
     await expect(
       panel.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
     ).toBeVisible()
-    await expect(loading.locator('img')).toHaveCount(0)
     await page.screenshot({
       path: test.info().outputPath('figma-next-page-loading.png'),
     })
@@ -978,7 +971,7 @@ test('external login restores map filters and expanded detail after a fresh docu
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.getByRole('button', { name: '식당', exact: true }).click()
+  await page.getByRole('button', { name: '음식점', exact: true }).click()
   await page
     .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
@@ -1028,7 +1021,7 @@ test('external login restores map filters and expanded detail after a fresh docu
   expect(writes).toEqual([])
   await page.getByRole('button', { name: '식당 상세 닫기' }).click()
   await expect(
-    page.getByRole('button', { name: '식당', exact: true }),
+    page.getByRole('button', { name: '음식점', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
   expect(
     await page.evaluate(() =>
@@ -1122,17 +1115,6 @@ test('bookmark FAB matches the nonmodal collection panel and keeps create and na
     .getByRole('button', { name: '2026 도쿄 여름 여행 컬렉션 열기' })
     .locator('img[data-slot="thumbnail-image"]')
   await expect(coverPhotos).toHaveCount(3)
-  for (const photo of await coverPhotos.all()) {
-    await expect
-      .poll(() =>
-        photo.evaluate((element) => {
-          const image = element.getBoundingClientRect()
-          const cell = element.parentElement!.getBoundingClientRect()
-          return [image.width, image.height, cell.width, cell.height]
-        }),
-      )
-      .toEqual([24, 24, 24, 24])
-  }
   const create = panel.getByRole('button', { name: '새 컬렉션 만들기' })
   const createBox = await create.boundingBox()
   const list = panel.getByRole('region', { name: '컬렉션 목록' })

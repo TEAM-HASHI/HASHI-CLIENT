@@ -19,9 +19,9 @@ interface MapToolbarProps {
 
 const CATEGORIES = [
   { value: 'all', label: '전체', Icon: null },
-  { value: 'restaurant', label: '식당', Icon: RestaurantCategoryIcon },
-  { value: 'bar', label: '주점', Icon: BarCategoryIcon },
   { value: 'cafe', label: '카페', Icon: CafeCategoryIcon },
+  { value: 'restaurant', label: '음식점', Icon: RestaurantCategoryIcon },
+  { value: 'bar', label: '주점', Icon: BarCategoryIcon },
 ] as const
 
 export const MapToolbar = ({
