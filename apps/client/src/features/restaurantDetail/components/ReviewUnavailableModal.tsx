@@ -16,7 +16,10 @@ export const ReviewUnavailableModal = ({
       onOpenChange={(nextOpen) => !nextOpen && onClose()}
       open={open}
     >
-      <Dialog.Content aria-label="비방문자 리뷰 작성 안내" className="py-6">
+      <Dialog.Content
+        aria-label="비방문자 리뷰 작성 안내"
+        className="rounded-[20px] py-6"
+      >
         <Dialog.Header>
           <Dialog.Icon>
             <img src={reviewGuideUrl} alt="" width={24} height={24} />

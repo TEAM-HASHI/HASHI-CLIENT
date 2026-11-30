@@ -124,11 +124,7 @@ export const ReviewImageViewer = ({
               </article>
             </>
           )}
-          <Carousel.Indicator
-            activeDotClassName="bg-warm-gray-300 h-1 w-3"
-            className="bottom-[calc(40px+var(--safe-area-bottom,0px))] gap-[5px]"
-            dotClassName="bg-warm-gray-300 size-1"
-          />
+          <Carousel.Indicator className="bottom-[calc(40px+var(--safe-area-bottom,0px))]" />
         </Carousel.Root>
       </Dialog.Content>
     </Dialog.Root>
