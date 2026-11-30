@@ -1,7 +1,7 @@
 import noticeExample from '@/shared/assets/images/notifications/notice-example.png'
 import type { ServiceNotice } from '@/pages/notifications/types'
 
-const body: ServiceNotice['body'] = [
+const SERVICE_NOTICE_BODY: ServiceNotice['body'] = [
   {
     type: 'PARAGRAPH',
     items: [
@@ -33,7 +33,7 @@ const body: ServiceNotice['body'] = [
   },
 ]
 
-const designItems: Pick<ServiceNotice, 'type' | 'title' | 'isRead'>[] = [
+const DESIGN_ITEMS: Pick<ServiceNotice, 'type' | 'title' | 'isRead'>[] = [
   {
     type: 'notice',
     title: '[ 첫 출시 EVENT ] 하시의 공지사항 안내합니다.',
@@ -70,14 +70,14 @@ const designItems: Pick<ServiceNotice, 'type' | 'title' | 'isRead'>[] = [
 export const SERVICE_NOTICE_FIXTURES: ServiceNotice[] = Array.from(
   { length: 20 },
   (_, index) => {
-    const item = designItems[index % designItems.length]
+    const item = DESIGN_ITEMS[index % DESIGN_ITEMS.length]
     return {
       ...item,
       id: index + 1,
       title:
         index < 6 ? item.title : `[서비스 안내 ${index + 1}] Hashi 이용 안내`,
       displayDate: index < 6 ? '2026.06.29' : '2026.06.28',
-      body,
+      body: SERVICE_NOTICE_BODY,
       images: [{ url: noticeExample, width: 353, height: 177 }],
     }
   },

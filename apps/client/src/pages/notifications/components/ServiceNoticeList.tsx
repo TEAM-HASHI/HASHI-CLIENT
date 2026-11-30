@@ -1,13 +1,13 @@
 import { NotificationLoadError } from '@/features/notification/components/NotificationLoadError'
 import type {
   ServiceNotice,
-  ServiceNoticeType,
+  ServiceNoticeTypes,
 } from '@/pages/notifications/types'
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
 import { cn } from '@/shared/utils'
 
-const noticeStyles: Record<
-  ServiceNoticeType,
+const NOTICE_STYLES: Record<
+  ServiceNoticeTypes,
   { label: string; className: string }
 > = {
   notice: { label: '공지', className: 'bg-cool-gray-800 text-secondary-200' },
@@ -44,7 +44,7 @@ export const ServiceNoticeList = ({
     <>
       <ul aria-label="서비스 공지 목록" className="px-5">
         {notices.map((notice) => {
-          const style = noticeStyles[notice.type]
+          const style = NOTICE_STYLES[notice.type]
           return (
             <li className="border-warm-gray-100 h-26 border-b" key={notice.id}>
               <button

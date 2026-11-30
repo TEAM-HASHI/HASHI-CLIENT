@@ -5,7 +5,11 @@ import { NoticeContent } from '@/features/notice/components/NoticeContent'
 import { NoticeImageViewer } from '@/features/notice/components/NoticeImageViewer'
 import type { ServiceNotice } from '@/pages/notifications/types'
 
-export const ServiceNoticeDetail = ({ notice }: { notice: ServiceNotice }) => {
+interface ServiceNoticeDetailProps {
+  notice: ServiceNotice
+}
+
+export const ServiceNoticeDetail = ({ notice }: ServiceNoticeDetailProps) => {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   return (

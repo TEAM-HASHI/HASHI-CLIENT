@@ -40,7 +40,11 @@ const renderSpan = (span: NoticeSpan, index: number) => {
 }
 
 // text는 HTML이 아닌 일반 텍스트다. 서버의 블록/인라인 구조만 React 요소로 렌더링한다.
-export const NoticeContent = ({ body }: { body: NoticeBlock[] }) => (
+interface NoticeContentProps {
+  body: NoticeBlock[]
+}
+
+export const NoticeContent = ({ body }: NoticeContentProps) => (
   <div className="typo-caption-2 leading-normal break-keep whitespace-pre-wrap text-black">
     {body.map((block, index) => {
       if (block.type === 'PARAGRAPH') {
