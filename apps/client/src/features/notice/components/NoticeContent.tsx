@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom'
 
 import type { NoticeBlock, NoticeSpan } from '@/features/notice/types'
 
-const renderSpan = (span: NoticeSpan, index: number) => {
+const renderSpan = (
+  span: NoticeSpan,
+  index: number,
+  onInternalNavigate?: () => void,
+) => {
   const text = span.bold ? <strong>{span.text}</strong> : span.text
   let url: URL | null = null
   try {
@@ -18,6 +22,7 @@ const renderSpan = (span: NoticeSpan, index: number) => {
         <Link
           className="underline"
           key={index}
+          onClick={onInternalNavigate}
           to={`${url.pathname}${url.search}${url.hash}`}
         >
           {text}
@@ -42,13 +47,20 @@ const renderSpan = (span: NoticeSpan, index: number) => {
 // text는 HTML이 아닌 일반 텍스트다. 서버의 블록/인라인 구조만 React 요소로 렌더링한다.
 interface NoticeContentProps {
   body: NoticeBlock[]
+  onInternalNavigate?: () => void
 }
 
-export const NoticeContent = ({ body }: NoticeContentProps) => (
+export const NoticeContent = ({ body, onInternalNavigate }: NoticeContentProps) => (
   <div className="typo-caption-2 leading-normal break-keep whitespace-pre-wrap text-black">
     {body.map((block, index) => {
       if (block.type === 'PARAGRAPH') {
-        return <p key={index}>{block.items[0]?.map(renderSpan)}</p>
+        return (
+          <p key={index}>
+            {block.items[0]?.map((span, spanIndex) =>
+              renderSpan(span, spanIndex, onInternalNavigate),
+            )}
+          </p>
+        )
       }
       const List = block.type === 'ORDERED_LIST' ? 'ol' : 'ul'
       return (
@@ -61,7 +73,11 @@ export const NoticeContent = ({ body }: NoticeContentProps) => (
           key={index}
         >
           {block.items.map((spans, itemIndex) => (
-            <li key={itemIndex}>{spans.map(renderSpan)}</li>
+            <li key={itemIndex}>
+              {spans.map((span, spanIndex) =>
+                renderSpan(span, spanIndex, onInternalNavigate),
+              )}
+            </li>
           ))}
         </List>
       )

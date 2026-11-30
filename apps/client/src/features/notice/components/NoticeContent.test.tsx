@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NoticeBlock } from '@/features/notice/types'
 import { NoticeContent } from '@/features/notice/components/NoticeContent'
 
@@ -99,5 +99,35 @@ describe('NoticeContent', () => {
     expect(container.querySelector('img, script, [onerror]')).toBeNull()
     expect(container).toHaveTextContent('<img src=x onerror="alert(1)">')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('saves the notification state only when leaving through an internal link', () => {
+    const onInternalNavigate = vi.fn()
+    render(
+      <MemoryRouter>
+        <NoticeContent
+          onInternalNavigate={onInternalNavigate}
+          body={[
+            {
+              type: 'PARAGRAPH',
+              items: [
+                [
+                  { text: '예약 보기', bold: false, href: '/reservations/42' },
+                  {
+                    text: '외부 링크',
+                    bold: false,
+                    href: 'https://example.com',
+                  },
+                ],
+              ],
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('link', { name: '외부 링크' }))
+    expect(onInternalNavigate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('link', { name: '예약 보기' }))
+    expect(onInternalNavigate).toHaveBeenCalledOnce()
   })
 })

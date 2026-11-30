@@ -1,9 +1,18 @@
 import { WarningToastIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import {
+  getReservationDetailPath,
+  getRestaurantReviewNewPath,
+} from '@/app/router/routePaths'
 import {
   NotificationHeader,
   NotificationLayout,
@@ -11,14 +20,28 @@ import {
   type NotificationTabTypes,
 } from '@/features/notification/components'
 import { NotificationNewsPanel } from '@/pages/notifications/components/NotificationNewsPanel'
+import { useNotificationNews } from '@/pages/notifications/hooks/useNotificationNews'
 import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNoticeDetail'
 import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
 import { SERVICE_NOTICE_FIXTURES } from '@/pages/notifications/data/serviceNoticeFixtures'
-import { useNotificationNews } from '@/pages/notifications/hooks/useNotificationNews'
 import type { ServiceNotice } from '@/pages/notifications/types'
+import type {
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+} from '@/pages/notifications/types'
+import {
+  readNotificationHistory,
+  saveNotificationHistory,
+} from '@/pages/notifications/utils/notificationHistory'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import { AppBottomNavigation } from '@/shared/components/appBottomNavigation'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
-import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
+import {
+  getPageScrollTarget,
+  getPageScrollY,
+  scrollPageTo,
+} from '@/shared/utils/pageScroll'
 
 const PAGE_SIZE = 10
 
@@ -26,23 +49,32 @@ export const NotificationsPage = () => {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const { isAuthenticated } = useAuthStatus()
   const preview = import.meta.env.DEV ? params.get('preview') : null
   const isMember =
     isAuthenticated ||
     (import.meta.env.DEV && params.get('previewUser') === 'member')
-  const news = useNotificationNews(isMember)
-  const newsScroll = useRef(0)
+  const [restoration] = useState(() =>
+    navigationType === 'POP'
+      ? readNotificationHistory(location.key, getAuthSessionVersion(), isMember)
+      : null,
+  )
+  const news = useNotificationNews(isMember, restoration?.news)
+  const newsScroll = useRef(restoration?.newsScroll ?? 0)
   const noticeParam = params.get('notice')
   const selectedNotice = SERVICE_NOTICE_FIXTURES.find(
     (notice) => String(notice.id) === noticeParam,
   )
   const activeTab =
     noticeParam || params.get('tab') === 'notice' ? 'notice' : 'news'
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [visibleCount, setVisibleCount] = useState(
+    restoration?.noticeVisibleCount ?? PAGE_SIZE,
+  )
   const [readIds, setReadIds] = useState(
     () =>
       new Set([
+        ...(restoration?.noticeReadIds ?? []),
         ...SERVICE_NOTICE_FIXTURES.filter((notice) => notice.isRead).map(
           (notice) => notice.id,
         ),
@@ -51,15 +83,73 @@ export const NotificationsPage = () => {
           : []),
       ]),
   )
-  const [removedIds, setRemovedIds] = useState<number[]>([])
-  const listScroll = useRef(0)
+  const [removedIds, setRemovedIds] = useState<number[]>(
+    restoration?.removedNoticeIds ?? [],
+  )
+  const listScroll = useRef(restoration?.noticeScroll ?? 0)
   const previousView = useRef<string | null>(null)
   const isDetailError = !!selectedNotice && preview === 'detail-error'
+
+  const saveHistory = (selectedNews?: NewsNotificationTypes) => {
+    if (activeTab === 'news') newsScroll.current = getPageScrollY()
+    else if (!noticeParam) listScroll.current = getPageScrollY()
+    saveNotificationHistory({
+      entryKey: location.key,
+      sessionVersion: getAuthSessionVersion(),
+      isMember,
+      news: {
+        ...news.snapshot,
+        readIds: selectedNews
+          ? [...new Set([...news.snapshot.readIds, selectedNews.id])]
+          : news.snapshot.readIds,
+      },
+      newsScroll: newsScroll.current,
+      noticeScroll: listScroll.current,
+      noticeVisibleCount: visibleCount,
+      noticeReadIds: [...readIds],
+      removedNoticeIds: removedIds,
+    })
+  }
+
+  const handleNewsSelect = (
+    notification: NewsNotificationTypes,
+    destination: NotificationDestinationTypes,
+  ) => {
+    news.onSelect(notification)
+    saveHistory(notification)
+    const state = {
+      fromNotifications: true,
+      notificationDestination: destination,
+    }
+    switch (destination.kind) {
+      case 'reservationDetail':
+        navigate(getReservationDetailPath(destination.reservationId), { state })
+        break
+      case 'reviewWrite':
+        navigate(
+          getRestaurantReviewNewPath(
+            destination.restaurantId,
+            destination.reservationId,
+          ),
+          { state },
+        )
+        break
+      case 'mypage':
+        navigate(ROUTES.mypage, { state })
+        break
+      case 'paymentInfo':
+      case 'reservationAlternatives':
+        navigate(ROUTES.comingSoon, { state })
+        break
+    }
+  }
 
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
-      icon: <WarningToastIcon aria-hidden="true" className="size-full" />,
+      icon: (
+        <WarningToastIcon aria-hidden="true" className="size-5" />
+      ),
     })
 
   useEffect(() => {
@@ -84,6 +174,15 @@ export const NotificationsPage = () => {
       behavior: 'auto',
     })
   }, [activeTab, noticeParam])
+
+  useLayoutEffect(() => {
+    // 각 commit의 표시 상태와 스크롤을 보관해 브라우저 뒤로/앞으로도 복원한다.
+    const persistHistory = () => saveHistory()
+    persistHistory()
+    const target = getPageScrollTarget()
+    target.addEventListener('scroll', persistHistory, { passive: true })
+    return () => target.removeEventListener('scroll', persistHistory)
+  })
 
   const handleRetry = () => {
     if (isDetailError && isMember && selectedNotice) {
@@ -147,7 +246,11 @@ export const NotificationsPage = () => {
       return isDetailError ? (
         <NotificationLoadError className="pt-50" onRetry={handleRetry} />
       ) : (
-        <ServiceNoticeDetail key={selectedNotice.id} notice={selectedNotice} />
+        <ServiceNoticeDetail
+          key={selectedNotice.id}
+          notice={selectedNotice}
+          onInternalNavigate={() => saveHistory()}
+        />
       )
     }
     if (activeTab === 'news') {
@@ -155,6 +258,7 @@ export const NotificationsPage = () => {
         return (
           <NotificationNewsPanel
             {...news}
+            onSelect={handleNewsSelect}
             state={news.state}
             renderError={(onRetry) => (
               <NotificationLoadError onRetry={onRetry} />
@@ -215,12 +319,21 @@ export const NotificationsPage = () => {
   }
 
   return (
-    <NotificationLayout
-      activeTab={activeTab}
-      onBack={handleBack}
-      onTabChange={handleTabChange}
-    >
-      {renderContent()}
-    </NotificationLayout>
+    <>
+      <NotificationLayout
+        activeTab={activeTab}
+        onBack={handleBack}
+        onTabChange={handleTabChange}
+      >
+        {renderContent()}
+      </NotificationLayout>
+      {activeTab === 'news' && news.state?.status === 'guest' ? (
+        <AppBottomNavigation
+          selectedPathname={ROUTES.home}
+          onCurrentItemPress={() => navigate(ROUTES.home)}
+          className="h-21 pb-2.5"
+        />
+      ) : null}
+    </>
   )
 }
