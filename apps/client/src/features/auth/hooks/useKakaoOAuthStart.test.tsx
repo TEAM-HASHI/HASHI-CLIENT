@@ -1,4 +1,6 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { PropsWithChildren } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -9,6 +11,19 @@ import {
 import { navigateToExternalUrl } from '@/features/auth/utils/externalNavigation'
 
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
+import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
+import { clearAuthSession, getAccessToken } from '@/shared/auth/authSession'
+
+vi.mock('@/features/auth/api/appWebViewSession', () => ({
+  requestAppWebViewSession: vi.fn(),
+}))
+vi.mock('@/shared/auth/appAuthChannel', () => ({ isHashiApp: vi.fn() }))
+
+const wrapper = ({ children }: PropsWithChildren) => (
+  <MemoryRouter>{children}</MemoryRouter>
+)
+const renderLogin = () => renderHook(() => useKakaoOAuthStart(), { wrapper })
 
 vi.mock('@/features/auth/utils/kakaoOAuth', () => ({
   buildKakaoAuthorizeUrl: vi.fn(),
@@ -28,6 +43,8 @@ const mockedNavigateToExternalUrl = vi.mocked(navigateToExternalUrl)
 describe('useKakaoOAuthStart', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(isHashiApp).mockReturnValue(false)
+    clearAuthSession()
     mockedCreateKakaoOAuthState.mockReturnValue({
       state: 'state-123',
       createdAt: 1,
@@ -38,7 +55,7 @@ describe('useKakaoOAuthStart', () => {
   })
 
   it('stores OAuth state and moves to Kakao authorize URL', () => {
-    const { result } = renderHook(() => useKakaoOAuthStart())
+    const { result } = renderLogin()
 
     act(() => {
       result.current.startKakaoOAuth('/restaurants/1/reservations/new')
@@ -60,7 +77,7 @@ describe('useKakaoOAuthStart', () => {
 
   it('does not navigate when OAuth state cannot be stored', () => {
     mockedSaveKakaoOAuthState.mockReturnValue(false)
-    const { result } = renderHook(() => useKakaoOAuthStart())
+    const { result } = renderLogin()
 
     act(() => {
       result.current.startKakaoOAuth()
@@ -77,7 +94,7 @@ describe('useKakaoOAuthStart', () => {
     mockedBuildKakaoAuthorizeUrl.mockImplementation(() => {
       throw new Error('VITE_KAKAO_CLIENT_ID 환경 변수가 필요합니다.')
     })
-    const { result } = renderHook(() => useKakaoOAuthStart())
+    const { result } = renderLogin()
 
     act(() => {
       result.current.startKakaoOAuth()
@@ -89,5 +106,49 @@ describe('useKakaoOAuthStart', () => {
     )
 
     consoleErrorSpy.mockRestore()
+  })
+
+  it('starts only native login in the app and uses the resulting web token', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    vi.mocked(requestAppWebViewSession).mockResolvedValue({
+      status: 'authenticated',
+      accessToken: 'web-access',
+      subjectId: 42,
+    })
+    const { result } = renderLogin()
+    act(() => result.current.startKakaoOAuth('/saved'))
+    await waitFor(() => expect(getAccessToken()).toBe('web-access'))
+    expect(requestAppWebViewSession).toHaveBeenCalledWith('login')
+    expect(mockedCreateKakaoOAuthState).not.toHaveBeenCalled()
+  })
+
+  it('ignores another login press until cancellation, then allows a new press', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    const session = vi.mocked(requestAppWebViewSession)
+    let cancel!: () => void
+    const pending = new Promise<Awaited<ReturnType<typeof session>>>(
+      (resolve) => {
+        cancel = () => resolve({ status: 'cancelled' })
+      },
+    )
+    session
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce({ status: 'cancelled' })
+    const first = renderLogin()
+    const second = renderLogin()
+
+    act(() => {
+      first.result.current.startKakaoOAuth()
+      second.result.current.startKakaoOAuth()
+    })
+    expect(session).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      cancel()
+    })
+    expect(session).toHaveBeenCalledTimes(1)
+
+    await act(async () => second.result.current.startKakaoOAuth())
+    expect(session).toHaveBeenCalledTimes(2)
   })
 })

@@ -3,11 +3,14 @@ import { showToast } from '@hashi/hds-ui'
 
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
+import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
 import { checkIsAuthRequiredError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { captureError } from '@/shared/lib/sentry'
 import { queryClient } from '@/shared/lib/queryClient'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import {
   clearAuthSession,
   getAccessToken,
@@ -45,6 +48,25 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
     getAuthSessionVersion() === sessionVersion &&
     getAccessToken() === previousToken &&
     getAuthSessionStatus() === previousStatus
+
+  if (isHashiApp()) {
+    if (previousToken) return
+    try {
+      const session = await requestAppWebViewSession('restore')
+      if (canRestore() && session.status === 'authenticated') {
+        startAuthenticatedSession(
+          session.accessToken,
+          session.subjectId ?? undefined,
+        )
+      }
+    } catch {
+      // Do not invalidate a queued login if there was no web session to clear.
+      if (canRestore() && previousStatus !== 'unauthenticated') {
+        clearAuthSession()
+      }
+    }
+    return
+  }
 
   let accessToken: string | undefined
 
@@ -152,7 +174,9 @@ export const AuthSessionRestoreGate = ({
   if (restoreError) throw restoreError
 
   if (!shouldRenderChildren) {
-    return null
+    return isHashiApp() ? (
+      <LoadingScreen message="로그인 상태를 확인하고 있어요" />
+    ) : null
   }
 
   return children

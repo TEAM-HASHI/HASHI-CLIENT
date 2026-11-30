@@ -1,10 +1,12 @@
+import { showToast } from '@hashi/hds-ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useLogoutMutation } from '@/features/auth/hooks/useLogoutMutation'
 import { apiClient } from '@/shared/api/apiClient'
+import { isHashiApp, requestAppAuth } from '@/shared/auth/appAuthChannel'
 import {
   getAccessToken,
   setAccessToken,
@@ -12,7 +14,12 @@ import {
   startAuthenticatedSession,
 } from '@/shared/auth/authSession'
 
+vi.mock('@hashi/hds-ui', () => ({ showToast: vi.fn() }))
 vi.mock('@/shared/api/apiClient', () => ({ apiClient: vi.fn() }))
+vi.mock('@/shared/auth/appAuthChannel', () => ({
+  isHashiApp: vi.fn(),
+  requestAppAuth: vi.fn(),
+}))
 
 const setup = () => {
   const client = new QueryClient({
@@ -30,11 +37,70 @@ const setup = () => {
 }
 
 afterEach(() => {
+  cleanup()
   clearAuthSession()
   vi.resetAllMocks()
 })
 
 describe('useLogoutMutation', () => {
+  it('revokes the app session via the bridge and clears WebView state', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    vi.mocked(requestAppAuth).mockResolvedValue({ status: 'signed-out' })
+    const { result, client, onLoggedOut } = setup()
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(requestAppAuth).toHaveBeenCalledWith('logout')
+    expect(apiClient).not.toHaveBeenCalled()
+    expect(getAccessToken()).toBeUndefined()
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    expect(onLoggedOut).toHaveBeenCalledOnce()
+  })
+
+  it('clears WebView state without claiming native or server logout succeeded', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    vi.mocked(requestAppAuth).mockResolvedValue({
+      status: 'logout-unconfirmed',
+    })
+    const { result, client, onLoggedOut } = setup()
+
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+
+    expect(showToast).toHaveBeenCalledExactlyOnceWith({
+      children: '앱 또는 서버의 로그아웃 완료 여부를 확인하지 못했어요.',
+    })
+    expect(apiClient).not.toHaveBeenCalled()
+    expect(getAccessToken()).toBeUndefined()
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    expect(onLoggedOut).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the WebView session available to retry when native logout rejects', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    vi.mocked(requestAppAuth)
+      .mockRejectedValueOnce(new Error('App auth failed'))
+      .mockResolvedValueOnce({ status: 'signed-out' })
+    const { result, client, onLoggedOut } = setup()
+
+    await act(async () => {
+      await expect(result.current.mutateAsync()).rejects.toThrow(
+        'App auth failed',
+      )
+    })
+    expect(getAccessToken()).toBe('access-token')
+    expect(client.getQueryData(['my-profile'])).toBeDefined()
+    expect(onLoggedOut).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+    expect(getAccessToken()).toBeUndefined()
+    expect(onLoggedOut).toHaveBeenCalledOnce()
+  })
+
   it('sends only the refresh cookie and clears session-dependent caches after success', async () => {
     vi.mocked(apiClient).mockResolvedValue(
       new Response(
@@ -50,6 +116,7 @@ describe('useLogoutMutation', () => {
     await act(async () => {
       await result.current.mutateAsync()
     })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(apiClient).toHaveBeenCalledWith('api/v1/auth/logout', {
       method: 'post',
       credentials: 'include',
@@ -77,6 +144,7 @@ describe('useLogoutMutation', () => {
     await act(async () => {
       await expect(result.current.mutateAsync()).rejects.toThrow()
     })
+    await waitFor(() => expect(result.current.isError).toBe(true))
     expect(getAccessToken()).toBe('access-token')
     expect(client.getQueryData(['my-profile'])).toBeDefined()
     expect(onLoggedOut).not.toHaveBeenCalled()
@@ -110,6 +178,7 @@ describe('useLogoutMutation', () => {
       )
       await completion
     })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(getAccessToken()).toBeUndefined()
     expect(client.getQueryCache().getAll()).toHaveLength(0)
     expect(onLoggedOut).toHaveBeenCalledOnce()
@@ -144,6 +213,7 @@ describe('useLogoutMutation', () => {
       )
       await completion
     })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(getAccessToken()).toBe('new-session')
     expect(client.getQueryData(['my-profile'])).toEqual({
       nickname: '새 사용자',

@@ -3,12 +3,23 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "android-qa": {
+    "qa-internal": {
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_WEB_URL": "https://hashi-client-qa-gyeongbinmins-projects.vercel.app"
-      },
+        "EXPO_PUBLIC_WEB_URL": "https://mobile-qa.hashi.kr",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.hashi.kr"
+      }
+    },
+    "development": {
+      "extends": "qa-internal",
+      "developmentClient": true
+    },
+    "ios-qa": {
+      "extends": "qa-internal"
+    },
+    "android-qa": {
+      "extends": "qa-internal",
       "android": {
         "buildType": "apk"
       }
@@ -18,7 +29,8 @@
       "environment": "preview",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_WEB_URL": "https://hashi-client-qa-gyeongbinmins-projects.vercel.app"
+        "EXPO_PUBLIC_WEB_URL": "https://hashi-client-qa-gyeongbinmins-projects.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.hashi.kr"
       }
     }
   },

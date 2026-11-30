@@ -4,5 +4,5 @@
     "strict": true,
     "noEmit": true
   },
-  "include": ["index.ts", "App.tsx", "src/**/*.ts"]
+  "include": ["index.ts", "app.config.ts", "App.tsx", "src/**/*.ts"]
 }
