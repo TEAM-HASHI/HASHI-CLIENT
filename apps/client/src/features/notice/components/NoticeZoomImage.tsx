@@ -2,8 +2,12 @@ import { useRef, useState, type TouchEvent } from 'react'
 
 import { NoticeAttachmentImage } from '@/features/notice/components/NoticeAttachmentImage'
 
-type Transform = { scale: number; x: number; y: number }
-type Gesture = {
+interface NoticeImageTransform {
+  scale: number
+  x: number
+  y: number
+}
+interface NoticeImageGesture {
   distance: number
   x: number
   y: number
@@ -11,10 +15,10 @@ type Gesture = {
   centerY: number
   width: number
   height: number
-  transform: Transform
+  transform: NoticeImageTransform
 }
 
-const INITIAL_TRANSFORM: Transform = { scale: 1, x: 0, y: 0 }
+const INITIAL_TRANSFORM: NoticeImageTransform = { scale: 1, x: 0, y: 0 }
 const clamp = (value: number, limit: number) =>
   Math.min(Math.max(value, -limit), limit)
 
@@ -31,16 +35,15 @@ const getTouchPosition = (touches: TouchEvent['touches']) => {
   }
 }
 
-export const NoticeZoomImage = ({
-  alt,
-  src,
-}: {
+interface NoticeZoomImageProps {
   alt: string
   src: string | null
-}) => {
+}
+
+export const NoticeZoomImage = ({ alt, src }: NoticeZoomImageProps) => {
   const [transform, setTransform] = useState(INITIAL_TRANSFORM)
   const transformRef = useRef(INITIAL_TRANSFORM)
-  const gestureRef = useRef<Gesture | null>(null)
+  const gestureRef = useRef<NoticeImageGesture | null>(null)
 
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     if (event.touches.length < 2 && transformRef.current.scale === 1) return

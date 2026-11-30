@@ -77,6 +77,12 @@ src/icons/ChevronDownIcon.tsx
 
 지도 그림도 동일한 파이프라인을 사용합니다. RestaurantMarkerIcon, CafeMarkerIcon, BarMarkerIcon은 그림만 제공하고 강조색은 currentColor를 따릅니다. MapViewIcon의 fill/stroke와 MapPinTailIcon의 색·크기는 호출부가 지정합니다. 이름·평점·선택·disabled 동작과 지도 좌표 처리는 앱에 남깁니다.
 
+## 알림 화면에서 사용하는 순수 그림
+
+- CalendarNewIcon·CalendarPendingIcon·CalendarCheckIcon·CalendarCancelIcon은 달력과 상태 표시의 벡터 그림만 제공한다.
+- ClockLineIcon·WarningOutlineIcon·WarningToastIcon·ChecklistIcon·ChecklistSuccessIcon·PaperPlaneIcon도 동일한 rawIcons → SVGR → public export 경로로 관리한다. 원본 Figma 노드 출처는 소식 패널의 `NotificationNews.spec.md`에 기록한다.
+- 입금 표시에는 기존 MoneySmallIcon의 경로를 재사용한다. 색상·크기와 읽음 스타일, 알림 종류와 그림의 매핑은 앱 호출부가 소유한다. HDS 아이콘에 알림 모델·라우트·조회 상태를 넣지 않는다.
+
 ## Review Checklist
 
 - [ ] 이 아이콘이 `packages/hds-icons`에 속하는지 확인했습니다.

@@ -4,7 +4,7 @@ import {
   formatNotificationTime,
   getNotificationDestination,
 } from '@/pages/notifications/utils/notificationNews'
-import type { NewsNotification } from '@/pages/notifications/types/notificationNews'
+import type { NewsNotificationTypes } from '@/pages/notifications/types'
 
 const now = Date.parse('2026-11-24T00:00:00Z')
 const base = {
@@ -94,7 +94,7 @@ describe('소식 알림 선택 목적지', () => {
     ).toEqual({ kind: 'reservationAlternatives', reservationId: '42' })
   })
   it('리뷰 요청은 해당 예약과 식당의 리뷰 작성으로 연결한다', () => {
-    const notification: NewsNotification = {
+    const notification: NewsNotificationTypes = {
       ...base,
       kind: 'reviewRequested',
       reservationId: '42',

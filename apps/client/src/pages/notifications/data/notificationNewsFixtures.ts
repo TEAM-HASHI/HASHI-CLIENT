@@ -1,9 +1,9 @@
-import type { NewsNotification } from '@/pages/notifications/types/notificationNews'
+import type { NewsNotificationTypes } from '@/pages/notifications/types'
 
 /** 개발 전용 검수 화면에서만 import한다. 실제 사용자 알림이 아니다. */
 export const createNotificationNewsFixtures = (
   now: number,
-): NewsNotification[] => {
+): NewsNotificationTypes[] => {
   const base = (index: number, title: string, description: string) => ({
     id: `news-preview-${index}`,
     title,

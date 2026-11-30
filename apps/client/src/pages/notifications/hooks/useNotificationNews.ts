@@ -6,10 +6,10 @@ import { ROUTES } from '@/app/router/path'
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { createNotificationNewsFixtures } from '@/pages/notifications/data/notificationNewsFixtures'
 import type {
-  NewsNotification,
-  NotificationDestination,
-  NotificationNewsState,
-} from '@/pages/notifications/types/notificationNews'
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+  NotificationNewsStateTypes,
+} from '@/pages/notifications/types'
 
 const PREVIEW_SCENARIOS = new Set([
   'list',
@@ -41,7 +41,7 @@ export const useNotificationNews = (isMember: boolean) => {
     return () => window.clearInterval(timer)
   }, [isPreview])
 
-  const getState = (): NotificationNewsState | null => {
+  const getState = (): NotificationNewsStateTypes | null => {
     if (!isMember || (isPreview && scenario === 'guest'))
       return { status: 'guest' }
     if (!isPreview) return null
@@ -82,8 +82,8 @@ export const useNotificationNews = (isMember: boolean) => {
     setVisibleCount((count) => Math.min(count + 10, fixtures.length))
   }
   const handleSelect = (
-    notification: NewsNotification,
-    destination: NotificationDestination,
+    notification: NewsNotificationTypes,
+    destination: NotificationDestinationTypes,
   ) => {
     if (!isPreview) return
     setReadIds((ids) => new Set([...ids, notification.id]))

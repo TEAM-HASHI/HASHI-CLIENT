@@ -1,9 +1,9 @@
 import type {
-  NewsNotification,
-  NotificationDestination,
-} from '@/pages/notifications/types/notificationNews'
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+} from '@/pages/notifications/types'
 
-const koreanDate = new Intl.DateTimeFormat('en-CA', {
+const KOREAN_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',
   month: '2-digit',
@@ -21,15 +21,15 @@ export const formatNotificationTime = (
   if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}시간 전`
   if (seconds < 604800) return `${Math.floor(seconds / 86400)}일 전`
-  const parts = koreanDate.formatToParts(timestamp)
+  const parts = KOREAN_DATE_FORMATTER.formatToParts(timestamp)
   return ['year', 'month', 'day']
     .map((type) => parts.find((part) => part.type === type)?.value)
     .join('.')
 }
 
 export const getNotificationDestination = (
-  notification: NewsNotification,
-): NotificationDestination => {
+  notification: NewsNotificationTypes,
+): NotificationDestinationTypes => {
   switch (notification.kind) {
     case 'pointsGranted':
       return { kind: 'mypage' }
