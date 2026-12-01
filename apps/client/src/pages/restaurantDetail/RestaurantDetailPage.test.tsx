@@ -33,7 +33,13 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { activeTab?: string } | undefined,
+    state: undefined as
+      | {
+          activeTab?: string
+          menuReturnScrollTop?: number
+          menuReturnPageCount?: number
+        }
+      | undefined,
   },
 }))
 const { mockParams } = vi.hoisted(() => ({
@@ -525,6 +531,49 @@ describe('RestaurantDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/100', {
       state: { source: 'detail' },
     })
+  })
+
+  it('reloads missing menu pages before returning to the saved offset', async () => {
+    mockLocationStore.state = {
+      activeTab: 'menu',
+      menuReturnScrollTop: 460,
+      menuReturnPageCount: 2,
+    }
+    let completeNextPage: ((value: typeof restaurantMenus) => void) | undefined
+    mockedGetRestaurantMenus
+      .mockResolvedValueOnce({
+        ...restaurantMenus,
+        hasNext: true,
+        nextCursor: 100,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            completeNextPage = resolve
+          }),
+      )
+    renderPage()
+
+    await screen.findByRole('button', { name: /시오라멘/ })
+    expect(screen.getByRole('tab', { name: '메뉴' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await waitFor(() =>
+      expect(mockedGetRestaurantMenus).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: 100 }),
+      ),
+    )
+    expect(mockScrollTo).not.toHaveBeenCalledWith({
+      top: 460,
+      behavior: 'instant',
+    })
+    completeNextPage?.({
+      ...restaurantMenus,
+      menus: [{ ...restaurantMenus.menus[0], menuId: 101, name: '미소라멘' }],
+    })
+    await screen.findByRole('button', { name: /미소라멘/ })
+    expect(mockScrollTo).toHaveBeenCalledWith({ top: 460, behavior: 'instant' })
   })
 
   it('uses route state to select the initial active tab', async () => {
