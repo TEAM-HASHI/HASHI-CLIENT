@@ -26,7 +26,11 @@ import { isValidCollectionId } from '@/features/collection/api/collectionReadCon
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedAreaProvider } from '@/shared/components/pageFixedArea/PageFixedArea'
-import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
+import {
+  getNativeNavigation,
+  goBackOr,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 
 const RouteErrorFallback = (props: FallbackProps) => {
   const { pathname } = useLocation()
@@ -84,7 +88,8 @@ export const RootLayout = () => {
       navigationType === 'POP' &&
       (pathname === ROUTES.magazines ||
         pathname === ROUTES.search ||
-        pathname === ROUTES.notifications)
+        pathname === ROUTES.notifications ||
+        (pathname === ROUTES.home && !!getNativeNavigation()))
 
     if (!hasPathnameChanged || shouldPreserveListScroll) {
       return

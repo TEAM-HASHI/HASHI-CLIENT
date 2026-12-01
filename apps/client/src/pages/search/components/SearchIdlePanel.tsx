@@ -4,6 +4,7 @@ import { RecentRestaurants } from '@/pages/search/components/RecentRestaurants'
 interface SearchIdlePanelProps {
   recentSearchKeywords: string[]
   recommendedSearchKeywords: readonly string[]
+  recommendationsPending?: boolean
   onKeywordSelect: (keyword: string) => void
   onRecentKeywordsClear: () => void
   onRecentKeywordRemove: (keyword: string) => void
@@ -12,6 +13,7 @@ interface SearchIdlePanelProps {
 export const SearchIdlePanel = ({
   recentSearchKeywords,
   recommendedSearchKeywords,
+  recommendationsPending = false,
   onKeywordSelect,
   onRecentKeywordsClear,
   onRecentKeywordRemove,
@@ -57,7 +59,7 @@ export const SearchIdlePanel = ({
           />
         </section>
       )}
-      <RecentRestaurants />
+      <RecentRestaurants pageReady={!recommendationsPending} />
     </div>
   )
 }

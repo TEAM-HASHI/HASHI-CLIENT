@@ -58,6 +58,31 @@ afterEach(() => {
 })
 
 describe('useSearchListRestoration', () => {
+  it('restores the results scroller rather than the window after reopening an entry', () => {
+    const scroller = document.createElement('main')
+    scroller.dataset.pageScroll = ''
+    scroller.scrollTo = vi.fn((scrollOptions: ScrollToOptions) => {
+      scroller.scrollTop = scrollOptions.top ?? 0
+    }) as typeof scroller.scrollTo
+    document.body.append(scroller)
+    try {
+      const { unmount } = renderHook(() => useSearchListRestoration(options))
+      scroller.scrollTop = 640
+      act(() => scroller.dispatchEvent(new Event('scroll')))
+      unmount()
+      scroller.scrollTop = 0
+
+      renderHook(() => useSearchListRestoration(options))
+      flushFrames()
+
+      expect(scroller.scrollTop).toBe(640)
+      expect(window.scrollY).toBe(0)
+    } finally {
+      cleanup()
+      scroller.remove()
+    }
+  })
+
   it('saves the loaded page count and last scroll position on departure', () => {
     const { rerender, unmount } = renderHook(
       (props) => useSearchListRestoration(props),
