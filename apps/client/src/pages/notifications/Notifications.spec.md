@@ -16,7 +16,7 @@ API·서버 읽음 저장·홈 미읽음 표시·푸시·알림 설정은 후속
 ## Route and layout
 
 - `ROUTES.notifications`: `/notifications`, `lazyPages.notifications`, `appRoutes` public route, guard 없음.
-- `RootLayout` 아래, `BottomNavigationLayout` 밖. 홈 종 아이콘에서 진입한다. 기존 마이페이지 공지 `/notices`와 별도로 유지한다.
+- `RootLayout` 아래의 `BottomNavigationLayout` 공통 라우트 그룹에 둔다. 홈 종 아이콘에서 진입한다. 기존 마이페이지 공지 `/notices`와 별도로 유지한다.
 - 기본 탭은 소식. `?tab=notice`는 서비스 공지, `?tab=notice&notice=1`은 목 상세를 연다. 실제 상세 URL은 API 연동 시 확정한다.
 - 비회원 소식에만 홈이 활성화된 84px 하단 내비게이션을 표시한다. 회원 소식·서비스 공지·공지 상세에는 표시하지 않는다.
 - 목록 뒤로가기는 이전 화면, 직접 진입은 홈 replace. 공지 상세 복귀 시 서비스 공지 탭·불러온 개수·스크롤을 유지한다.
@@ -54,7 +54,7 @@ API·서버 읽음 저장·홈 미읽음 표시·푸시·알림 설정은 후속
 
 - page: URL·상태·이동 조립. page-local `components`, `hooks`, `data`, `types.ts`, `utils`.
 - `features/notification/components`: 공통 헤더·탭·오류. 계약은 `NotificationLayout.spec.md`를 따른다.
-- `shared/components/appBottomNavigation`: 앱 공통 하단 UI. 지도 컬렉션 origin 해석은 `app/layout`에 유지하고 비회원 소식에서는 홈 선택값·이동 콜백만 주입한다. 페이지는 `app/layout`을 import하지 않는다.
+- `app/layout/BottomNavigationLayout`: 기존 공통 하단 메뉴·이동 로직을 유지하고 알림 경로의 비회원 소식에서만 홈 선택값·84px 높이를 적용한다. 회원 소식·공지·상세는 메뉴와 전용 하단 여백을 추가하지 않는다. 페이지는 하단 메뉴나 app/layout을 import하지 않는다.
 - `features/notice/components`: 기존·신규 공지에서 재사용하는 본문·첨부 이미지·확대 뷰어. 내부 링크 이동 전 콜백으로 표시 상태를 보관한다.
 - HDS의 Header·Tabs·IconButton·Button·LoadErrorIcon을 재사용한다. HDS public API 변경 없음.
 - 제품 자산은 기존 HDS/shared를 우선 재사용한다. 소식 아이콘은 HDS 컴포넌트를 재사용하며 공지 예시 이미지는 `shared/assets/images/notifications/notice-example.png`에 둔다.
