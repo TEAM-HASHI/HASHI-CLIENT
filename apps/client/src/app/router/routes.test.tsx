@@ -282,6 +282,9 @@ describe('appRoutes', () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 393, 768))
+    const historyState = vi
+      .spyOn(window.history, 'state', 'get')
+      .mockReturnValue({ idx: 1 })
     try {
       setAccessToken('test-session')
       const { router } = await renderRoute('/map')
@@ -289,6 +292,9 @@ describe('appRoutes', () => {
       await user.click(
         await screen.findByRole('button', { name: '저장 목록 보기' }),
       )
+      const listKey = router.state.location.key
+      const list = await screen.findByRole('region', { name: '컬렉션 목록' })
+      list.scrollTop = 210
       await user.click(
         await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
       )
@@ -335,7 +341,12 @@ describe('appRoutes', () => {
       expect(
         await screen.findByRole('region', { name: '지도 저장 컬렉션' }),
       ).toBeVisible()
+      expect(router.state.location.key).toBe(listKey)
+      expect(
+        screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop,
+      ).toBe(210)
     } finally {
+      historyState.mockRestore()
       rect.mockRestore()
     }
   })
@@ -399,6 +410,9 @@ describe('appRoutes', () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 393, 768))
+    const historyState = vi
+      .spyOn(window.history, 'state', 'get')
+      .mockReturnValue({ idx: 2 })
     try {
       setAccessToken('test-session')
       const description = '가'.repeat(30)
@@ -419,11 +433,16 @@ describe('appRoutes', () => {
           attributions: [],
         },
       ])
-      const { router } = await renderRoute(
-        '/saved/collections/8?sort=rating&category=cafe',
-      )
+      const { router } = await renderRoute('/saved', {
+        pathname: '/saved/collections/8',
+        search: '?sort=rating&category=cafe',
+        state: { fromCollectionList: true },
+      })
+      const detailKey = router.state.location.key
       const user = userEvent.setup()
       expect(await screen.findByText(description)).toBeVisible()
+      const list = await screen.findByRole('region', { name: '저장 식당 목록' })
+      list.scrollTop = 310
       await user.click(
         await screen.findByRole('button', { name: '지도로 보기' }),
       )
@@ -448,7 +467,24 @@ describe('appRoutes', () => {
       expect(
         router.state.location.pathname + router.state.location.search,
       ).toBe('/saved/collections/8?sort=rating&category=cafe')
+      expect(router.state.location.key).toBe(detailKey)
+      expect(
+        (await screen.findByRole('region', { name: '저장 식당 목록' }))
+          .scrollTop,
+      ).toBe(310)
+      await user.click(screen.getByRole('button', { name: '지도로 보기' }))
+      await user.click(await screen.findByRole('button', { name: '정렬 선택' }))
+      await user.click(screen.getByRole('menuitemradio', { name: '최신순' }))
+      await user.click(screen.getByRole('button', { name: '컬렉션 지도 닫기' }))
+      await waitFor(() =>
+        expect(router.state.location.search).toBe('?sort=latest&category=cafe'),
+      )
+      await user.click(
+        await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
+      )
+      expect(router.state.location.pathname).toBe('/saved')
     } finally {
+      historyState.mockRestore()
       rect.mockRestore()
     }
   })
@@ -561,6 +597,36 @@ describe('appRoutes', () => {
     } finally {
       rect.mockRestore()
     }
+  })
+
+  it('restores both saved scroll positions when going back from restaurant detail through the collection', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute(ROUTES.saved)
+    const user = userEvent.setup()
+    const collection = await screen.findByRole('button', {
+      name: 'API 여행 컬렉션 열기',
+    })
+    screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop = 480
+    await user.click(collection)
+
+    const restaurant = await screen.findByRole('button', {
+      name: /서버 식당 4\.8/,
+    })
+    screen.getByRole('region', { name: '저장 식당 목록' }).scrollTop = 240
+    await user.click(restaurant)
+    expect(router.state.location.pathname).toBe('/restaurants/55')
+
+    await act(async () => router.navigate(-1))
+    await screen.findByRole('button', { name: /서버 식당 4\.8/ })
+    expect(
+      screen.getByRole('region', { name: '저장 식당 목록' }).scrollTop,
+    ).toBe(240)
+
+    await act(async () => router.navigate(-1))
+    await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' })
+    expect(screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop).toBe(
+      480,
+    )
   })
 
   it('컬렉션의 실제 서버 식당 ID로 상세 경로에 연결한다', async () => {

@@ -103,11 +103,13 @@ export const useMyReservationsPage = () => {
 
   const handleReviewPress = (reservation: VisitedReservation) => {
     if (reservation.reviewActionState === 'WRITTEN' && reservation.reviewId) {
+      reservationList.captureDetailReturn()
       navigate(
         generatePath(ROUTES.reviewDetail, { reviewId: reservation.reviewId }),
         {
           state: {
             returnTo: `${ROUTES.myReservations}?status=VISITED`,
+            fromReviewList: true,
           },
         },
       )
@@ -121,6 +123,7 @@ export const useMyReservationsPage = () => {
       return
     }
 
+    reservationList.captureDetailReturn()
     navigate(
       getRestaurantReviewNewPath(
         reservation.restaurantId,
