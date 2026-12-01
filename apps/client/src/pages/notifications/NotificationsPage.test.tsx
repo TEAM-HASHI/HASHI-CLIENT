@@ -16,6 +16,7 @@ import {
 } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BottomNavigationLayout } from '@/app/layout/BottomNavigationLayout'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
 
@@ -30,7 +31,9 @@ const renderPage = (entry = '/notifications?tab=notice') =>
   render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route element={<BottomNavigationLayout />}>
+          <Route path="/notifications" element={<NotificationsPage />} />
+        </Route>
         <Route path="*" element={<Destination />} />
       </Routes>
       <ToastRegion />
@@ -103,6 +106,26 @@ describe('NotificationsPage publishing', () => {
         ).getAllByRole('listitem'),
       ).toHaveLength(20),
     )
+  })
+
+  it('keeps the loaded guest notice list when the bottom menu appears and disappears', async () => {
+    const observer = mockIntersectionObserver()
+    renderPage('/notifications?tab=notice')
+    observer.triggerAllIntersects()
+    const countNotices = () =>
+      within(
+        screen.getByRole('list', { name: '서비스 공지 목록' }),
+      ).getAllByRole('listitem')
+    await waitFor(() => expect(countNotices()).toHaveLength(20))
+    fireEvent.click(screen.getByRole('tab', { name: '소식 알림' }))
+    expect(
+      screen.getByRole('navigation', { name: '하단 내비게이션' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: '서비스 공지' }))
+    expect(countNotices()).toHaveLength(20)
+    expect(
+      screen.queryByRole('navigation', { name: '하단 내비게이션' }),
+    ).not.toBeInTheDocument()
   })
 
   it('keeps a guest notice unread after opening detail and returning', () => {
@@ -264,7 +287,9 @@ describe('통합 소식 알림', () => {
         initialIndex={1}
       >
         <Routes>
-          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route element={<BottomNavigationLayout />}>
+            <Route path="/notifications" element={<NotificationsPage />} />
+          </Route>
           <Route path="*" element={<Destination />} />
         </Routes>
         <HistoryControls />

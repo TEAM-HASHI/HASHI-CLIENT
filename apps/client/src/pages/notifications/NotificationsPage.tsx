@@ -34,7 +34,6 @@ import {
   saveNotificationHistory,
 } from '@/pages/notifications/utils/notificationHistory'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
-import { AppBottomNavigation } from '@/shared/components/appBottomNavigation'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import {
@@ -313,21 +312,12 @@ export const NotificationsPage = () => {
   }
 
   return (
-    <>
-      <NotificationLayout
-        activeTab={activeTab}
-        onBack={handleBack}
-        onTabChange={handleTabChange}
-      >
-        {renderContent()}
-      </NotificationLayout>
-      {activeTab === 'news' && news.state?.status === 'guest' ? (
-        <AppBottomNavigation
-          selectedPathname={ROUTES.home}
-          onCurrentItemPress={() => navigate(ROUTES.home)}
-          className="h-21 pb-2.5"
-        />
-      ) : null}
-    </>
+    <NotificationLayout
+      activeTab={activeTab}
+      onBack={handleBack}
+      onTabChange={handleTabChange}
+    >
+      {renderContent()}
+    </NotificationLayout>
   )
 }
