@@ -339,6 +339,9 @@ importers:
       ky:
         specifier: 'catalog:'
         version: 2.0.2
+      lottie-web:
+        specifier: 5.13.0
+        version: 5.13.0
       react:
         specifier: 'catalog:'
         version: 19.2.7
@@ -5199,6 +5202,9 @@ packages:
 
   lookup-closest-locale@6.2.0:
     resolution: {integrity: sha512-/c2kL+Vnp1jnV6K6RpDTHK3dgg0Tu2VVp+elEiJpjfS1UyY7AjOYHohRug6wT0OpoX2qFgNORndE9RqesfVxWQ==}
+
+  lottie-web@5.13.0:
+    resolution: {integrity: sha512-+gfBXl6sxXMPe8tKQm7qzLnUy5DUPJPKIyRHwtpCpyUEYjHYRJC/5gjUvdkuO2c3JllrPtHXH5UJJK8LRYl5yQ==}
 
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
@@ -11843,6 +11849,8 @@ snapshots:
       wrap-ansi: 9.0.2
 
   lookup-closest-locale@6.2.0: {}
+
+  lottie-web@5.13.0: {}
 
   loupe@3.2.1: {}
 

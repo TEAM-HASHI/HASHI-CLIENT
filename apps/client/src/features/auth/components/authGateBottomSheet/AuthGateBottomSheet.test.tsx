@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet/AuthGateBottomSheet'
 import {
@@ -15,9 +15,38 @@ import {
   startAuthenticatedSession,
 } from '@/shared/auth/authSession'
 
+const motion = vi.hoisted(() => ({
+  loaded: undefined as (() => void) | undefined,
+  failed: undefined as (() => void) | undefined,
+  play: vi.fn(),
+  destroy: vi.fn(),
+  goToAndStop: vi.fn(),
+  load: vi.fn(),
+}))
+vi.mock('lottie-web', () => ({ default: { loadAnimation: motion.load } }))
+
 describe('AuthGateBottomSheet', () => {
+  beforeEach(() => {
+    motion.loaded = undefined
+    motion.failed = undefined
+    motion.load.mockImplementation(() => ({
+      play: motion.play,
+      destroy: motion.destroy,
+      goToAndStop: motion.goToAndStop,
+      isLoaded: true,
+      totalFrames: 324,
+      addEventListener: (name: string, callback: () => void) => {
+        if (name === 'DOMLoaded') motion.loaded = callback
+        if (name === 'data_failed') motion.failed = callback
+      },
+    }))
+  })
   afterEach(() => {
     cleanup()
+    delete (Element.prototype as unknown as { getAnimations?: unknown })
+      .getAnimations
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
     clearAuthSession()
     document.body.style.overflow = ''
   })
@@ -78,5 +107,109 @@ describe('AuthGateBottomSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: '카카오로 로그인하기' }))
 
     expect(handleKakaoPress).toHaveBeenCalled()
+  })
+  it('plays once after the sheet opens and destroys the player on close', async () => {
+    let finishOpening!: () => void
+    const finished = new Promise<void>((resolve) => {
+      finishOpening = resolve
+    })
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished }],
+    })
+    const props = { onOpenChange: vi.fn(), onKakaoPress: vi.fn() }
+    const { rerender } = render(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    act(() => motion.loaded?.())
+    expect(motion.load).toHaveBeenCalledWith(
+      expect.objectContaining({ loop: false, autoplay: false }),
+    )
+    expect(motion.play).not.toHaveBeenCalled()
+    await act(async () => finishOpening())
+    expect(motion.play).toHaveBeenCalledTimes(1)
+    rerender(<AuthGateBottomSheet {...props} open />)
+    expect(motion.play).toHaveBeenCalledTimes(1)
+    rerender(<AuthGateBottomSheet {...props} open={false} />)
+    expect(motion.destroy).toHaveBeenCalledTimes(1)
+    delete (Element.prototype as unknown as { getAnimations?: unknown })
+      .getAnimations
+  })
+
+  it('does not start playback when closed before the opening animation ends', async () => {
+    let finishOpening!: () => void
+    const finished = new Promise<void>((resolve) => {
+      finishOpening = resolve
+    })
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished }],
+    })
+    const props = { onOpenChange: vi.fn(), onKakaoPress: vi.fn() }
+    const { rerender } = render(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    act(() => motion.loaded?.())
+    rerender(<AuthGateBottomSheet {...props} open={false} />)
+    await act(async () => finishOpening())
+    expect(motion.play).not.toHaveBeenCalled()
+    delete (Element.prototype as unknown as { getAnimations?: unknown })
+      .getAnimations
+  })
+  it('shows the final frame without playback when reduced motion is enabled', async () => {
+    let change!: () => void
+    const media = {
+      matches: true,
+      addEventListener: vi.fn((_: string, listener: () => void) => {
+        change = listener
+      }),
+      removeEventListener: vi.fn(),
+    }
+    vi.spyOn(window, 'matchMedia').mockReturnValue(
+      media as unknown as MediaQueryList,
+    )
+    render(
+      <AuthGateBottomSheet
+        open
+        onOpenChange={vi.fn()}
+        onKakaoPress={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    await act(async () => motion.loaded?.())
+    expect(motion.goToAndStop).toHaveBeenCalledWith(323, true)
+    expect(motion.play).not.toHaveBeenCalled()
+    media.matches = false
+    act(() => change())
+    expect(motion.play).not.toHaveBeenCalled()
+    media.matches = true
+    act(() => change())
+    expect(motion.goToAndStop).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the static illustration when animation data fails', async () => {
+    render(
+      <AuthGateBottomSheet
+        open
+        onOpenChange={vi.fn()}
+        onKakaoPress={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(motion.failed).toBeDefined())
+    act(() => motion.failed?.())
+    expect(screen.getByRole('dialog').querySelector('img')).toBeInTheDocument()
+    expect(motion.play).not.toHaveBeenCalled()
+  })
+
+  it('creates a new player on reentry', async () => {
+    const props = { onOpenChange: vi.fn(), onKakaoPress: vi.fn() }
+    const { rerender } = render(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    await act(async () => motion.loaded?.())
+    rerender(<AuthGateBottomSheet {...props} open={false} />)
+    fireEvent.animationEnd(screen.getByRole('dialog'))
+    rerender(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.load).toHaveBeenCalledTimes(2))
+    await act(async () => motion.loaded?.())
+    expect(motion.play).toHaveBeenCalledTimes(2)
+    expect(motion.destroy).toHaveBeenCalledTimes(1)
   })
 })
