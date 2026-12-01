@@ -24,6 +24,7 @@ export const NewsNotificationIcon = ({
   kind,
   isRead,
 }: NewsNotificationIconProps) => {
+  const isReviewIcon = kind === 'reviewRequested' || kind === 'pointsGranted'
   const renderIcon = () => {
     switch (kind) {
       case 'reservationRequested':
@@ -62,7 +63,8 @@ export const NewsNotificationIcon = ({
     >
       <span
         className={cn(
-          'flex size-6 items-center justify-end',
+          'flex size-6 items-center justify-center',
+          isReviewIcon && 'justify-end',
           isRead && 'opacity-30',
         )}
       >
