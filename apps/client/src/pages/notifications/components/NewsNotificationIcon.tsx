@@ -24,6 +24,7 @@ export const NewsNotificationIcon = ({
   kind,
   isRead,
 }: NewsNotificationIconProps) => {
+  const isReviewIcon = kind === 'reviewRequested' || kind === 'pointsGranted'
   const renderIcon = () => {
     switch (kind) {
       case 'reservationRequested':
@@ -37,19 +38,9 @@ export const NewsNotificationIcon = ({
       case 'feeRefunded':
         return <MoneyIcon className="size-6" />
       case 'paymentRequested':
-        return (
-          <MoneySmallIcon
-            className="text-cool-gray-900 size-6"
-            viewBox="0 0 24 24"
-          />
-        )
+        return <MoneySmallIcon className="text-cool-gray-900 size-4" />
       case 'paymentReminder':
-        return (
-          <MoneySmallIcon
-            className="text-primary-400 size-6"
-            viewBox="0 0 24 24"
-          />
-        )
+        return <MoneySmallIcon className="text-primary-400 size-4" />
       case 'reservationUnavailable':
         return <WarningOutlineIcon className="size-6" />
       case 'visitReminder':
@@ -72,7 +63,8 @@ export const NewsNotificationIcon = ({
     >
       <span
         className={cn(
-          'flex size-6 items-center justify-end',
+          'flex size-6 items-center justify-center',
+          isReviewIcon && 'justify-end',
           isRead && 'opacity-30',
         )}
       >
