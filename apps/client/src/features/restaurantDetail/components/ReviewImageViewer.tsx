@@ -7,10 +7,13 @@ import {
   IconButton,
   StarRating,
 } from '@hashi/hds-ui'
+import { useState } from 'react'
 
 import { ReviewKeywordBadge } from '@/features/review/components'
-import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
+import { RestaurantPhotoZoomImage } from '@/features/restaurantDetail/components/RestaurantPhotoZoomImage'
 import type { RestaurantReview } from '@/features/restaurantDetail/types/restaurantDetail'
+import { getPhotoIndicatorState } from '@/features/restaurantDetail/utils/getPhotoIndicatorState'
+import { cn } from '@/shared/utils'
 
 interface ReviewImageViewerProps {
   imageUrls: string[]
@@ -20,16 +23,20 @@ interface ReviewImageViewerProps {
   onClose: () => void
 }
 
-export const ReviewImageViewer = ({
+const ReviewImageViewerContent = ({
   imageUrls,
   initialIndex = 0,
   review,
   open,
   onClose,
 }: ReviewImageViewerProps) => {
-  if (!open) {
-    return null
-  }
+  const [index, setIndex] = useState(() =>
+    Math.max(0, Math.min(initialIndex, imageUrls.length - 1)),
+  )
+  const { dotCount, currentDot } = getPhotoIndicatorState(
+    imageUrls.length,
+    index,
+  )
 
   return (
     <Dialog.Root
@@ -55,19 +62,19 @@ export const ReviewImageViewer = ({
         <Carousel.Root
           aria-label="리뷰 이미지 상세보기 사진 목록"
           className="absolute inset-0"
-          defaultIndex={initialIndex}
+          index={index}
+          onIndexChange={setIndex}
         >
           <Carousel.Viewport className="absolute top-[139px] bottom-[139px] overflow-y-hidden">
             <Carousel.Track>
-              {imageUrls.map((imageUrl, index) => (
-                <Carousel.Item key={`${imageUrl}-${index}`}>
+              {imageUrls.map((imageUrl, photoIndex) => (
+                <Carousel.Item key={`${imageUrl}-${photoIndex}`}>
                   <div
-                    className="bg-primary-100 h-full w-full"
+                    className="bg-primary-100 h-full w-full [&_img]:object-cover"
                     data-testid="review-image-viewer-image"
                   >
-                    <RestaurantImage
-                      className="size-full object-cover"
-                      markSize="lg"
+                    <RestaurantPhotoZoomImage
+                      key={`${imageUrl}-${photoIndex === index}`}
                       src={imageUrl}
                     />
                   </div>
@@ -124,9 +131,35 @@ export const ReviewImageViewer = ({
               </article>
             </>
           )}
-          <Carousel.Indicator className="bottom-[calc(40px+var(--safe-area-bottom,0px))]" />
+          {imageUrls.length > 1 && (
+            <div
+              role="status"
+              aria-label={`${index + 1} / ${imageUrls.length}`}
+              className="pointer-events-none absolute inset-x-0 bottom-[calc(40px+var(--safe-area-bottom,0px))] flex justify-center gap-1.75"
+            >
+              {Array.from({ length: dotCount }, (_, dotIndex) => (
+                <span
+                  aria-hidden="true"
+                  data-current={dotIndex === currentDot || undefined}
+                  key={dotIndex}
+                  className={cn(
+                    'bg-warm-gray-300 h-1 rounded-full',
+                    dotIndex === currentDot ? 'w-3' : 'w-1',
+                  )}
+                />
+              ))}
+            </div>
+          )}
         </Carousel.Root>
       </Dialog.Content>
     </Dialog.Root>
   )
 }
+
+export const ReviewImageViewer = (props: ReviewImageViewerProps) =>
+  props.open ? (
+    <ReviewImageViewerContent
+      key={`${props.review?.id ?? ''}-${props.initialIndex ?? 0}`}
+      {...props}
+    />
+  ) : null
