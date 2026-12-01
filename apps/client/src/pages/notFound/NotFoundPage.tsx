@@ -2,6 +2,7 @@ import { Button } from '@hashi/hds-ui'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import notFoundAnimatedImage from '@/shared/assets/images/not-found-animated.svg'
 import notFoundImage from '@/shared/assets/images/not-found-redesign.svg'
 
 export const NotFoundPage = () => {
@@ -11,13 +12,19 @@ export const NotFoundPage = () => {
     <section className="app-mobile-bottom-nav-content flex flex-col items-center justify-center text-center">
       <div className="flex flex-col items-center">
         <h1 className="sr-only">404 페이지</h1>
-        <img
-          alt=""
-          aria-hidden="true"
-          width={200}
-          height={150}
-          src={notFoundImage}
-        />
+        <picture>
+          <source
+            media="(prefers-reduced-motion: reduce)"
+            srcSet={notFoundImage}
+          />
+          <img
+            alt=""
+            aria-hidden="true"
+            width={200}
+            height={150}
+            src={notFoundAnimatedImage}
+          />
+        </picture>
         <p className="typo-long-body-1 text-primary-200 mb-6.25">
           요청하신 페이지가 사라졌거나,
           <br />
