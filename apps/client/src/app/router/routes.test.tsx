@@ -3,7 +3,14 @@ import { copyUrlToClipboard } from '@/shared/utils/clipboard'
 import '@testing-library/jest-dom/vitest'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   RouterProvider,
   createMemoryRouter,
@@ -883,6 +890,111 @@ describe('appRoutes', () => {
     expect(showToast).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/saved')
   })
+
+  it('API 수정 폼에서 헤더 뒤로가기는 입력을 보호하고 폐기하면 원래 목록으로 복귀한다', async () => {
+    setAccessToken('test-session')
+    vi.mocked(updateCollection).mockClear()
+    const { router } = await renderRoute('/saved')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'API 여행 더보기' }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: '수정하기' }))
+    const input = await screen.findByLabelText('컬렉션명')
+    await user.clear(input)
+    await user.type(input, '보존할 이름')
+    const choose = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await user.click(within(dialog).getByRole('button', { name }))
+    }
+    await choose('계속하기')
+    expect(input).toHaveValue('보존할 이름')
+    await choose('뒤로가기')
+    expect(
+      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/saved')
+    expect(updateCollection).not.toHaveBeenCalled()
+  })
+
+  it('API 식당 편집에서 이동을 취소하고 종료하면 원래 상세로 복귀하고 앞으로가기에서 선택을 초기화한다', async () => {
+    setAccessToken('test-session')
+    const path = '/saved/collections/8?sort=rating&category=all'
+    const { router } = await renderRoute('/saved', path)
+    const detailKey = router.state.location.key
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: '컬렉션 더보기' }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: '편집하기' }))
+    expect(router.state.location.pathname).toBe(
+      '/saved/collections/8/restaurants/edit',
+    )
+    const restaurant = () =>
+      screen.findByRole('checkbox', { name: '서버 식당 선택' })
+    await user.click(await restaurant())
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '이동 1' }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: '컬렉션 이동' }),
+      ).getByRole('button', { name: '취소' }),
+    )
+    expect(await restaurant()).toBeChecked()
+    await user.click(screen.getByRole('button', { name: '편집 종료' }))
+    expect(router.state.location.key).toBe(detailKey)
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      path,
+    )
+    await act(async () => {
+      await router.navigate(1)
+    })
+    expect(await restaurant()).not.toBeChecked()
+    expect(screen.getByRole('button', { name: '이동' })).toBeDisabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('직접 들어간 API 편집 화면은 관계없는 이전 이력 대신 컬렉션 상세로 복귀한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute(
+      '/map',
+      '/saved/collections/8/restaurants/edit?sort=rating&category=cafe',
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: '편집 종료' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      '/saved/collections/8?sort=rating&category=cafe',
+    )
+  })
+
+  it.each([
+    ['복귀 정보 없음', undefined],
+    [
+      '외부 주소',
+      { collectionReturn: { pathname: '//example.com', search: '' } },
+    ],
+  ] as const)(
+    '직접 들어간 API 생성 화면은 저장 목록으로 돌아간다: %s',
+    async (_entry, state) => {
+      setAccessToken('test-session')
+      const { router } = await renderRoute({
+        pathname: ROUTES.collectionNew,
+        state,
+      })
+      await userEvent.click(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      )
+      expect(
+        await screen.findByRole('button', { name: '새 컬렉션 만들기' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/saved')
+    },
+  )
 
   it('제품 목록에서 생성·수정·삭제 API를 호출하고 성공 후 갱신된 목록으로 복귀한다', async () => {
     setAccessToken('test-session')
