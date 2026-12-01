@@ -410,13 +410,16 @@ describe('통합 소식 알림', () => {
       within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(10)
+    ).toHaveLength(6)
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
     expect(
       within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
         'listitem',
       ),
     ).toHaveLength(14)
+    expect(
+      screen.getByRole('button', { name: '읽음: 예약 요청이 접수되었어요' }),
+    ).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

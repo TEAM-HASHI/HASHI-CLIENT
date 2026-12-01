@@ -147,9 +147,7 @@ export const NotificationsPage = () => {
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
-      icon: (
-        <WarningToastIcon aria-hidden="true" className="size-5" />
-      ),
+      icon: <WarningToastIcon aria-hidden="true" className="size-5" />,
     })
 
   useEffect(() => {

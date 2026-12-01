@@ -26,7 +26,7 @@ API·서버 읽음 저장·홈 미읽음 표시·푸시·알림 설정은 후속
 
 ### 소식 알림
 
-- 14종 표시·시간·목적지 계산 및 패널 계약은 `components/news/NotificationNews.spec.md`를 따른다.
+- 14종 표시·시간·목적지 계산 및 패널 계약은 `components/NotificationNews.spec.md`를 따른다.
 - 일반 비회원은 로그인 유도와 기존 카카오 로그인 시작 기능을 이용하고 `/notifications`로 복귀한다. 일반 회원은 API 미연결 준비 안내를 본다.
 - 개발 fixture 선택은 읽음 표시 후 기존 예약 상세·리뷰 작성·마이페이지 라우트로 이동한다. 목 ID는 실제 예약이 아니며, 유효하지 않은 예약은 기존 상세의 404로 처리한다.
 - 아직 없는 입금 안내·대안 추천 화면은 `ROUTES.comingSoon`으로 연결하고 `location.state.notificationDestination`에 원래 목적지 정보를 유지한다.
