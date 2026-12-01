@@ -257,7 +257,6 @@ export const SavedQueryPage = ({
               description: collection?.description,
             }}
             restaurantCount={hasContent ? count : undefined}
-            isFullscreen={false}
             view={{ ...mapState, sort, category }}
             onViewChange={(view) =>
               setSearchParams(
