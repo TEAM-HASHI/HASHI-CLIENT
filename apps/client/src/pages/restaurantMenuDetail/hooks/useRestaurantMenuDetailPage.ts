@@ -109,7 +109,7 @@ export const useRestaurantMenuDetailPage = () => {
   const isNotFound =
     !hasValidParams ||
     checkIsNotFoundError(requestError) ||
-    (!menuQuery.isPending && selectedMenu === null)
+    (menuQuery.isSuccess && selectedMenu === null)
   const isLoading = summaryQuery.isPending || menuQuery.isPending
   const restaurant = summaryQuery.data
     ? {
@@ -201,6 +201,7 @@ export const useRestaurantMenuDetailPage = () => {
   }
 
   return {
+    currentRestaurantId,
     error: requestError,
     isAuthGateOpen,
     isLoading,

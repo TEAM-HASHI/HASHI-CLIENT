@@ -1,3 +1,4 @@
+import { createRestaurantListSeoPage, PageSeo } from '@/shared/seo'
 import { BackIcon } from '@hashi/hds-icons'
 import { Button, Header, IconButton } from '@hashi/hds-ui'
 
@@ -67,6 +68,7 @@ export const RestaurantListTemplate = ({
     loadMoreRef,
     selectedSort,
     visibleRestaurants,
+    seoRestaurants,
     handleApplyCategory,
     handleApplySort,
     handleBackClick,
@@ -115,6 +117,24 @@ export const RestaurantListTemplate = ({
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
+      {seoRestaurants ? (
+        <PageSeo
+          page={createRestaurantListSeoPage({
+            type: restaurantType,
+            restaurants: seoRestaurants.map((restaurant) => ({
+              id: restaurant.id,
+              name: restaurant.name,
+              images: restaurant.images,
+              address: restaurant.region,
+              cuisine: restaurant.category,
+              description: restaurant.description,
+              menus: [],
+              rating: restaurant.rating,
+              reviewCount: 0,
+            })),
+          })}
+        />
+      ) : null}
       <PageFixedArea>
         <div
           className="app-mobile-fixed-top z-fixed bg-white"

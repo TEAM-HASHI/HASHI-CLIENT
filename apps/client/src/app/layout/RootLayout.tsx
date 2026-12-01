@@ -1,3 +1,5 @@
+import { SeoProvider } from '@/shared/seo'
+import { PrerenderSnapshotCleanup } from '@/app/providers/PrerenderSnapshotCleanup'
 import { ToastRegion } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -82,26 +84,29 @@ export const RootLayout = () => {
   }, [pagePath])
 
   return (
-    <PageFixedAreaProvider container={fixedArea}>
-      <div ref={frameRef}>
-        <main
-          data-page-scroll
-          aria-label="페이지 콘텐츠"
-          tabIndex={0}
-          className="app-page-scroll bg-white"
-        >
-          <div className="app-page-scroll-content">
-            <AsyncBoundary resetKeys={[routeResetKey]}>
-              <AuthSessionRestoreGate pathname={pathname}>
-                <Outlet />
-                <RestaurantCollectionSave key={pagePath} />
-              </AuthSessionRestoreGate>
-            </AsyncBoundary>
-          </div>
-        </main>
-        <div ref={setFixedArea} data-page-fixed-root />
-      </div>
-      <ToastRegion className="z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]" />
-    </PageFixedAreaProvider>
+    <SeoProvider>
+      <PageFixedAreaProvider container={fixedArea}>
+        <div ref={frameRef}>
+          <main
+            data-page-scroll
+            aria-label="페이지 콘텐츠"
+            tabIndex={0}
+            className="app-page-scroll bg-white"
+          >
+            <div className="app-page-scroll-content">
+              <AsyncBoundary resetKeys={[routeResetKey]}>
+                <AuthSessionRestoreGate pathname={pathname}>
+                  <PrerenderSnapshotCleanup />
+                  <Outlet />
+                  <RestaurantCollectionSave key={pagePath} />
+                </AuthSessionRestoreGate>
+              </AsyncBoundary>
+            </div>
+          </main>
+          <div ref={setFixedArea} data-page-fixed-root />
+        </div>
+        <ToastRegion className="z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]" />
+      </PageFixedAreaProvider>
+    </SeoProvider>
   )
 }

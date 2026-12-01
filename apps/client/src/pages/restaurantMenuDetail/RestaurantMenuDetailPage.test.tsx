@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
+import { Component, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -149,6 +150,23 @@ const restaurantMenus = {
   hasNext: false,
 }
 
+class MenuErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <p role="alert">일시적인 조회 오류</p>
+    ) : (
+      this.props.children
+    )
+  }
+}
+
 const renderPage = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -158,7 +176,9 @@ const renderPage = () => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <RestaurantMenuDetailPage />
+      <MenuErrorBoundary>
+        <RestaurantMenuDetailPage />
+      </MenuErrorBoundary>
     </QueryClientProvider>,
   )
 }
@@ -200,6 +220,46 @@ describe('RestaurantMenuDetailPage', () => {
     mockLocationStore.state = undefined
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
+  })
+
+  it('preserves static SEO instead of publishing a 404 when the menu request fails', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    document.head.innerHTML =
+      '<meta name="robots" content="index, follow" data-hashi-seo />'
+    mockedGetRestaurantMenu.mockRejectedValue(new Error('HTTP 503'))
+    renderPage()
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('heading', { name: '404 페이지' }),
+    ).not.toBeInTheDocument()
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'index, follow',
+    )
+    consoleError.mockRestore()
+  })
+
+  it('keeps a loaded menu noindex while exposing its canonical and restaurant link', async () => {
+    renderPage()
+    await screen.findByTestId('restaurant-menu-detail-page')
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow',
+    )
+    expect(
+      document.head.querySelector('link[rel="canonical"]'),
+    ).toHaveAttribute('href', 'https://www.hashi.kr/restaurants/10/menus/100')
+    const schemas = Array.from(
+      document.head.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((node) => JSON.parse(node.textContent ?? '{}'))
+    expect(
+      schemas.find((schema) => schema['@type'] === 'BreadcrumbList')
+        .itemListElement,
+    ).toContainEqual(
+      expect.objectContaining({ item: 'https://www.hashi.kr/restaurants/10' }),
+    )
   })
 
   it('requests menu detail with route params', async () => {
@@ -270,6 +330,33 @@ describe('RestaurantMenuDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: '다시 추천 받기' }),
     ).not.toBeInTheDocument()
+    expect(document.title).toBe('시오라멘 - 하시 스시 | HASHI')
+    expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://www.hashi.kr/restaurants/10/menus/100',
+    )
+  })
+
+  it('does not publish a zero-price offer when the menu price is missing', async () => {
+    mockedGetRestaurantMenu.mockResolvedValueOnce({
+      ...selectedMenu,
+      currency: undefined,
+      price: undefined,
+    })
+
+    renderPage()
+    await screen.findByRole('heading', { name: '시오라멘' })
+    const menuSchema = [
+      ...document.querySelectorAll('script[type="application/ld+json"]'),
+    ]
+      .map(
+        (script) =>
+          JSON.parse(script.textContent ?? '{}') as Record<string, unknown>,
+      )
+      .find((schema) => schema['@type'] === 'MenuItem')
+
+    expect(menuSchema).toBeDefined()
+    expect(menuSchema).not.toHaveProperty('offers')
   })
 
   it('keeps the selected menu visible while retrying the optional other-menu list', async () => {

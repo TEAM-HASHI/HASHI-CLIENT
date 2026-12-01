@@ -1,3 +1,8 @@
+import {
+  createRestaurantDetailSeoPage,
+  PageSeo,
+  parseSeoPrice,
+} from '@/shared/seo'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { removeRecentRestaurants } from '@/features/recentRestaurants/recentRestaurants'
@@ -61,7 +66,8 @@ const RestaurantDetailContent = ({
   const requestError = summaryQuery.error ?? detailContent.error
 
   if (requestError) {
-    return <NotFoundPage />
+    if (checkIsNotFoundError(requestError)) return <NotFoundPage />
+    throw requestError
   }
 
   if (detailContent.isLoading || !detailContent.restaurant) {
@@ -75,17 +81,50 @@ const RestaurantDetailContent = ({
   }
 
   return (
-    <RestaurantDetailTemplate
-      content={{ ...detailContent, restaurant }}
-      actions={detailActions}
-      onPressBack={handlePressBack}
-      shareUrl={getRestaurantDetailPath(restaurant.id)}
-      shouldScrollToInitialTab={
-        initialTab !== undefined && initialTab !== 'info'
-      }
-      title="식당 상세 정보"
-      variant="detail"
-    />
+    <>
+      <PageSeo
+        page={createRestaurantDetailSeoPage({
+          id: restaurant.id,
+          name: restaurant.name,
+          address: restaurant.address,
+          businessHours: restaurant.businessHours.map(({ day, hours }) => ({
+            label: day,
+            value: hours,
+          })),
+          cuisine: summaryQuery.data?.foodCategory ?? '',
+          description: restaurant.detailDescription || restaurant.summary,
+          images: restaurant.heroImages.filter(
+            (image): image is string =>
+              typeof image === 'string' && image.length > 0,
+          ),
+          menus: detailContent.seoMenus.map((menu) => ({
+            id: menu.id,
+            name: menu.name,
+            description: menu.description,
+            image: menu.imageUrl,
+            currency: menu.priceCurrency,
+            price: parseSeoPrice(menu.price),
+          })),
+          priceRange:
+            restaurant.priceRange === '가격 정보 없음'
+              ? undefined
+              : restaurant.priceRange,
+          rating: summaryQuery.data?.rating ?? 0,
+          reviewCount: summaryQuery.data?.reviewCount ?? 0,
+        })}
+      />
+      <RestaurantDetailTemplate
+        content={{ ...detailContent, restaurant }}
+        actions={detailActions}
+        onPressBack={handlePressBack}
+        shareUrl={getRestaurantDetailPath(restaurant.id)}
+        shouldScrollToInitialTab={
+          initialTab !== undefined && initialTab !== 'info'
+        }
+        title="식당 상세 정보"
+        variant="detail"
+      />
+    </>
   )
 }
 

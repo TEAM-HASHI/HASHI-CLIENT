@@ -33,7 +33,7 @@ it('keeps loaded cards and adds a skeleton while the next page is pending', () =
     />,
   )
   expect(
-    screen.getByRole('button', {
+    screen.getByRole('link', {
       name: `${mapFixtureRestaurants[0].name} 상세 보기`,
     }),
   ).toBeVisible()

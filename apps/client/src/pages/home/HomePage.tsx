@@ -1,3 +1,4 @@
+import { createHomeSeoPage, PageSeo } from '@/shared/seo'
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
@@ -24,6 +25,30 @@ export const HomePage = () => {
 
   return (
     <>
+      {hotSnsRestaurantsQuery.isSuccess &&
+      !homeBannersState.isLoading &&
+      !homeBannersState.isError ? (
+        <PageSeo
+          page={createHomeSeoPage({
+            magazines: homeBanners.map((banner) => ({
+              id: banner.id,
+              title: banner.imageAlt,
+              image: banner.imageUrl,
+            })),
+            restaurants: hotSnsRestaurants.map((restaurant) => ({
+              id: restaurant.restaurantId,
+              name: restaurant.name,
+              description: restaurant.summary,
+              images: restaurant.imageUrl ? [restaurant.imageUrl] : [],
+              address: '',
+              cuisine: '',
+              menus: [],
+              rating: 0,
+              reviewCount: 0,
+            })),
+          })}
+        />
+      ) : null}
       <div className="px-5 pt-[100px] pb-8">
         <h1 className="sr-only">Hashi 홈</h1>
         <PageFixedArea>

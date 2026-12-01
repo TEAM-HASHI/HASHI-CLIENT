@@ -1,3 +1,4 @@
+import { mergeSeoMagazines } from '@/shared/seo'
 import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -125,6 +126,29 @@ export const useMagazinesPage = () => {
 
   return {
     handleBackClick,
+    seoMagazines:
+      magazinesQuery.isSuccess &&
+      !magazineBannersQuery.isPending &&
+      !magazineBannersQuery.isError
+        ? mergeSeoMagazines(
+            heroBanners.map((banner) => ({
+              id: banner.id,
+              title: banner.title,
+              image: banner.imageUrl,
+            })),
+            normalizedRecommendedMagazines
+              .filter((magazine) =>
+                magazinesQuery.data.pages[0]?.magazines?.some(
+                  (item) => String(item.magazineId) === magazine.id,
+                ),
+              )
+              .map((magazine) => ({
+                id: magazine.id,
+                title: magazine.title,
+                image: magazine.imageUrl,
+              })),
+          ).slice(0, 10)
+        : undefined,
     hasNextMagazinePage,
     heroBanners,
     isFetchingNextMagazinePage,

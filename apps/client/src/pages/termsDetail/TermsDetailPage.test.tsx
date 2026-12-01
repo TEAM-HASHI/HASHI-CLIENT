@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { getTerms, getTermsDetail } from '@/features/terms/api/getTerms'
 import { HttpStatusError } from '@/shared/api/apiError'
 
@@ -40,7 +41,9 @@ const mount = (page: React.ReactNode) => {
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
   return render(
-    <QueryClientProvider client={client}>{page}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/terms/42']}>{page}</MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 afterEach(() => {

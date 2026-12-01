@@ -329,3 +329,11 @@ Jira: HASHI-215 (publishing), HASHI-232 (API integration). Status: Google Maps S
 
 - 지도 북마크 목록의 컬렉션 선택은 `/map`을 유지하며 동일 지도 안의 컬렉션 상세 패널로 전환한다. 지도 탭을 활성화하며, 왼쪽 X를 누르면 컬렉션 목록 패널로 복귀한다.
 - 상세 패널 기본 높이는 하단 내비게이션을 제외한 373px이며 Figma `8317:38586`, `8317:38697`의 왼쪽 정렬 제목·설명, 저장 아이콘·필터별 전체 개수, 정렬·분류 드롭다운을 기존 컴포넌트로 표시한다. 일반 지도의 검색·분류·북마크·지역 복귀 버튼은 상세 모드에 표시하지 않는다.
+
+## 대표 페이지 SEO (HASHI-152, 2026-12-01)
+
+- 기존 공개 `/map` 경로·레이아웃·인증·지도 API·필터·복원 동작을 유지한다.
+- `/map` 대표 안내만 `index, follow`로 색인하며 canonical·Open Graph·CollectionPage와 sitemap/정적 HTML을 생성한다.
+- 프리렌더 snapshot은 도쿄 탐색 안내, 홈과 식당 검색 링크만 포함한다. 개인 컬렉션·검색 세션·SDK 좌표·validUntil을 직렬화하지 않는다.
+- 카드 제목은 실제 `/restaurants/{id}` anchor를 제공한다. 일반 클릭/Enter는 기존 상세 패널을 열며 수정 키 클릭·새 탭·링크 복사는 브라우저 기본 동작을 유지한다. 저장·사진 버튼은 독립적이다.
+- Verification: SEO artifact/route coverage, 지도 대표 metadata, 카드 링크·일반 선택·수정 키·독립 저장, 기존 지도 API/화면/E2E 회귀를 확인한다.

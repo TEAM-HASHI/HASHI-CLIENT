@@ -284,6 +284,42 @@ describe('RestaurantDetailPage', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each(['pending', 'failed', 'different-success'] as const)(
+    'keeps summary aggregateRating when reviews are %s',
+    async (state) => {
+      if (state === 'pending') {
+        mockedGetRestaurantReviews.mockReturnValue(new Promise(() => {}))
+      } else if (state === 'failed') {
+        mockedGetRestaurantReviews.mockRejectedValue(
+          new Error('reviews unavailable'),
+        )
+      }
+      const readRating = () => {
+        const schemas = Array.from(
+          document.head.querySelectorAll('script[type="application/ld+json"]'),
+        ).map((node) => JSON.parse(node.textContent ?? '{}'))
+        return schemas.find((schema) => schema['@type'] === 'Restaurant')
+          ?.aggregateRating
+      }
+      renderPage()
+      await screen.findByRole('main')
+      await waitFor(() =>
+        expect(readRating()).toMatchObject({
+          ratingValue: 4.7,
+          reviewCount: 2,
+        }),
+      )
+      fireEvent.click(screen.getByRole('tab', { name: /리뷰/ }))
+      if (state === 'pending')
+        await screen.findByRole('status', { name: '리뷰 목록 로딩 중' })
+      if (state === 'failed')
+        await screen.findByRole('button', { name: '리뷰 다시 불러오기' })
+      if (state === 'different-success')
+        await screen.findByText('정말 맛있습니다.')
+      expect(readRating()).toMatchObject({ ratingValue: 4.7, reviewCount: 2 })
+    },
+  )
+
   it('renders restaurant detail from API responses without recommend again action', async () => {
     renderPage()
 
@@ -307,6 +343,11 @@ describe('RestaurantDetailPage', () => {
       screen.queryByRole('button', { name: '다시 추천 받기' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
+    expect(document.title).toBe('하시 스시 | 일본 맛집 정보·메뉴·예약 | HASHI')
+    expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://www.hashi.kr/restaurants/10',
+    )
   })
 
   it('renders ImageFallback when restaurant hero image fails to load', async () => {

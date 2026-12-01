@@ -405,16 +405,21 @@ describe('appRoutes', () => {
 
   it('식당 상세의 컬렉션 저장 진입 상태를 기존 API 선택창에 연결한다', async () => {
     setAccessToken('test-session')
-    const { router } = await renderRoute('/restaurants/55')
+    const { router } = await renderRoute('/restaurants/1')
+    await screen.findByRole('heading', { name: '식당 상세 정보' })
     await act(async () => {
-      await router.navigate('/restaurants/55', {
+      await router.navigate('/restaurants/1', {
         replace: true,
-        state: { collectionSaveRestaurantId: '55' },
+        state: { collectionSaveRestaurantId: '1' },
       })
     })
     expect(
       await screen.findByRole('dialog', { name: '컬렉션 저장' }),
     ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: '식당 상세 정보', hidden: true }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
   beforeEach(() => {
     clearAuthSession()
@@ -499,7 +504,7 @@ describe('appRoutes', () => {
     try {
       await renderRoute(ROUTES.map)
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
