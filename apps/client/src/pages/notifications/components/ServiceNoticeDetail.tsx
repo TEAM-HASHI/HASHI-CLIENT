@@ -10,7 +10,10 @@ interface ServiceNoticeDetailProps {
   onInternalNavigate?: () => void
 }
 
-export const ServiceNoticeDetail = ({ notice, onInternalNavigate }: ServiceNoticeDetailProps) => {
+export const ServiceNoticeDetail = ({
+  notice,
+  onInternalNavigate,
+}: ServiceNoticeDetailProps) => {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   return (

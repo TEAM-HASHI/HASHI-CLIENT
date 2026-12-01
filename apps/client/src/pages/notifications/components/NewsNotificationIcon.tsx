@@ -58,16 +58,12 @@ export const NewsNotificationIcon = ({
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'bg-secondary-200 flex size-8.5 shrink-0 items-center justify-center rounded-full',
-        isRead && 'opacity-45 grayscale',
-      )}
+      className="bg-secondary-200 flex size-8.5 shrink-0 items-center justify-center rounded-full"
     >
       <span
         className={cn(
           'flex size-6 items-center justify-end',
-          (kind === 'paymentRequested' || kind === 'paymentReminder') &&
-            'justify-center',
+          isRead && 'opacity-30',
         )}
       >
         {renderIcon()}
