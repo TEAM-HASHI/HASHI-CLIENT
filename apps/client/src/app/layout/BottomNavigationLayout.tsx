@@ -101,6 +101,7 @@ export const BottomNavigationLayout = () => {
       </div>
       <PageFixedArea>
         <BottomNavigation
+          data-back-preview-bar=""
           onClick={(event) => {
             if (
               location.pathname === ROUTES.map &&

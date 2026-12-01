@@ -27,6 +27,10 @@ import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
+import {
+  hasInAppBackEntry,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 
 let restaurantReturnScroll: { key: string; top: number } | undefined
 
@@ -101,6 +105,10 @@ const MagazineDetailContent = ({
 
     navigate(ROUTES.magazines)
   }
+  useNativeBack(() => {
+    void navigate(ROUTES.magazines, { replace: true })
+    return 'navigating'
+  }, !hasInAppBackEntry())
 
   const notFound =
     !isValidId ||

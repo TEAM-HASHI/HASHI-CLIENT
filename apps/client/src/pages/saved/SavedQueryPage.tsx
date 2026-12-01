@@ -288,7 +288,10 @@ export const SavedQueryPage = ({
       scrollKey={`${routeId ?? 'list'}:${sort}:${category}`}
     >
       {isPending && !hasContent && (
-        <CollectionListSkeleton detail={detail} compact={embedded} />
+        <>
+          <span hidden data-back-preview-loading="" />
+          <CollectionListSkeleton detail={detail} compact={embedded} />
+        </>
       )}
       {!hasContent && errorNotice}
       {hasContent && (

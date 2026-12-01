@@ -1,11 +1,11 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Calendar, Header, IconButton } from '@hashi/hds-ui'
-import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ReservationExitDialog } from '@/features/reservation/components/ReservationExitDialog'
 import { ROUTES } from '@/app/router/path'
+import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import {
   GuestCounter,
   ReservationBottomBar,
@@ -17,6 +17,7 @@ import {
 import { ReservationRestaurantSummary } from '@/pages/restaurantReservationNew/components/ReservationRestaurantSummary'
 import { useReservationRestaurant } from '@/pages/restaurantReservationNew/hooks/useReservationRestaurant'
 import { useRestaurantReservationForm } from '@/pages/restaurantReservationNew/hooks/useRestaurantReservationForm'
+import { useReservationExit } from '@/features/reservation/hooks/useReservationExit'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 const RESERVATION_FORM_ID = 'restaurant-reservation-new-form'
@@ -24,16 +25,15 @@ const RESERVATION_FORM_ID = 'restaurant-reservation-new-form'
 export const RestaurantReservationNewPage = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const [isExitOpen, setIsExitOpen] = useState(false)
   const { restaurantId } = useParams()
+  const fallback = restaurantId
+    ? getRestaurantDetailPath(restaurantId)
+    : ROUTES.home
   const restaurant = useReservationRestaurant(restaurantId)
   const { calendar, fields, guestCounters, submit, timeSelector, hasChanges } =
     useRestaurantReservationForm({ restaurant })
 
-  const handleBackClick = () => {
-    if (hasChanges) setIsExitOpen(true)
-    else navigate(-1)
-  }
+  const exit = useReservationExit(hasChanges, fallback)
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,11 +59,7 @@ export const RestaurantReservationNewPage = () => {
         >
           <Header
             leftAction={
-              <IconButton
-                aria-label="뒤로가기"
-                onClick={handleBackClick}
-                size="xs"
-              >
+              <IconButton aria-label="뒤로가기" onClick={exit.onBack} size="xs">
                 <BackIcon className="size-6" />
               </IconButton>
             }
@@ -152,14 +148,7 @@ export const RestaurantReservationNewPage = () => {
         </form>
       </div>
 
-      <ReservationExitDialog
-        open={isExitOpen}
-        onOpenChange={setIsExitOpen}
-        onExit={() => {
-          navigate(location.pathname, { replace: true, state: null })
-          navigate(-1)
-        }}
-      />
+      <ReservationExitDialog {...exit.dialog} />
       <ReservationBottomBar
         disabled={!submit.canSubmit}
         formId={RESERVATION_FORM_ID}

@@ -15,6 +15,7 @@ export const MagazinesPage = () => {
     isHeroBannerLoading,
     isRecommendedMagazineError,
     isRecommendedMagazineLoading,
+    isRestoring,
     isNextMagazinePageError,
     loadMoreRef,
     refetchRecommendedMagazines,
@@ -40,7 +41,16 @@ export const MagazinesPage = () => {
         />
       </PageFixedArea>
 
-      <main className="pt-[75px]">
+      <main
+        className="pt-[75px]"
+        data-back-preview-loading={
+          isHeroBannerLoading ||
+          isRecommendedMagazineLoading ||
+          (isRestoring && !isRecommendedMagazineError)
+            ? ''
+            : undefined
+        }
+      >
         <MagazineHeroBannerSection
           banners={heroBanners}
           isLoading={isHeroBannerLoading}

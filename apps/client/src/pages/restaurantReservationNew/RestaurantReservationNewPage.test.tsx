@@ -7,6 +7,7 @@ import { ROUTES } from '@/app/router/path'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 
 import { RestaurantReservationNewPage } from '@/pages/restaurantReservationNew/RestaurantReservationNewPage'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
 const { mockNavigate, mockLocation } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
@@ -310,5 +311,52 @@ describe('RestaurantReservationNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
 
     expect(mockNavigate).toHaveBeenCalledWith(-1)
+  })
+
+  it('opens the exit prompt on device back and preserves the draft when staying', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      renderPage()
+      const name = screen.getByRole('textbox', { name: '예약자명' })
+      fireEvent.change(name, { target: { value: '테스트 예약자' } })
+      expect(
+        fireEvent(window, new Event(NATIVE_BACK_EVENT, { cancelable: true })),
+      ).toBe(false)
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      expect(mockNavigate).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '계속 예약하기' }))
+      expect(name).toHaveValue('테스트 예약자')
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('leaves a directly opened reservation for the restaurant only after confirmed discard', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 })
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      renderPage()
+      fireEvent.change(screen.getByRole('textbox', { name: '예약자명' }), {
+        target: { value: '테스트 예약자' },
+      })
+      fireEvent(window, new Event(NATIVE_BACK_EVENT, { cancelable: true }))
+      expect(mockNavigate).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+      expect(mockNavigate).toHaveBeenCalledExactlyOnceWith('/restaurants/10', {
+        replace: true,
+      })
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
   })
 })

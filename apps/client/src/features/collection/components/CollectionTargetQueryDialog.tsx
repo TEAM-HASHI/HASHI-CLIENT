@@ -31,9 +31,10 @@ import { checkHasHttpStatus, HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import type { NativeBackHandler } from '@/shared/navigation/nativeNavigation'
 
 type CollectionTargetQueryDialogProps = {
-  onClose: () => void
+  onClose: NativeBackHandler
   createState?: unknown
 } & (
   | { mode: 'save'; restaurantId: number }

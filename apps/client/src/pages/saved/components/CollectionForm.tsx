@@ -10,6 +10,7 @@ import {
 } from '@hashi/hds-ui'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 import { CollectionCover } from '@/features/collection/components/CollectionCover'
 import { COLLECTION_COVER_COLORS } from '@/features/collection/constants/collectionPalette'
 import type { SavedCollection } from '@/pages/saved/types'
@@ -24,7 +25,7 @@ import {
 } from '@/pages/saved/utils/collectionMutations'
 import type { CollectionDraft } from '@/pages/saved/utils/collectionMutations'
 import { BottomActionBar } from '@/shared/components/bottomActionBar/BottomActionBar'
-import { getCollectionHistoryIndex } from '@/features/collection/utils/collectionNavigation'
+import { getRouterHistoryIndex } from '@/shared/navigation/routerHistory'
 import { ApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { cn } from '@/shared/utils'
@@ -77,7 +78,7 @@ export const CollectionForm = ({
   const id = useId()
   const allowNavigation = useRef(false)
   const submitting = useRef(false)
-  const historyIndex = useRef(getCollectionHistoryIndex())
+  const historyIndex = useRef(getRouterHistoryIndex())
   const composing = useRef(false)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const [isComposing, setIsComposing] = useState(false)
@@ -120,7 +121,7 @@ export const CollectionForm = ({
     (!collection || changed)
   const needsConfirmation = Boolean(collection && changed)
   const blocker = useBlocker(({ historyAction }) => {
-    const nextIndex = getCollectionHistoryIndex()
+    const nextIndex = getRouterHistoryIndex()
     const isBack =
       historyIndex.current === undefined ||
       nextIndex === undefined ||
@@ -151,6 +152,14 @@ export const CollectionForm = ({
     if (needsConfirmation) setDiscarding(true)
     else onClose()
   }
+  useNativeBack(() => {
+    if (submitting.current || isSubmitted) return
+    if (changed) setDiscarding(true)
+    else {
+      close()
+      return 'navigating'
+    }
+  })
   const changeText = (
     key: 'name' | 'description',
     limit: number,

@@ -32,6 +32,7 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 type FormCollection = NonNullable<
   ComponentProps<typeof CollectionForm>['collection']
@@ -95,6 +96,10 @@ export const CollectionFormQueryPage = () => {
   const collection = getEditableCollection(query.data)
   const handleClose = useCollectionFormClose(
     initialSessionVersion === sessionVersion,
+  )
+  useNativeBack(
+    handleClose,
+    editing && validId && isAuthenticated && !collection,
   )
   if (editing && !validId) return <Navigate to={ROUTES.saved} replace />
   if (!isAuthenticated) return null
@@ -249,6 +254,7 @@ const useCollectionFormClose = (allowRestore: boolean) => {
         { pathname: returnTo.pathname, search: returnTo.search },
         { replace: true, state: returnTo.state },
       )
+    return 'navigating' as const
   }
   return handleClose
 }
