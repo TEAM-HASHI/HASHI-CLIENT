@@ -44,6 +44,8 @@
 | Deployment                  | `Vercel`                                      | `vercel@^54.14.0`                        | Current | Vercel workflow 기준                       |
 | Infra                       | `AWS`                                         | 도입 시 결정                             | Planned | AWS 리소스가 필요해질 때 별도 문서화       |
 
+- 로그인 모션: `lottie-web@5.13.0` (Current, client 전용). 제공받은 애니메이션을 지연 로딩해 재생한다. [공식 문서](https://github.com/airbnb/lottie-web).
+
 ## Official Docs
 
 - 지도: `@vis.gl/react-google-maps@1.10.1` (Current, client 전용). [공식 문서](https://visgl.github.io/react-google-maps/). Google Maps JavaScript SDK와 Advanced Marker를 연결하며 식당 데이터 API와는 별개입니다.

@@ -27,7 +27,7 @@ shared/assets/
     hashi-logo.svg
   images/
     empty.webp
-    not-found.webp
+    not-found-redesign.svg
 ```
 
 `app/`은 앱을 실행하기 위해 조립하는 코드만 둡니다.
