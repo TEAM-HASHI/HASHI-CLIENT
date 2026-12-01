@@ -40,11 +40,15 @@ export const useAppAuthBridge = (webUrl: string | null) => {
   const ref = useRef<WebView>(null)
   const origin = webUrl ? new URL(webUrl).origin : ''
 
-  const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
+  const onMessage = (
+    { nativeEvent }: WebViewMessageEvent,
+    onLogout?: () => void,
+  ) => {
     if (getNavigationTarget(nativeEvent.url, origin) !== 'internal') return
     const request = parseRequest(nativeEvent.data)
     const view = ref.current
     if (!request || !view) return
+    if (request.action === 'logout') onLogout?.()
 
     const respond = (result: AuthReply) => {
       if (ref.current !== view) return
