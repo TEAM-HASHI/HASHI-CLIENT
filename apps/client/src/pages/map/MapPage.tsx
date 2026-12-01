@@ -132,6 +132,16 @@ const MapMainPage = () => {
     if (!Number.isSafeInteger(id) || id <= 0) return
     setSavingRestaurantId(id)
   }
+  const closeRestaurantSave = () => {
+    setSavingRestaurantId(null)
+    if (getCollectionSaveRestaurantId(location.state)) {
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: getCollectionSaveState(location.state, null) },
+      )
+      return 'navigating' as const
+    }
+  }
   const openSavedCollections = () => {
     if (!isAuthenticated) {
       navigate(ROUTES.loginRequired, { state: { from: location } })
@@ -600,17 +610,7 @@ const MapMainPage = () => {
         <CollectionTargetQueryDialog
           mode="save"
           restaurantId={savingRestaurantId}
-          onClose={() => {
-            setSavingRestaurantId(null)
-            if (getCollectionSaveRestaurantId(location.state))
-              navigate(
-                { pathname: location.pathname, search: location.search },
-                {
-                  replace: true,
-                  state: getCollectionSaveState(location.state, null),
-                },
-              )
-          }}
+          onClose={closeRestaurantSave}
         />
       )}
       <MapSavedCollectionsSheet

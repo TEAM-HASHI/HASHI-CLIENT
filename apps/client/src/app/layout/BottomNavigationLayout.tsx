@@ -125,6 +125,7 @@ export const BottomNavigationLayout = () => {
       {showNavigation ? (
         <PageFixedArea>
           <BottomNavigation
+            data-back-preview-bar=""
             onClick={(event) => {
               if (
                 event.target instanceof Element &&

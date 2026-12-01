@@ -70,7 +70,8 @@ vi.mock('@/shared/lib/analytics', () => ({
   trackPageView: mockTrackPageView,
 }))
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   Outlet: () => <div data-testid="route-outlet" />,
   useLocation: () => mockLocationStore,
   useNavigate: () => vi.fn(),

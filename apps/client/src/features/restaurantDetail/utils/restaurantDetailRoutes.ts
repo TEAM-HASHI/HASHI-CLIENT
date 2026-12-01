@@ -1,5 +1,3 @@
-import type { NavigateFunction } from 'react-router-dom'
-
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 
 export type RestaurantMenuDetailSource = 'today' | 'detail' | 'map'
@@ -60,21 +58,4 @@ export const getRestaurantMenuDetailSourceState = (
   return source === 'today' || source === 'detail' || source === 'map'
     ? { source }
     : {}
-}
-
-export const navigateBackOrReplace = (
-  navigate: NavigateFunction,
-  fallbackPath: string,
-) => {
-  const historyIndex =
-    typeof window.history.state === 'object' && window.history.state !== null
-      ? Number((window.history.state as { idx?: unknown }).idx)
-      : 0
-
-  if (historyIndex > 0) {
-    navigate(-1)
-    return
-  }
-
-  navigate(fallbackPath, { replace: true })
 }

@@ -161,6 +161,9 @@ catalogs:
       version: 2.9.0
 
 patchedDependencies:
+  react-native-view-shot@6.1.1:
+    hash: a288c04a105e6e1b53da39a97f1b500ae8375b9967c3fc6cbac861efc0b9a5b2
+    path: patches/react-native-view-shot@6.1.1.patch
   react-native-webview@14.0.1:
     hash: d4ee9d4f90924a4cdf9a111fcbc3ad06da4a38d2f67aaecf104e46a3256668bd
     path: patches/react-native-webview@14.0.1.patch
@@ -332,6 +335,9 @@ importers:
       '@hashi/hds-ui':
         specifier: workspace:*
         version: link:../../packages/hds-ui
+      '@hashi/mobile-webview-protocol':
+        specifier: workspace:*
+        version: link:../../packages/mobile-webview-protocol
       '@sentry/react':
         specifier: 'catalog:'
         version: 10.60.0(react@19.2.7)
@@ -441,6 +447,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@hashi/mobile-webview-protocol':
+        specifier: workspace:*
+        version: link:../../packages/mobile-webview-protocol
       '@react-native-kakao/core':
         specifier: 3.2.0
         version: 3.2.0(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -477,6 +486,9 @@ importers:
       react-native-safe-area-context:
         specifier: ~5.11.1
         version: 5.11.1(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+      react-native-view-shot:
+        specifier: 6.1.1
+        version: 6.1.1(patch_hash=a288c04a105e6e1b53da39a97f1b500ae8375b9967c3fc6cbac861efc0b9a5b2)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(patch_hash=d4ee9d4f90924a4cdf9a111fcbc3ad06da4a38d2f67aaecf104e46a3256668bd)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -607,6 +619,8 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 3.2.6(@edge-runtime/vm@3.2.0)(@types/node@24.13.2)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.9.0)
+
+  packages/mobile-webview-protocol: {}
 
 packages:
 
@@ -7023,6 +7037,19 @@ packages:
     peerDependencies:
       react: '*'
       react-native: '*'
+
+  react-native-view-shot@6.1.1:
+    resolution: {integrity: sha512-eMoNXNgADlcMT5mbquHqueE55bUuJA6vpUj650ZiresuorgdRrhDCfaxI2QGL6TN1UT+76EgQMjDO6Vx/H0ZLA==}
+    engines: {node: '>=20.19.4', npm: '>=10'}
+    peerDependencies:
+      html2canvas-pro: ^2.0.0
+      react: '>=18.0.0'
+      react-native: '>=0.80.0'
+    peerDependenciesMeta:
+      html2canvas-pro:
+        optional: true
+      react-native:
+        optional: true
 
   react-native-webview@14.0.1:
     resolution: {integrity: sha512-lBUuvFk459Mo+5vUNqwzGvn+I8rDJE6zvOulG2hWWudeEOJfWTsQwOfuYnRu+27djUIXrESFfC+EQE3PGu+FWA==}
@@ -15411,6 +15438,12 @@ snapshots:
   react-native-safe-area-context@5.11.1(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
+
+  react-native-view-shot@6.1.1(patch_hash=a288c04a105e6e1b53da39a97f1b500ae8375b9967c3fc6cbac861efc0b9a5b2)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+    optionalDependencies:
       react-native: 0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
   react-native-webview@14.0.1(patch_hash=d4ee9d4f90924a4cdf9a111fcbc3ad06da4a38d2f67aaecf104e46a3256668bd)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):

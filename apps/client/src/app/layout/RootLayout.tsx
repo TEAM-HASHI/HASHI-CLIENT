@@ -9,6 +9,7 @@ import {
 
 import { ROUTES } from '@/app/router/path'
 import { usePageScrollLayout } from '@/app/layout/usePageScrollLayout'
+import { useNativeNavigation } from '@/app/layout/useNativeNavigation'
 import { scrollPageTo } from '@/shared/utils/pageScroll'
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
 import { AuthSessionRestoreGate } from '@/app/providers/AuthSessionRestoreGate'
@@ -30,31 +31,30 @@ const RestaurantCollectionSave = () => {
   useCollectionSessionVersion()
   const id = Number(getCollectionSaveRestaurantId(location.state))
   // 지도·컬렉션 화면은 자체 저장창을 소유한다. 상세·메뉴의 저장 진입만 조립한다.
-  if (
-    !isAuthenticated ||
-    !isValidCollectionId(id) ||
-    location.pathname === ROUTES.map ||
-    location.pathname.startsWith(ROUTES.saved)
-  )
-    return null
+  const open =
+    isAuthenticated &&
+    isValidCollectionId(id) &&
+    location.pathname !== ROUTES.map &&
+    !location.pathname.startsWith(ROUTES.saved)
+  const close = () => {
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: getCollectionSaveState(location.state, null) },
+    )
+    return 'navigating' as const
+  }
+  if (!open) return null
   return (
     <CollectionTargetQueryDialog
       mode="save"
       restaurantId={id}
-      onClose={() =>
-        navigate(
-          { pathname: location.pathname, search: location.search },
-          {
-            replace: true,
-            state: getCollectionSaveState(location.state, null),
-          },
-        )
-      }
+      onClose={close}
     />
   )
 }
 
 export const RootLayout = () => {
+  useNativeNavigation()
   const frameRef = usePageScrollLayout()
   const [fixedArea, setFixedArea] = useState<HTMLDivElement | null>(null)
   const { hash = '', pathname, search = '' } = useLocation()

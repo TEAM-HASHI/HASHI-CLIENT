@@ -15,6 +15,7 @@ import type { useMap } from '@vis.gl/react-google-maps'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MapPage } from '@/pages/map/MapPage'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { getMapRegions } from '@/pages/map/api/getMapRegions'
 import { getMapRestaurants } from '@/pages/map/api/getMapRestaurants'
 import { getMapRestaurantLocation } from '@/pages/map/api/getMapRestaurantLocation'
@@ -206,6 +207,7 @@ afterEach(() => {
   toastQueue.clear()
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('MapPage API integration', () => {
@@ -1510,6 +1512,45 @@ describe('MapPage API integration', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       '"pathname":"/map"',
     )
+  })
+
+  it('closes the map save dialog on app back without leaving the map', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    startAuthenticatedSession('account', 1)
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/map']}>
+        <MapPage />
+      </MemoryRouter>,
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: '코코네 돈카츠 신도심점 상세 보기',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: '코코네 돈카츠 신도심점 저장' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: '새 컬렉션 만들기' }),
+    ).toBeVisible()
+
+    act(() => {
+      expect(dispatchNativeBack()).toEqual({
+        intercepted: true,
+        navigating: false,
+      })
+    })
+
+    expect(
+      screen.queryByRole('button', { name: '새 컬렉션 만들기' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '코코네 돈카츠 신도심점 저장' }),
+    ).toBeVisible()
   })
 
   it('discards an abandoned login checkpoint when a guest returns to the map', async () => {
