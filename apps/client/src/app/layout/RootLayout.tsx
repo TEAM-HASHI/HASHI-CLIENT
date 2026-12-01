@@ -23,6 +23,7 @@ import { isValidCollectionId } from '@/features/collection/api/collectionReadCon
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedAreaProvider } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { getNativeNavigation } from '@/shared/navigation/nativeNavigation'
 
 const RestaurantCollectionSave = () => {
   const location = useLocation()
@@ -68,7 +69,9 @@ export const RootLayout = () => {
     previousPathnameRef.current = pathname
     const shouldPreserveListScroll =
       navigationType === 'POP' &&
-      (pathname === ROUTES.magazines || pathname === ROUTES.search)
+      (pathname === ROUTES.magazines ||
+        pathname === ROUTES.search ||
+        (pathname === ROUTES.home && !!getNativeNavigation()))
 
     if (!hasPathnameChanged || shouldPreserveListScroll) {
       return

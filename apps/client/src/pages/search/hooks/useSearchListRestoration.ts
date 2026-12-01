@@ -1,6 +1,11 @@
 import type { FetchNextPageOptions } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import {
+  getPageScrollTarget,
+  getPageScrollY,
+  scrollPageTo,
+} from '@/shared/utils/pageScroll'
 
 interface SearchListSnapshot {
   pageCount: number
@@ -86,7 +91,7 @@ export const useSearchListRestoration = ({
       return
     }
     const frame = requestAnimationFrame(() => {
-      window.scrollTo({ top: target.scrollY, behavior: 'instant' })
+      scrollPageTo({ top: target.scrollY, behavior: 'instant' })
       setEntry((current) => ({ ...current, restored: true }))
     })
     return () => cancelAnimationFrame(frame)
@@ -104,10 +109,11 @@ export const useSearchListRestoration = ({
   useLayoutEffect(() => {
     if (!enabled || !restored) return
     // 새 검색/필터는 같은 pathname에서도 최상단부터 시작합니다.
-    if (!target) window.scrollTo({ top: 0, behavior: 'instant' })
-    let scrollY = window.scrollY
+    const scroller = getPageScrollTarget()
+    if (!target) scroller.scrollTo({ top: 0, behavior: 'instant' })
+    let scrollY = getPageScrollY(scroller)
     const handleScroll = () => {
-      scrollY = window.scrollY
+      scrollY = getPageScrollY(scroller)
     }
     const save = () => {
       try {
@@ -119,10 +125,10 @@ export const useSearchListRestoration = ({
         /* 저장소를 사용할 수 없어도 검색은 계속할 수 있습니다. */
       }
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
+    scroller.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('pagehide', save)
     return () => {
-      window.removeEventListener('scroll', handleScroll)
+      scroller.removeEventListener('scroll', handleScroll)
       window.removeEventListener('pagehide', save)
       save()
     }

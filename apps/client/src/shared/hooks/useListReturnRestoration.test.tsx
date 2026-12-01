@@ -23,7 +23,7 @@ const List = ({
 
   return (
     <div ref={scrollRef} data-testid="list">
-      <button onClick={() => capture('loaded pages')} type="button">
+      <button onClick={() => capture('loaded pages', 123)} type="button">
         상세 보기
       </button>
     </div>
@@ -40,7 +40,10 @@ describe('useListReturnRestoration', () => {
     fireEvent.click(screen.getByRole('button', { name: '상세 보기' }))
     firstVisit.unmount()
 
-    expect(store.read('list-entry')?.data).toBe('loaded pages')
+    expect(store.querySeed('list-entry')).toEqual({
+      initialData: 'loaded pages',
+      initialDataUpdatedAt: 123,
+    })
 
     const returnVisit = render(
       <List locationKey="other-entry" ready store={store} />,
@@ -53,6 +56,9 @@ describe('useListReturnRestoration', () => {
     returnVisit.rerender(<List locationKey="list-entry" ready store={store} />)
 
     expect(screen.getByTestId('list').scrollTop).toBe(280)
-    expect(store.read('list-entry')).toBeNull()
+    expect(store.querySeed('list-entry')).toBeUndefined()
+    returnVisit.unmount()
+    render(<List locationKey="list-entry" ready store={store} />)
+    expect(screen.getByTestId('list').scrollTop).toBe(280)
   })
 })

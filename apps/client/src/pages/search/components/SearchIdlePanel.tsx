@@ -4,6 +4,7 @@ import { RecentRestaurants } from '@/pages/search/components/RecentRestaurants'
 interface SearchIdlePanelProps {
   recentSearchKeywords: string[]
   recommendedSearchKeywords: readonly string[]
+  recommendationsPending?: boolean
   onKeywordSelect: (keyword: string) => void
   onRecentKeywordsClear: () => void
 }
@@ -11,6 +12,7 @@ interface SearchIdlePanelProps {
 export const SearchIdlePanel = ({
   recentSearchKeywords,
   recommendedSearchKeywords,
+  recommendationsPending = false,
   onKeywordSelect,
   onRecentKeywordsClear,
 }: SearchIdlePanelProps) => {
@@ -40,7 +42,7 @@ export const SearchIdlePanel = ({
           />
         </section>
       )}
-      <RecentRestaurants />
+      <RecentRestaurants pageReady={!recommendationsPending} />
       {recommendedSearchKeywords.length > 0 && (
         <section aria-labelledby="recommended-search-keywords-title">
           <h2
