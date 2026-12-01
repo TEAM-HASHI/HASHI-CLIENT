@@ -5,7 +5,8 @@ export type RestaurantMenuDetailSource = 'today' | 'detail' | 'map'
 export interface RestaurantDetailLocationState {
   activeTab?: RestaurantDetailTab
   restaurantId?: number
-  menuScrollY?: number
+  menuReturnScrollTop?: number
+  menuReturnPageCount?: number
 }
 
 export interface RestaurantMenuDetailLocationState {
@@ -19,7 +20,7 @@ export const getRestaurantDetailTabState = (
     return {}
   }
 
-  const { activeTab, restaurantId, menuScrollY } =
+  const { activeTab, restaurantId, menuReturnScrollTop, menuReturnPageCount } =
     state as RestaurantDetailLocationState
   const result: RestaurantDetailLocationState = {}
   if (
@@ -37,11 +38,18 @@ export const getRestaurantDetailTabState = (
     result.restaurantId = restaurantId
   }
   if (
-    typeof menuScrollY === 'number' &&
-    Number.isFinite(menuScrollY) &&
-    menuScrollY >= 0
+    activeTab === 'menu' &&
+    typeof menuReturnScrollTop === 'number' &&
+    Number.isFinite(menuReturnScrollTop) &&
+    menuReturnScrollTop >= 0
   ) {
-    result.menuScrollY = menuScrollY
+    result.menuReturnScrollTop = menuReturnScrollTop
+    if (
+      typeof menuReturnPageCount === 'number' &&
+      Number.isSafeInteger(menuReturnPageCount) &&
+      menuReturnPageCount > 0
+    )
+      result.menuReturnPageCount = menuReturnPageCount
   }
   return result
 }

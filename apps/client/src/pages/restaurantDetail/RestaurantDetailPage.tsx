@@ -34,10 +34,8 @@ const RestaurantDetailContent = ({
 }: RestaurantDetailContentProps) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const [restoredState] = useState(() =>
-    getRestaurantDetailTabState(location.state),
-  )
-  const initialTab = restoredState.activeTab
+  const [{ activeTab: initialTab, menuReturnScrollTop, menuReturnPageCount }] =
+    useState(() => getRestaurantDetailTabState(location.state))
 
   const summaryQuery = useQuery(restaurantSummaryQueryOptions(restaurantId))
   useEffect(() => {
@@ -46,7 +44,8 @@ const RestaurantDetailContent = ({
   }, [restaurantId, summaryQuery.error])
   const detailContent = useRestaurantDetailContent({
     initialTab: initialTab ?? undefined,
-    preserveInitialMenuPages: restoredState.menuScrollY !== undefined,
+    preserveInitialTabPages: menuReturnScrollTop !== undefined,
+    initialMenuPageCount: menuReturnPageCount,
     menuPageSize: RESTAURANT_DETAIL_MENU_PAGE_SIZE,
     restaurantId,
     summary: summaryQuery.data,
@@ -55,6 +54,7 @@ const RestaurantDetailContent = ({
     menuDetailSource: 'detail',
     restaurantId: String(restaurantId),
     activeTab: detailContent.activeTab,
+    menuPageCount: detailContent.menuPageCount,
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
   })
 
@@ -80,7 +80,7 @@ const RestaurantDetailContent = ({
       actions={detailActions}
       onPressBack={handlePressBack}
       shareUrl={getRestaurantDetailPath(restaurant.id)}
-      initialMenuScrollY={restoredState.menuScrollY}
+      menuReturnScrollTop={menuReturnScrollTop}
       shouldScrollToInitialTab={
         initialTab !== undefined && initialTab !== 'info'
       }
