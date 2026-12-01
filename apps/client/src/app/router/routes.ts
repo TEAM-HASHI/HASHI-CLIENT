@@ -33,6 +33,10 @@ export const appRoutes: RouteObject[] = [
             element: createElement(HomePage),
           },
           {
+            path: ROUTES.notifications,
+            element: lazyPages.notifications(),
+          },
+          {
             path: ROUTES.map,
             element: lazyPages.map(),
           },
@@ -61,10 +65,6 @@ export const appRoutes: RouteObject[] = [
       {
         path: ROUTES.comingSoon,
         element: withLazyFallback(lazyPages.comingSoon()),
-      },
-      {
-        path: ROUTES.notifications,
-        element: withLazyFallback(lazyPages.notifications()),
       },
       {
         path: ROUTES.search,

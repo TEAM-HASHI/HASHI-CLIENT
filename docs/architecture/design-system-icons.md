@@ -72,7 +72,9 @@ src/icons/ChevronDownIcon.tsx
 - 입력: `src/rawIcons/`의 kebab-case SVG.
 - 실행: `pnpm --filter @hashi/hds-icons gen:icons`.
 - 출력: `src/icons/*Icon.tsx`와 `src/icons/index.ts`; root entry에서 재노출합니다.
-- 전체 아이콘을 재생성하므로 기존 수동 보정까지 변경되지 않는지 diff를 검토합니다.
+- SVG 원본을 둔 아이콘은 재생성한다. 원본 SVG 없이 직접 작성한 `src/icons/*Icon.tsx`도 유지하고 barrel에 포함한다. 원본을 삭제해 아이콘을 폐기할 때는 해당 TSX도 함께 삭제한다.
+- `NotificationBellIcon`은 별도 SVG 파일 없이 React 컴포넌트로 관리한다. `SVGProps`, 기본 1em 크기, currentColor 본체와 고정 빨간 표시를 사용한다. 반복 렌더링 시 mask ID는 `useId`로 분리한다. 홈의 노출·이동 정책은 앱에서 관리한다.
+- 재생성 후 기존 수동 보정까지 변경되지 않는지 diff를 검토합니다.
 - 별도의 check 명령과 SVG 내용 안전성 자동 검증은 아직 없습니다. 위 SVG Safety 항목과 lint/typecheck/build로 확인합니다.
 
 지도 그림도 동일한 파이프라인을 사용합니다. RestaurantMarkerIcon, CafeMarkerIcon, BarMarkerIcon은 그림만 제공하고 강조색은 currentColor를 따릅니다. MapViewIcon의 fill/stroke와 MapPinTailIcon의 색·크기는 호출부가 지정합니다. 이름·평점·선택·disabled 동작과 지도 좌표 처리는 앱에 남깁니다.
