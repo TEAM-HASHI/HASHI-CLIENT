@@ -1,7 +1,7 @@
 import { BackIcon, NextIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getTermsDetailPath } from '@/app/router/routePaths'
@@ -9,13 +9,23 @@ import { getTerms } from '@/features/terms/api/getTerms'
 import { termsQueryKeys } from '@/features/terms/queries/termsQueryKeys'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { createListReturnStore, useListReturnRestoration } from '@/shared/hooks'
+
+const termsReturnStore = createListReturnStore()
 
 export const TermsPage = () => {
   const navigate = useNavigate()
+  const { key: locationKey } = useLocation()
   const query = useQuery({
     queryKey: termsQueryKeys.list(),
     queryFn: getTerms,
     throwOnError: false,
+  })
+  const { capture } = useListReturnRestoration({
+    locationKey,
+    ready: query.isSuccess,
+    store: termsReturnStore,
+    target: 'page',
   })
 
   return (
@@ -53,9 +63,12 @@ export const TermsPage = () => {
             <li className="border-warm-gray-100 border-b" key={policy.termsId}>
               <button
                 className="flex w-full items-start justify-between gap-3 px-5 py-7 text-left"
-                onClick={() =>
-                  navigate(getTermsDetailPath(String(policy.termsId)))
-                }
+                onClick={() => {
+                  capture()
+                  navigate(getTermsDetailPath(String(policy.termsId)), {
+                    state: { fromTermsList: true },
+                  })
+                }}
                 type="button"
               >
                 <span className="flex min-w-0 flex-col gap-2">
