@@ -5,6 +5,8 @@
 제품 라우트는 목 화면 대신 `SavedApiPage`, `CollectionFormQueryPage`, `CollectionEditorQueryPage`를 사용한다.
 현재 API 계약·오류·캐시·보류 사항은 [CollectionApi.spec.md](./CollectionApi.spec.md)를 따른다.
 아래 퍼블리싱의 목 Provider·전체 선택·공유 항목은 기존 fixture 계약과 변경 이력을 설명한다.
+목 저장·생성·편집 라우트와 Provider는 제거했다. 라우팅 회귀는 제품 API 라우트에서 응답만 모킹해 검증한다.
+아래에 언급되는 지도 목 패널(`CollectionDragPanelContent`, `CollectionPanelList`)은 제거했다. 현재 지도 패널은 `MapSavedCollectionsSheet`와 `CollectionMapQueryPage`에서 API 화면을 사용한다.
 제품의 필터별 개수와 #221 인증 세션 연결은 별도 보류 상태다. 실제 공유는 CollectionApi.spec.md의 승인된 기존 상세 주소로 연결한다. 전체 선택은 CollectionApi.spec.md의 2026-10-21 확정 정책을 따른다.
 2026-10-20 재대조 후 공개 상세의 비로그인 읽기는 연결했다. 아래 퍼블리싱 이력보다 CollectionApi.spec.md의 현재 계약을 우선한다.
 

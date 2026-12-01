@@ -12,7 +12,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { useState, type ReactElement } from 'react'
 import { CollectionForm } from '@/pages/saved/components/CollectionForm'
 import { collectionMocks } from '@/pages/saved/data/collectionMocks'
-import { createCollection } from '@/pages/saved/utils/collectionMutations'
+import { normalizeCollectionDraft } from '@/pages/saved/utils/collectionMutations'
 import { ApiError } from '@/shared/api/apiError'
 import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
@@ -200,25 +200,23 @@ describe('CollectionForm', () => {
 
   it('생성 후 화면 전환을 기다리는 동안 자기 자신을 중복으로 안내하지 않는다', () => {
     const CreateForm = () => {
-      const [data, setData] = useState(collectionMocks)
+      const [collections, setCollections] = useState<
+        readonly { id: string; name: string }[]
+      >(collectionMocks.collections)
       return (
         <>
           <CollectionForm
-            collections={data.collections}
+            collections={collections}
             onClose={() => {}}
             onSubmit={(draft) =>
-              setData((current) =>
-                createCollection(
-                  current,
-                  draft,
-                  'created',
-                  '2026-10-18T00:00:00Z',
-                ),
-              )
+              setCollections((current) => [
+                { id: 'created', name: normalizeCollectionDraft(draft).name },
+                ...current,
+              ])
             }
           />
           <output aria-label="생성 결과">
-            {data.collections.find((item) => item.id === 'created')?.name}
+            {collections.find((item) => item.id === 'created')?.name}
           </output>
         </>
       )
