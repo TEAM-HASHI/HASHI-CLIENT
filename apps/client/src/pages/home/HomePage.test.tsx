@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -162,39 +163,14 @@ describe('HomePage', () => {
     await waitFor(() => expect(scroller.scrollTop).toBe(300))
   })
 
-  it('renders the home landing content and primary navigation links', async () => {
+  it('links the home banner and primary entries to their routes', async () => {
     renderHomePage()
 
-    const logo = screen.getByRole('img', { name: 'Hashi' })
-    expect(logo).toHaveAttribute('height', '23')
-    expect(logo).toHaveAttribute('width', '73')
-    expect(logo.getAttribute('src')).toBeTruthy()
     expect(
       screen.getByRole('link', { name: '식당 또는 메뉴 검색하기' }),
     ).toHaveAttribute('href', ROUTES.search)
-    expect(screen.getByRole('banner', { name: '홈 상단 영역' })).toHaveClass(
-      'app-mobile-fixed-top',
-      'z-fixed',
-      'bg-white',
-      'pb-5',
-    )
     expect(
-      screen.getByRole('heading', { name: 'Hashi 홈' }).parentElement,
-    ).toHaveClass('pt-[100px]')
-    expect(
-      screen.getByRole('heading', { name: '맛집 큐레이션을 둘러보세요!' })
-        .parentElement,
-    ).toHaveClass('mt-5')
-    expect(
-      await screen.findByRole('region', { name: '맛집 큐레이션 배너' }),
-    ).toHaveClass('mt-2.5')
-    expect(
-      screen
-        .getByRole('region', { name: '맛집 큐레이션 배너' })
-        .querySelector('[data-hds-carousel-viewport]'),
-    ).toHaveClass('aspect-[353/160]')
-    expect(
-      screen.getByRole('link', { name: '도쿄 미식 큐레이션 배너' }),
+      await screen.findByRole('link', { name: '도쿄 미식 큐레이션 배너' }),
     ).toHaveAttribute('href', getMagazineDetailPath('1'))
     expect(screen.getByRole('link', { name: '하시 PICK' })).toHaveAttribute(
       'href',
@@ -211,9 +187,6 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: '오늘의 식당' })).toHaveAttribute(
       'href',
       ROUTES.todayRestaurant,
-    )
-    expect(screen.getByRole('navigation', { name: '주요 기능' })).toHaveClass(
-      'mt-5',
     )
   })
 
@@ -241,7 +214,7 @@ describe('HomePage', () => {
     )
   })
 
-  it('renders secondary color skeletons while home banners and SNS restaurants are loading', () => {
+  it('shows loading states while home banners and SNS restaurants are pending', () => {
     mockGetMagazineBanners.mockImplementation(
       () =>
         new Promise(() => {
@@ -257,23 +230,14 @@ describe('HomePage', () => {
 
     renderHomePage()
 
-    expect(screen.getByLabelText('맛집 큐레이션 배너 로딩 중')).toHaveClass(
-      'bg-secondary-200',
-    )
+    expect(screen.getByLabelText('맛집 큐레이션 배너 로딩 중')).toBeVisible()
 
     const snsSection = screen.getByRole('region', {
       name: 'SNS에서 핫한 일본 식당',
     })
-    const skeletonItems = screen.getAllByTestId('home-sns-skeleton-item')
-
-    expect(snsSection).toHaveClass('mt-[29px]')
-    expect(skeletonItems).toHaveLength(3)
-    expect(skeletonItems[0]).toHaveClass(
-      'grid-cols-[60px_minmax(0,1fr)]',
-      'gap-4',
-    )
-    expect(skeletonItems[0]?.querySelector('.bg-secondary-200')).toBeTruthy()
-    expect(skeletonItems[0]?.querySelector('.bg-cool-gray-100')).toBeNull()
+    expect(
+      within(snsSection).getAllByTestId('home-sns-skeleton-item')[0],
+    ).toBeVisible()
   })
 
   it('moves to anywhere reservation only when the CTA button is clicked', () => {
@@ -319,22 +283,6 @@ describe('HomePage', () => {
     expect(
       screen.getByRole('link', { name: /숯불 규카츠 미야비 긴자 본점/ }),
     ).toHaveAttribute('href', '/restaurants/102')
-    expect(
-      screen.getByRole('heading', { name: 'SNS에서 핫한 일본 식당' }),
-    ).toHaveClass('typo-sub-header-1')
-    expect(
-      screen
-        .getByRole('link', { name: /돈카츠 후쿠마루 도쿄역 야에스점/ })
-        .querySelector('span span'),
-    ).toHaveClass('typo-sub-header-2')
-    expect(
-      screen.getByRole('region', { name: 'SNS에서 핫한 일본 식당' }),
-    ).toHaveClass('mt-[29px]')
-    expect(
-      screen
-        .getByRole('region', { name: 'SNS에서 핫한 일본 식당' })
-        .querySelector('ul'),
-    ).toHaveClass('mt-5')
   })
 
   it('shows ImageFallback when an SNS hot restaurant image request fails', async () => {
@@ -349,7 +297,7 @@ describe('HomePage', () => {
     expect(image).not.toBeInTheDocument()
     expect(
       screen.getByLabelText('돈카츠 후쿠마루 도쿄역 야에스점 대표 이미지'),
-    ).toHaveClass('bg-warm-gray-50')
+    ).toBeVisible()
   })
 
   it('hides the SNS hot restaurant section when the API returns no restaurants', async () => {

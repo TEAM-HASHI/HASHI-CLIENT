@@ -9,12 +9,21 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { useState, type ReactElement } from 'react'
+import { useState, type ComponentProps, type ReactElement } from 'react'
 import { CollectionForm } from '@/pages/saved/components/CollectionForm'
-import { collectionMocks } from '@/pages/saved/data/collectionMocks'
-import { createCollection } from '@/pages/saved/utils/collectionMutations'
+import { normalizeCollectionDraft } from '@/pages/saved/utils/collectionMutations'
 import { ApiError } from '@/shared/api/apiError'
 import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
+
+const existingCollection = {
+  id: '8',
+  name: '2026 도쿄 봄 여행',
+  description: '여행 전에 저장한 맛집 중 꼭 가보고 싶은 곳',
+  isPublic: true,
+  color: 'red',
+  coverImages: [null, null, null],
+} satisfies NonNullable<ComponentProps<typeof CollectionForm>['collection']>
+const existingCollections = [existingCollection]
 
 afterEach(() => {
   cleanup()
@@ -41,7 +50,7 @@ const renderForm = (element: ReactElement, withForwardEntry = false) => {
   return router
 }
 describe('CollectionForm', () => {
-  it.each([undefined, collectionMocks.collections[0]])(
+  it.each([undefined, existingCollection])(
     'keeps an edited draft when device back is cancelled',
     (collection) => {
       vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
@@ -51,7 +60,7 @@ describe('CollectionForm', () => {
       const onClose = vi.fn()
       renderForm(
         <CollectionForm
-          collections={collectionMocks.collections}
+          collections={existingCollections}
           collection={collection}
           onSubmit={vi.fn()}
           onClose={onClose}
@@ -152,8 +161,8 @@ describe('CollectionForm', () => {
     })
     const router = renderForm(
       <CollectionForm
-        collection={collectionMocks.collections[0]}
-        collections={collectionMocks.collections}
+        collection={existingCollection}
+        collections={existingCollections}
         onSubmit={() => pending}
         onSubmitSuccess={() => {
           void router.navigate(-1)
@@ -200,25 +209,22 @@ describe('CollectionForm', () => {
 
   it('생성 후 화면 전환을 기다리는 동안 자기 자신을 중복으로 안내하지 않는다', () => {
     const CreateForm = () => {
-      const [data, setData] = useState(collectionMocks)
+      const [collections, setCollections] =
+        useState<readonly { id: string; name: string }[]>(existingCollections)
       return (
         <>
           <CollectionForm
-            collections={data.collections}
+            collections={collections}
             onClose={() => {}}
             onSubmit={(draft) =>
-              setData((current) =>
-                createCollection(
-                  current,
-                  draft,
-                  'created',
-                  '2026-10-18T00:00:00Z',
-                ),
-              )
+              setCollections((current) => [
+                { id: 'created', name: normalizeCollectionDraft(draft).name },
+                ...current,
+              ])
             }
           />
           <output aria-label="생성 결과">
-            {data.collections.find((item) => item.id === 'created')?.name}
+            {collections.find((item) => item.id === 'created')?.name}
           </output>
         </>
       )
@@ -245,8 +251,8 @@ describe('CollectionForm', () => {
       window.history.replaceState({ idx: 1 }, '')
       const router = renderForm(
         <CollectionForm
-          collection={collectionMocks.collections[0]}
-          collections={collectionMocks.collections}
+          collection={existingCollection}
+          collections={existingCollections}
           onSubmit={vi.fn()}
           onClose={vi.fn()}
         />,
@@ -286,8 +292,8 @@ describe('CollectionForm', () => {
     const onSubmit = vi.fn()
     const router = renderForm(
       <CollectionForm
-        collection={collectionMocks.collections[0]}
-        collections={collectionMocks.collections}
+        collection={existingCollection}
+        collections={existingCollections}
         onSubmit={onSubmit}
         onClose={onClose}
       />,
@@ -309,33 +315,17 @@ describe('CollectionForm', () => {
     expect(onSubmit).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/form')
   })
-  it('중복 이름은 안내하고 만들기를 비활성화한다', () => {
-    renderForm(
-      <CollectionForm
-        collections={collectionMocks.collections}
-        onSubmit={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    )
-    fireEvent.change(screen.getByLabelText('컬렉션명'), {
-      target: { value: collectionMocks.collections[0].name },
-    })
-    fireEvent.click(screen.getByRole('radio', { name: '빨강' }))
-    expect(screen.getByText('중복된 컬렉션명입니다.')).toBeVisible()
-    expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled()
-  })
-  it('생성은 빨강이 기본 선택이며 이름 입력 후 선택 없이 제출할 수 있다', async () => {
+  it('이름만 입력하면 기본 설정과 사용자가 입력한 원문으로 생성 요청을 보낸다', async () => {
     const onSubmit = vi.fn()
     const user = userEvent.setup()
     renderForm(
       <CollectionForm
-        collections={collectionMocks.collections}
+        collections={existingCollections}
         onSubmit={onSubmit}
         onClose={vi.fn()}
       />,
     )
     expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled()
-    expect(screen.getByRole('radio', { name: '빨강' })).toBeChecked()
     await user.type(screen.getByLabelText('컬렉션명'), '  새 여행  ')
     expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: '만들기' }))
@@ -394,17 +384,19 @@ describe('CollectionForm', () => {
     expect(screen.getByText('/30').parentElement).toHaveTextContent('30/30')
     expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled()
   })
-  it('중복 이름과 설명 길이 초과 오류를 동시에 표시한다', () => {
+  it('중복 이름이면 제출을 막고 설명 길이 초과 오류도 함께 표시한다', () => {
     renderForm(
       <CollectionForm
-        collections={collectionMocks.collections}
+        collections={existingCollections}
         onSubmit={vi.fn()}
         onClose={vi.fn()}
       />,
     )
     fireEvent.change(screen.getByLabelText('컬렉션명'), {
-      target: { value: collectionMocks.collections[0].name },
+      target: { value: existingCollection.name },
     })
+    expect(screen.getByText('중복된 컬렉션명입니다.')).toBeVisible()
+    expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('설명'), {
       target: { value: '가'.repeat(31) },
     })
@@ -413,7 +405,7 @@ describe('CollectionForm', () => {
   })
   it('앞뒤 공백만 바꾸면 저장을 비활성화하고 실제 변경 후 되돌리기도 판정한다', () => {
     const collection = {
-      ...collectionMocks.collections[0],
+      ...existingCollection,
       name: ' 여행 ',
       description: ' 설명 ',
     }
@@ -450,8 +442,8 @@ describe('CollectionForm', () => {
     const onSubmit = vi.fn()
     renderForm(
       <CollectionForm
-        collections={collectionMocks.collections}
-        collection={collectionMocks.collections[0]}
+        collections={existingCollections}
+        collection={existingCollection}
         onSubmit={onSubmit}
         onClose={onClose}
       />,
@@ -474,7 +466,7 @@ it('서버의 기존 긴 설명은 진입 시 자르지 않고 사용자가 줄�
   renderForm(
     <CollectionForm
       collection={{
-        ...collectionMocks.collections[0],
+        ...existingCollection,
         description: '가'.repeat(40),
       }}
       collections={[]}

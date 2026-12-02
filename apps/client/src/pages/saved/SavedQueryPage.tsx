@@ -69,7 +69,6 @@ const restaurantDetailReturnStore =
 
 type SavedQueryPageProps = {
   embedded?: boolean
-  onRestaurantSelect?: (id: string) => void
   onCreate?: () => void
   renderCollectionActions?: (
     collection: CollectionSummaryReadModelTypes,
@@ -86,7 +85,6 @@ type SavedQueryPageProps = {
 /** 제품 컬렉션 조회 화면. 목 데이터에는 접근하지 않는다. */
 export const SavedQueryPage = ({
   embedded = false,
-  onRestaurantSelect,
   onCreate,
   renderCollectionActions,
   renderDetailActions,
@@ -214,8 +212,7 @@ export const SavedQueryPage = ({
       restaurantsQuery.data,
       restaurantsQuery.dataUpdatedAt,
     )
-    if (onRestaurantSelect) onRestaurantSelect(id)
-    else navigate(getRestaurantDetailPath(id))
+    navigate(getRestaurantDetailPath(id))
   }
 
   const errorNotice = error && (
@@ -252,7 +249,6 @@ export const SavedQueryPage = ({
               description: collection?.description,
             }}
             restaurantCount={hasContent ? count : undefined}
-            isFullscreen={false}
             view={{ ...mapState, sort, category }}
             onViewChange={(view) =>
               setSearchParams(

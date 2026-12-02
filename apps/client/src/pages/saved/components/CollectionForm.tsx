@@ -13,7 +13,6 @@ import { useBlocker } from 'react-router-dom'
 import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 import { CollectionCover } from '@/features/collection/components/CollectionCover'
 import { COLLECTION_COVER_COLORS } from '@/features/collection/constants/collectionPalette'
-import type { SavedCollection } from '@/pages/saved/types'
 import type { CollectionColor } from '@/features/collection/types'
 import {
   COLLECTION_NAME_LIMIT,
@@ -21,9 +20,12 @@ import {
   isDuplicateCollectionName,
   normalizeCollectionDraft,
   normalizeCollectionDescription,
-  validateCollection,
+  validateCollectionFields,
 } from '@/pages/saved/utils/collectionMutations'
-import type { CollectionDraft } from '@/pages/saved/utils/collectionMutations'
+import type {
+  CollectionDraft,
+  CollectionNameEntry,
+} from '@/pages/saved/utils/collectionMutations'
 import { BottomActionBar } from '@/shared/components/bottomActionBar/BottomActionBar'
 import { getRouterHistoryIndex } from '@/shared/navigation/routerHistory'
 import { ApiError } from '@/shared/api/apiError'
@@ -63,11 +65,12 @@ export const CollectionForm = ({
   onClose,
   onDiscard = onClose,
 }: {
-  collection?: Pick<
-    SavedCollection,
-    'id' | 'name' | 'description' | 'color' | 'isPublic' | 'coverImages'
-  >
-  collections: readonly Pick<SavedCollection, 'id' | 'name'>[]
+  collection?: CollectionDraft & {
+    id: string
+    color: CollectionColor
+    coverImages: readonly [string | null, string | null, string | null]
+  }
+  collections: readonly CollectionNameEntry[]
   onSubmit: (draft: CollectionDraft) => void | Promise<void>
   onSubmitSuccess?: () => void
   nameCheckFeedback?: ReactNode
@@ -105,7 +108,7 @@ export const CollectionForm = ({
   const changed = (['name', 'description', 'color', 'isPublic'] as const).some(
     (key) => normalizedDraft[key] !== normalizedInitial[key],
   )
-  const error = validateCollection(draft, collections, collection?.id)
+  const fieldError = validateCollectionFields(draft)
   const hasDuplicateName =
     !isSubmitted &&
     (hasServerDuplicateName ||
@@ -116,7 +119,7 @@ export const CollectionForm = ({
     !isComposing &&
     !overLimit.name &&
     !overLimit.description &&
-    !error &&
+    !fieldError &&
     !hasDuplicateName &&
     (!collection || changed)
   const needsConfirmation = Boolean(collection && changed)
