@@ -1,0 +1,6 @@
+{
+  "name": "@hashi/mobile-webview-protocol",
+  "private": true,
+  "type": "module",
+  "exports": "./src/navigation.ts"
+}

@@ -24,13 +24,15 @@ import {
   createRestaurantMenusViewModel,
   createRestaurantMenuViewModel,
 } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
-import {
-  getRestaurantMenuDetailSourceState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { getRestaurantMenuDetailSourceState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { checkIsNotFoundError } from '@/shared/api'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
+import {
+  goBackOr,
+  hasInAppBackEntry,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 
 const MENU_DETAIL_OTHER_MENU_PAGE_SIZE = 10
 
@@ -134,10 +136,16 @@ export const useRestaurantMenuDetailPage = () => {
         replace: true,
         state: { mapRestaurantId: currentRestaurantId, activeTab: 'menu' },
       })
-      return
+      return 'navigating' as const
     }
-    navigateBackOrReplace(navigate, getReturnPath())
+    return goBackOr(navigate, getReturnPath())
   }
+  useNativeBack(
+    handlePressBack,
+    sourceState.source === 'map' || !hasInAppBackEntry(),
+    'page',
+    true,
+  )
 
   const handlePressLike = () => {
     if (!isAuthenticated) {

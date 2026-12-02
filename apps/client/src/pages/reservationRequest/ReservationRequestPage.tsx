@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { getReservationCompletePath } from '@/app/router/routePaths'
+import {
+  getReservationCompletePath,
+  getRestaurantReservationNewPath,
+} from '@/app/router/routePaths'
 import { reservationCompletionQueryKeys } from '@/features/reservation/queries/reservationCompletion'
 import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
 import {
@@ -24,6 +27,7 @@ import type { ReservationRequestDraft } from '@/pages/reservationRequest/hooks/u
 import { checkIsTodayOrBefore } from '@/shared/utils/date'
 import { BottomActionBar } from '@/shared/components/bottomActionBar'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const ANYWHERE_RESERVATION_FEE = 4_000
 
@@ -62,6 +66,20 @@ const ReservationRequestContent = ({
   const handleBackClick = () => {
     navigate(-1)
   }
+  useNativeBack(() => {
+    if (isRequestLockedRef.current || createReservationMutation.isPending)
+      return
+    if (isConfirmOpen) setIsConfirmOpen(false)
+    else
+      return goBackOr(
+        navigate,
+        reservationDraft.source === 'anywhere'
+          ? ROUTES.anywhereReservation
+          : getRestaurantReservationNewPath(
+              String(reservationDraft.restaurantId),
+            ),
+      )
+  })
 
   const handleRequestClick = () => {
     setIsConfirmOpen(true)

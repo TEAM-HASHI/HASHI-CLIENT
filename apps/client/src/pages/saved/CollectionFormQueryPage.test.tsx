@@ -16,6 +16,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CollectionFormQueryPage } from '@/pages/saved/CollectionFormQueryPage'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 import { CollectionTargetQueryDialog } from '@/features/collection/components/CollectionTargetQueryDialog'
 import { saveRestaurant } from '@/features/collection/api/saveRestaurant'
 import { createCollection } from '@/features/collection/api/createCollection'
@@ -140,11 +141,27 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   clients.splice(0).forEach((client) => client.clear())
   clearAuthSession()
 })
 
 describe('컬렉션 API 폼 연결', () => {
+  it('lets app back return from a failed collection edit without a mounted form', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    vi.mocked(getCollection).mockRejectedValue(new Error('offline'))
+    const { router } = setup(true)
+    await screen.findByRole('alert')
+
+    fireEvent(window, new CustomEvent(NATIVE_BACK_EVENT, { cancelable: true }))
+
+    expect(router.state.location.pathname).toBe('/saved')
+  })
+
   it('저장창에서 생성한 컬렉션을 선택하고 기존 선택도 유지하며 저장은 확정할 때만 요청한다', async () => {
     const existing = { ...detail, name: '기존 컬렉션', saved: false }
     const created = {

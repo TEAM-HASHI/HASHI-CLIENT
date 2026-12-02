@@ -7,15 +7,11 @@ import { getNavigationTarget } from './webviewNavigation'
 export const useAppWebView = (webUrl: string | null) => {
   const origin = webUrl ? new URL(webUrl).origin : ''
   const currentUrl = useRef(webUrl)
-  const failed = useRef(false)
-  const [isLoading, setIsLoading] = useState(true)
   const [hasError, setHasError] = useState(false)
   const [request, setRequest] = useState({ uri: webUrl ?? '', attempt: 0 })
 
   const showError = () => {
-    failed.current = true
     setHasError(true)
-    setIsLoading(false)
   }
 
   const openExternalUrl = async (url: string) => {
@@ -41,16 +37,6 @@ export const useAppWebView = (webUrl: string | null) => {
     onOpenWindow: ({ nativeEvent }) => {
       void openExternalUrl(nativeEvent.targetUrl)
     },
-    onLoadStart: ({ nativeEvent }) => {
-      if (
-        failed.current ||
-        getNavigationTarget(nativeEvent.url, origin) !== 'internal'
-      )
-        return
-      currentUrl.current = nativeEvent.url
-      if (nativeEvent.loading) setIsLoading(true)
-    },
-    onLoadEnd: () => setIsLoading(false),
     onError: showError,
     onHttpError: ({ nativeEvent }) => {
       if (nativeEvent.url === currentUrl.current) showError()
@@ -60,10 +46,8 @@ export const useAppWebView = (webUrl: string | null) => {
   } satisfies WebViewProps
 
   const load = (uri: string) => {
-    failed.current = false
     currentUrl.current = uri
     setHasError(false)
-    setIsLoading(true)
     setRequest((previous) => ({ uri, attempt: previous.attempt + 1 }))
   }
 
@@ -73,5 +57,5 @@ export const useAppWebView = (webUrl: string | null) => {
     else if (webUrl) load(webUrl)
   }
 
-  return { request, isLoading, hasError, retry, handlers }
+  return { request, hasError, retry, handlers }
 }

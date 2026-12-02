@@ -30,6 +30,7 @@ import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
 import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { cn } from '@/shared/utils'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const getOptionLabel = <TValue extends string>(
   options: readonly { label: string; value: TValue }[],
@@ -147,7 +148,7 @@ export const SearchPage = () => {
   const handleBackClick = () => {
     if (mapContext) {
       navigate(ROUTES.map, { replace: true })
-      return
+      return 'navigating' as const
     }
     if (location.key !== 'default') {
       navigate(-1)
@@ -156,6 +157,7 @@ export const SearchPage = () => {
 
     navigate(ROUTES.home)
   }
+  useNativeBack(handleBackClick, Boolean(mapContext), 'page', true)
 
   const handleKeywordClear = () => {
     setKeyword('')

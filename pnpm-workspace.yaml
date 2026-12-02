@@ -62,4 +62,5 @@ hoistPattern:
   - '!@types/react'
 
 patchedDependencies:
+  react-native-view-shot@6.1.1: patches/react-native-view-shot@6.1.1.patch
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch

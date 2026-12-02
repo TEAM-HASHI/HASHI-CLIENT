@@ -15,6 +15,7 @@ import { MagazineDetailPage } from '@/pages/magazineDetail/MagazineDetailPage'
 import { request } from '@/shared/api/request'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { clearAuthSession, setAccessToken } from '@/shared/auth/authSession'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
 const params = vi.hoisted(() => ({ magazineId: '1' }))
 vi.mock('react-router-dom', async () => ({
@@ -66,6 +67,30 @@ afterEach(() => {
   clearAuthSession()
   vi.resetAllMocks()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('uses the magazine list fallback for app back from a direct entry', async () => {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHINavigation/1',
+  )
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/magazines/1', key: 'default' }]}
+      >
+        <Routes>
+          <Route path="/magazines/1" element={<MagazineDetailPage />} />
+          <Route path="/magazines" element={<p>Magazine list</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await screen.findByText('서버 매거진')
+  fireEvent(window, new CustomEvent(NATIVE_BACK_EVENT, { cancelable: true }))
+  expect(screen.getByText('Magazine list')).toBeInTheDocument()
 })
 
 it('restores the magazine scroll after opening a linked restaurant and going back', async () => {

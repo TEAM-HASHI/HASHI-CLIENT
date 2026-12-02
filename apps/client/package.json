@@ -16,6 +16,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@hashi/mobile-webview-protocol": "workspace:*",
     "@hashi/hds-icons": "workspace:*",
     "@hashi/hds-tokens": "workspace:*",
     "@hashi/hds-ui": "workspace:*",

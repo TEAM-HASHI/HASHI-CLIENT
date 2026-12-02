@@ -65,9 +65,6 @@ export const RestaurantDetailBody = ({
   const { restaurant, activeTab } = content
   const sectionStyle: CSSProperties = {
     scrollMarginTop: headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
-    ...(activeTab !== 'info' && {
-      minHeight: `calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
-    }),
   }
   const section =
     activeTab === 'info' ? (

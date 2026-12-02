@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { CollectionEditorQueryPage } from '@/pages/saved/CollectionEditorQueryPage'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { getCollection } from '@/features/collection/api/getCollection'
 import { getCollections } from '@/features/collection/api/getCollections'
 import { getSavedRestaurants } from '@/features/collection/api/getSavedRestaurants'
@@ -109,6 +110,33 @@ afterEach(() => {
   observers.clear()
   clearAuthSession()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('closes the removal dialog on app back without losing the selected restaurants', async () => {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHINavigation/1',
+  )
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+  vi.mocked(getSavedRestaurants).mockResolvedValue({
+    content: [{ restaurantId: 55, name: '커피' }],
+    hasNext: false,
+  })
+  const { user, router } = setup()
+  await user.click(await screen.findByRole('checkbox', { name: '커피 선택' }))
+  await user.click(screen.getByRole('button', { name: '삭제 1' }))
+  expect(screen.getByRole('alertdialog')).toBeVisible()
+
+  act(() => {
+    dispatchNativeBack()
+  })
+
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: '커피 선택' })).toBeChecked()
+  expect(router.state.location.pathname).toBe(
+    '/saved/collections/8/restaurants/edit',
+  )
+  expect(removeSavedRestaurants).not.toHaveBeenCalled()
 })
 
 it('계정 변경 시 같은 식당 ID라도 이전 선택을 복원하지 않는다', async () => {

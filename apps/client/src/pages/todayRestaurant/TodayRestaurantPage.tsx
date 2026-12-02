@@ -12,10 +12,8 @@ import {
   randomRestaurantRecommendationQueryOptions,
   restaurantSummaryQueryOptions,
 } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import {
-  getRestaurantDetailTabState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { getRestaurantDetailTabState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { goBackOr } from '@/shared/navigation/nativeNavigation'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
@@ -103,7 +101,7 @@ export const TodayRestaurantPage = () => {
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigateBackOrReplace(navigate, ROUTES.home)
+    goBackOr(navigate, ROUTES.home)
   }
 
   const handlePressRecommendAgain = () => {
