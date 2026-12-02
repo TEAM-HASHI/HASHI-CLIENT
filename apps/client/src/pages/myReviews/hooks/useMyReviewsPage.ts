@@ -1,8 +1,16 @@
 import { useMemo, useState } from 'react'
-import { generatePath, useNavigate, useSearchParams } from 'react-router-dom'
+import type { InfiniteData } from '@tanstack/react-query'
+import {
+  generatePath,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantReviewNewPath } from '@/app/router/routePaths'
+import type { MyReviewsData } from '@/features/review/api/getMyReviews'
+import type { VisitedReservationListData } from '@/features/review/api/getVisitedReservations'
 import { useDeleteReviewMutation } from '@/features/review/mutations/useDeleteReviewMutation'
 import { useMyReviewCountQuery } from '@/features/review/queries/useMyReviewCountQuery'
 import { useVisitedReservationsInfiniteQuery } from '@/features/review/queries/visitedReservations'
@@ -15,10 +23,24 @@ import {
   toWritableReview,
   toWrittenReview,
 } from '@/pages/myReviews/utils/myReviewViewModel'
-import { useInfiniteScrollTrigger } from '@/shared/hooks'
+import {
+  createListReturnStore,
+  getSessionListReturnKey,
+  useInfiniteScrollTrigger,
+  useListReturnRestoration,
+} from '@/shared/hooks'
+
+const writableReturnStore =
+  createListReturnStore<
+    InfiniteData<VisitedReservationListData, number | undefined>
+  >()
+const writtenReturnStore =
+  createListReturnStore<InfiniteData<MyReviewsData, number | undefined>>()
 
 export const useMyReviewsPage = () => {
   const navigate = useNavigate()
+  const { key } = useLocation()
+  const locationKey = getSessionListReturnKey(key)
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab: MyReviewTabTypes =
     searchParams.get('tab') === MY_REVIEW_TAB_ITEMS.written.value
@@ -31,8 +53,24 @@ export const useMyReviewsPage = () => {
   const writableQuery = useVisitedReservationsInfiniteQuery(
     { reviewStatus: 'unreviewed', size: 20 },
     isWritableTab,
+    isWritableTab ? writableReturnStore.querySeed(locationKey) : undefined,
   )
-  const writtenQuery = useMyReviewsInfiniteQuery(!isWritableTab)
+  const writtenQuery = useMyReviewsInfiniteQuery(
+    !isWritableTab,
+    isWritableTab ? undefined : writtenReturnStore.querySeed(locationKey),
+  )
+  const writableReturn = useListReturnRestoration({
+    locationKey,
+    ready: isWritableTab && !!writableQuery.data,
+    store: writableReturnStore,
+    target: 'page',
+  })
+  const writtenReturn = useListReturnRestoration({
+    locationKey,
+    ready: !isWritableTab && !!writtenQuery.data,
+    store: writtenReturnStore,
+    target: 'page',
+  })
   const reviewCountQuery = useMyReviewCountQuery()
   const deleteReviewMutation = useDeleteReviewMutation()
 
@@ -98,14 +136,19 @@ export const useMyReviewsPage = () => {
     restaurantId: string,
     reservationId: string,
   ) => {
+    writableReturn.capture(writableQuery.data, writableQuery.dataUpdatedAt)
     navigate(getRestaurantReviewNewPath(restaurantId, reservationId))
   }
 
   const handleNavigateToReviewDetail = (reviewId: string) => {
-    navigate(generatePath(ROUTES.reviewDetail, { reviewId }))
+    writtenReturn.capture(writtenQuery.data, writtenQuery.dataUpdatedAt)
+    navigate(generatePath(ROUTES.reviewDetail, { reviewId }), {
+      state: { fromReviewList: true },
+    })
   }
 
   const handleNavigateToReviewEdit = (reviewId: string) => {
+    writtenReturn.capture(writtenQuery.data, writtenQuery.dataUpdatedAt)
     navigate(generatePath(ROUTES.reviewEdit, { reviewId }))
   }
 

@@ -1,7 +1,7 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Accordion, Header, IconButton } from '@hashi/hds-ui'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getTermsDetail } from '@/features/terms/api/getTerms'
@@ -10,12 +10,14 @@ import { checkIsNotFoundError } from '@/shared/api/apiError'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { hasInAppBackEntry } from '@/shared/navigation/nativeNavigation'
 
 const formatLastUpdatedDate = (effectiveDate: string) =>
   effectiveDate.replaceAll('-', '. ')
 
 export const TermsDetailPage = () => {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const params = useParams<{ policyId: string }>()
   const id = /^[1-9]\d*$/.test(params.policyId ?? '')
     ? Number(params.policyId)
@@ -44,7 +46,11 @@ export const TermsDetailPage = () => {
           leftAction={
             <IconButton
               aria-label="뒤로가기"
-              onClick={() => navigate(ROUTES.terms, { replace: true })}
+              onClick={() => {
+                if (state?.fromTermsList === true && hasInAppBackEntry())
+                  navigate(-1)
+                else navigate(ROUTES.terms, { replace: true })
+              }}
               size="xs"
             >
               <BackIcon className="size-6" />

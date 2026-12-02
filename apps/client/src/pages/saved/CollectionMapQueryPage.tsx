@@ -26,7 +26,15 @@ import { useCollectionQuery } from '@/features/collection/queries/useCollectionQ
 import { SavedApiPage } from '@/pages/saved/SavedApiPage'
 import { CollectionMapMarker } from '@/pages/saved/components/CollectionMapMarker'
 import type { CollectionMapState } from '@/features/collection/types'
-import { getMypageSavedBackSteps } from '@/features/collection/utils/collectionNavigation'
+import {
+  getMypageSavedBackSteps,
+  rememberCollectionMapFilters,
+} from '@/features/collection/utils/collectionNavigation'
+import {
+  COLLECTION_CATEGORY_OPTIONS,
+  COLLECTION_SORT_OPTIONS,
+} from '@/features/collection/types'
+import { hasInAppBackEntry } from '@/shared/navigation/nativeNavigation'
 import { runWithCollectionSession } from '@/features/collection/utils/collectionSession'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
@@ -90,6 +98,10 @@ export const CollectionMapQueryPage = ({
   const positions = useMemo(() => pins.map((pin) => pin.position), [pins])
   const close = () => {
     if (view.origin === 'map') {
+      if (hasInAppBackEntry()) {
+        navigate(-1)
+        return
+      }
       navigate(ROUTES.map, {
         replace: true,
         state: {
@@ -99,9 +111,28 @@ export const CollectionMapQueryPage = ({
       })
       return
     }
+    const sort =
+      COLLECTION_SORT_OPTIONS.find(({ value }) => value === params.get('sort'))
+        ?.value ?? view.sort
+    const category =
+      COLLECTION_CATEGORY_OPTIONS.find(
+        ({ value }) => value === params.get('category'),
+      )?.value ?? view.category
+    if (
+      typeof view.collectionDetailReturnKey === 'string' &&
+      hasInAppBackEntry()
+    ) {
+      if (sort !== view.sort || category !== view.category)
+        rememberCollectionMapFilters(view.collectionDetailReturnKey, {
+          sort,
+          category,
+        })
+      navigate(-1)
+      return
+    }
     const backSteps = getMypageSavedBackSteps(view)
     navigate(
-      `${getCollectionDetailPath(view.collectionId, view.origin === 'mypage')}?${new URLSearchParams({ sort: params.get('sort') ?? view.sort, category: params.get('category') ?? view.category })}`,
+      `${getCollectionDetailPath(view.collectionId, view.origin === 'mypage')}?${new URLSearchParams({ sort, category })}`,
       {
         replace: true,
         // The map entry is replaced with the filtered detail, so skip the original detail on back.

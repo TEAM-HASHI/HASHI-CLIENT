@@ -7,6 +7,7 @@ import { HomeQuickMenuSection } from '@/pages/home/components/HomeQuickMenuSecti
 import { HomeSearchEntry } from '@/pages/home/components/HomeSearchEntry'
 import { HotSnsRestaurantSection } from '@/pages/home/components/HotSnsRestaurantSection'
 import { useHomePage } from '@/pages/home/hooks/useHomePage'
+import { useHomeScrollRestoration } from '@/pages/home/hooks/useHomeScrollRestoration'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 export const HomePage = () => {
@@ -21,10 +22,16 @@ export const HomePage = () => {
     quickLinks,
     searchPath,
   } = useHomePage()
+  const isLoading =
+    homeBannersState.isLoading || hotSnsRestaurantsQuery.isLoading
+  useHomeScrollRestoration(isLoading)
 
   return (
     <>
-      <div className="px-5 pt-[100px] pb-8">
+      <div
+        className="px-5 pt-[100px] pb-8"
+        data-back-preview-loading={isLoading ? '' : undefined}
+      >
         <h1 className="sr-only">Hashi 홈</h1>
         <PageFixedArea>
           <header

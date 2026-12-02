@@ -19,6 +19,7 @@ export type CollectionMapState = CollectionViewState & {
   collectionId: string
   origin?: 'map' | 'mypage'
   mypageSavedBackSteps?: number
+  collectionDetailReturnKey?: string
 }
 
 export const INITIAL_COLLECTION_VIEW: CollectionViewState = {

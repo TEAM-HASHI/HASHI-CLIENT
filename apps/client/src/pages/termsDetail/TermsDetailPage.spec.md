@@ -45,7 +45,7 @@ Jira: HASHI-207
 - [x] 조항은 HDS `Accordion`으로 표시하고 기본은 모두 접힌 상태다.
 - [x] 조항을 펼치면 서버의 일반 텍스트와 줄바꿈을 그대로 표시한다.
 - [x] 존재하지 않는 `policyId`는 `NotFoundPage`를 표시한다.
-- [x] 뒤로가기는 `navigate(ROUTES.terms, { replace: true })`로 목록으로 돌아간다.
+- [x] 목록에서 들어왔다면 뒤로가기로 같은 목록 이력과 스크롤 위치를 복원한다. 직접 진입했다면 약관 목록으로 이동한다.
 
 ## Data Dependencies
 
@@ -99,7 +99,7 @@ TermsDetailPage
 - route params:
   - `policyId`: 양의 정수 서버 termsId
 - back behavior:
-  - `navigate(ROUTES.terms, { replace: true })`
+  - 목록 진입은 `navigate(-1)`, 직접 진입은 `navigate(ROUTES.terms, { replace: true })`
 
 ## Styling
 

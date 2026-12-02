@@ -47,6 +47,8 @@ export const TodayRestaurantPage = () => {
   const detailContent = useRestaurantDetailContent({
     enabled: hasRestaurantId,
     initialTab: initialTab ?? undefined,
+    preserveInitialTabPages: restoredState.menuReturnScrollTop !== undefined,
+    initialMenuPageCount: restoredState.menuReturnPageCount,
     menuPageSize: TODAY_RESTAURANT_MENU_PAGE_SIZE,
     restaurantId,
     summary,
@@ -55,6 +57,7 @@ export const TodayRestaurantPage = () => {
     menuDetailSource: 'today',
     restaurantId: String(restaurantId),
     activeTab: detailContent.activeTab,
+    menuPageCount: detailContent.menuPageCount,
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
   })
   const recommendAgainMutation = useMutation({
@@ -122,6 +125,7 @@ export const TodayRestaurantPage = () => {
       onPressBack={handlePressBack}
       onPressRecommendAgain={handlePressRecommendAgain}
       shareUrl={ROUTES.todayRestaurant}
+      menuReturnScrollTop={restoredState.menuReturnScrollTop}
       shouldScrollToInitialTab={
         initialTab !== undefined && initialTab !== 'info'
       }

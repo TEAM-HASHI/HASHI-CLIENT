@@ -67,6 +67,7 @@ export const SearchPage = () => {
   const searchKeywordRecommendationsQuery =
     useSearchKeywordRecommendationsQuery({ enabled: searchParams === null })
   const {
+    isRestoring: isRestoringResults,
     loadMoreRef,
     query: searchRestaurantsQuery,
     restaurants,
@@ -198,6 +199,13 @@ export const SearchPage = () => {
         </div>
       </PageFixedArea>
       <div
+        data-back-preview-loading={
+          !isSearchIdle &&
+          (searchRestaurantsQuery.isLoading ||
+            (isRestoringResults && !searchRestaurantsQuery.isError))
+            ? ''
+            : undefined
+        }
         className={cn(
           'flex flex-1 flex-col',
           isSearchIdle ? 'pt-[79px]' : 'pt-[127px]',
@@ -207,6 +215,9 @@ export const SearchPage = () => {
           <SearchIdlePanel
             recentSearchKeywords={recentSearchKeywords}
             recommendedSearchKeywords={recommendedSearchKeywords}
+            recommendationsPending={
+              !mapContext && searchKeywordRecommendationsQuery.isPending
+            }
             onKeywordSelect={submitSearch}
             onRecentKeywordsClear={clearRecentSearchKeywords}
           />

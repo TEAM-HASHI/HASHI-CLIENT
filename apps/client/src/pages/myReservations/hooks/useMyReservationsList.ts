@@ -6,6 +6,7 @@ import {
   useMyReservationsInfiniteQuery,
 } from '@/features/reservation'
 import type { ReservationListResponse } from '@/features/reservation/api/getMyReservations'
+import type { VisitedReservationListData } from '@/features/review/api/getVisitedReservations'
 import { useVisitedReservationsInfiniteQuery } from '@/features/review/queries/visitedReservations'
 import type { ReservationStatusFilterValue } from '@/pages/myReservations/constants/reservationStatus'
 import type { MyReservation } from '@/pages/myReservations/types'
@@ -15,12 +16,17 @@ import {
 } from '@/pages/myReservations/utils/createMyReservationViewModel'
 import {
   createListReturnStore,
+  getSessionListReturnKey,
   useInfiniteScrollTrigger,
   useListReturnRestoration,
 } from '@/shared/hooks'
 
 const reservationListReturnStore =
   createListReturnStore<InfiniteData<ReservationListResponse, number | null>>()
+const visitedListReturnStore =
+  createListReturnStore<
+    InfiniteData<VisitedReservationListData, number | undefined>
+  >()
 
 const getMyReservationsApiStatus = (
   status: ReservationStatusFilterValue,
@@ -41,19 +47,19 @@ const checkIsVisibleReservation = (
 
 export const useMyReservationsList = (
   selectedStatus: ReservationStatusFilterValue,
-  locationKey: string,
+  entryKey: string,
 ) => {
+  const locationKey = getSessionListReturnKey(entryKey)
   const apiStatus = getMyReservationsApiStatus(selectedStatus)
+  const isVisited = selectedStatus === 'VISITED'
   const reservationsQuery = useMyReservationsInfiniteQuery({
     status: apiStatus,
-    initialData:
-      selectedStatus === 'UPCOMING'
-        ? (reservationListReturnStore.read(locationKey)?.data ?? undefined)
-        : undefined,
+    ...(apiStatus && reservationListReturnStore.querySeed(locationKey)),
   })
   const visitedReservationsQuery = useVisitedReservationsInfiniteQuery(
     { reviewStatus: 'all', size: 10 },
-    selectedStatus === 'VISITED',
+    isVisited,
+    isVisited ? visitedListReturnStore.querySeed(locationKey) : undefined,
   )
 
   const reservations = useMemo(() => {
@@ -101,8 +107,13 @@ export const useMyReservationsList = (
     reset: resetListScroll,
   } = useListReturnRestoration({
     locationKey,
-    ready: selectedStatus === 'UPCOMING' && !activeReservationsQuery.isPending,
+    ready: !isVisited && reservationsQuery.isSuccess,
     store: reservationListReturnStore,
+  })
+  const visitedReturn = useListReturnRestoration({
+    locationKey,
+    ready: isVisited && visitedReservationsQuery.isSuccess,
+    store: visitedListReturnStore,
   })
 
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
@@ -128,8 +139,13 @@ export const useMyReservationsList = (
   }
 
   const captureDetailReturn = () => {
-    if (selectedStatus === 'UPCOMING' && reservationsQuery.data) {
-      captureListReturn(reservationsQuery.data)
+    if (isVisited) {
+      visitedReturn.capture(
+        visitedReservationsQuery.data,
+        visitedReservationsQuery.dataUpdatedAt,
+      )
+    } else {
+      captureListReturn(reservationsQuery.data, reservationsQuery.dataUpdatedAt)
     }
   }
 
@@ -142,8 +158,8 @@ export const useMyReservationsList = (
     isFetchNextPageError: activeReservationsQuery.isFetchNextPageError,
     isFetchingNextPage: activeReservationsQuery.isFetchingNextPage,
     loadMoreRef,
-    listScrollRef,
-    resetListScroll,
+    listScrollRef: isVisited ? visitedReturn.scrollRef : listScrollRef,
+    resetListScroll: isVisited ? visitedReturn.reset : resetListScroll,
     captureDetailReturn,
     handleRetryLoadMore,
   }

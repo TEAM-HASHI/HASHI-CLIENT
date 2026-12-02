@@ -24,6 +24,8 @@ import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/uti
 interface UseRestaurantDetailContentParams {
   enabled?: boolean
   initialTab?: RestaurantDetailTab
+  preserveInitialTabPages?: boolean
+  initialMenuPageCount?: number
   menuPageSize: number
   restaurantId: number
   summary: RestaurantSummary | undefined
@@ -32,6 +34,8 @@ interface UseRestaurantDetailContentParams {
 export const useRestaurantDetailContent = ({
   enabled = true,
   initialTab,
+  preserveInitialTabPages = false,
+  initialMenuPageCount,
   menuPageSize,
   restaurantId,
   summary,
@@ -39,6 +43,8 @@ export const useRestaurantDetailContent = ({
   const [activeTab, setActiveTab] = useState<RestaurantDetailTab>(
     initialTab ?? 'info',
   )
+  const [menuReturnPageCount, setMenuReturnPageCount] =
+    useState(initialMenuPageCount)
   const [selectedReviewSort, setSelectedReviewSort] =
     useState<ReviewSortValue>('latest')
   const [isReviewImageViewerOpen, setIsReviewImageViewerOpen] = useState(false)
@@ -78,8 +84,9 @@ export const useRestaurantDetailContent = ({
   )
 
   useEffect(() => {
-    if (enabled && initialTab) resetTabList(initialTab)
-  }, [enabled, initialTab, resetTabList])
+    if (enabled && initialTab && !preserveInitialTabPages)
+      resetTabList(initialTab)
+  }, [enabled, initialTab, preserveInitialTabPages, resetTabList])
 
   const storeInformationQuery = useQuery({
     ...restaurantStoreInformationQueryOptions(restaurantId),
@@ -89,6 +96,7 @@ export const useRestaurantDetailContent = ({
     activeTab,
     enabled,
     menuPageSize,
+    menuReturnPageCount,
     restaurantId,
     selectedReviewSort,
   })
@@ -143,6 +151,7 @@ export const useRestaurantDetailContent = ({
   }
 
   const resetDetailState = (tab: RestaurantDetailTab = 'info') => {
+    setMenuReturnPageCount(undefined)
     sortRequest.current += 1
     setIsSortPending(false)
     setActiveTab(tab)
@@ -155,6 +164,7 @@ export const useRestaurantDetailContent = ({
 
   const handleTabChange = (tab: RestaurantDetailTab) => {
     if (tab === activeTab) return
+    setMenuReturnPageCount(undefined)
     sortRequest.current += 1
     setIsSortPending(false)
     resetTabList(tab)
@@ -196,6 +206,8 @@ export const useRestaurantDetailContent = ({
     isMenuListError: infiniteLists.isMenuListError,
     isMenuListLoading: infiniteLists.isMenuListPending,
     isMenuNextPageError: infiniteLists.isMenuNextPageError,
+    isRestoringMenuPages: infiniteLists.isRestoringMenuPages,
+    menuPageCount: infiniteLists.menuPageCount,
     isReviewNextPageError: infiniteLists.isReviewNextPageError,
     isReviewImageViewerOpen,
     isReviewListError: infiniteLists.isReviewListError,
