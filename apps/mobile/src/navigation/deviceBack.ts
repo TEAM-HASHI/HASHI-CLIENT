@@ -1,3 +1,5 @@
+import type { ChromeSlot } from '@hashi/mobile-webview-protocol/chrome'
+
 const LEFT_EDGE_WIDTH = 22
 const BACK_REQUEST_COOLDOWN_MS = 350
 export const BACK_REQUEST_TIMEOUT_MS = 1_500
@@ -103,7 +105,13 @@ export const createBackRequest = () => {
 
 export const createPreviewHandoff = () => {
   let current:
-    | { from: string; to: string; phase: 'sliding' | 'sent' | 'painting' }
+    | {
+        from: string
+        to: string
+        phase: 'sliding' | 'sent' | 'painting'
+        pagePainted: boolean
+        pendingChrome: Set<ChromeSlot>
+      }
     | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const cancel = () => {
@@ -111,12 +119,28 @@ export const createPreviewHandoff = () => {
     timer = undefined
     current = undefined
   }
+  const finishIfReady = () => {
+    if (
+      current?.phase !== 'painting' ||
+      !current.pagePainted ||
+      current.pendingChrome.size > 0
+    )
+      return false
+    cancel()
+    return true
+  }
 
   return {
     isActive: () => current !== undefined,
-    begin(from: string, to: string) {
+    begin(from: string, to: string, waitForChrome: readonly ChromeSlot[] = []) {
       cancel()
-      current = { from, to, phase: 'sliding' }
+      current = {
+        from,
+        to,
+        phase: 'sliding',
+        pagePainted: false,
+        pendingChrome: new Set(waitForChrome),
+      }
     },
     cancelBeforeSend(from: string) {
       if (current?.phase === 'sliding' && current.from === from) cancel()
@@ -141,10 +165,17 @@ export const createPreviewHandoff = () => {
       }, BACK_PAINT_TIMEOUT_MS)
       return 'arrived'
     },
-    painted(key: string) {
+    painted(key: string, hasFixedBar = true) {
       if (current?.phase !== 'painting' || current.to !== key) return false
-      cancel()
-      return true
+      current.pagePainted = true
+      if (!hasFixedBar) current.pendingChrome.delete('tabs')
+      return finishIfReady()
+    },
+    chromeReady(key: string, slot: ChromeSlot) {
+      if (!current || current.phase === 'sliding' || current.to !== key)
+        return false
+      current.pendingChrome.delete(slot)
+      return finishIfReady()
     },
     cancel,
   }
