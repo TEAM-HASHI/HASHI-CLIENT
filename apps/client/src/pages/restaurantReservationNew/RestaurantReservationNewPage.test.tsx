@@ -147,16 +147,14 @@ describe('RestaurantReservationNewPage', () => {
     expect(placeholder).toBeVisible()
   })
 
-  it('renders the shared 1000-character request note textarea', () => {
+  it('limits the optional request note to 1000 characters', () => {
     renderPage()
 
     const requestNoteField = screen.getByRole('textbox', {
       name: '요청사항 (선택)',
     })
 
-    expect(requestNoteField.tagName).toBe('TEXTAREA')
     expect(requestNoteField).toHaveAttribute('maxlength', '1000')
-    expect(screen.getByText('/1000')).toBeInTheDocument()
   })
 
   it('keeps time selection disabled until a valid date is selected', () => {

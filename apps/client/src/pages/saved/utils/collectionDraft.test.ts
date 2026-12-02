@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  isDuplicateCollectionName,
   normalizeCollectionDraft,
-  validateCollection,
+  validateCollectionFields,
 } from '@/pages/saved/utils/collectionDraft'
 
 const draft = {
@@ -16,25 +17,23 @@ const collections = [{ id: '8', name: '여행' }]
 describe('컬렉션 입력 검증', () => {
   it('설명 개행을 공백으로 바꾼 뒤 공백을 포함한 30자 제한을 적용한다', () => {
     const description = '가'.repeat(14) + '\r\n' + '나'.repeat(15)
-    expect(validateCollection({ ...draft, description }, [])).toBeNull()
+    expect(validateCollectionFields({ ...draft, description })).toBeNull()
     expect(
       normalizeCollectionDraft({ ...draft, description }).description,
     ).toBe('가'.repeat(14) + ' ' + '나'.repeat(15))
     expect(
-      validateCollection({ ...draft, description: description + '나' }, []),
+      validateCollectionFields({ ...draft, description: description + '나' }),
     ).toBe('descriptionLength')
   })
 
   it('이름, 색상, 글자 수와 중복을 검증하고 수정 대상은 제외한다', () => {
-    expect(validateCollection({ ...draft, name: ' ' }, [])).toBe('name')
-    expect(validateCollection({ ...draft, color: null }, [])).toBe('color')
+    expect(validateCollectionFields({ ...draft, name: ' ' })).toBe('name')
+    expect(validateCollectionFields({ ...draft, color: null })).toBe('color')
     expect(
-      validateCollection({ ...draft, name: ' ' + '가'.repeat(20) }, []),
+      validateCollectionFields({ ...draft, name: ' ' + '가'.repeat(20) }),
     ).toBe('nameLength')
-    expect(validateCollection({ ...draft, name: ' 여행 ' }, collections)).toBe(
-      'duplicate',
-    )
-    expect(validateCollection(draft, collections, '8')).toBeNull()
+    expect(isDuplicateCollectionName({ ...draft, name: ' 여행 ' }, collections)).toBe(true)
+    expect(isDuplicateCollectionName(draft, collections, '8')).toBe(false)
   })
 
   it.each(['\u00a0', '\u3000', '\u0085', '\u001c'])(
@@ -47,7 +46,7 @@ describe('컬렉션 입력 검증', () => {
           description: space + '설  명' + space,
         }),
       ).toEqual({ ...draft, name: '새  여행', description: '설  명' })
-      expect(validateCollection({ ...draft, name: space }, [])).toBe('name')
+      expect(validateCollectionFields({ ...draft, name: space })).toBe('name')
     },
   )
 
