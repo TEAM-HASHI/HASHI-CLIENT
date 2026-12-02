@@ -1,11 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
+import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
 import { App } from '@/app/App'
 import QueryProvider from '@/app/providers/QueryProvider'
 import { initAnalytics } from '@/shared/lib/analytics'
 import { initSentry } from '@/shared/lib/sentry'
 import '@/app/styles/global.css'
+
+if (navigator.userAgent.split(' ').includes(ANDROID_NATIVE_INSETS_USER_AGENT)) {
+  document.documentElement.dataset.androidNativeInsets = ''
+}
 
 initSentry()
 initAnalytics()

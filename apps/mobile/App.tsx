@@ -1,6 +1,7 @@
 import {
   Animated,
   Image,
+  Platform,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -9,15 +10,28 @@ import {
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
+import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
+import {
+  ATOMIC_TABS_USER_AGENT,
+  CHROME_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/chrome'
+import { TOAST_USER_AGENT } from '@hashi/mobile-webview-protocol/toast'
 
 import { AppSplash } from './src/app/AppSplash'
+import { NativeToast } from './src/app/NativeToast'
 import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
 import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
+import { NativeChrome } from './src/navigation/NativeChrome'
+import { useNativeChrome } from './src/navigation/useNativeChrome'
 import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
+import { useWebViewToast } from './src/webview/useWebViewToast'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
+const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
+const insetsUserAgent =
+  Platform.OS === 'android' ? ` ${ANDROID_NATIVE_INSETS_USER_AGENT}` : ''
 
 export const App = () => {
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
@@ -25,18 +39,22 @@ export const App = () => {
   const {
     reset,
     onMessage: onNavigationMessage,
+    getCurrentLocation,
     clearPreviewHistory,
     previewSurface,
     previewScene,
     previewHolding,
-    previewBarHeight,
     previewVisibility,
     previewHeight,
     previewOffset,
     onPreviewImageLoad,
     onPreviewLayout,
+    onChromeReady,
     gestureHandlers,
   } = useDeviceNavigation(WEB_URL, hasError, authView)
+  const chrome = useNativeChrome(WEB_URL, authView, getCurrentLocation)
+  const webViewToast = useWebViewToast(WEB_URL)
+  const onIosChromeReady = Platform.OS === 'ios' ? onChromeReady : undefined
 
   return (
     <SafeAreaProvider>
@@ -54,31 +72,51 @@ export const App = () => {
           <View
             style={[styles.content, styles.viewport]}
             onLayout={onPreviewLayout}
-            {...gestureHandlers}
           >
             <View
               ref={previewSurface}
               collapsable={false}
               style={[styles.content, styles.surface]}
             >
-              <WebView<unknown>
-                ref={authView}
-                key={request.attempt}
-                style={styles.content}
-                source={{ uri: request.uri }}
-                originWhitelist={['*']}
-                contentInsetAdjustmentBehavior="never"
-                automaticallyAdjustContentInsets={false}
-                mixedContentMode="never"
-                applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2${BACK_PREVIEW_USER_AGENT}`}
-                onMessage={(event) => {
-                  onAuthMessage(event, clearPreviewHistory)
-                  onNavigationMessage(event)
-                }}
-                allowsBackForwardNavigationGestures={false}
-                {...handlers}
-                renderError={() => <View />}
-              />
+              <View style={styles.content} {...gestureHandlers}>
+                <WebView<unknown>
+                  ref={authView}
+                  key={request.attempt}
+                  style={styles.content}
+                  source={{ uri: request.uri }}
+                  originWhitelist={['*']}
+                  contentInsetAdjustmentBehavior="never"
+                  automaticallyAdjustContentInsets={false}
+                  mixedContentMode="never"
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${TOAST_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  onMessage={(event) => {
+                    onAuthMessage(event, clearPreviewHistory)
+                    onNavigationMessage(event)
+                    chrome.onMessage(event)
+                    webViewToast.onMessage(event)
+                  }}
+                  allowsBackForwardNavigationGestures={false}
+                  {...handlers}
+                  onLoadStart={webViewToast.reset}
+                  renderError={() => <View />}
+                />
+                {chrome.slots.header && !hasError && (
+                  <NativeChrome
+                    key={chrome.slots.header.model.kind}
+                    offer={chrome.slots.header}
+                    send={chrome.send}
+                    onChromeReady={onIosChromeReady}
+                  />
+                )}
+              </View>
+              {/* Capture the tabs, but keep them outside the gesture surface. */}
+              {chrome.slots.tabs && !hasError && (
+                <NativeChrome
+                  offer={chrome.slots.tabs}
+                  send={chrome.send}
+                  onChromeReady={onIosChromeReady}
+                />
+              )}
             </View>
             {previewScene && !hasError && (
               <Animated.View
@@ -89,7 +127,8 @@ export const App = () => {
                   StyleSheet.absoluteFill,
                   styles.viewport,
                   {
-                    bottom: Math.max(previewScene.barHeight, previewBarHeight),
+                    // Clip only the source bar so destination tabs stay in the preview until handoff.
+                    bottom: previewScene.barHeight,
                     opacity: previewVisibility,
                   },
                 ]}
@@ -116,6 +155,9 @@ export const App = () => {
                 />
               </Animated.View>
             )}
+            {!hasError && webViewToast.toast && (
+              <NativeToast toast={webViewToast.toast} />
+            )}
             {hasError && (
               <View style={[StyleSheet.absoluteFill, styles.message]}>
                 <Text style={styles.title}>화면을 불러오지 못했어요</Text>
@@ -130,6 +172,8 @@ export const App = () => {
                   ]}
                   onPress={() => {
                     reset()
+                    chrome.reset()
+                    webViewToast.reset()
                     retry()
                   }}
                 >

@@ -1,0 +1,79 @@
+import {
+  isValidElement,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import { CheckIcon, CopyIcon, LinkIcon } from '@hashi/hds-icons'
+import { ToastRegion, toastQueue } from '@hashi/hds-ui'
+import {
+  isToastMessage,
+  TOAST_CHANNEL,
+  TOAST_USER_AGENT,
+  type ToastIcon,
+  type ToastMessage,
+} from '@hashi/mobile-webview-protocol/toast'
+import { getNativeNavigation } from '@/shared/navigation/nativeNavigation'
+
+const webPosition =
+  'z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]'
+
+const getToastIcon = (icon: ReactNode): ToastIcon | undefined => {
+  if (!isValidElement(icon)) return
+  if (icon.type === LinkIcon) return 'link'
+  if (icon.type === CopyIcon) return 'copy'
+  if (icon.type === CheckIcon) return 'check'
+  if (icon.type === 'img') return 'note'
+}
+
+const subscribe = (callback: () => void) => toastQueue.subscribe(callback)
+const getToast = () => toastQueue.visibleToasts[0]
+const getBridge = () =>
+  navigator.userAgent.split(' ').includes(TOAST_USER_AGENT)
+    ? getNativeNavigation()
+    : undefined
+
+const NativeToastRelay = ({
+  bridge,
+}: {
+  bridge: NonNullable<ReturnType<typeof getBridge>>
+}) => {
+  const toast = useSyncExternalStore(subscribe, getToast)
+  const message =
+    toast && typeof toast.content.children === 'string'
+      ? ({
+          channel: TOAST_CHANNEL,
+          type: 'show',
+          id: toast.key,
+          text: toast.content.children,
+          icon: getToastIcon(toast.content.icon),
+        } satisfies ToastMessage)
+      : undefined
+  const payload = isToastMessage(message) ? JSON.stringify(message) : undefined
+
+  useEffect(() => {
+    if (!toast || payload === undefined) return
+    const { key: id, timer, timeout } = toast
+    bridge.postMessage(payload)
+    if (timer && timeout != null) timer.reset(timeout)
+    return () => {
+      timer?.pause()
+      bridge.postMessage(
+        JSON.stringify({ channel: TOAST_CHANNEL, type: 'dismiss', id }),
+      )
+    }
+  }, [bridge, payload, toast])
+
+  return toast && payload === undefined ? (
+    <ToastRegion className={webPosition} />
+  ) : null
+}
+
+export const AppToastRegion = () => {
+  const bridge = getBridge()
+  return bridge ? (
+    <NativeToastRelay bridge={bridge} />
+  ) : (
+    <ToastRegion className={webPosition} />
+  )
+}

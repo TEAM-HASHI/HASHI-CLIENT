@@ -9,6 +9,10 @@ import { HotSnsRestaurantSection } from '@/pages/home/components/HotSnsRestauran
 import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { useHomeScrollRestoration } from '@/pages/home/hooks/useHomeScrollRestoration'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
+import { useNavigate } from 'react-router-dom'
+
+const homeHeader = { kind: 'home' } as const
 
 export const HomePage = () => {
   const {
@@ -25,6 +29,13 @@ export const HomePage = () => {
   const isLoading =
     homeBannersState.isLoading || hotSnsRestaurantsQuery.isLoading
   useHomeScrollRestoration(isLoading)
+  const navigate = useNavigate()
+  const { ref: headerRef, replaced } = useNativeChromeSlot<HTMLElement>(
+    homeHeader,
+    (action) => {
+      if (action === 'search') void navigate(searchPath)
+    },
+  )
 
   return (
     <>
@@ -35,7 +46,9 @@ export const HomePage = () => {
         <h1 className="sr-only">Hashi 홈</h1>
         <PageFixedArea>
           <header
+            ref={headerRef}
             aria-label="홈 상단 영역"
+            style={replaced ? { visibility: 'hidden' } : undefined}
             className="app-mobile-fixed-top z-fixed bg-white px-5 pt-[18px] pb-5"
           >
             <HomeLogo />
