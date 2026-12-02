@@ -25,6 +25,7 @@ import {
   supportsBackState,
   supportsBackPreview,
 } from '@/shared/navigation/nativeNavigation'
+import { getRouteTabsOffer } from '@/shared/navigation/useNativeChromeSlot'
 
 const getBottomBarTop = () => {
   const bar = document.querySelector('[data-back-preview-bar]')
@@ -84,6 +85,7 @@ export const useNativeNavigation = () => {
           key,
           backId,
           previewVersion: previewSupported ? 2 : undefined,
+          tabs: getRouteTabsOffer(documentId, key),
         }),
       )
     }

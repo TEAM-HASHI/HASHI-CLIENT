@@ -1,4 +1,7 @@
+import { isChromeOffer, type ChromeOffer } from './chrome'
+
 export const NATIVE_NAVIGATION_CHANNEL = 'hashi:navigation:v2'
+export const ANDROID_NATIVE_INSETS_USER_AGENT = 'HASHIAndroidInsets/1'
 
 export type NativeBackCommand = {
   type: 'back'
@@ -20,7 +23,11 @@ type RouteIdentity = { documentId: string; key: string }
 type RouteAck = RouteIdentity & { backId?: number }
 
 export type WebNavigationMessage =
-  | ({ type: 'navigation-state'; previewVersion?: number } & RouteAck)
+  | ({
+      type: 'navigation-state'
+      previewVersion?: number
+      tabs?: ChromeOffer
+    } & RouteAck)
   | ({
       type: 'preview-route'
       historyAction: 'POP' | 'PUSH' | 'REPLACE'
@@ -83,7 +90,9 @@ export const isWebNavigationMessage = (
         isString(value.documentId) &&
         isString(value.key) &&
         hasValidOptionalId(value.backId) &&
-        hasValidOptionalId(value.previewVersion)
+        hasValidOptionalId(value.previewVersion) &&
+        (value.tabs === undefined ||
+          (isChromeOffer(value.tabs) && value.tabs.model.kind === 'tabs'))
       )
     case 'preview-route':
       return (

@@ -18,6 +18,8 @@ packages/hds-icons/src/
 
 현재 `src/rawIcons/*.svg`를 `pnpm --filter @hashi/hds-icons gen:icons`로 변환합니다. 설치된 SVGR이 `src/icons/*.tsx`와 icon barrel을 생성합니다. 생성 컴포넌트는 SVGProps를 받고 기본 크기는 1em이며, 호출부가 크기·색상·접근성 속성을 지정합니다.
 
+같은 명령이 RN에서 쓰는 하단 탭·검색·토스트 아이콘을 `src/native.ts`에도 생성합니다. 변경할 때는 원본 SVG를 수정한 뒤 다시 생성합니다.
+
 ## Public API
 
 아이콘은 `@hashi/hds-icons`에서 import합니다.

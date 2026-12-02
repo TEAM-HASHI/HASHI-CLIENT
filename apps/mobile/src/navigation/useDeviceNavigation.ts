@@ -14,6 +14,10 @@ import {
   NATIVE_NAVIGATION_CHANNEL,
   type NativeNavigationCommand,
 } from '@hashi/mobile-webview-protocol'
+import type {
+  ChromeOffer,
+  ChromeSlot,
+} from '@hashi/mobile-webview-protocol/chrome'
 
 import {
   createBackRequest,
@@ -52,16 +56,13 @@ export const useDeviceNavigation = (
   )
   const [reduceMotion, setReduceMotion] = useState(true)
   const barTop = useRef(1)
-  const [liveBarTop, setLiveBarTop] = useState(1)
-  const updateBarTop = (top: number) => {
-    barTop.current = top
-    setLiveBarTop(top)
-  }
+  const laidOutChrome = useRef(new Set<ChromeSlot>())
   const [layout, setLayout] = useState({ y: 0, height: 0 })
   const { width } = useWindowDimensions()
   const { surface, scene, holding, offset, visibility, ...preview } =
     useBackPreview()
   const clearHistory = preview.clearHistory
+  const clearScene = preview.clearScene
   const [backRequest] = useState(createBackRequest)
   const origin = webUrl ? new URL(webUrl).origin : ''
 
@@ -71,7 +72,8 @@ export const useDeviceNavigation = (
     touchStart.current = null
     gestureKey.current = undefined
     handoff.cancel()
-    updateBarTop(1)
+    barTop.current = 1
+    laidOutChrome.current.clear()
     preview.reset()
   }
 
@@ -92,6 +94,7 @@ export const useDeviceNavigation = (
       if (reply.type === 'navigation-state' && !hasError) {
         const previous = navigation.current
         if (previous && previous.documentId !== reply.documentId) reset()
+        if (previous?.key !== reply.key) laidOutChrome.current.clear()
         navigation.current = {
           documentId: reply.documentId,
           key: reply.key,
@@ -124,7 +127,7 @@ export const useDeviceNavigation = (
         reply.key === current.key
       ) {
         if (reply.type === 'preview-route') {
-          updateBarTop(reply.barTop ?? 1)
+          barTop.current = reply.barTop ?? 1
           const routeChanged = !preview.isCurrentRoute(reply.key)
           if (routeChanged) {
             touchStart.current = null
@@ -153,8 +156,9 @@ export const useDeviceNavigation = (
         }
         if (reply.type === 'preview-painted') {
           if (!preview.isCurrentRoute(reply.key)) return
-          updateBarTop(reply.barTop ?? barTop.current)
-          if (handoff.painted(reply.key)) preview.clearScene()
+          barTop.current = reply.barTop ?? barTop.current
+          if (handoff.painted(reply.key, barTop.current < 1))
+            preview.clearScene()
           return
         }
         const instance = view.current
@@ -176,6 +180,7 @@ export const useDeviceNavigation = (
             },
             width,
             layout.height,
+            [...laidOutChrome.current],
           )
           return
         }
@@ -217,6 +222,17 @@ export const useDeviceNavigation = (
       // Ignore malformed messages and messages from an unknown document.
     }
   }
+
+  const onChromeReady = useCallback(
+    ({ documentId, key, model }: ChromeOffer) => {
+      const current = navigation.current
+      if (current?.documentId !== documentId || current.key !== key) return
+      const slot = model.kind === 'tabs' ? 'tabs' : 'header'
+      laidOutChrome.current.add(slot)
+      if (handoff.chromeReady(key, slot)) clearScene()
+    },
+    [clearScene, handoff],
+  )
 
   const requestBack = useCallback(
     (previewKey?: string, onTimeout?: () => void) => {
@@ -359,12 +375,18 @@ export const useDeviceNavigation = (
     const complete =
       start && isIosBackSwipe(start.x, pageX - start.x, pageY - start.y)
     if (key && !preview.isCurrentRoute(key)) return
-    const destination = key ? preview.getDestinationKey(key) : undefined
+    const destination = key ? preview.getDestination(key) : undefined
     if (key && destination && preview.isReady(key)) {
       const restore = () => preview.finish(key, 0, preview.clearScene)
       if (!complete) restore()
       else {
-        handoff.begin(key, destination)
+        handoff.begin(
+          key,
+          destination.key,
+          destination.chrome.filter(
+            (slot) => slot !== 'tabs' || start?.barHeight === 0,
+          ),
+        )
         preview.finish(key, width, () => {
           if (!handoff.send(key)) return
           preview.hold()
@@ -391,15 +413,16 @@ export const useDeviceNavigation = (
   return {
     reset,
     onMessage,
+    getCurrentLocation: () => navigation.current,
     clearPreviewHistory,
     previewSurface: surface,
     previewScene: scene,
     previewHolding: holding,
-    previewBarHeight: layout.height * (1 - liveBarTop),
     previewVisibility: visibility,
     previewHeight: layout.height,
     previewOffset: offset,
     onPreviewImageLoad: preview.onImageLoad,
+    onChromeReady,
     onPreviewLayout: ({ nativeEvent }: LayoutChangeEvent) => {
       if (Platform.OS !== 'ios') return
       const { y, height } = nativeEvent.layout

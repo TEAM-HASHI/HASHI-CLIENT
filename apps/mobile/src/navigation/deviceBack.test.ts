@@ -8,8 +8,16 @@ import {
   getBackViewport,
   isIosBackSwipe,
 } from './deviceBack'
+import type { ChromeSlot } from '@hashi/mobile-webview-protocol/chrome'
 
 afterEach(() => vi.useRealTimers())
+
+const beginHomeHandoff = (slots: ChromeSlot[]) => {
+  const handoff = createPreviewHandoff()
+  handoff.begin('detail', 'home', slots)
+  handoff.send('detail')
+  return handoff
+}
 
 describe('device back policy', () => {
   it('enables preview only with a compatible web version and normal motion settings', () => {
@@ -88,6 +96,39 @@ describe('device back policy', () => {
     vi.runAllTimers()
     expect(timeout).toHaveBeenCalledOnce()
     expect(handoff.isActive()).toBe(false)
+  })
+  it('keeps captured tabs until the matching native layout and web paint are both ready', () => {
+    const handoff = beginHomeHandoff(['tabs'])
+    handoff.onRoute('home', true, vi.fn())
+    expect(handoff.painted('home')).toBe(false)
+    expect(handoff.chromeReady('other', 'tabs')).toBe(false)
+    expect(handoff.isActive()).toBe(true)
+    expect(handoff.chromeReady('home', 'tabs')).toBe(true)
+
+    const beforeRoute = beginHomeHandoff(['tabs'])
+    expect(beforeRoute.chromeReady('home', 'tabs')).toBe(false)
+    beforeRoute.onRoute('home', true, vi.fn())
+    expect(beforeRoute.painted('home')).toBe(true)
+    expect(beforeRoute.isActive()).toBe(false)
+  })
+  it('keeps the captured home logo until both the home header and tabs are ready', () => {
+    const handoff = beginHomeHandoff(['tabs', 'header'])
+    handoff.onRoute('home', true, vi.fn())
+    expect(handoff.painted('home')).toBe(false)
+    expect(handoff.chromeReady('home', 'tabs')).toBe(false)
+    expect(handoff.chromeReady('previous', 'header')).toBe(false)
+    expect(handoff.isActive()).toBe(true)
+    expect(handoff.chromeReady('home', 'header')).toBe(true)
+  })
+  it('releases the preview on the existing deadline if native tabs never become ready', () => {
+    vi.useFakeTimers()
+    const handoff = beginHomeHandoff(['tabs'])
+    const timeout = vi.fn()
+    handoff.onRoute('home', true, timeout)
+    expect(handoff.painted('home')).toBe(false)
+    vi.runAllTimers()
+    expect(timeout).toHaveBeenCalledOnce()
+    expect(handoff.chromeReady('home', 'tabs')).toBe(false)
   })
   it('excludes touches at or below the fixed bar using the viewport offset', () => {
     const viewport = getBackViewport(60, 800, 0.9)

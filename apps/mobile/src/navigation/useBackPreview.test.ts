@@ -33,7 +33,7 @@ it('drops retained previews and rejects a capture that finishes after the sessio
   capture.mockResolvedValueOnce('private-preview')
   await preview.take('private', 'old-id', Date.now() + 1_000, send, 400, 800)
   preview.onRoute('details', 'old-id', false)
-  expect(preview.getDestinationKey('details')).toBe('private')
+  expect(preview.getDestination('details')?.key).toBe('private')
 
   const deferred = Promise.withResolvers<string>()
   capture.mockReturnValueOnce(deferred.promise)
@@ -49,9 +49,9 @@ it('drops retained previews and rejects a capture that finishes after the sessio
   deferred.resolve('late-private-preview')
   await next
 
-  expect(preview.getDestinationKey('details')).toBeUndefined()
+  expect(preview.getDestination('details')).toBeUndefined()
   preview.onRoute('later', 'old-id', false)
-  expect(preview.getDestinationKey('later')).toBeUndefined()
+  expect(preview.getDestination('later')).toBeUndefined()
   expect(send).toHaveBeenCalledExactlyOnceWith({
     type: 'preview-ready',
     id: 'old-id',
@@ -78,12 +78,17 @@ it('discards and restores a previous image when an overlay toggles without a new
   preview.surface.current = {} as NonNullable<typeof preview.surface.current>
   preview.onRoute('list', null, false)
   vi.mocked(captureRef).mockResolvedValueOnce('list-preview')
-  await preview.take('list', 'list-id', Date.now() + 1_000, vi.fn(), 400, 800)
+  await preview.take('list', 'list-id', Date.now() + 1_000, vi.fn(), 400, 800, [
+    'tabs',
+  ])
   preview.onRoute('detail', 'list-id', false)
 
   preview.onRoute('detail', null, false)
-  expect(preview.getDestinationKey('detail')).toBeUndefined()
+  expect(preview.getDestination('detail')).toBeUndefined()
 
   preview.onRoute('detail', 'list-id', false)
-  expect(preview.getDestinationKey('detail')).toBe('list')
+  expect(preview.getDestination('detail')).toMatchObject({
+    key: 'list',
+    chrome: ['tabs'],
+  })
 })
