@@ -43,12 +43,13 @@ const renderNavigation = (
   preview?: { id: string },
   stateful = false,
   Page = Pathname,
+  nativeTabs = false,
 ) => {
   if (preview)
     vi.spyOn(backPreview, 'getBackPreviewId').mockReturnValue(preview.id)
   vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
     isApp
-      ? `HASHIApp/1 HASHINavigation/1${stateful ? ' HASHINavigation/2' : ''}${preview ? ' HASHIBackPreview/1' : ''}`
+      ? `HASHIApp/1 HASHINavigation/1${stateful ? ' HASHINavigation/2' : ''}${preview ? ' HASHIBackPreview/1' : ''}${nativeTabs ? ' HASHIChrome/1 HASHITabs/1' : ''}`
       : 'Browser',
   )
   window.history.replaceState({}, '', entries.at(-1)!)
@@ -85,6 +86,30 @@ const requestBack = (expiresAt = Date.now() + 1_000) =>
       detail: { type: 'back', id: 1, expiresAt },
     }),
   )
+
+it('reports iOS tabs with the destination route without exposing the web fallback', () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 700, 393, 73),
+  )
+  const postMessage = renderNavigation(
+    ['/map', ROUTES.home],
+    true,
+    undefined,
+    true,
+    Pathname,
+    true,
+  )
+  requestBack()
+
+  const routeMessages = postMessage.mock.calls
+    .map(([data]) => JSON.parse(data))
+    .filter((message) => message.type === 'navigation-state')
+  expect(routeMessages.map(({ tabs }) => tabs?.model.selected)).toEqual([
+    'home',
+    'map',
+  ])
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
 
 afterEach(() => {
   cleanup()
