@@ -442,7 +442,7 @@ BottomNavigationLayout
   - 홈은 public입니다.
   - 어디든 예약, 저장, 내 예약, 마이 등 authOnly route 진입 시 라우터 guard 정책을 따릅니다.
 
-## Styling
+## 스크롤
 
 - 공통 `RootLayout`의 모바일 레이아웃을 사용합니다.
 - responsive:
