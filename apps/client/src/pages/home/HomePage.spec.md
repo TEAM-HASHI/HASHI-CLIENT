@@ -60,52 +60,6 @@
   - `apps/client/src/app/router/routes.ts`
   - `apps/client/src/app/router/lazy.ts`는 변경하지 않습니다.
 
-## Existing Asset Check
-
-- 현재 저장소에는 `apps/client/src/shared/assets/logos/hashi-logo.svg` 브랜드 로고 asset이 있습니다.
-- 현재 저장소에는 `HashiLogo` React 컴포넌트가 없습니다.
-- 확인 범위:
-  - `apps/client/src`
-  - `packages`
-  - `docs`
-- 혼동하면 안 되는 기존 asset:
-  - `packages/hds-icons/src/icons/HashiPickIcon.tsx`는 퀵 버튼용 하시 PICK 아이콘입니다.
-  - `packages/hds-icons/src/rawIcons/hashi-pick.svg`도 브랜드 로고가 아닙니다.
-  - `packages/hds-ui/src/components/carousel/assets/banner_magazine.png`는 Storybook용 carousel 예시 asset입니다.
-  - `apps/client/src/shared/assets/images/empty.webp`, `not-found.webp`는 상태 화면 이미지입니다.
-
-## Logo Asset Decision
-
-- 결정:
-  - 앱 UI에서 import해 사용하는 로고 asset은 `apps/client/src/shared/assets/logos/`에 둡니다.
-- 위치:
-  - `apps/client/src/shared/assets/logos/hashi-logo.svg`
-- 사용 방식:
-  - SVG를 React component로 새로 수동 변환하지 않고 Vite asset import로 사용합니다.
-  - 예시:
-
-```tsx
-import hashiLogoSrc from '@/shared/assets/logos/hashi-logo.svg'
-
-export const HomeLogo = () => {
-  return (
-    <img
-      src={hashiLogoSrc}
-      alt="Hashi"
-      className="h-[23px] w-[73px]"
-      width={73}
-      height={23}
-    />
-  )
-}
-```
-
-- HDS 승격 금지:
-  - 브랜드 로고는 제품 브랜드 asset이므로 `packages/hds-icons`나 `packages/hds-ui`에 넣지 않습니다.
-- 파일 기준:
-  - 파일명은 kebab-case asset 관례로 `hashi-logo.svg`를 사용합니다.
-  - SVG 내부 색상은 원본 asset 기준을 유지하고, 임의로 currentColor 아이콘처럼 만들지 않습니다.
-
 ## Requirements
 
 - [x] 상단 상태바 영역 아래에 Hashi 로고를 노출합니다.
@@ -113,8 +67,7 @@ export const HomeLogo = () => {
 - [x] Hashi 로고와 검색 진입 영역, 검색바 아래 여백은 홈 본문 스크롤과 무관하게 상단에 고정합니다.
 - [x] 메인 배너 섹션 타이틀 `맛집 큐레이션을 둘러보세요!`를 노출합니다.
 - [x] 메인 배너는 여러 장 carousel로 노출합니다.
-- [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다. 모서리 5px, indicator 오른쪽 20px/아래 23px, 활성 12×4px/비활성 4×4px, 간격 7px입니다.
-- [x] 메인 배너는 매거진 상단 대표 배너와 같은 `353:160` 이미지 비율을 사용합니다.
+- [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다.
 - [x] 메인 배너는 서버에서 받은 이미지와 매거진 ID를 사용해 해당 매거진 상세로 연결합니다.
 - [x] 퀵 버튼 4개를 노출합니다.
   - 하시 PICK: `ROUTES.hashiPickRestaurants`
@@ -347,7 +300,6 @@ BottomNavigationLayout
   - 어디든 예약 페이지는 `authOnly`이므로 비로그인 사용자는 기존 route guard 정책에 따라 `/login-required`로 이동합니다.
 - Styling:
   - CTA container의 어두운 배경, 문구, 버튼 배치는 홈 페이지 전용 스타일입니다.
-  - `예약하기` 버튼 배경은 `bg-cool-gray-600` 토큰을 사용합니다.
   - HDS `Button`의 기본 `primary`가 디자인과 맞지 않으면 `className`으로 홈 CTA 범위에서만 보정합니다.
 
 ### 5. SNS hot restaurants section
@@ -454,27 +406,9 @@ BottomNavigationLayout
   - 홈은 public입니다.
   - 어디든 예약, 저장, 내 예약, 마이 등 authOnly route 진입 시 라우터 guard 정책을 따릅니다.
 
-## Styling
+## 스크롤
 
-- Tailwind layout:
-  - 본문은 `RootLayout`의 `app-mobile-frame` 기반 모바일 폭에 맞춥니다.
-  - 전체 배경은 현재 global base의 `cool-gray-50`를 따르고, 홈 콘텐츠 영역은 디자인에 맞게 흰색 표면을 구성합니다.
-  - section 간격은 이미지 기준으로 유지하되, 반복되는 arbitrary value는 최소화합니다.
-- responsive:
-  - 최소 320px 폭에서도 검색 placeholder, CTA 문구, 버튼 텍스트가 겹치지 않아야 합니다.
-  - `--app-mobile-max-width: 430px` 안에서 자연스럽게 확장됩니다.
-- fixed area:
-  - Hashi 로고와 검색 진입 영역은 `app-mobile-fixed-top z-fixed bg-white` wrapper 안에서 고정합니다.
-  - 검색바 아래 `20px` 여백까지 fixed wrapper에 포함해 스크롤 콘텐츠가 검색바 바로 아래로 비치지 않게 합니다.
-  - 고정 상단 영역이 본문을 덮지 않도록 본문은 상단 영역 높이만큼 padding을 확보합니다.
-  - 하단 네비게이션은 `BottomNavigationLayout`의 `app-mobile-fixed-bottom`이 담당합니다.
-- scroll area:
-  - 홈 본문만 세로 스크롤됩니다.
-  - fixed bottom navigation과 마지막 리스트 항목이 겹치지 않아야 합니다.
-- empty/loading/error layout:
-  - 메인 배너 API loading/error/empty는 `HomeCurationSection`에서 섹션 단위로 처리합니다.
-  - SNS 맛집 API loading은 `HotSnsRestaurantSection`에서 섹션 단위 skeleton으로 처리합니다.
-  - SNS 맛집 API 응답이 비어 있거나 사용할 수 있는 항목이 없으면 `HotSnsRestaurantSection`을 렌더링하지 않습니다.
+로고·검색 진입 영역과 하단 내비게이션은 고정하고 홈 본문만 스크롤한다. 본문과 마지막 항목을 고정 영역이 가리지 않아야 한다. 앱에서 식당 상세로 들어갔다가 복귀하면 목록의 이전 스크롤 위치를 복원한다.
 
 ## Accessibility
 
