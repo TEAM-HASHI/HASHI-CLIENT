@@ -81,6 +81,15 @@ export const useRecentSearchKeywords = () => {
   return {
     recentSearchKeywords,
     saveRecentSearchKeyword,
+    removeRecentSearchKeyword: (keyword: string) => {
+      setRecentSearchKeywords((currentKeywords) => {
+        const nextKeywords = currentKeywords.filter(
+          (value) => value !== keyword,
+        )
+        setStoredRecentSearchKeywords(nextKeywords)
+        return nextKeywords
+      })
+    },
     clearRecentSearchKeywords: () => {
       setStoredRecentSearchKeywords([])
       setRecentSearchKeywords([])
