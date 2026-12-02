@@ -62,6 +62,7 @@ export const SearchPage = () => {
     recentSearchKeywords,
     saveRecentSearchKeyword,
     clearRecentSearchKeywords,
+    removeRecentSearchKeyword,
   } = useRecentSearchKeywords()
   const searchKeywordRecommendationsQuery =
     useSearchKeywordRecommendationsQuery({ enabled: searchParams === null })
@@ -149,7 +150,7 @@ export const SearchPage = () => {
       navigate(ROUTES.map, { replace: true })
       return
     }
-    if (location.key !== 'default') {
+    if (window.history.state?.idx > 0) {
       navigate(-1)
       return
     }
@@ -207,6 +208,7 @@ export const SearchPage = () => {
             recommendedSearchKeywords={recommendedSearchKeywords}
             onKeywordSelect={submitSearch}
             onRecentKeywordsClear={clearRecentSearchKeywords}
+            onRecentKeywordRemove={removeRecentSearchKeyword}
           />
         ) : (
           <>

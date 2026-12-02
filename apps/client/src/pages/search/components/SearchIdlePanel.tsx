@@ -6,6 +6,7 @@ interface SearchIdlePanelProps {
   recommendedSearchKeywords: readonly string[]
   onKeywordSelect: (keyword: string) => void
   onRecentKeywordsClear: () => void
+  onRecentKeywordRemove: (keyword: string) => void
 }
 
 export const SearchIdlePanel = ({
@@ -13,6 +14,7 @@ export const SearchIdlePanel = ({
   recommendedSearchKeywords,
   onKeywordSelect,
   onRecentKeywordsClear,
+  onRecentKeywordRemove,
 }: SearchIdlePanelProps) => {
   return (
     <div className="flex flex-col gap-10 px-5 pt-[26px]">
@@ -36,6 +38,7 @@ export const SearchIdlePanel = ({
           </div>
           <KeywordChipList
             keywords={recentSearchKeywords}
+            onKeywordRemove={onRecentKeywordRemove}
             onKeywordSelect={onKeywordSelect}
           />
         </section>

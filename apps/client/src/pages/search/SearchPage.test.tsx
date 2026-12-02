@@ -3,7 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { SearchPage } from '@/pages/search/SearchPage'
@@ -126,6 +133,7 @@ afterEach(() => {
   toastQueue.clear()
   vi.clearAllMocks()
   window.localStorage.clear()
+  window.history.replaceState(null, '', '/')
   document.body.style.overflow = ''
   document.body.style.position = ''
   document.body.style.top = ''
@@ -259,20 +267,35 @@ const renderSearchPageWithRoutes = (initialEntry: string = ROUTES.search) => {
 const renderSearchPageWithHistory = (
   initialEntries: string[],
   initialIndex: number,
+  initialKey = 'default',
 ) => {
+  window.history.replaceState(
+    { idx: 0, key: initialKey },
+    '',
+    initialEntries[0],
+  )
+  for (let index = 1; index <= initialIndex; index++) {
+    window.history.pushState(
+      { idx: index, key: `entry-${index}` },
+      '',
+      initialEntries[index],
+    )
+  }
   const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-      },
-    },
+    defaultOptions: { queries: { retry: false } },
   })
-
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={initialEntries} initialIndex={initialIndex}>
-        <SearchPage />
-      </MemoryRouter>
+      <BrowserRouter>
+        <Routes>
+          <Route path={ROUTES.search} element={<SearchPage />} />
+          <Route path={ROUTES.home} element={<p>홈 화면</p>} />
+          <Route
+            path="/previous"
+            element={<Link to={ROUTES.search}>검색 화면 열기</Link>}
+          />
+        </Routes>
+      </BrowserRouter>
     </QueryClientProvider>,
   )
 }
@@ -706,3 +729,77 @@ it.each([false, true])(
     client.clear()
   },
 )
+
+it('deletes a recent keyword without searching and persists it independently of recommendations', async () => {
+  localStorage.setItem(
+    RECENT_SEARCH_KEYWORDS_STORAGE_KEY,
+    JSON.stringify(['라멘', '스시']),
+  )
+  mockGetSearchKeywordRecommendations.mockResolvedValue(['라멘'])
+  mockGetRestaurants.mockClear()
+  const user = userEvent.setup()
+  const view = renderSearchPage()
+  await screen.findByRole('button', { name: '라멘 삭제' })
+  await user.click(screen.getByRole('button', { name: '라멘 삭제' }))
+  expect(localStorage.getItem(RECENT_SEARCH_KEYWORDS_STORAGE_KEY)).toBe(
+    JSON.stringify(['스시']),
+  )
+  expect(
+    screen.queryByRole('button', { name: '라멘 삭제' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '라멘' })).toBeInTheDocument()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+  expect(mockGetRestaurants).not.toHaveBeenCalled()
+  view.unmount()
+  renderSearchPage()
+  expect(
+    screen.queryByRole('button', { name: '라멘 삭제' }),
+  ).not.toBeInTheDocument()
+  await user.click(
+    screen.getByRole('button', { name: '최근 검색어 전체 삭제' }),
+  )
+  expect(
+    screen.queryByRole('heading', { name: '최근 검색어' }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('heading', { name: '추천 검색어' }),
+  ).toBeInTheDocument()
+  expect(localStorage.getItem(RECENT_SEARCH_KEYWORDS_STORAGE_KEY)).toBe('[]')
+})
+
+it.each(['search', 'clear', 'reload'])(
+  'returns home without previous app history after %s',
+  async (step) => {
+    mockGetSearchKeywordRecommendations.mockResolvedValue([])
+    mockGetRestaurants.mockResolvedValue({ restaurants: [], hasNext: false })
+    const user = userEvent.setup()
+    renderSearchPageWithHistory(
+      [ROUTES.search],
+      0,
+      step === 'reload' ? 'restored-search' : 'default',
+    )
+    if (step !== 'reload') {
+      await user.type(screen.getByRole('searchbox'), '야키토리{Enter}')
+      expect(window.history.state.idx).toBe(0)
+      expect(window.history.state.key).not.toBe('default')
+      if (step === 'clear')
+        await user.click(screen.getByRole('button', { name: '검색어 지우기' }))
+    }
+    await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+    expect(await screen.findByText('홈 화면')).toBeInTheDocument()
+  },
+)
+
+it('returns to the previous app page after entering search and replacing its query', async () => {
+  mockGetSearchKeywordRecommendations.mockResolvedValue([])
+  mockGetRestaurants.mockResolvedValue({ restaurants: [], hasNext: false })
+  const user = userEvent.setup()
+  renderSearchPageWithHistory(['/previous'], 0)
+  await user.click(screen.getByRole('link', { name: '검색 화면 열기' }))
+  await user.type(screen.getByRole('searchbox'), '스시{Enter}')
+  expect(window.history.state.idx).toBe(1)
+  await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+  expect(
+    await screen.findByRole('link', { name: '검색 화면 열기' }),
+  ).toBeInTheDocument()
+})
