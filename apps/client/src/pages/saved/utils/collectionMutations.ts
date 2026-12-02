@@ -1,4 +1,3 @@
-import type { SavedCollection } from '@/pages/saved/types'
 import type { CollectionColor } from '@/features/collection/types'
 
 // 컬렉션 입력 제한. 설명은 2026-10-18 기획 답변으로 100자에서 30자로 변경.
@@ -10,6 +9,8 @@ export type CollectionDraft = {
   color: CollectionColor | null
   isPublic: boolean
 }
+
+export type CollectionNameEntry = { id: string; name: string }
 
 // 서버 RestaurantCollectionService.isBlankChar와 같은 경계 공백 집합.
 // JS trim()과 달리 U+0085/U+001C~001F는 제거하고 BOM(U+FEFF)은 유지한다.
@@ -40,7 +41,7 @@ export const normalizeCollectionDraft = (
 
 export const isDuplicateCollectionName = (
   draft: CollectionDraft,
-  collections: readonly Pick<SavedCollection, 'id' | 'name'>[],
+  collections: readonly CollectionNameEntry[],
   editingId?: string,
 ) => {
   const name = stripCollectionBoundaryWhitespace(draft.name)
@@ -51,11 +52,7 @@ export const isDuplicateCollectionName = (
   )
 }
 
-export const validateCollection = (
-  draft: CollectionDraft,
-  collections: readonly Pick<SavedCollection, 'id' | 'name'>[],
-  editingId?: string,
-) => {
+export const validateCollectionFields = (draft: CollectionDraft) => {
   if (!stripCollectionBoundaryWhitespace(draft.name)) return 'name'
   if (draft.name.length > COLLECTION_NAME_LIMIT) return 'nameLength'
   if (
@@ -64,7 +61,5 @@ export const validateCollection = (
   )
     return 'descriptionLength'
   if (!draft.color) return 'color'
-  if (isDuplicateCollectionName(draft, collections, editingId))
-    return 'duplicate'
   return null
 }

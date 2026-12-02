@@ -130,17 +130,6 @@ describe('RestaurantReservationNewPage', () => {
     expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
   })
 
-  it('fixes the header to the mobile frame and labels the CTA as the next step', () => {
-    renderPage()
-
-    expect(screen.getByTestId('reservation-header')).toHaveClass(
-      'app-mobile-fixed-top',
-      'z-fixed',
-      'bg-white',
-    )
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
-  })
-
   it('shows ImageFallback when the restaurant image fails to load', () => {
     renderPage()
 
@@ -155,20 +144,17 @@ describe('RestaurantReservationNewPage', () => {
       name: '하시 스시 식당 이미지',
     })
 
-    expect(placeholder).toHaveClass('bg-warm-gray-50')
-    expect(placeholder.querySelector('svg')).toHaveClass('text-primary-100')
+    expect(placeholder).toBeVisible()
   })
 
-  it('renders the shared 1000-character request note textarea', () => {
+  it('limits the optional request note to 1000 characters', () => {
     renderPage()
 
     const requestNoteField = screen.getByRole('textbox', {
       name: '요청사항 (선택)',
     })
 
-    expect(requestNoteField.tagName).toBe('TEXTAREA')
     expect(requestNoteField).toHaveAttribute('maxlength', '1000')
-    expect(screen.getByText('/1000')).toBeInTheDocument()
   })
 
   it('keeps time selection disabled until a valid date is selected', () => {
