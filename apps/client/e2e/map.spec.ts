@@ -279,11 +279,15 @@ test('exposed map, category and search receive real pointer clicks', async ({
     page.getByRole('button', { name: '검색 조건 초기화' }),
   ).toHaveCount(0)
   const handle = page.getByRole('slider', { name: '식당 목록 높이 조절' })
+  await expect(
+    page.getByRole('heading', { name: '조건에 맞는 맛집이 없어요' }),
+  ).toBeVisible()
+  await handle.press('Home')
   await expect(handle).toHaveAttribute('aria-valuenow', '30')
   await handle.press('End')
-  await expect(handle).toHaveAttribute('aria-valuenow', '30')
+  await expect(handle).not.toHaveAttribute('aria-valuenow', '30')
   await page.screenshot({
-    path: test.info().outputPath('figma-empty-toast-handle.png'),
+    path: test.info().outputPath('map-empty-sheet.png'),
   })
   await page.getByRole('button', { name: '지도 검색어 지우기' }).click()
   await page.getByRole('button', { name: '전체', exact: true }).click()
