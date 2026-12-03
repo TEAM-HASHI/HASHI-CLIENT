@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet/AuthGateBottomSheet'
+import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { ROUTES } from '@/app/router/path'
 import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { ReviewUnavailableModal } from '@/features/restaurantDetail/components/ReviewUnavailableModal'
@@ -68,6 +70,12 @@ const MapMainPage = () => {
   const sessionVersion = useCollectionSessionVersion()
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStatus()
+  const { startKakaoOAuth } = useKakaoOAuthStart()
+  const [loginOpen, setLoginOpen] = useState(false)
+  const requestAnywhereReservation = () => {
+    if (isAuthenticated) navigate(ROUTES.anywhereReservation)
+    else setLoginOpen(true)
+  }
   const [initial] = useState(() => {
     if (isAuthenticated) return restoreMapSessionAfterOAuth()
     discardMapOAuthResume()
@@ -241,7 +249,7 @@ const MapMainPage = () => {
       return
     lastEmptyEvent.current = state.emptyEvent.id
     const isRegion = state.emptyEvent.kind === 'region'
-    setStage('collapsed')
+    setStage(isRegion ? 'collapsed' : 'normal')
     showToast({
       icon: (
         <NoteIcon aria-hidden="true" className="text-primary-100 size-6.5" />
@@ -301,15 +309,40 @@ const MapMainPage = () => {
     !!state.searchBounds
   const isEmptyResult =
     state.status === 'success' && state.restaurants.length === 0
-  const maxHeight = isEmptyResult ? 30 : getMapPanelMaxHeight(availableHeight)
-  const normalHeight = Math.min(DRAG_PANEL_HEIGHTS.normal, maxHeight)
-  const height = isEmptyResult
+  const hasResults = state.status === 'success' && state.restaurants.length > 0
+  const isCollapsedEmptyResult = isEmptyResult && state.emptyKind === 'region'
+  const maxHeight = isCollapsedEmptyResult
+    ? 30
+    : hasResults
+      ? Math.max(
+          DRAG_PANEL_HEIGHTS.collapsed,
+          availableHeight - (filtered ? 125 : 13),
+        )
+      : getMapPanelMaxHeight(availableHeight, isEmptyResult ? 125 : undefined)
+  const normalHeight = Math.min(
+    hasResults
+      ? filtered
+        ? 304
+        : 312
+      : isEmptyResult
+        ? 304
+        : DRAG_PANEL_HEIGHTS.normal,
+    maxHeight,
+  )
+  const height = isCollapsedEmptyResult
     ? 30
     : stage === 'expanded'
       ? maxHeight
       : stage === 'collapsed'
         ? 30
         : normalHeight
+  const listCoversToolbar =
+    hasResults &&
+    !filtered &&
+    stage === 'expanded' &&
+    !state.selectedRestaurant &&
+    !savedCollectionsOpen &&
+    !mapUnavailable
   const handleConditionsChange = (patch: Partial<MapConditions>) => {
     state.handleConditionsChange(patch)
     setStage('normal')
@@ -426,7 +459,7 @@ const MapMainPage = () => {
               message={
                 state.regionsStatus === 'loading'
                   ? '지도 설정을 불러오고 있어요.'
-                  : '지도를 불러오지 못했어요!'
+                  : '지도를 불러오지 못했어요.'
               }
               onRetry={
                 state.regionsStatus === 'error' ? state.retryRegions : undefined
@@ -434,20 +467,24 @@ const MapMainPage = () => {
             />
           </div>
         )}
-        <MapToolbar
-          draft={state.conditions.keyword}
-          category={state.conditions.category}
-          onSearch={() =>
-            navigate(ROUTES.search, {
-              replace: true,
-              state: { source: 'map', keyword: state.conditions.keyword },
-            })
-          }
-          onClear={() =>
-            handleConditionsChange({ keyword: '', areaCode: null })
-          }
-          onCategoryChange={(category) => handleConditionsChange({ category })}
-        />
+        {!listCoversToolbar && (
+          <MapToolbar
+            draft={state.conditions.keyword}
+            category={state.conditions.category}
+            onSearch={() =>
+              navigate(ROUTES.search, {
+                replace: true,
+                state: { source: 'map', keyword: state.conditions.keyword },
+              })
+            }
+            onClear={() =>
+              handleConditionsChange({ keyword: '', areaCode: null })
+            }
+            onCategoryChange={(category) =>
+              handleConditionsChange({ category })
+            }
+          />
+        )}
         <div
           hidden={savedCollectionsOpen || mapUnavailable || !state.regions}
           inert={!!state.selectedRestaurant}
@@ -462,8 +499,9 @@ const MapMainPage = () => {
             aria-label="지도 식당 목록"
             handleLabel="식당 목록 높이 조절"
             height={height}
+            normalHeight={normalHeight}
             stage={
-              isEmptyResult
+              isCollapsedEmptyResult
                 ? 'collapsed'
                 : stage === 'expanded'
                   ? 'maximum'
@@ -472,7 +510,7 @@ const MapMainPage = () => {
             maxHeight={maxHeight}
             onStageCommit={({ stage }) =>
               setStage(
-                isEmptyResult
+                isCollapsedEmptyResult
                   ? 'collapsed'
                   : stage === 'maximum'
                     ? 'expanded'
@@ -508,6 +546,9 @@ const MapMainPage = () => {
             }
           >
             <MapRestaurantList
+              showEmptyState={isEmptyResult && !isCollapsedEmptyResult}
+              emptyStateExpanded={stage === 'expanded'}
+              onRequestReservation={requestAnywhereReservation}
               active={
                 stage !== 'collapsed' &&
                 !state.selectedRestaurant &&
@@ -573,6 +614,11 @@ const MapMainPage = () => {
         maxHeight={getMapPanelMaxHeight(availableHeight)}
         onHeightChange={setSavedCollectionsHeight}
         onClose={() => setSavedCollectionsVisible(false)}
+      />
+      <AuthGateBottomSheet
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        onKakaoPress={() => startKakaoOAuth(ROUTES.anywhereReservation)}
       />
       <ReviewUnavailableModal
         open={reviewUnavailable}

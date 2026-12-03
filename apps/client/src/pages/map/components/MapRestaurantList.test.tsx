@@ -77,7 +77,7 @@ it('shows an error and retries a failed next page', async () => {
     />,
   )
   expect(screen.getByRole('alert')).toHaveTextContent(
-    '식당 목록을 불러오지 못했어요!',
+    '식당 목록을 불러오지 못했어요.',
   )
   await userEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
   expect(retry).toHaveBeenCalledOnce()
@@ -136,9 +136,30 @@ it('shows the error message and retries a failed initial request', async () => {
   const retry = vi.fn()
   render(<MapRestaurantList {...props} status="error" onRetry={retry} />)
   expect(screen.getByRole('alert')).toHaveTextContent(
-    '식당 목록을 불러오지 못했어요!',
+    '식당 목록을 불러오지 못했어요.',
   )
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
   expect(retry).toHaveBeenCalledOnce()
+})
+
+it('offers the reservation action only for the requested empty state', async () => {
+  const requestReservation = vi.fn()
+  const onSelect = vi.fn()
+  render(
+    <MapRestaurantList
+      {...props}
+      onSelect={onSelect}
+      showEmptyState
+      onRequestReservation={requestReservation}
+    />,
+  )
+  expect(
+    screen.getByRole('heading', { name: '조건에 맞는 맛집이 없어요' }),
+  ).toBeVisible()
+  await userEvent.click(
+    screen.getByRole('button', { name: '어디든 예약 요청' }),
+  )
+  expect(requestReservation).toHaveBeenCalledOnce()
+  expect(onSelect).not.toHaveBeenCalled()
 })
