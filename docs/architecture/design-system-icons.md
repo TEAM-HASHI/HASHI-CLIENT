@@ -75,7 +75,7 @@ src/icons/ChevronDownIcon.tsx
 - 전체 아이콘을 재생성하므로 기존 수동 보정까지 변경되지 않는지 diff를 검토합니다.
 - 별도의 check 명령과 SVG 내용 안전성 자동 검증은 아직 없습니다. 위 SVG Safety 항목과 lint/typecheck/build로 확인합니다.
 
-지도 그림도 동일한 파이프라인을 사용합니다. RestaurantMarkerIcon, CafeMarkerIcon, BarMarkerIcon은 그림만 제공하고 강조색은 currentColor를 따릅니다. MapViewIcon의 fill/stroke와 MapPinTailIcon의 색·크기는 호출부가 지정합니다. 이름·평점·선택·disabled 동작과 지도 좌표 처리는 앱에 남깁니다.
+지도 필터와 핀은 RestaurantCategoryIcon, CafeCategoryIcon, BarCategoryIcon을 함께 사용합니다. MapViewIcon과 MapPinTailIcon을 포함한 지도 아이콘도 동일한 생성 파이프라인을 따릅니다. 이름·평점·선택·disabled 동작과 지도 좌표 처리는 앱에 남깁니다.
 
 ## Review Checklist
 
