@@ -71,7 +71,7 @@ export const SavedPageLayout = ({
                 }
                 contentClassName={
                   detail
-                    ? '[&>div:first-child]:typo-sub-header-2 right-12 left-12'
+                    ? '[&>div:first-child]:typo-sub-header-2 inset-x-22'
                     : undefined
                 }
               />
@@ -81,11 +81,6 @@ export const SavedPageLayout = ({
                 </div>
               )}
             </div>
-          )}
-          {detail && description && (
-            <p className="typo-body-6 text-cool-gray-400 px-5 pt-2 leading-[1.36] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
-              {description}
-            </p>
           )}
           <div
             className={
@@ -136,6 +131,11 @@ export const SavedPageLayout = ({
       tabIndex={0}
       className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
     >
+      {!panelHeader && detail && description && (
+        <p className="typo-body-6 text-cool-gray-400 px-5 pt-2 pb-2 leading-[1.36] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+          {description}
+        </p>
+      )}
       {children}
     </section>
   </div>

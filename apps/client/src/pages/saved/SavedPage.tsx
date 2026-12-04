@@ -129,6 +129,7 @@ export const SavedPage = ({ onRestaurantSelect }: SavedPageProps) => {
       <SavedPageLayout
         detail={Boolean(collection)}
         title={collection?.name}
+        description={collection?.description}
         count={collection ? restaurants.length : data.collections.length}
         onBack={() => {
           navigate(ROUTES.saved)
@@ -142,7 +143,6 @@ export const SavedPage = ({ onRestaurantSelect }: SavedPageProps) => {
         headerActions={
           collection && (
             <CollectionActionMenu
-              shareInMenu
               label="컬렉션 더보기"
               onManage={() =>
                 navigate(
