@@ -224,7 +224,6 @@ export const CollectionEditor = ({
       <CollectionConfirmDialog
         open={confirmingDelete || sharing || dialog === 'remove'}
         sharing={sharing}
-        deletingCollection={confirmingDelete}
         onClose={closeDialog}
         onConfirm={() => {
           if (sharing) {

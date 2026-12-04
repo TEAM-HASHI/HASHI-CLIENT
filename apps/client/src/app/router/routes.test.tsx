@@ -576,8 +576,9 @@ describe('appRoutes', () => {
     )
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['편집하기', '공유하기', '삭제하기'])
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+    ).toEqual(['편집하기', '삭제하기'])
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
     await waitFor(() =>
       expect(copyUrlToClipboard).toHaveBeenCalledWith('/saved/collections/8'),
     )
@@ -611,8 +612,7 @@ describe('appRoutes', () => {
         visibility: latest,
         owner: true,
       })
-      await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
-      await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+      await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
       if (latest === 'private') {
         expect(
           await screen.findByRole('button', { name: '공개 후 공유' }),
@@ -674,12 +674,8 @@ describe('appRoutes', () => {
     )
     const { router } = await renderRoute('/saved/collections/8')
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: '컬렉션 더보기' }),
-    )
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
-    await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+    await user.click(await screen.findByRole('button', { name: '컬렉션 공유' }))
+    await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
     expect(copyUrlToClipboard).toHaveBeenCalledTimes(1)
     await act(async () => {
       await router.navigate('/saved')

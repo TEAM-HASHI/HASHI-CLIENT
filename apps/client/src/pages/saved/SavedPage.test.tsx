@@ -169,7 +169,7 @@ describe('SavedPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('일반 목록과 상세는 더보기 메뉴에서 공유를 제공한다', async () => {
+  it('상세 공유는 더보기 메뉴와 별도 버튼으로 제공한다', async () => {
     const { user } = setup()
     await user.click(
       screen.getByRole('button', { name: '2026 도쿄 봄 여행 더보기' }),
@@ -181,13 +181,11 @@ describe('SavedPage', () => {
     await user.click(
       screen.getByRole('button', { name: '2026 도쿄 봄 여행 컬렉션 열기' }),
     )
-    expect(
-      screen.queryByRole('button', { name: '컬렉션 공유' }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '컬렉션 공유' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['편집하기', '공유하기', '삭제하기'])
+    ).toEqual(['편집하기', '삭제하기'])
   })
 
   it('상세를 독립 URL로 열고 브라우저 뒤로가기·앞으로가기로 복원한다', async () => {
