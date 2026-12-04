@@ -51,7 +51,8 @@ export const MypagePage = () => {
           />
         </div>
 
-        <div className="relative left-1 flex flex-col gap-4.5">
+
+        <div className="flex flex-col gap-4.5">
           {menuSections.map((section) => (
             <MypageMenuSection
               isLoggingOut={isLoggingOut}

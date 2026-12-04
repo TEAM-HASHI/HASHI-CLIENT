@@ -4,19 +4,15 @@ import { HASHI_KAKAO_CHANNEL_URL } from '@/shared/constants/contact'
 
 export const createMypagePrimaryMenuItems = ({
   myReviewCount,
-  savedRestaurantCount,
 }: {
   myReviewCount: number
-  savedRestaurantCount: number
 }): MypageMenuItem[] => [
   {
-    id: 'saved-restaurants',
-    label: '내가 찜한 식당',
-    count: savedRestaurantCount,
+    id: 'recent-restaurants',
+    label: '최근 본 식당',
     highlighted: true,
     action: {
-      type: 'navigate',
-      path: ROUTES.mypageSaved,
+      type: 'comingSoon',
     },
   },
   {
