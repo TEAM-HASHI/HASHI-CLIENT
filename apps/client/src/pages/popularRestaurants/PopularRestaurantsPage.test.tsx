@@ -84,6 +84,40 @@ describe('PopularRestaurantsPage', () => {
   })
 
   it.each([
+    { label: '기본순', sort: 'basic' },
+    { label: '인기순', sort: 'popular' },
+    { label: '별점순', sort: 'rating' },
+  ])('applies $label only after confirmation', async ({ label, sort }) => {
+    renderPopularRestaurantsPage()
+    await screen.findByRole('button', { name: /히마와리 스시 1/ })
+    fireEvent.click(screen.getByRole('button', { name: '정렬 필터: 기본순' }))
+    const sheet = screen.getByRole('dialog', { name: '정렬 순서' })
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(mockedGetRestaurants).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    fireEvent.animationEnd(sheet)
+    await waitFor(() =>
+      expect(mockedGetRestaurants).toHaveBeenLastCalledWith({
+        genre: 'all',
+        size: 10,
+        sort,
+        type: 'popular',
+      }),
+    )
+  })
+
+  it('reloads the first page even when resetting an already-default sort', async () => {
+    renderPopularRestaurantsPage()
+    await screen.findByRole('button', { name: /히마와리 스시 1/ })
+    fireEvent.click(screen.getByRole('button', { name: '정렬 필터: 기본순' }))
+    const sheet = screen.getByRole('dialog', { name: '정렬 순서' })
+    fireEvent.click(screen.getByRole('button', { name: '초기화' }))
+    fireEvent.animationEnd(sheet)
+    await waitFor(() => expect(mockedGetRestaurants).toHaveBeenCalledTimes(2))
+    expect(sheet).not.toBeInTheDocument()
+  })
+
+  it.each([
     {
       trigger: '정렬 필터: 별점순',
       title: '정렬 순서',

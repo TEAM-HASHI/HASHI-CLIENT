@@ -61,6 +61,14 @@ const renderHotSnsRestaurantsPage = (
   )
 }
 
+const applySort = (label: string) => {
+  fireEvent.click(screen.getByRole('button', { name: '정렬 필터: 기본순' }))
+  const sheet = screen.getByRole('dialog', { name: '정렬 순서' })
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  fireEvent.click(screen.getByRole('button', { name: '적용' }))
+  fireEvent.animationEnd(sheet)
+}
+
 describe('HotSnsRestaurantsPage', () => {
   beforeEach(() => {
     mockedGetRestaurants.mockResolvedValue({
@@ -78,19 +86,8 @@ describe('HotSnsRestaurantsPage', () => {
     sessionStorage.clear()
   })
 
-  it('requests SNS hot restaurants with the selected sort', async () => {
+  it('starts with basic sort and applies a draft sort only after confirmation', async () => {
     renderHotSnsRestaurantsPage()
-
-    await waitFor(() => {
-      expect(mockedGetRestaurants).toHaveBeenLastCalledWith({
-        genre: 'all',
-        size: 10,
-        sort: 'popular',
-        type: 'sns-hot',
-      })
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: '최신순' }))
 
     await waitFor(() => {
       expect(mockedGetRestaurants).toHaveBeenLastCalledWith({
@@ -101,7 +98,12 @@ describe('HotSnsRestaurantsPage', () => {
       })
     })
 
+    fireEvent.click(screen.getByRole('button', { name: '정렬 필터: 기본순' }))
+    const sheet = screen.getByRole('dialog', { name: '정렬 순서' })
     fireEvent.click(screen.getByRole('button', { name: '별점순' }))
+    expect(mockedGetRestaurants).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    fireEvent.animationEnd(sheet)
 
     await waitFor(() => {
       expect(mockedGetRestaurants).toHaveBeenLastCalledWith({
@@ -111,6 +113,34 @@ describe('HotSnsRestaurantsPage', () => {
         type: 'sns-hot',
       })
     })
+  })
+
+  it('discards a draft genre on close and preserves the applied sort on genre apply', async () => {
+    renderHotSnsRestaurantsPage(`${ROUTES.hotSnsRestaurants}?sort=rating`)
+    await waitFor(() => expect(mockedGetRestaurants).toHaveBeenCalledTimes(1))
+    fireEvent.click(
+      screen.getByRole('button', { name: '음식 장르 필터: 음식 장르 선택' }),
+    )
+    const sheet = screen.getByRole('dialog', { name: '음식 장르 선택' })
+    fireEvent.click(screen.getByRole('button', { name: '스시/사시미류' }))
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    fireEvent.animationEnd(sheet)
+    expect(mockedGetRestaurants).toHaveBeenCalledTimes(1)
+    fireEvent.click(
+      screen.getByRole('button', { name: '음식 장르 필터: 음식 장르 선택' }),
+    )
+    const reopenedSheet = screen.getByRole('dialog', { name: '음식 장르 선택' })
+    fireEvent.click(screen.getByRole('button', { name: '스시/사시미류' }))
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    fireEvent.animationEnd(reopenedSheet)
+    await waitFor(() =>
+      expect(mockedGetRestaurants).toHaveBeenLastCalledWith({
+        genre: 'sushi',
+        size: 10,
+        sort: 'rating',
+        type: 'sns-hot',
+      }),
+    )
   })
 
   it('clears the previous list and scrolls to the top when sort changes', async () => {
@@ -127,7 +157,7 @@ describe('HotSnsRestaurantsPage', () => {
     renderHotSnsRestaurantsPage()
     await screen.findByRole('button', { name: /기존 식당/ })
 
-    fireEvent.click(screen.getByRole('button', { name: '최신순' }))
+    applySort('인기순')
 
     expect(screen.queryByRole('button', { name: /기존 식당/ })).toBeNull()
     expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', top: 0 })
@@ -166,7 +196,7 @@ describe('HotSnsRestaurantsPage', () => {
     const options = restaurantsInfiniteQueryOptions({
       genre: 'all',
       size: 10,
-      sort: 'popular',
+      sort: 'basic',
       type: 'sns-hot',
     })
     const cachedPage = {
@@ -225,10 +255,10 @@ describe('HotSnsRestaurantsPage', () => {
 
     renderHotSnsRestaurantsPage()
     await screen.findByRole('button', { name: /SNS 식당/ })
-    fireEvent.click(screen.getByRole('button', { name: '최신순' }))
+    applySort('별점순')
     await waitFor(() => {
       expect(mockedGetRestaurants).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort: 'basic' }),
+        expect.objectContaining({ sort: 'rating' }),
       )
     })
     await screen.findByRole('button', { name: /SNS 식당/ })
@@ -238,10 +268,9 @@ describe('HotSnsRestaurantsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '목록으로 돌아가기' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: '최신순' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      expect(
+        screen.getByRole('button', { name: '정렬 필터: 별점순' }),
+      ).toBeInTheDocument()
       expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', top: 420 })
     })
   })

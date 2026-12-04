@@ -83,6 +83,37 @@ const renderHashiPickPage = () => {
 }
 
 describe('HashiPickPage', () => {
+  it('shows a display-only Hashi Pick badge for each restaurant', async () => {
+    renderHashiPickPage()
+    await screen.findByRole('button', { name: /히마와리 스시 1/ })
+
+    expect(screen.getAllByText('Hashi Pick')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Hashi Pick' })).toBeNull()
+  })
+
+  it('keeps the list open after an image swipe and opens detail on an image click', async () => {
+    const result = createRestaurantsResult({ count: 1 })
+    result.restaurants[0].imageUrls = Array.from(
+      { length: 5 },
+      (_, index) => `/restaurant-photo-${index + 1}.jpg`,
+    )
+    mockedGetRestaurants.mockResolvedValue(result)
+    renderHashiPickPage()
+    await screen.findByRole('button', { name: /히마와리 스시 1/ })
+    const imageList = screen.getAllByTestId('restaurant-image-list')[0]
+    fireEvent.pointerDown(imageList)
+    fireEvent.scroll(imageList, { target: { scrollLeft: 100 } })
+    fireEvent.click(imageList, { detail: 1 })
+    expect(
+      screen.queryByRole('button', { name: '목록으로 돌아가기' }),
+    ).toBeNull()
+    fireEvent.pointerDown(imageList)
+    fireEvent.click(imageList, { detail: 1 })
+    expect(
+      screen.getByRole('button', { name: '목록으로 돌아가기' }),
+    ).toBeInTheDocument()
+  })
+
   it('does not fetch beyond the saved pages when restoring over a shorter cache', async () => {
     const observer = mockIntersectionObserver()
     mockedGetRestaurants.mockImplementation((params) =>
