@@ -24,27 +24,25 @@
 
 ## Requirements
 
-- [ ] Header는 77px 높이로 식당명을 한 줄 말줄임 처리하고 뒤로가기, 공유 액션을 제공합니다.
+- [ ] Header는 식당명을 한 줄 말줄임 처리하고 뒤로가기, 공유 액션을 제공합니다.
 - [ ] 공유 클릭 시 `ROUTES.restaurantMenuDetail` 기준 메뉴 상세 링크를 현재 origin 기준 absolute URL로 클립보드에 복사하고 복사 성공 Toast를 표시합니다.
 - [ ] 매장 정보, 메뉴, 사진, 리뷰 탭을 표시하고 `메뉴` 탭을 선택 상태로 둡니다.
-- [ ] 사진 탭은 식당 상세와 동일한 사진 source/cache의 전체 공개 사진 수를 표시합니다. source 미연결 또는 개수 조회 실패 시 임의의 숫자를 표시하지 않습니다. 목데이터는 개발 환경에만 적용합니다.
+- [ ] 사진 탭은 식당 상세와 동일한 사진 source/cache의 전체 공개 사진 수를 표시합니다. source 미연결 또는 개수 조회 실패 시 임의의 숫자를 표시하지 않습니다. 제품 화면에는 목데이터를 연결하지 않습니다.
 - [ ] 메뉴 상세 route 진입 또는 `menuId` 변경 시 페이지 스크롤을 최상단으로 초기화합니다.
 - [ ] 선택 메뉴 `detailImage`와 다른 메뉴 `listImage`는 MediaImage READY의 `defaultSource.url`을 사용합니다. asset이 없을 때만 기존 `imageUrl`을 사용하고 PROCESSING/FAILED 또는 로드 실패는 HDS `ImageFallback`으로 표시합니다.
 - [ ] route param `restaurantId`, `menuId`가 유효한 양의 정수가 아니면 `NotFoundPage`를 표시합니다.
-- [ ] 메뉴 상세 API가 404를 반환하거나 성공 응답에 메뉴 데이터가 없으면 `NotFoundPage`를 표시합니다.
+- [ ] 메뉴 상세 API가 404를 반환하거나 성공 응답에 메뉴 데이터가 없으면 메뉴 영역에 찾을 수 없다는 안내를 표시하고, 식당 헤더·탭·저장·예약 액션을 유지합니다.
 - [ ] 선택한 메뉴 이름, 가격, 설명을 표시합니다.
-- [ ] 선택 메뉴 제목은 20px/600, 줄 높이 30px이며 가격의 통화는 18px/400, 금액은 18px/600입니다.
-- [ ] 다른 메뉴 제목과 개수는 동일한 `primary-200` 색상, 18px/600과 2px 간격을 사용합니다. 대표 배지는 10px, 줄 높이 1.38, 상하 패딩 2px이며 공통 Badge의 고정 높이를 적용하지 않습니다.
 - [ ] 다른 메뉴 목록은 현재 선택 메뉴를 제외하고 커서 기반 무한스크롤로 표시합니다. 추가 조회 실패 시 기존 목록을 유지하고 실패한 cursor를 재시도합니다.
 - [ ] 다른 메뉴 목록은 식당 메뉴 목록 API에 `excludeMenuId`를 전달해 조회하고, 서버 `main` 값이 true인 메뉴에만 대표 배지를 표시합니다.
 - [ ] 다른 메뉴 총 개수는 메뉴 상세 API의 `otherMenuCount`를 기준으로 표시합니다.
-- [ ] 다른 메뉴 카드를 누르면 같은 route의 다른 `menuId`로 이동합니다.
-- [ ] 하단 fixed bar에는 36px 북마크와 공개 저장 수, `예약하기`가 표시됩니다. 로그인 사용자의 `saved`에 따라 아이콘과 `aria-pressed`를 반영하며 접근성 이름은 `저장하기`입니다.
+- [ ] 다른 메뉴 카드는 같은 route의 다른 `menuId`로 replace 이동한다. 뒤로가기는 메뉴 목록 탭과 기존 스크롤 위치를 복원하며, 오늘의 식당에서 왔다면 기존 식당 ID를 유지한다.
+- [ ] 하단 fixed bar에는 북마크와 공개 저장 수, `예약하기`가 표시됩니다. 로그인 사용자의 `saved`에 따라 아이콘과 `aria-pressed`를 반영하며 접근성 이름은 `저장하기`입니다.
 - [ ] 비로그인 사용자가 예약하기 또는 저장하기를 누르면 로그인 유도 바텀시트를 표시합니다.
 - [ ] 로그인 사용자가 예약하기를 누르면 `ROUTES.restaurantReservationNew`로 이동합니다.
 - [ ] 로그인 사용자가 저장하기를 누르면 기존 컬렉션 저장 모달을 표시합니다. 메뉴 진입 source를 유지합니다.
-- [ ] `location.state.source`가 `today`이면 탭/뒤로가기 fallback은 `/restaurants/today`로 이동합니다.
-- [ ] `location.state.source`가 없거나 `detail`이면 탭/뒤로가기 fallback은 `/restaurants/:restaurantId`로 이동합니다.
+- [ ] `location.state.source`가 `today`이면 탭·뒤로가기는 `/restaurants/today`로 이동하고 현재 식당 ID와 목적 탭을 전달합니다.
+- [ ] `location.state.source`가 없거나 `detail`이면 탭·뒤로가기는 `/restaurants/:restaurantId`로 이동합니다.
 - [x] `location.state.source`가 `map`이면 뒤로가기는 지도 상세의 메뉴 탭, 매장 정보/사진/리뷰 탭 클릭은 지도 상세의 해당 탭으로 복귀합니다. `mapRestaurantId`와 `activeTab`을 한 번 사용하는 route state로 전달하며, 지도 쪽 세션에 해당 선택 식당이 있을 때 적용합니다. 다른 메뉴 카드는 replace 이동하여 메뉴 history가 누적되지 않습니다.
 - [ ] 매장 정보/사진/리뷰 탭 이동 시 destination route state에 `activeTab`을 넘깁니다.
 - [ ] 서버/API 연동 기준으로 식당 요약, 메뉴 상세, 메뉴 목록 데이터를 조회합니다.
@@ -75,9 +73,9 @@
 - response usage:
   - 선택 메뉴 이미지, 이름, 가격, 설명
   - 다른 메뉴 총 개수 `otherMenuCount`
-- loading state: page loading
-- error state: 404는 `NotFoundPage`, 나머지는 ErrorBoundary
-- empty state: 응답 `data`가 null이거나 `menuId/name`이 없으면 `NotFoundPage`
+- loading state: 식당 헤더·탭·하단 액션은 유지하고 메뉴 영역에서 로딩을 표시
+- error state: 404는 메뉴 없음 안내. 네트워크·타임아웃·5xx는 공통 정책으로 최대 한 번 자동 재시도하고, 실패 시 메뉴 영역의 `다시 시도`로 동일 메뉴를 재조회한다. 페이지 오류 경계로 전파하지 않는다.
+- empty state: 응답 `data`가 null이거나 `menuId/name`이 없으면 메뉴 없음 안내
 
 - query: restaurant menus
 - endpoint: `GET /api/v1/restaurants/{restaurantId}/menus`
@@ -139,6 +137,16 @@
   - `RestaurantOtherMenuSection`
 - icon:
   - `BackIcon`
+
+## HASHI-284 메뉴 리디자인
+
+- 기준: HASHI-PLAN main `8cda2b1`의 `RESTAURANT_MENU`, `RES_TODAY_RESTAURANT_MENU`와 [Figma 초록색 메뉴 영역](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-76931).
+- 메뉴 목록·상세·다른 메뉴는 기존 조회, 이미지 fallback, 선택·이동·저장·예약 로직을 재사용한다. 새 API나 임의 환율은 추가하지 않는다.
+- 사용자 결정으로 통화 선택 UI와 환율 안내를 먼저 제공한다. 원화 전환은 환율 API 연동 전까지 비활성화하고, 가격은 서버 통화·금액을 유지한다. 안내는 사용자가 열고 닫으며 닫은 뒤 자동으로 다시 열리지 않는다.
+- 대표 메뉴에는 목록·선택 메뉴 상세 모두 대표 배지를 표시한다. 선택 메뉴 상세의 배지가 Figma에 없더라도 기획 계약을 유지한다.
+- 빈 화면은 공통 빈 상태를 재사용한다. Figma에 안내 문구가 없지만 명세에 따라 일반 메뉴는 `아직 등록된 메뉴가 없어요.`, 오늘의 식당은 `메뉴 리스트를 준비중이에요.`를 유지한다.
+- 메뉴 상세의 하단은 저장·예약하기를 제공하고, 오늘의 식당 화면은 저장·다시 추천 받기·예약하기를 제공한다.
+- 사진·리뷰 기능과 데이터 공급 계약은 이번 작업에서 변경하지 않는다.
 
 ## Verification
 

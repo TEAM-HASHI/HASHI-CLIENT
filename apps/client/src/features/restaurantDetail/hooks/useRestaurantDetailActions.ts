@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getPageScrollY } from '@/shared/utils/pageScroll'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
@@ -85,10 +86,17 @@ export const useRestaurantDetailActions = ({
   }
 
   const handlePressMenuItem = (menuId: string) => {
-    if (menuDetailSource === 'today') {
+    if (menuDetailSource !== 'map') {
       navigate(getPathFromLocation(location), {
         replace: true,
-        state: { ...location.state, restaurantId: Number(restaurantId) },
+        state: {
+          ...location.state,
+          activeTab: 'menu',
+          menuScrollY: getPageScrollY(),
+          ...(menuDetailSource === 'today' && {
+            restaurantId: Number(restaurantId),
+          }),
+        },
       })
     }
     navigate(getRestaurantMenuDetailPath(restaurantId, menuId), {

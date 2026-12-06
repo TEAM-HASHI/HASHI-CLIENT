@@ -34,7 +34,9 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { activeTab?: string } | undefined,
+    state: undefined as
+      | { activeTab?: string; menuScrollY?: number }
+      | undefined,
   },
 }))
 const { mockParams } = vi.hoisted(() => ({
@@ -529,6 +531,33 @@ describe('RestaurantDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/100', {
       state: { source: 'detail' },
     })
+  })
+
+  it('records the menu list scroll before opening a menu detail', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: '메뉴' }))
+    const scroll = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(840)
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /시오라멘/ }))
+      expect(mockNavigate).toHaveBeenCalledWith('/restaurants/default', {
+        replace: true,
+        state: { activeTab: 'menu', menuScrollY: 840 },
+      })
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
+  it('restores the previous menu list scroll after returning from menu detail', async () => {
+    mockLocationStore.state = { activeTab: 'menu', menuScrollY: 840 }
+    renderPage()
+    await screen.findByRole('button', { name: /시오라멘/ })
+    await waitFor(() =>
+      expect(mockScrollTo).toHaveBeenCalledWith({
+        top: 840,
+        behavior: 'auto',
+      }),
+    )
   })
 
   it('uses route state to select the initial active tab', async () => {

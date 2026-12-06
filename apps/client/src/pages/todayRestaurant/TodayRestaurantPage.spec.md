@@ -34,7 +34,7 @@
 
 ## Requirements
 
-- [ ] Header title은 `오늘의 식당`으로 표시합니다.
+- [ ] 매장 정보의 Header title은 `오늘의 식당`, 나머지 탭은 현재 식당명으로 표시합니다.
 - [ ] 랜덤 추천 응답을 식당 요약으로 사용하고 매장 정보를 조회합니다. 메뉴/리뷰는 해당 탭이 active일 때만 조회하며 초기 페이지 표시를 막지 않습니다.
 - [ ] 매장 정보, 메뉴, 사진, 리뷰 탭을 같은 페이지 상태로 전환합니다.
 - [ ] 사진 탭은 같은 상세 템플릿 안에서 전환하며, 일반 식당과 오늘의 식당 모두 아래 Photo Policy의 공통 기준을 따릅니다.
@@ -50,7 +50,7 @@
 - [ ] 하단 fixed bar에는 북마크와 공개 저장 수, `다시 추천 받기`, `예약하기`가 표시됩니다. 로그인 사용자의 `saved`에 따라 아이콘과 `aria-pressed`를 반영하며 접근성 이름은 `저장하기`입니다.
 - [ ] 로그인 사용자가 저장하기를 누르면 컬렉션 저장 모달을 표시합니다. 컬렉션 선택 후 기존 저장 mutation으로 저장하고 저장 여부와 저장 수를 갱신합니다.
 - [ ] 메뉴 카드 클릭 시 `ROUTES.restaurantMenuDetail`로 이동합니다.
-- [ ] 공유 클릭 시 오늘의 식당 대표 링크 `/restaurants/today`를 현재 origin 기준 absolute URL로 클립보드에 복사하고 복사 성공 Toast를 표시합니다.
+- [ ] 공유 클릭 시 현재 추천된 식당 상세 링크 `/restaurants/:restaurantId`를 현재 origin 기준 absolute URL로 클립보드에 복사하고 복사 성공 Toast를 표시합니다.
 - [ ] 식당명 복사 클릭 시 현재 표시 중인 한국어 식당명을 클립보드에 복사하고, 복사 아이콘과 `식당명이 복사되었어요` Toast를 표시합니다.
 - [ ] 비로그인 사용자가 예약하기 또는 저장하기를 누르면 로그인 유도 바텀시트를 표시합니다.
 - [ ] 로그인 사용자가 예약하기를 누르면 현재 오늘의 식당 `restaurantId`를 사용해 `ROUTES.restaurantReservationNew`로 이동합니다.
@@ -58,7 +58,7 @@
 - [ ] 리뷰 작성 CTA 클릭 시 비방문자 안내 모달을 열 수 있습니다.
 - [ ] 리뷰 이미지 클릭 시 선택한 리뷰 이미지 목록과 선택 index를 이미지 뷰어에 전달합니다.
 - [ ] route state `activeTab`이 있으면 해당 탭을 초기 선택 상태로 표시합니다.
-- [ ] 직접 진입 상태에서 뒤로가기를 누르면 `ROUTES.home`으로 replace 이동합니다.
+- [ ] 뒤로가기는 이전 방문 이력과 관계없이 `ROUTES.home`으로 replace 이동합니다.
 - [ ] 메뉴 목록과 리뷰 목록은 커서 기반 무한스크롤로 조회하고, 리스트 하단 sentinel 감지는 공통 `useInfiniteScrollTrigger` 훅을 사용합니다.
 - [ ] 모바일 폭에서 horizontal overflow가 없어야 합니다.
 
@@ -126,7 +126,7 @@
   - query: `cursor`, `size`
 - response data:
   - `content`, `nextCursor`, `hasNext`
-- loading state: 페이지는 유지하고 메뉴 영역에 실제 메뉴 행과 같은 크기의 스켈레톤 3개를 표시합니다.
+- loading state: 최초 조회는 메뉴 영역에 스켈레톤을 표시하고, 추가 조회 중에는 기존 목록을 유지합니다.
 - error state: 최초 실패는 메뉴 영역 재시도, 추가 조회 실패는 기존 목록 유지 및 실패한 cursor 재시도
 - empty state: 메뉴가 없으면 shared `ListEmptyState`로 `메뉴 리스트를 준비중이에요.` 문구 표시
 - refetch condition: restaurantId 변경
@@ -175,7 +175,7 @@
 - request data: 현재 식당 `excludeRestaurantId`
 - submit enabled condition: 요청 중 중복 실행 방지
 - success handling: 추천 요약 교체 및 상세 상태 초기화; 사진 탭에서는 Photo Policy 적용
-- failure handling: 사진 탭에서는 기존 상태 유지; 나머지는 page error 처리
+- failure handling: 현재 추천 식당·탭·목록·스크롤을 유지하고 오류 토스트를 표시한다. 최초 조회 오류와 구분한다.
 - 저장 mutation은 기존 컬렉션 저장 모달에서 처리
 
 ## State
@@ -281,7 +281,7 @@ TodayRestaurantPage
 - search params:
   - none
 - back behavior:
-  - uses history when available, otherwise replaces to `ROUTES.home`
+  - always replaces to `ROUTES.home`
 - auth redirect:
   - none
 
@@ -294,25 +294,10 @@ TodayRestaurantPage
 - 메뉴 `listImage`/`detailImage`, 리뷰 `reviewerProfileImage`는 READY `defaultSource.url`만 사용합니다. asset이 없을 때만 기존 URL을 사용하고 처리 중/실패 asset은 fallback 표시합니다.
 - 서버에 last-order 필드가 없으므로 `lastOrderTime`은 optional이며 `closeTime`으로 생성하지 않습니다. 현재 UI는 이 필드를 소비하지 않습니다.
 
-## Styling
+## HASHI-284 메뉴 리디자인
 
-- Tailwind layout:
-  - mobile width, white background
-  - sticky Header/TabBar
-  - fixed bottom bar with safe-area bottom padding
-- list empty state:
-  - menu/review list empty UI는 shared `ListEmptyState`를 사용합니다.
-  - 빈 상태는 공통 안내 그림과 호출부의 설명을 사용합니다.
-- skeleton:
-  - 메뉴 목록 최초 로딩은 skeleton으로 표시하고, 추가 조회 중에는 기존 목록을 유지합니다.
-  - 리뷰 목록 최초 로딩은 `RestaurantReviewListSkeleton`을 사용합니다.
-- responsive:
-  - mobile web only
-- fixed area:
-  - Header, sticky tabs, bottom bar
-- scroll area:
-  - page document scroll
-  - review image/keyword row horizontal scroll
+- 메뉴 UI와 원화 비활성화·환율 안내·대표 배지의 공통 계약은 [메뉴 상세 명세](../restaurantMenuDetail/RestaurantMenuDetailPage.spec.md#hashi-284-메뉴-리디자인)를 따른다. 기존 조회·권한·저장·예약·탭별 상태 계약은 유지한다.
+- 메뉴·리뷰 목록의 최초 로딩은 스켈레톤으로 표시하고, 추가 조회 중에는 기존 목록을 유지한다.
 
 ## Verification
 

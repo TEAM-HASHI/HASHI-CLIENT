@@ -133,9 +133,9 @@
   - query: `cursor`, `size`
 - response data:
   - `content`, `nextCursor`, `hasNext`
-- loading state: 페이지는 유지하고 메뉴 영역에 실제 메뉴 행과 같은 크기의 스켈레톤 3개를 표시합니다.
+- loading state: 최초 조회는 메뉴 영역에 스켈레톤을 표시하고, 추가 조회 중에는 기존 목록을 유지합니다.
 - error state: 최초 실패는 메뉴 영역 재시도, 추가 조회 실패는 기존 목록 유지 및 실패한 cursor 재시도
-- empty state: 메뉴가 없으면 shared `ListEmptyState`로 `메뉴 리스트를 준비중이에요.` 문구 표시
+- empty state: 메뉴가 없으면 shared `ListEmptyState`로 `아직 등록된 메뉴가 없어요.` 문구 표시
 - refetch condition: route param `restaurantId` 변경
 - pagination:
   - `getNextPageParam`: `hasNext`가 true이면 `nextCursor`
@@ -178,11 +178,8 @@
 
 ### Mutation
 
-- mutation: none
-- request data: none
-- submit enabled condition: none
-- success handling: TODO handler
-- failure handling: out of scope
+- 페이지에서 별도 저장 mutation을 만들지 않고 기존 컬렉션 저장 모달의 mutation을 재사용한다.
+- 저장 성공 시 기존 저장 여부·저장 수 조회 캐시를 갱신하며, 실패 시 모달과 현재 식당 상태를 유지한다.
 
 ## State
 
@@ -302,25 +299,10 @@ RestaurantDetailPage
 - 서버에 last-order 필드가 없으므로 `lastOrderTime`은 optional이며 `closeTime`으로 생성하지 않습니다. 현재 UI는 이 필드를 소비하지 않습니다.
 - 메뉴/리뷰 무한스크롤은 직접 `IntersectionObserver`를 page에 구현하지 않고, 공통 `useInfiniteScrollTrigger` 훅으로 sentinel ref와 intersect 상태를 받아 다음 페이지 요청을 트리거합니다.
 
-## Styling
+## HASHI-284 메뉴 리디자인
 
-- Tailwind layout:
-  - mobile width, white background
-  - sticky Header/TabBar
-  - fixed bottom bar with safe-area bottom padding
-- list empty state:
-  - menu/review list empty UI는 shared `ListEmptyState`를 사용합니다.
-  - 빈 상태는 공통 안내 그림과 호출부의 설명을 사용합니다.
-- skeleton:
-  - 메뉴 목록 최초 로딩은 skeleton으로 표시하고, 추가 조회 중에는 기존 목록을 유지합니다.
-  - 리뷰 목록 최초 로딩은 `RestaurantReviewListSkeleton`을 사용합니다.
-- responsive:
-  - mobile web only
-- fixed area:
-  - Header, sticky tabs, bottom bar
-- scroll area:
-  - page document scroll
-  - review image/keyword row horizontal scroll
+- 메뉴 UI와 원화 비활성화·환율 안내·대표 배지의 공통 계약은 [메뉴 상세 명세](../restaurantMenuDetail/RestaurantMenuDetailPage.spec.md#hashi-284-메뉴-리디자인)를 따른다. 기존 조회·권한·저장·예약·탭별 상태 계약은 유지한다.
+- 메뉴·리뷰 목록의 최초 로딩은 스켈레톤으로 표시하고, 추가 조회 중에는 기존 목록을 유지한다.
 
 ## Verification
 

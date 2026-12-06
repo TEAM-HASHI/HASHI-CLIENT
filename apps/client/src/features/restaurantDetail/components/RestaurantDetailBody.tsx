@@ -44,6 +44,7 @@ interface RestaurantDetailBodyProps {
   onPressWriteReview: () => void
   onResetPhotoScroll: () => void
   isInfoLoading?: boolean
+  menuEmptyDescription?: string
   tabBarPosition: 'relative' | 'fixed' | 'sticky'
   headerHeight?: number
   markerRef?: Ref<HTMLDivElement>
@@ -57,16 +58,24 @@ export const RestaurantDetailBody = ({
   onPressWriteReview,
   onResetPhotoScroll,
   isInfoLoading = false,
+  menuEmptyDescription,
   tabBarPosition,
   headerHeight = RESTAURANT_DETAIL_HEADER_HEIGHT,
   markerRef,
   panelRef,
 }: RestaurantDetailBodyProps) => {
   const { restaurant, activeTab } = content
-  const sectionStyle: CSSProperties = {
+  const menuEmptyHeight = `max(220px, calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px - var(--app-mobile-bottom-action-compact-height, 82px) - var(--safe-area-bottom, 0px)))`
+  const sectionStyle: CSSProperties & {
+    '--restaurant-menu-empty-height': string
+  } = {
+    '--restaurant-menu-empty-height': menuEmptyHeight,
     scrollMarginTop: headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
     ...(activeTab !== 'info' && {
-      minHeight: `calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
+      minHeight:
+        activeTab === 'menu'
+          ? menuEmptyHeight
+          : `calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
     }),
   }
   const section =
@@ -80,6 +89,7 @@ export const RestaurantDetailBody = ({
       )
     ) : activeTab === 'menu' ? (
       <RestaurantMenuListSection
+        emptyDescription={menuEmptyDescription}
         menus={restaurant.menus}
         hasMoreMenus={content.hasMoreMenus}
         isMenuListError={content.isMenuListError}
