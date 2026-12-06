@@ -1,5 +1,6 @@
 import { ToastRegion } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
+import type { FallbackProps } from 'react-error-boundary'
 import {
   Outlet,
   useLocation,
@@ -8,10 +9,12 @@ import {
 } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { isProtectedBackRoute } from '@/app/router/protectedBackRoutes'
 import { usePageScrollLayout } from '@/app/layout/usePageScrollLayout'
 import { useNativeNavigation } from '@/app/layout/useNativeNavigation'
 import { scrollPageTo } from '@/shared/utils/pageScroll'
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
+import { AsyncErrorFallback } from '@/app/providers/AsyncErrorFallback'
 import { AuthSessionRestoreGate } from '@/app/providers/AuthSessionRestoreGate'
 import { trackPageView } from '@/shared/lib/analytics'
 import { CollectionTargetQueryDialog } from '@/features/collection/components/CollectionTargetQueryDialog'
@@ -23,6 +26,17 @@ import { isValidCollectionId } from '@/features/collection/api/collectionReadCon
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedAreaProvider } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
+
+const RouteErrorFallback = (props: FallbackProps) => {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  useNativeBack(
+    () => goBackOr(navigate, ROUTES.home),
+    isProtectedBackRoute(pathname),
+  )
+  return <AsyncErrorFallback {...props} />
+}
 
 const RestaurantCollectionSave = () => {
   const location = useLocation()
@@ -93,7 +107,10 @@ export const RootLayout = () => {
           className="app-page-scroll bg-white"
         >
           <div className="app-page-scroll-content">
-            <AsyncBoundary resetKeys={[routeResetKey]}>
+            <AsyncBoundary
+              FallbackComponent={RouteErrorFallback}
+              resetKeys={[routeResetKey]}
+            >
               <AuthSessionRestoreGate pathname={pathname}>
                 <Outlet />
                 <RestaurantCollectionSave key={pagePath} />
