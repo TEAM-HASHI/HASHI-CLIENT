@@ -8,6 +8,7 @@ export type CalendarProps = Omit<
   'children' | 'onChange'
 > & {
   month: Date
+  showWeekdays?: boolean
   selectedDate?: Date
   disabledDates?: Date[]
   isDateDisabled?: (date: Date) => boolean
@@ -62,6 +63,7 @@ const defaultGetDateAriaLabel = (date: Date) => {
 
 export const Calendar = ({
   month,
+  showWeekdays = false,
   selectedDate,
   disabledDates = [],
   isDateDisabled,
@@ -97,7 +99,12 @@ export const Calendar = ({
       className={cn('w-full font-sans', className)}
       {...props}
     >
-      <div className="mb-6.5 flex h-11 items-center justify-between">
+      <div
+        className={cn(
+          'flex h-11 items-center justify-between',
+          showWeekdays ? 'mb-5' : 'mb-6.5',
+        )}
+      >
         <button
           aria-label="이전 달"
           className="text-cool-gray-900 focus-visible:outline-cool-gray-900 disabled:text-cool-gray-400 flex size-6 appearance-none items-center justify-center rounded-[5px] border-0 bg-transparent p-0 text-[24px] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
@@ -125,6 +132,31 @@ export const Calendar = ({
           <NextIcon aria-hidden="true" />
         </button>
       </div>
+      {showWeekdays && (
+        <div className="bg-primary-100 mb-5 grid grid-cols-[repeat(7,auto)] justify-between rounded-[5px]">
+          {[
+            'Sunday',
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+          ].map((day, index) => (
+            <abbr
+              className={cn(
+                'typo-body-5 flex h-7 w-9 items-center justify-center text-black no-underline',
+                index === 0 && 'typo-sub-header-3 text-primary-400',
+                index === 6 && 'typo-sub-header-3 text-point-300',
+              )}
+              key={day}
+              title={day}
+            >
+              {day[0]}
+            </abbr>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-[repeat(7,auto)] justify-between gap-y-1.5">
         {Array.from({ length: firstWeekday }, (_, index) => (
           <span aria-hidden="true" key={`empty-${index}`} />

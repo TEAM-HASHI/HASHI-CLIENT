@@ -39,7 +39,7 @@ describe('AnywhereReservationPage', () => {
     render(<AnywhereReservationPage />)
 
     expect(screen.getByRole('heading', { name: '2026 6월' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeDisabled()
   })
 
   it('renders the shared 1000-character request note textarea', () => {
@@ -88,7 +88,7 @@ describe('AnywhereReservationPage', () => {
     fireEvent.click(timeButton)
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
 
-    const submitButton = screen.getByRole('button', { name: '다음' })
+    const submitButton = screen.getByRole('button', { name: '예약하기' })
 
     expect(submitButton).toBeDisabled()
 
@@ -116,11 +116,11 @@ describe('AnywhereReservationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
     fireEvent.click(screen.getByRole('button', { name: '11:00' }))
 
-    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 3일' }))
 
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '11:00' })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -149,7 +149,7 @@ describe('AnywhereReservationPage', () => {
       target: { value: '조용한 자리 부탁드립니다' },
     })
 
-    const submitButton = screen.getByRole('button', { name: '다음' })
+    const submitButton = screen.getByRole('button', { name: '예약하기' })
 
     expect(submitButton).toBeEnabled()
 
@@ -190,7 +190,7 @@ describe('AnywhereReservationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
     fireEvent.click(screen.getByRole('button', { name: '11:30' }))
-    const submitButton = screen.getByRole('button', { name: '다음' })
+    const submitButton = screen.getByRole('button', { name: '예약하기' })
     expect(submitButton).toBeEnabled()
 
     // DOM maxLength를 우회한 값도 form 검증으로 차단한다.
@@ -238,7 +238,7 @@ describe('AnywhereReservationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
     fireEvent.click(screen.getByRole('button', { name: '11:30' }))
 
-    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeEnabled()
   })
 
   it('disables today and previous dates', () => {
@@ -290,7 +290,7 @@ describe('AnywhereReservationPage', () => {
     expect(screen.getByLabelText('식당 주소')).toHaveValue('도쿄')
     expect(screen.getByLabelText('예약자명')).toHaveValue('김하시')
     expect(screen.getByLabelText('요청사항 (선택)')).toHaveValue('창가 자리')
-    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeEnabled()
   })
 
   it('moves back to the previous history entry from the header action', () => {

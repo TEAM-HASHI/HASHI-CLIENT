@@ -8,66 +8,22 @@ describe('GuestCounter', () => {
     cleanup()
   })
 
-  it('renders label, value, controls, and reservation counter styles', () => {
+  it('accepts a directly typed guest count without invoking increment actions', () => {
+    const onValueChange = vi.fn()
     render(
       <GuestCounter
         label="어른"
         value={2}
-        onDecrease={() => undefined}
-        onIncrease={() => undefined}
+        onDecrease={vi.fn()}
+        onIncrease={vi.fn()}
+        onValueChange={onValueChange}
       />,
     )
-
-    expect(screen.getByText('어른')).toHaveClass(
-      'typo-body-4',
-      'text-primary-200',
-    )
-    expect(screen.getByText('2')).toHaveClass(
-      'typo-body-4',
-      'text-primary-200',
-      'w-[25px]',
-      'shrink-0',
-      'text-center',
-      'tabular-nums',
-    )
-    expect(
-      screen.getByRole('button', { name: '어른 인원 줄이기' }),
-    ).toBeEnabled()
-    expect(
-      screen.getByRole('button', { name: '어른 인원 늘리기' }),
-    ).toBeEnabled()
-    expect(
-      screen.getByRole('button', { name: '어른 인원 줄이기' }),
-    ).toHaveClass(
-      'size-6',
-      'appearance-none',
-      'rounded-full',
-      'border-[1.4px]',
-      'border-black',
-    )
-    expect(
-      screen.getByRole('button', { name: '어른 인원 늘리기' }),
-    ).toHaveClass(
-      'size-6',
-      'appearance-none',
-      'rounded-full',
-      'border-[1.4px]',
-      'border-black',
-    )
-    expect(
-      screen
-        .getByRole('button', { name: '어른 인원 줄이기' })
-        .querySelector('svg'),
-    ).toHaveClass('size-6', 'scale-[1.4]')
-    expect(
-      screen
-        .getByRole('button', { name: '어른 인원 늘리기' })
-        .querySelector('svg'),
-    ).toHaveClass('size-6', 'scale-[1.4]')
-    expect(screen.getByTestId('guest-counter')).toHaveClass(
-      'border-b',
-      'border-warm-gray-100',
-    )
+    const input = screen.getByRole('textbox', { name: '어른 인원' })
+    fireEvent.change(input, { target: { value: '12' } })
+    expect(onValueChange).toHaveBeenCalledWith(12)
+    fireEvent.change(input, { target: { value: 'invalid' } })
+    expect(onValueChange).toHaveBeenCalledTimes(1)
   })
 
   it('calls decrease and increase callbacks when controls are clicked', () => {
@@ -76,6 +32,7 @@ describe('GuestCounter', () => {
 
     render(
       <GuestCounter
+        onValueChange={vi.fn()}
         label="청소년"
         value={1}
         onDecrease={handleDecrease}
@@ -96,6 +53,7 @@ describe('GuestCounter', () => {
 
     render(
       <GuestCounter
+        onValueChange={vi.fn()}
         label="어린이"
         value={0}
         onDecrease={handleDecrease}
@@ -123,6 +81,7 @@ describe('GuestCounter', () => {
   it('disables both controls when disabled', () => {
     render(
       <GuestCounter
+        onValueChange={vi.fn()}
         disabled
         label="어른"
         value={3}
@@ -131,6 +90,7 @@ describe('GuestCounter', () => {
       />,
     )
 
+    expect(screen.getByRole('textbox', { name: '어른 인원' })).toBeDisabled()
     expect(
       screen.getByRole('button', { name: '어른 인원 줄이기' }),
     ).toBeDisabled()

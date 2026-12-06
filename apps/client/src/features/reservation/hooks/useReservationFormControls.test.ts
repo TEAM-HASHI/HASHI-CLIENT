@@ -74,6 +74,21 @@ describe('useReservationFormControls', () => {
     )
   })
 
+  it('updates directly entered counts and enforces integer bounds', () => {
+    const { result } = renderHook(() =>
+      useReservationFormControls({
+        checkIsDateReservable: () => true,
+        getTimeSlots: () => ['11:00'],
+      }),
+    )
+    act(() => result.current.guestCounters[0].onValueChange(12))
+    expect(result.current.validity.totalGuestCount).toBe(12)
+    act(() => result.current.guestCounters[0].onValueChange(101))
+    expect(result.current.validity.totalGuestCount).toBe(100)
+    act(() => result.current.guestCounters[0].onValueChange(-1))
+    expect(result.current.validity.totalGuestCount).toBe(0)
+  })
+
   it('exposes selected reservation values for page-specific draft creation', () => {
     const { result } = renderHook(() =>
       useReservationFormControls({

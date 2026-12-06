@@ -43,9 +43,9 @@ Jira: HASHI-78
 
 - [x] 상단에 `예약하기` 제목과 뒤로가기 버튼을 모바일 프레임 상단에 고정해 보여준다.
 - [x] 뒤로가기 버튼은 입력이 있으면 나가기 확인 모달을 연다. 계속 작성은 입력을 유지하고, 나가기는 history의 draft를 지우고 이전 화면으로 돌아간다.
-- [x] 식당 이미지는 HDS `Thumbnail`을 사용하고, 이미지 URL이 없거나 로드에 실패하면 내부 fallback을 표시한다.
+- [x] 식당명과 서버가 제공한 소개를 표시한다. 소개가 없으면 생략한다. 식당 이미지는 HDS `Thumbnail`을 사용하고, 이미지 URL이 없거나 로드에 실패하면 내부 fallback을 표시한다.
 - [x] 예약자명은 trim 기준 1~50자로 입력한다.
-- [x] 인원 선택은 어른, 청소년, 어린이 카운터를 보여준다.
+- [x] 인원 선택은 어른, 청소년, 어린이 카운터를 보여주며 증감 버튼과 숫자 직접 입력을 지원한다.
 - [x] 각 유형 인원은 초기 0명, 0~100명으로 제한하고 총 인원은 1명 이상이어야 한다.
 - [x] 날짜 달력은 현재 월을 초기 표시 월로 사용한다.
 - [x] 날짜 달력 헤더는 연도와 월을 2줄로 보여준다.
@@ -59,8 +59,8 @@ Jira: HASHI-78
 - [x] 선택한 시간만 선택 상태를 표시한다.
 - [x] 요청사항은 HDS 박스형 textarea 기반의 선택 입력값으로 보여준다.
 - [x] 요청사항은 최대 1000자까지 입력할 수 있고 현재 글자 수를 `0/1000` 형식으로 표시한다.
-- [x] 빨간 오류 문구는 렌더링하지 않는다.
-- [x] 필수값이 모두 확정되지 않으면 하단 `다음` CTA를 비활성화한다.
+- [x] 미입력 필수값에는 별도 오류 문구 없이 CTA만 비활성화한다. 요청사항은 1000자 도달 시 제한 안내를 표시한다.
+- [x] 필수값이 모두 확정되지 않으면 하단 `예약하기` CTA를 비활성화한다.
 - [x] 활성화된 CTA 제출 시 `/reservations/request`로 이동한다.
 
 ## Data Dependencies
@@ -207,21 +207,6 @@ RestaurantReservationNewPage
 - auth redirect:
   - unauthenticated users redirect to `ROUTES.loginRequired` through `AuthOnlyRoute`
 
-## Styling
-
-- Tailwind layout:
-  - mobile-first, `RootLayout` mobile frame 기준
-  - 좌우 24px content padding
-- responsive:
-  - app mobile frame width를 따른다.
-- fixed area:
-  - Header wrapper는 `app-mobile-fixed-top z-fixed bg-white`로 모바일 프레임 상단에 고정한다.
-  - 하단 CTA bar는 `app-mobile-fixed-bottom`
-- scroll area:
-  - 본문은 CTA에 가리지 않도록 하단 padding을 가진다.
-- empty/loading/error layout:
-  - route `AsyncBoundary`의 loading/error UI를 사용한다.
-
 ## Verification
 
 - [ ] 요청사항을 1000자까지만 입력할 수 있고 글자 수 counter가 표시된다.
@@ -238,3 +223,10 @@ RestaurantReservationNewPage
 - [ ] access guard / redirect 확인
 - [ ] bottom navigation layout 미포함 확인
 - [ ] disabled / selected / submit 이동 상태 확인
+
+## HASHI-285 Scope
+
+- 기준: HASHI-PLAN main `8cda2b1`의 `RESTAURANT_RESERVATION_NEW`, `ANYWHERE_RESERVATION`, `RESERVATION_CONFIRM_DIALOG` 및 [초록색 예약 리디자인](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-93082).
+- 시안의 미입력 오류 문구 대신 명세의 필수값 미충족 시 CTA 비활성화 정책을 따른다. 요청사항 제한 안내는 별도로 제공한다.
+- 시안의 고정 예시 시간이 아니라 기존 영업시간·브레이크타임·30분 간격 및 어디든 예약 시간 정책을 유지한다.
+- 기존 API, draft 복원, 입력 이탈 확인, 포인트, 중복 요청 방지와 캐시 갱신 계약을 유지한다. 하늘색 신규 구현은 포함하지 않는다.

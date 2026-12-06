@@ -1,5 +1,8 @@
 import { showToast } from '@hashi/hds-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createElement } from 'react'
+
+import reservationErrorIcon from '@/shared/assets/images/reservation-error-note.svg'
 
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { myReservationsQueryKeys } from '@/features/reservation'
@@ -14,7 +17,8 @@ export const useCreateReservationMutation = () => {
     onError: (error) => {
       captureError(error)
       showToast({
-        children: '예약 요청 중 문제가 발생했어요. 다시 시도해주세요.',
+        icon: createElement('img', { src: reservationErrorIcon, alt: '' }),
+        children: '예약 진행 중 문제가 발생했어요. 잠시후 다시 시도해주세요',
       })
     },
     onSuccess: () => {
