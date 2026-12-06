@@ -444,10 +444,7 @@ const MapMainPage = () => {
             }
             onSelectRestaurant={handleSelect}
             onSelectArea={(areaCode) => handleConditionsChange({ areaCode })}
-            onResetArea={() => {
-              state.handleReset()
-              setStage('normal')
-            }}
+            onResetArea={handleReset}
             onSaved={openSavedCollections}
             savedOpen={savedCollectionsOpen}
             onCloseDetail={handleCloseDetail}

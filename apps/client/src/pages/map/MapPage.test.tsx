@@ -205,6 +205,67 @@ afterEach(() => {
 })
 
 describe('MapPage API integration', () => {
+  it('왼쪽 초기화는 검색·필터·정렬과 로그인 복원 이력을 지우고 최초 지역 클러스터로 돌아간다', async () => {
+    const cafe = createMapPageFixture({
+      ...mapRegionsFixture.initialBounds,
+      placeType: 'cafe',
+      sort: 'rating',
+    }).restaurants[0]
+    writeMapSession({
+      conditions: {
+        keyword: cafe.name,
+        category: 'cafe',
+        areaCode: cafe.areaCode,
+        sort: 'rating',
+      },
+      camera: {
+        center: cafe.position,
+        zoom: 14,
+        minZoom: 11,
+        bounds: mapRegionsFixture.initialBounds,
+      },
+      searchBounds: mapRegionsFixture.initialBounds,
+      selectedId: null,
+      stage: 'normal',
+      detailStage: 'normal',
+      isExploring: true,
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <MapPage />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('list', { name: '식당 검색 결과' })
+    expect(screen.getByRole('searchbox')).toHaveValue(cafe.name)
+    persistMapSessionForOAuth()
+    expect(
+      window.sessionStorage.getItem('hashi:map:oauth-resume:v1'),
+    ).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: '전체 지역 보기' }))
+    await waitFor(() =>
+      expect(vi.mocked(getMapRestaurants).mock.calls.at(-1)?.[0]).toEqual({
+        ...mapRegionsFixture.initialBounds,
+        sort: 'recommend',
+      }),
+    )
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: '정렬: 추천순' })).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: '우에노 식당 보기' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '전체 지역 보기' }),
+    ).not.toBeInTheDocument()
+    expect(
+      window.sessionStorage.getItem('hashi:map:oauth-resume:v1'),
+    ).toBeNull()
+  })
+
   it('returns a remounted fullscreen restaurant detail to normal on a tiny viewport', async () => {
     const rect = document.body.getBoundingClientRect()
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
