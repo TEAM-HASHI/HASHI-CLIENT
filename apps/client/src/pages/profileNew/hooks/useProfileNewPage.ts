@@ -2,6 +2,7 @@ import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useProfileForm } from '@/features/profile/hooks/useProfileForm'
+import { useInviteCodeValidation } from '@/features/profile/hooks/useInviteCodeValidation'
 import { useProfileAvailability } from '@/features/profile/hooks/useProfileAvailability'
 import { useProfileNewMutation } from '@/pages/profileNew/hooks/useProfileNewMutation'
 import { useUploadedProfileImageKey } from '@/pages/profileNew/hooks/useUploadedProfileImageKey'
@@ -14,9 +15,8 @@ export const useProfileNewPage = () => {
   const [searchParams] = useSearchParams()
   const { getUploadedProfileImageKey } = useUploadedProfileImageKey()
   const form = useProfileForm()
-  // TODO: 초대자 코드 검증 API와 온보딩 요청 필드가 나오면 연결한다.
-  // 지금은 입력만 받고 서버로 보내지 않는다.
-  const [inviteCode, setInviteCode] = useState('')
+  const [inviteCodeInput, setInviteCodeInput] = useState('')
+  const inviteCode = useInviteCodeValidation(inviteCodeInput)
   const availability = useProfileAvailability({
     nickname: form.fields.nickname.value,
     phoneNumber: form.fields.phoneNumber.value,
@@ -37,7 +37,10 @@ export const useProfileNewPage = () => {
   })
   const isSubmitting = profileNewMutation.isPending
   const canSubmit =
-    form.submit.canSubmit && availability.canSubmit && !isSubmitting
+    form.submit.canSubmit &&
+    availability.canSubmit &&
+    inviteCode.canSubmit &&
+    !isSubmitting
 
   const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -50,14 +53,24 @@ export const useProfileNewPage = () => {
       return
     }
 
-    await profileNewMutation.mutateAsync(profileDraft).catch(() => undefined)
+    await profileNewMutation
+      .mutateAsync({
+        ...profileDraft,
+        inviteCode: inviteCode.inviteCode,
+      })
+      .catch(() => undefined)
   }
 
   return {
     form,
     fields: {
       ...availability.bindFields(form.fields),
-      inviteCode: { value: inviteCode, onValueChange: setInviteCode },
+      inviteCode: {
+        value: inviteCodeInput,
+        onValueChange: setInviteCodeInput,
+        errorMessage: inviteCode.errorMessage,
+        successMessage: inviteCode.successMessage,
+      },
     },
     canSubmit,
     formId: PROFILE_NEW_FORM_ID,

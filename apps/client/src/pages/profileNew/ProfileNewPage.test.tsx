@@ -293,6 +293,101 @@ describe('ProfileNewPage', () => {
     expect(getAuthSessionStatus()).toBe('authenticated')
   })
 
+  describe('초대자 코드', () => {
+    const mockInviteCodeResult = (result: boolean | Error) =>
+      vi.mocked(request).mockImplementation(async (path, options) => {
+        const body = options?.json as Record<string, string>
+        if (String(path).includes('invite-code/validate')) {
+          if (result instanceof Error) throw result
+          return { valid: result }
+        }
+        return Object.fromEntries(
+          Object.keys(body).map((field) => [field, { available: true }]),
+        )
+      })
+    const typeInviteCode = (value: string) =>
+      fireEvent.change(screen.getByLabelText('초대자 코드 (선택)'), {
+        target: { value },
+      })
+    const submitButton = () => screen.getByRole('button', { name: '완료' })
+    const message = () => screen.getByRole('status')
+
+    it('유효한 코드는 확인 문구를 보이고 trim한 코드를 가입 요청에 보낸다', async () => {
+      mockInviteCodeResult(true)
+      mockedRequestOnboarding.mockResolvedValue({ userId: 1, accessToken: 't' })
+      renderProfileNewPage()
+      await fillValidProfileForm()
+
+      typeInviteCode(' AbC123 ')
+      expect(submitButton()).toBeDisabled()
+      await waitFor(() =>
+        expect(message()).toHaveTextContent('확인되었습니다.'),
+      )
+      expect(submitButton()).toBeEnabled()
+
+      fireEvent.click(submitButton())
+
+      await waitFor(() =>
+        expect(mockedRequestOnboarding).toHaveBeenCalledWith(
+          expect.objectContaining({ inviteCode: 'AbC123' }),
+        ),
+      )
+    })
+
+    it('무효한 코드는 오류 문구를 보이고 완료를 막으며 지우면 복귀한다', async () => {
+      mockInviteCodeResult(false)
+      renderProfileNewPage()
+      await fillValidProfileForm()
+
+      typeInviteCode('NOPE')
+      await waitFor(() =>
+        expect(message()).toHaveTextContent('존재하지 않는 코드 입니다.'),
+      )
+      expect(submitButton()).toBeDisabled()
+
+      typeInviteCode('')
+      expect(message()).toBeEmptyDOMElement()
+      expect(submitButton()).toBeEnabled()
+    })
+
+    it('검사 실패는 무효 문구 없이 완료를 막고 다시 입력하면 재검사한다', async () => {
+      mockInviteCodeResult(new Error('network'))
+      renderProfileNewPage()
+      await fillValidProfileForm()
+
+      typeInviteCode('ABC')
+      await waitFor(() =>
+        expect(vi.mocked(request)).toHaveBeenCalledWith(
+          'api/v1/users/onboarding/invite-code/validate',
+          expect.anything(),
+        ),
+      )
+      await act(async () => undefined)
+      expect(message()).toBeEmptyDOMElement()
+      expect(submitButton()).toBeDisabled()
+
+      mockInviteCodeResult(true)
+      typeInviteCode('ABCD')
+      await waitFor(() =>
+        expect(message()).toHaveTextContent('확인되었습니다.'),
+      )
+      expect(submitButton()).toBeEnabled()
+    })
+
+    it('코드를 입력하지 않으면 inviteCode 필드를 보내지 않는다', async () => {
+      mockedRequestOnboarding.mockResolvedValue({ userId: 1, accessToken: 't' })
+      renderProfileNewPage()
+      await fillValidProfileForm()
+
+      fireEvent.click(submitButton())
+
+      await waitFor(() => expect(mockedRequestOnboarding).toHaveBeenCalled())
+      expect(mockedRequestOnboarding.mock.calls[0][0]).not.toHaveProperty(
+        'inviteCode',
+      )
+    })
+  })
+
   it('uploads the selected profile image and sends the file key in onboarding body', async () => {
     const createObjectUrl = vi.fn(() => 'blob:profile-preview')
     vi.stubGlobal('URL', {

@@ -15,7 +15,7 @@ import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { isApiError } from '@/shared/api/apiError'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
-const PROFILE_AVAILABILITY_DEBOUNCE_MS = 500
+export const PROFILE_AVAILABILITY_DEBOUNCE_MS = 500
 
 interface ProfileValues {
   nickname: string
