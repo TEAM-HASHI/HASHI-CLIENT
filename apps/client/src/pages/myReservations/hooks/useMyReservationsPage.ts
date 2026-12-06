@@ -42,7 +42,7 @@ export const useMyReservationsPage = () => {
       return
     }
 
-    reservationList.resetListScroll()
+    reservationList.captureListReturn()
     setSearchParams({ status })
   }
 
@@ -85,7 +85,7 @@ export const useMyReservationsPage = () => {
       await cancelReservationMutation.mutateAsync(reservationId)
 
       setCancelReservationId(null)
-      reservationList.resetListScroll()
+      reservationList.captureListReturn()
       setSearchParams({ status: 'CANCELED' })
     } catch {
       // 실패 toast는 공통 mutation error handler에서 처리합니다.
@@ -95,7 +95,7 @@ export const useMyReservationsPage = () => {
   }
 
   const handleDetailPress = (reservationId: string) => {
-    reservationList.captureDetailReturn()
+    reservationList.captureListReturn()
     navigate(generatePath(ROUTES.reservationDetail, { reservationId }), {
       state: { fromReservationList: true },
     })
@@ -103,7 +103,7 @@ export const useMyReservationsPage = () => {
 
   const handleReviewPress = (reservation: VisitedReservation) => {
     if (reservation.reviewActionState === 'WRITTEN' && reservation.reviewId) {
-      reservationList.captureDetailReturn()
+      reservationList.captureListReturn()
       navigate(
         generatePath(ROUTES.reviewDetail, { reviewId: reservation.reviewId }),
         {
@@ -123,7 +123,7 @@ export const useMyReservationsPage = () => {
       return
     }
 
-    reservationList.captureDetailReturn()
+    reservationList.captureListReturn()
     navigate(
       getRestaurantReviewNewPath(
         reservation.restaurantId,
@@ -146,6 +146,7 @@ export const useMyReservationsPage = () => {
     hasNextPage: reservationList.hasNextPage,
     isFetchNextPageError: reservationList.isFetchNextPageError,
     isFetchingNextPage: reservationList.isFetchingNextPage,
+    isRestoringPages: reservationList.isRestoringPages,
     isCancelingReservation: cancelReservationMutation.isPending,
     loadMoreRef: reservationList.loadMoreRef,
     listScrollRef: reservationList.listScrollRef,

@@ -15,6 +15,7 @@ export const MyReservationsPage = () => {
     hasNextPage,
     isFetchNextPageError,
     isFetchingNextPage,
+    isRestoringPages,
     isCancelingReservation,
     loadMoreRef,
     listScrollRef,
@@ -46,6 +47,7 @@ export const MyReservationsPage = () => {
         ref={listScrollRef}
         aria-label="예약 목록"
         role="region"
+        data-back-preview-loading={isRestoringPages ? '' : undefined}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5"
       >
         <ReservationListSection

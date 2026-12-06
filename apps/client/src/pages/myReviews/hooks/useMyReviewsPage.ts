@@ -63,12 +63,14 @@ export const useMyReviewsPage = () => {
     locationKey,
     ready: isWritableTab && !!writableQuery.data,
     store: writableReturnStore,
+    query: writableQuery,
     target: 'page',
   })
   const writtenReturn = useListReturnRestoration({
     locationKey,
     ready: !isWritableTab && !!writtenQuery.data,
     store: writtenReturnStore,
+    query: writtenQuery,
     target: 'page',
   })
   const reviewCountQuery = useMyReviewCountQuery()
@@ -106,12 +108,13 @@ export const useMyReviewsPage = () => {
   )
 
   const activeQuery = isWritableTab ? writableQuery : writtenQuery
+  const { isRestoringPages } = isWritableTab ? writableReturn : writtenReturn
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = activeQuery
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
-    enabled: hasNextPage && !isFetchingNextPage,
+    enabled: !isRestoringPages && hasNextPage && !isFetchingNextPage,
     isLoading: isFetchingNextPage,
     onIntersect: () => {
-      if (!hasNextPage || isFetchingNextPage) {
+      if (isRestoringPages || !hasNextPage || isFetchingNextPage) {
         return
       }
 
@@ -136,19 +139,19 @@ export const useMyReviewsPage = () => {
     restaurantId: string,
     reservationId: string,
   ) => {
-    writableReturn.capture(writableQuery.data, writableQuery.dataUpdatedAt)
+    writableReturn.capture()
     navigate(getRestaurantReviewNewPath(restaurantId, reservationId))
   }
 
   const handleNavigateToReviewDetail = (reviewId: string) => {
-    writtenReturn.capture(writtenQuery.data, writtenQuery.dataUpdatedAt)
+    writtenReturn.capture()
     navigate(generatePath(ROUTES.reviewDetail, { reviewId }), {
       state: { fromReviewList: true },
     })
   }
 
   const handleNavigateToReviewEdit = (reviewId: string) => {
-    writtenReturn.capture(writtenQuery.data, writtenQuery.dataUpdatedAt)
+    writtenReturn.capture()
     navigate(generatePath(ROUTES.reviewEdit, { reviewId }))
   }
 
@@ -181,6 +184,7 @@ export const useMyReviewsPage = () => {
     isDeletePending: deleteReviewMutation.isPending,
     isError: activeQuery.isError,
     isFetchingNextPage,
+    isRestoringPages,
     isPending: activeQuery.isPending,
     isWritableTab,
     loadMoreRef,
