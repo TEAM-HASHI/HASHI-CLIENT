@@ -15,7 +15,11 @@ import type { MypageMenuAction, MypageSummary } from '@/pages/mypage/types'
 export const useMypagePage = () => {
   const navigate = useNavigate()
   const logoutMutation = useLogoutMutation(() => {
-    navigate(ROUTES.loginRequired, { replace: true })
+    navigate(ROUTES.home, {
+      replace: true,
+      flushSync: true,
+      state: { skipAuthGate: true },
+    })
   })
   const [isComingSoonOpen, setIsComingSoonOpen] = useState(false)
   const myReviewCountQuery = useMyReviewCountQuery()

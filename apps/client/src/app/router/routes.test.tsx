@@ -19,6 +19,11 @@ import {
 } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { requestLogout } from '@/features/auth/api/logout'
+import { MY_PROFILE_SUMMARY_QUERY_KEY } from '@/features/user/hooks/useMyProfileSummaryQuery'
+import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
+import { myReviewQueryKeys } from '@/features/review/queries/myReviewQueryKeys'
+
 import { createCollection } from '@/features/collection/api/createCollection'
 import { updateCollection } from '@/features/collection/api/updateCollection'
 import { deleteCollection } from '@/features/collection/api/deleteCollection'
@@ -50,6 +55,8 @@ import {
   mapRegionsFixture,
 } from '@/pages/map/__tests__/mapApiFixtures'
 import type { MapPageRequest } from '@/pages/map/api/mapApiTypes'
+
+vi.mock('@/features/auth/api/logout', () => ({ requestLogout: vi.fn() }))
 
 vi.mock('@/features/auth/api/getAuthMe', () => ({ getAuthMe: vi.fn() }))
 vi.mock('@/shared/api/requestTokenReissue', () => ({
@@ -222,6 +229,35 @@ describe('appRoutes', () => {
       vi.unstubAllGlobals()
       vi.restoreAllMocks()
     }
+  })
+
+  it('마이에서 로그아웃하면 접근 가드의 로그인 이동 없이 홈으로 복귀한다', async () => {
+    setAccessToken('test-session')
+    window.sessionStorage.clear()
+    vi.mocked(requestLogout).mockResolvedValue(undefined)
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(MY_PROFILE_SUMMARY_QUERY_KEY, { nickname: '하시' })
+    queryClient.setQueryData(myPointBalanceQueryOptions.queryKey, {
+      availablePoint: 0,
+    })
+    queryClient.setQueryData(myReviewQueryKeys.count(), { myReviewCount: 0 })
+    const router = createMemoryRouter(appRoutes, {
+      initialEntries: ['/mypage'],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '로그아웃' }))
+    await screen.findByRole('heading', { name: 'Hashi 홈' })
+    expect(router.state.location.pathname).toBe('/')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '카카오로 로그인하기' }),
+    ).not.toBeInTheDocument()
   })
 
   it('지도 북마크는 모달 대신 생성·커버·저장 수·메뉴가 있는 컬렉션 패널을 연다', async () => {
