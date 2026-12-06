@@ -17,6 +17,7 @@ import {
   scrollPageTo,
 } from '@/shared/utils/pageScroll'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const NOTICE_LIST_SCROLL_KEY = 'hashi:notice-list-state'
 
@@ -52,6 +53,8 @@ const readNoticeListState = (): {
 
 export const NoticesPage = () => {
   const navigate = useNavigate()
+  const handleBack = () => goBackOr(navigate, ROUTES.mypage)
+  useNativeBack(handleBack)
   const navigationType = useNavigationType()
   const [restoration, setRestoration] = useState(() =>
     navigationType === 'POP' ? readNoticeListState() : null,
@@ -119,15 +122,7 @@ export const NoticesPage = () => {
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
           leftAction={
-            <IconButton
-              aria-label="뒤로가기"
-              onClick={() =>
-                window.history.state?.idx > 0
-                  ? navigate(-1)
-                  : navigate(ROUTES.mypage, { replace: true })
-              }
-              size="xs"
-            >
+            <IconButton aria-label="뒤로가기" onClick={handleBack} size="xs">
               <BackIcon className="size-6" />
             </IconButton>
           }

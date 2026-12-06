@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,6 +17,7 @@ import type { NoticeDetail } from '@/features/notice/types'
 import { NoticeDetailPage } from '@/pages/noticeDetail/NoticeDetailPage'
 import { ApiError } from '@/shared/api/apiError'
 import { createQueryClient } from '@/shared/lib/queryClient'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const { mockNavigate, mockParams } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
@@ -124,15 +126,41 @@ const renderNoticeDetailPage = (state: unknown = null) =>
 describe('NoticeDetailPage', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     mockNavigate.mockClear()
     mockedGetNoticeDetail.mockReset()
     mockParams.noticeId = '3'
   })
 
-  it('returns direct entry to the notice list instead of browser history', async () => {
+  it('closes the notice image first, then takes a direct-entry app swipe to the notice list', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHIApp/1 HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
     mockedGetNoticeDetail.mockResolvedValue(noticeDetailFixture)
     renderNoticeDetailPage()
-    fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: '첨부 이미지 1 크게 보기' }),
+    )
+    act(() =>
+      expect(dispatchNativeBack()).toEqual({
+        intercepted: true,
+        navigating: false,
+      }),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: '공지 이미지 크게 보기' }),
+    ).toBeNull()
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    act(() =>
+      expect(dispatchNativeBack()).toEqual({
+        intercepted: true,
+        navigating: true,
+      }),
+    )
     expect(mockNavigate).toHaveBeenCalledWith('/notices', { replace: true })
   })
 

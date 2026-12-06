@@ -400,6 +400,34 @@ it('does not dismiss an underlying overlay or leave the page when the top dialog
   }
 })
 
+it.each([
+  [ROUTES.mypage, ROUTES.notices],
+  [ROUTES.notices, '/notices/3'],
+])(
+  'commits a notice swipe from %s → %s back to the previous entry',
+  (previous, current) => {
+    const postMessage = renderNavigation([previous, current], true, {
+      id: 'notice-preview',
+    })
+    expect(JSON.parse(postMessage.mock.lastCall?.[0])).toMatchObject({
+      type: 'preview-route',
+      previewId: 'notice-preview',
+    })
+    fireEvent(
+      window,
+      new CustomEvent(NATIVE_NAVIGATION_CHANNEL, {
+        detail: {
+          type: 'back',
+          id: 1,
+          expiresAt: Date.now() + 1_000,
+          previewKey: 'detail',
+        },
+      }),
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(previous)
+  },
+)
+
 it('withdraws a same-route preview while an overlay is open and restores it after back closes it', async () => {
   const postMessage = renderNavigation(
     [ROUTES.home, '/restaurants/1'],
