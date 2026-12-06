@@ -169,6 +169,7 @@ UI 변경:
 - `vercel-preview.yml`: client 빌드 결과에 영향을 주는 경로가 변경된 경우에만 Preview 배포와 Preview 기반 Lighthouse 측정을 실행합니다.
   - 모든 PR과 `develop` Preview가 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app`과 `https://mobile-qa.hashi.kr`을 공유합니다. 배포 job을 직렬화하고 두 별칭을 동일한 배포 URL에 연결합니다. PR별 화면을 동시에 유지하는 주소가 아닙니다. 새 실행은 대기 중인 workflow/job을 대체할 수 있지만 진행 중인 실행을 취소하지 않습니다.
   - 새 모바일 별칭의 Vercel 도메인과 DNS를 먼저 설정해야 합니다. 별칭 조회가 실패하거나 기존 별칭이 준비된 client Preview를 가리키지 않으면 두 별칭 모두 변경하지 않습니다. 별칭이 없다고 확인된 경우에는 처음 연결할 수 있습니다. 모바일 별칭을 먼저 바꾸고, CLI 종료 코드와 관계없이 두 QA 별칭이 새 배포 ID를 가리킨다고 확인한 뒤에만 배포 결과를 게시합니다. 확인에 실패하면 갱신을 시도한 별칭 중 새 배포를 가리키는 것으로 확인된 별칭만 이전 배포로 되돌리거나, 이전에 없었다면 제거합니다. 복구 결과를 다시 확인하고 실패를 워크플로우 오류로 표시합니다. PR 댓글의 고유 배포 링크는 해당 PR 빌드 확인용입니다. production/admin 별칭은 변경하지 않습니다.
+  - 모바일 별칭 연결에 실패하면 같은 워크플로우의 웹 Preview와 Lighthouse도 통과하지 않습니다. Preview 담당자는 배포 로그에서 실패한 별칭과 복구 결과를 확인하고, 모바일 도메인의 Vercel 프로젝트 연결, DNS 및 인증서 상태를 점검한 뒤 다시 실행합니다.
   - Preview build의 `VITE_KAKAO_REDIRECT_URI`는 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao`로 지정합니다. Vercel에서 내려받은 Preview 환경 변수보다 빌드 프로세스 환경 변수를 우선 사용합니다. 로컬·production 설정은 변경하지 않습니다.
   - PR에서는 Preview 배포 후 Lighthouse가 배포 URL의 홈(`/`)을 모바일 환경에서 1회 측정합니다.
   - Preview URL 불일치, Lighthouse runtime error, 브라우저 CORS 오류, 홈 필수 API non-2xx는 측정 신뢰성 오류로 보고 workflow를 실패시킵니다.

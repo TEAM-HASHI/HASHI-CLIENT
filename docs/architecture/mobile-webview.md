@@ -28,8 +28,8 @@ pnpm dev:mobile
 ## App Login QA
 
 - EAS 개발 빌드와 iOS·Android 내부 QA 빌드는 `https://mobile-qa.hashi.kr`을 사용합니다. 이 주소는 기존 Vercel QA 프로젝트에 직접 연결하고 기존 `vercel.app` 주소로 리다이렉트하지 않습니다. 도메인 연결, QA 웹 코드 반영, dev API Origin 허용이 완료된 뒤 사용합니다.
-- 기존 회원의 RN SDK 로그인에는 웹 OAuth 리다이렉트 URI 변경이 필요하지 않습니다. 일반 브라우저 로그인과 신규 가입은 이 QA 범위에서 제외합니다. TestFlight 프로필과 로컬 `.env.local`은 변경하지 않습니다.
-- EAS의 `preview` 환경과 로컬 설정에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정합니다. `ios-qa`와 `android-qa`는 키가 비어 있으면 빌드를 중단합니다. 네이티브 앱 키만 사용하고 카카오 Admin 키나 client secret은 넣지 않습니다.
+- 기존 회원의 RN SDK 로그인에는 웹 OAuth 리다이렉트 URI 변경이 필요하지 않습니다. 일반 브라우저 로그인과 신규 가입은 이 QA 범위에서 제외합니다.
+- EAS의 `preview` 환경과 로컬 설정에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정합니다. `development`, `ios-qa`, `android-qa`는 키가 비어 있으면 빌드를 중단합니다. 로컬에서 빌드 설정을 읽을 때 키를 찾지 못하면 `eas env:exec preview '<빌드 명령>'`으로 Preview 환경변수를 빌드 명령에 전달합니다. 네이티브 앱 키만 사용하고 카카오 Admin 키나 client secret은 넣지 않습니다.
 - `EXPO_PUBLIC_API_URL`과 WebView 웹의 API 설정이 같은 QA 서버를 가리키는지 확인합니다. QA 웹에도 앱 로그인 연동 코드가 배포되어야 합니다.
 - 카카오 콘솔에서 `kr.hashi.app`의 iOS 번들 ID, Android 패키지와 개발 빌드 서명 키 해시를 등록하고, dev 서버의 `KAKAO_APP_ID`가 같은 카카오 앱의 숫자 ID인지 확인합니다.
 - 카카오 SDK 로그인은 Expo Go에서 테스트할 수 없습니다. `apps/mobile`에서 `pnpm dlx eas-cli@latest build --platform ios --profile development` 또는 같은 명령의 `--platform android`로 개발 빌드를 만들고, 설치 후 `pnpm dev:client`를 실행합니다.
@@ -45,6 +45,8 @@ pnpm dev:mobile
 ## TestFlight
 
 `testflight` 프로필은 QA 웹을 연결한 iOS 스토어용 빌드를 만듭니다. EAS 팀 프로젝트는 `@jyeon03s-team/hashi-mobile`이며, 업로드 대상은 App Store Connect의 HASHI 앱(`kr.hashi.app`)입니다. 빌드와 업로드는 필요할 때 `apps/mobile`에서 각각 실행합니다.
+
+이 프로필은 기존 `vercel.app` QA 주소와 dev API를 사용하며, WebView의 교차 사이트 쿠키 동작에 의존하므로 RN 로그인 QA 대상으로 사용하지 않습니다. 로그인 검증은 `ios-qa` 또는 `development`에서 진행합니다.
 
 ```sh
 pnpm dlx eas-cli@latest build --platform ios --profile testflight
