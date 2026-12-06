@@ -143,6 +143,21 @@ it('confirms Android can exit only in response to a fresh request at the root', 
   })
 })
 
+it('marks a departing document as unavailable and republishes readiness on browser restoration', () => {
+  const postMessage = renderNavigation([ROUTES.home], true, undefined, true)
+  const ready = JSON.parse(postMessage.mock.lastCall?.[0])
+  expect(ready).toMatchObject({ type: 'navigation-state' })
+
+  fireEvent(window, new PageTransitionEvent('pagehide'))
+  expect(JSON.parse(postMessage.mock.lastCall?.[0])).toMatchObject({
+    type: 'navigation-unloading',
+    documentId: ready.documentId,
+  })
+
+  fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }))
+  expect(JSON.parse(postMessage.mock.lastCall?.[0])).toEqual(ready)
+})
+
 it('ignores expired requests and requests received before the router catches up', () => {
   const postMessage = renderNavigation([ROUTES.home, '/restaurants/1'])
   requestBack(Date.now() - 1)

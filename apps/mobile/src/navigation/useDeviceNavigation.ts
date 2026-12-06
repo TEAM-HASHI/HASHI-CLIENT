@@ -107,6 +107,16 @@ export const useDeviceNavigation = (
         return
       }
       const current = navigation.current
+      if (reply.type === 'navigation-unloading') {
+        if (
+          Platform.OS === 'android' &&
+          current?.documentId === reply.documentId
+        ) {
+          navigation.current = undefined
+          backRequest.cancel()
+        }
+        return
+      }
       if (
         reply.type === 'preview-clear' &&
         current &&
@@ -286,7 +296,7 @@ export const useDeviceNavigation = (
   useEffect(() => {
     if (Platform.OS !== 'android') return
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!view.current || hasError) return false
+      if (!view.current || hasError || !navigation.current) return false
       requestBack()
       return true
     })

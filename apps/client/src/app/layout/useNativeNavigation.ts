@@ -75,17 +75,33 @@ export const useNativeNavigation = () => {
       pending && pending.from !== key && pending.expiresAt > Date.now()
         ? pending.id
         : undefined
-    if (stateful) {
-      if (pending?.from !== key) pendingBack.current = undefined
+    const reportState = (id?: number) =>
       bridge.postMessage(
         encodeWebNavigationMessage({
           type: 'navigation-state',
           documentId,
           key,
-          backId,
+          backId: id,
           previewVersion: previewSupported ? 2 : undefined,
         }),
       )
+    const handlePageHide = () => {
+      pendingBack.current = undefined
+      bridge.postMessage(
+        encodeWebNavigationMessage({
+          type: 'navigation-unloading',
+          documentId,
+        }),
+      )
+    }
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reportState()
+    }
+    if (stateful) {
+      if (pending?.from !== key) pendingBack.current = undefined
+      reportState(backId)
+      window.addEventListener('pagehide', handlePageHide)
+      window.addEventListener('pageshow', handlePageShow)
     }
     const guarded = isProtectedBackRoute(pathname)
     const getPreview = () =>
@@ -188,6 +204,8 @@ export const useNativeNavigation = () => {
     window.addEventListener(NATIVE_NAVIGATION_CHANNEL, handleCommand)
     return () => {
       cancelPaint?.()
+      window.removeEventListener('pagehide', handlePageHide)
+      window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener(BACK_PREVIEW_POLICY_EVENT, syncPreview)
       window.removeEventListener(NATIVE_NAVIGATION_CHANNEL, handleCommand)
     }

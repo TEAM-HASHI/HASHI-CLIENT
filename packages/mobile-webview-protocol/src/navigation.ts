@@ -30,6 +30,7 @@ export type WebNavigationMessage =
   | ({ type: 'preview-painted'; barTop?: number } & RouteIdentity)
   | ({ type: 'preview-capture'; id: string; expiresAt: number } & RouteIdentity)
   | { type: 'preview-clear'; documentId: string }
+  | { type: 'navigation-unloading'; documentId: string }
   | {
       type?: undefined
       id: number
@@ -110,6 +111,7 @@ export const isWebNavigationMessage = (
         isTime(value.expiresAt)
       )
     case 'preview-clear':
+    case 'navigation-unloading':
       return isString(value.documentId)
     case undefined:
       return (
