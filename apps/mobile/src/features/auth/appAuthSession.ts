@@ -13,6 +13,7 @@ export type AppAuthResult =
 export class AppSessionExpired extends Error {}
 
 const KAKAO_LOGIN_TIMEOUT_MS = 120_000
+const MAX_REFRESH_LENGTH = 4096
 
 type Dependencies = {
   readRefresh: () => Promise<string | null>
@@ -99,25 +100,49 @@ export const createAppAuthSession = (deps: Dependencies) => {
 
   const restoreSavedSession = async (
     version: number,
+    mode: 'automatic' | 'explicit',
   ): Promise<AppAuthResult | null> => {
     if (version !== generation) return { status: 'signed-out' }
     if (!restoreAllowed) return null
-    if (await deps.readLogoutIntent()) {
+
+    let refresh: string | null
+    try {
+      if (await deps.readLogoutIntent()) {
+        restoreAllowed = false
+        return null
+      }
+      if (version !== generation) return { status: 'signed-out' }
+      refresh = refreshForLogout ?? (await deps.readRefresh())
+    } catch (error) {
+      if (mode === 'automatic') throw error
+      if (version !== generation) return { status: 'signed-out' }
+      // Explicit login can replace unreadable state, but must not reuse it.
       restoreAllowed = false
       return null
     }
     if (version !== generation) return { status: 'signed-out' }
-    const refresh = refreshForLogout ?? (await deps.readRefresh())
-    if (!refresh || version !== generation) return null
-    try {
-      const tokens = await deps.reissue(refresh)
-      return await saveAndExchange(tokens, version)
-    } catch (error) {
-      if (!(error instanceof AppSessionExpired)) throw error
-      refreshForLogout = undefined
-      await deps.clearRefresh()
-      return null
+    if (refresh === null) return null
+
+    let tokens: AppTokens | undefined
+    if (refresh.trim() && refresh.length <= MAX_REFRESH_LENGTH) {
+      try {
+        tokens = await deps.reissue(refresh)
+      } catch (error) {
+        if (!(error instanceof AppSessionExpired)) throw error
+      }
     }
+    if (tokens) return saveAndExchange(tokens, version)
+
+    if (version !== generation) return { status: 'signed-out' }
+    refreshForLogout = undefined
+    try {
+      await deps.clearRefresh()
+    } catch (error) {
+      if (mode === 'automatic') throw error
+      if (version !== generation) return { status: 'signed-out' }
+      restoreAllowed = false
+    }
+    return null
   }
 
   return {
@@ -125,7 +150,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       if (pendingLogin) return pendingLogin.result
       const version = generation
       const controller = new AbortController()
-      const result = enqueue(() => restoreSavedSession(version))
+      const result = enqueue(() => restoreSavedSession(version, 'explicit'))
         .then(async (restored): Promise<AppAuthResult> => {
           if (version !== generation) return { status: 'signed-out' }
           if (restored) return restored
@@ -152,7 +177,11 @@ export const createAppAuthSession = (deps: Dependencies) => {
       if (pendingRestore) return pendingRestore
       const version = generation
       const result = enqueue(async (): Promise<AppAuthResult> => {
-        return (await restoreSavedSession(version)) ?? { status: 'signed-out' }
+        return (
+          (await restoreSavedSession(version, 'automatic')) ?? {
+            status: 'signed-out',
+          }
+        )
       }).finally(() => {
         if (pendingRestore === result) pendingRestore = undefined
       })

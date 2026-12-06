@@ -115,6 +115,70 @@ describe('app auth session', () => {
     expect(read()).toBe('refresh-old')
   })
 
+  it('keeps the rotated refresh when issuing the WebView code returns 401', async () => {
+    const { session, issueCode, login, reissue, clearRefresh, read } = setup()
+    issueCode.mockRejectedValueOnce(new AppSessionExpired())
+
+    await expect(session.restore()).rejects.toBeInstanceOf(AppSessionExpired)
+    expect(read()).toBe('refresh-new')
+    expect(clearRefresh).not.toHaveBeenCalled()
+
+    await expect(session.login()).resolves.toMatchObject({ status: 'exchange' })
+    expect(reissue).toHaveBeenLastCalledWith('refresh-new')
+    expect(login).not.toHaveBeenCalled()
+  })
+
+  it.each(['readLogoutIntent', 'readRefresh'] as const)(
+    'requires a fresh Kakao login when %s keeps failing',
+    async (failingRead) => {
+      const auth = setup()
+      auth[failingRead].mockRejectedValue(new Error('storage read failed'))
+
+      await expect(auth.session.restore()).rejects.toThrow(
+        'storage read failed',
+      )
+      expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+
+      await expect(auth.session.login()).resolves.toMatchObject({
+        status: 'exchange',
+      })
+      expect(auth.reissue).not.toHaveBeenCalled()
+      expect(auth.login).toHaveBeenCalledExactlyOnceWith('kakao-access')
+      expect(auth.read()).toBe('login-refresh')
+      expect(auth.writeLogoutIntent).toHaveBeenLastCalledWith(false)
+    },
+  )
+
+  it.each([' ', 'x'.repeat(4097)])(
+    'discards a saved refresh that fails the request validation',
+    async (invalidRefresh) => {
+      const { session, login, reissue, clearRefresh, read } =
+        setup(invalidRefresh)
+
+      await expect(session.restore()).resolves.toEqual({ status: 'signed-out' })
+      expect(reissue).not.toHaveBeenCalled()
+      expect(login).not.toHaveBeenCalled()
+      expect(clearRefresh).toHaveBeenCalledOnce()
+      expect(read()).toBeNull()
+      await expect(session.login()).resolves.toMatchObject({
+        status: 'exchange',
+      })
+    },
+  )
+
+  it('lets explicit login replace an invalid refresh if deletion fails', async () => {
+    const { session, reissue, clearRefresh, writeLogoutIntent, read } =
+      setup(' ')
+    clearRefresh.mockRejectedValue(new Error('delete failed'))
+
+    await expect(session.restore()).rejects.toThrow('delete failed')
+    await expect(session.login()).resolves.toMatchObject({ status: 'exchange' })
+
+    expect(reissue).not.toHaveBeenCalled()
+    expect(read()).toBe('login-refresh')
+    expect(writeLogoutIntent).toHaveBeenLastCalledWith(false)
+  })
+
   it('revokes the refresh from an in-flight rotation without issuing a handoff', async () => {
     const { session, events, read, reissue, issueCode } = setup()
     const started = deferred<void>()
