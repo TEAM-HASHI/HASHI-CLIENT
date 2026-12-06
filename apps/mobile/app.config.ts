@@ -5,11 +5,13 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   // EAS reads app config locally before loading the preview environment.
   const buildProfile = process.env.EAS_BUILD_PROFILE
   if (
-    (buildProfile === 'ios-qa' || buildProfile === 'android-qa') &&
+    (buildProfile === 'development' ||
+      buildProfile === 'ios-qa' ||
+      buildProfile === 'android-qa') &&
     !nativeAppKey
   ) {
     throw new Error(
-      'EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY is required for QA builds.',
+      'EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY is required for login test builds.',
     )
   }
   const plugins = [...(config.plugins ?? [])]
