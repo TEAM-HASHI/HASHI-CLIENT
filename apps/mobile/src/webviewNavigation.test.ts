@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { getNavigationTarget, getWebUrl } from './webviewNavigation'
+import {
+  getNavigationTarget,
+  getWebUrl,
+  openWebViewLink,
+} from './webviewNavigation'
 
 describe('WebView navigation boundaries', () => {
   it('rejects invalid, credential-bearing and non-HTTPS entry URLs', () => {
@@ -48,5 +52,42 @@ describe('WebView navigation boundaries', () => {
     ]) {
       expect(getNavigationTarget(url, origin)).toBe('blocked')
     }
+  })
+})
+
+describe('opening HASHI contact links', () => {
+  const origin = 'https://qa.hashi.kr'
+  const channel = 'https://pf.kakao.com/_xlgHwX'
+  const chat = 'kakaoplus://plusfriend/chat/_xlgHwX'
+
+  it.each([channel, 'http://pf.kakao.com/_xlgHwX'])(
+    'opens KakaoTalk first for %s',
+    async (url) => {
+      const openUrl = vi.fn(async () => {})
+      expect(getNavigationTarget(url, origin)).toBe('external')
+      await openWebViewLink(url, origin, openUrl)
+      expect(openUrl.mock.calls).toEqual([[chat]])
+    },
+  )
+
+  it('falls back to HTTPS, even when the original web link was HTTP', async () => {
+    const openUrl = vi
+      .fn(async () => {})
+      .mockRejectedValueOnce(new Error('No handler installed'))
+
+    await openWebViewLink('http://pf.kakao.com/_xlgHwX', origin, openUrl)
+
+    expect(openUrl.mock.calls).toEqual([[chat], [channel]])
+  })
+
+  it('leaves other web links alone and does not accept raw app links', async () => {
+    const openUrl = vi.fn(async () => {})
+    const otherChannel = 'https://pf.kakao.com/_other'
+
+    await openWebViewLink(otherChannel, origin, openUrl)
+    await openWebViewLink(chat, origin, openUrl)
+    await openWebViewLink('http://pf.kakao.com/_other', origin, openUrl)
+
+    expect(openUrl.mock.calls).toEqual([[otherChannel]])
   })
 })

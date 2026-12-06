@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
 import type { WebViewProps } from 'react-native-webview'
 
-import { getNavigationTarget } from './webviewNavigation'
+import { getNavigationTarget, openWebViewLink } from './webviewNavigation'
 
 export const useAppWebView = (webUrl: string | null) => {
   const origin = webUrl ? new URL(webUrl).origin : ''
@@ -19,9 +19,8 @@ export const useAppWebView = (webUrl: string | null) => {
   }
 
   const openExternalUrl = async (url: string) => {
-    if (getNavigationTarget(url, origin) === 'blocked') return
     try {
-      await Linking.openURL(url)
+      await openWebViewLink(url, origin, (target) => Linking.openURL(target))
     } catch {
       Alert.alert('링크를 열지 못했어요', '잠시 후 다시 시도해주세요.')
     }
