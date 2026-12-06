@@ -10,18 +10,13 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { useMyInviteQuery } from '@/features/friendInvite'
 import inviteCodeUrl from '@/pages/friendInvite/assets/invite-code.svg'
 import inviteLinkUrl from '@/pages/friendInvite/assets/invite-link.svg'
 import pointCoinsUrl from '@/pages/friendInvite/assets/invite-point-coins.svg'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { copyTextToClipboard } from '@/shared/utils'
-
-// TODO: 내 초대코드 조회 API가 나오면 교체한다. 지금은 Figma 예시 값이다.
-const MOCK_INVITE_CODE = 'HASHI7A2'
-
-// TODO: 초대 링크 형식이 기획에서 확정되면 교체한다.
-const getInviteUrl = (inviteCode: string) =>
-  `${window.location.origin}/?inviteCode=${encodeURIComponent(inviteCode)}`
 
 const showCopiedToast = (icon: ReactNode, message: string) => {
   toastQueue.clear()
@@ -51,7 +46,13 @@ const GUIDE_STEPS: { iconUrl: string; text: ReactNode }[] = [
 
 export const FriendInvitePage = () => {
   const navigate = useNavigate()
-  const inviteCode = MOCK_INVITE_CODE
+  const inviteQuery = useMyInviteQuery()
+
+  // 조회 실패는 공통 AsyncBoundary 오류 화면(다시 시도)으로 넘긴다.
+  if (inviteQuery.error) throw inviteQuery.error
+  if (!inviteQuery.data) return <LoadingScreen />
+
+  const { inviteCode, inviteLink } = inviteQuery.data
 
   const handleCopyCode = async () => {
     if (await copyTextToClipboard(inviteCode)) {
@@ -63,14 +64,12 @@ export const FriendInvitePage = () => {
   }
 
   const handleShareLink = async () => {
-    const url = getInviteUrl(inviteCode)
-
     if (navigator.share) {
       try {
         await navigator.share({
           title: 'HASHI 친구 초대',
           text: '친구도 나도 각각 4,000P',
-          url,
+          url: inviteLink,
         })
         return
       } catch (error) {
@@ -79,7 +78,7 @@ export const FriendInvitePage = () => {
       }
     }
 
-    if (await copyTextToClipboard(url)) {
+    if (await copyTextToClipboard(inviteLink)) {
       showCopiedToast(
         <LinkIcon className="size-6" />,
         '초대 링크가 복사되었어요.',
