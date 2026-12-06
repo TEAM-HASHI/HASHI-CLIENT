@@ -22,6 +22,7 @@ import {
   hasInAppBackEntry,
   isBackPreviewBlocked,
   NATIVE_NAVIGATION_CHANNEL,
+  observeModalChanges,
   supportsBackState,
   supportsBackPreview,
 } from '@/shared/navigation/nativeNavigation'
@@ -130,9 +131,11 @@ export const useNativeNavigation = () => {
       reportPreview()
     }
     let cancelPaint: (() => void) | undefined
+    let stopObservingModals: (() => void) | undefined
     if (previewSupported) {
       reportPreview(backId)
       window.addEventListener(BACK_PREVIEW_POLICY_EVENT, syncPreview)
+      stopObservingModals = observeModalChanges(syncPreview)
       cancelPaint = afterPagePaint(() =>
         bridge.postMessage(
           encodeWebNavigationMessage({
@@ -204,6 +207,7 @@ export const useNativeNavigation = () => {
     window.addEventListener(NATIVE_NAVIGATION_CHANNEL, handleCommand)
     return () => {
       cancelPaint?.()
+      stopObservingModals?.()
       window.removeEventListener('pagehide', handlePageHide)
       window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener(BACK_PREVIEW_POLICY_EVENT, syncPreview)

@@ -11,7 +11,42 @@ export type NativeBackHandler = () => void | 'navigating'
 let documentId: string | undefined
 let previewBlockers = 0
 
-export const isBackPreviewBlocked = () => previewBlockers > 0
+const activeModalSelector = '[aria-modal="true"]'
+const getActiveModal = () =>
+  Array.from(document.querySelectorAll(activeModalSelector))
+    .reverse()
+    .find(
+      (modal) =>
+        !modal.closest(
+          '[hidden], [inert], [aria-hidden="true"], [data-exiting]',
+        ),
+    )
+
+export const isBackPreviewBlocked = () =>
+  previewBlockers > 0 || Boolean(getActiveModal())
+
+export const observeModalChanges = (onChange: () => void) => {
+  let modal = getActiveModal()
+  const observer = new MutationObserver(() => {
+    const next = getActiveModal()
+    if (next === modal) return
+    modal = next
+    onChange()
+  })
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: [
+      'aria-modal',
+      'aria-hidden',
+      'hidden',
+      'inert',
+      'data-exiting',
+    ],
+  })
+  return () => observer.disconnect()
+}
 
 const updatePreviewBlockers = (change: number) => {
   previewBlockers += change
@@ -41,6 +76,21 @@ export const supportsBackPreview = () =>
   /\bHASHIBackPreview\/[12]\b/.test(window.navigator.userAgent)
 
 export const dispatchNativeBack = () => {
+  const modal = getActiveModal()
+  if (modal) {
+    const focused = document.activeElement
+    const target = focused && modal.contains(focused) ? focused : modal
+    // Reuse the active modal's Escape policy, including dialogs that can't close yet.
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    return { intercepted: true, navigating: false }
+  }
   const decision: BackDecision = {}
   const dispatch = (name: string) =>
     window.dispatchEvent(

@@ -1,3 +1,4 @@
+import { BottomSheet, Dialog } from '@hashi/hds-ui'
 import {
   cleanup,
   fireEvent,
@@ -309,6 +310,94 @@ it('lets an open overlay consume back before leaving the page', () => {
   expect(close).toHaveBeenCalledOnce()
   expect(screen.getByRole('status')).toHaveTextContent('/restaurants/1')
   expect(JSON.parse(postMessage.mock.lastCall?.[0]).status).toBe('handled')
+})
+
+it.each(['dialog', 'sheet'] as const)(
+  'closes the HDS %s instead of leaving the page, and suppresses swipe previews while open',
+  async (kind) => {
+    const ModalPage = () => {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Pathname />
+          <button onClick={() => setOpen(true)}>Open popup</button>
+          {kind === 'dialog' ? (
+            <Dialog.Root open={open} onOpenChange={setOpen}>
+              <Dialog.Content aria-label="Popup">Popup</Dialog.Content>
+            </Dialog.Root>
+          ) : (
+            <BottomSheet open={open} onOpenChange={setOpen} aria-label="Popup">
+              Popup
+            </BottomSheet>
+          )}
+        </>
+      )
+    }
+    const postMessage = renderNavigation(
+      [ROUTES.home, '/restaurants/1'],
+      true,
+      { id: 'capture-1' },
+      true,
+      ModalPage,
+    )
+    const latestPreview = () =>
+      postMessage.mock.calls
+        .map(([message]) => JSON.parse(message))
+        .filter(({ type }) => type === 'preview-route')
+        .at(-1)?.previewId
+    expect(latestPreview()).toBe('capture-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Open popup' }))
+    expect(screen.getByRole('dialog', { name: 'Popup' })).toBeInTheDocument()
+
+    await waitFor(() => expect(latestPreview()).toBeNull())
+    requestBack()
+
+    await waitFor(() => expect(latestPreview()).toBe('capture-1'))
+    expect(screen.getByRole('status')).toHaveTextContent('/restaurants/1')
+  },
+)
+
+it('does not dismiss an underlying overlay or leave the page when the top dialog cannot close', () => {
+  const LockedPopupPage = () => (
+    <Dialog.Root open type="alertdialog">
+      <Dialog.Content aria-label="Locked popup">Submitting</Dialog.Content>
+    </Dialog.Root>
+  )
+  const postMessage = renderNavigation(
+    [ROUTES.home, '/restaurants/1'],
+    true,
+    undefined,
+    true,
+    LockedPopupPage,
+  )
+  const closeUnderlying = vi.fn((event: Event) => event.preventDefault())
+  window.addEventListener(NATIVE_BACK_OVERLAY_EVENT, closeUnderlying)
+  try {
+    const source = JSON.parse(postMessage.mock.lastCall?.[0])
+    fireEvent(
+      window,
+      new CustomEvent(NATIVE_NAVIGATION_CHANNEL, {
+        detail: {
+          type: 'back',
+          id: 1,
+          expiresAt: Date.now() + 1000,
+          documentId: source.documentId,
+          sourceKey: source.key,
+        },
+      }),
+    )
+    expect(
+      screen.getByRole('alertdialog', { name: 'Locked popup' }),
+    ).toBeInTheDocument()
+    expect(closeUnderlying).not.toHaveBeenCalled()
+    expect(JSON.parse(postMessage.mock.lastCall?.[0])).toMatchObject({
+      id: 1,
+      status: 'handled',
+      navigating: false,
+    })
+  } finally {
+    window.removeEventListener(NATIVE_BACK_OVERLAY_EVENT, closeUnderlying)
+  }
 })
 
 it('withdraws a same-route preview while an overlay is open and restores it after back closes it', async () => {
