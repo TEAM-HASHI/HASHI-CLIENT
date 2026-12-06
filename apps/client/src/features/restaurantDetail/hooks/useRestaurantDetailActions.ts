@@ -8,7 +8,10 @@ import {
   getRestaurantMenuDetailPath,
   getRestaurantReservationNewPath,
 } from '@/app/router/routePaths'
-import type { RestaurantMenuDetailSource } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import {
+  saveRestaurantMenuReturn,
+  type RestaurantMenuDetailSource,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useAuthStatus } from '@/shared/hooks'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
@@ -88,17 +91,18 @@ export const useRestaurantDetailActions = ({
   }
 
   const handlePressMenuItem = (menuId: string) => {
-    if (menuDetailSource !== 'map') {
+    if (menuDetailSource !== 'map' && activeTab === 'menu') {
       navigate(getPathFromLocation(location), {
         replace: true,
         state: {
           ...location.state,
-          activeTab: 'menu',
           ...(menuDetailSource === 'today' && {
             restaurantId: Number(restaurantId),
           }),
-          menuReturnScrollTop: Math.max(0, getPageScrollY()),
-          menuReturnPageCount: menuPageCount,
+          menuReturnKey: saveRestaurantMenuReturn({
+            menuReturnScrollTop: Math.max(0, getPageScrollY()),
+            menuReturnPageCount: menuPageCount,
+          }),
         },
       })
     }

@@ -1,7 +1,7 @@
 import { showToast, toastQueue } from '@hashi/hds-ui'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantDetailPath } from '@/app/router/routePaths'
@@ -14,7 +14,7 @@ import {
   randomRestaurantRecommendationQueryOptions,
   restaurantSummaryQueryOptions,
 } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import { getRestaurantDetailTabState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { useRestaurantDetailReturnState } from '@/features/restaurantDetail/hooks/useRestaurantDetailReturnState'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
@@ -24,10 +24,7 @@ const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
 
 export const TodayRestaurantPage = () => {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [restoredState] = useState(() =>
-    getRestaurantDetailTabState(location.state),
-  )
+  const restoredState = useRestaurantDetailReturnState()
   const initialTab = restoredState.activeTab
   const [recommendedSummary, setRecommendedSummary] =
     useState<RestaurantSummary | null>(null)

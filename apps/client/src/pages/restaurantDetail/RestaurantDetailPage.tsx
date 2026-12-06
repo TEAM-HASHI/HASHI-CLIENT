@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { removeRecentRestaurants } from '@/features/recentRestaurants/recentRestaurants'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantDetailPath } from '@/app/router/routePaths'
@@ -9,7 +9,7 @@ import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
 import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import { getRestaurantDetailTabState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { useRestaurantDetailReturnState } from '@/features/restaurantDetail/hooks/useRestaurantDetailReturnState'
 import { goBackOr } from '@/shared/navigation/nativeNavigation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound'
@@ -33,9 +33,11 @@ const RestaurantDetailContent = ({
   restaurantId,
 }: RestaurantDetailContentProps) => {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [{ activeTab: initialTab, menuReturnScrollTop, menuReturnPageCount }] =
-    useState(() => getRestaurantDetailTabState(location.state))
+  const {
+    activeTab: initialTab,
+    menuReturnScrollTop,
+    menuReturnPageCount,
+  } = useRestaurantDetailReturnState()
 
   const summaryQuery = useQuery(restaurantSummaryQueryOptions(restaurantId))
   useEffect(() => {
