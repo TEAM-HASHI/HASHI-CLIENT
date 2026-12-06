@@ -36,18 +36,21 @@ const detail = {
     { heading: '제1조', content: '첫 문단\n<script>안전한 텍스트</script>' },
   ],
 }
-const mount = (page: React.ReactNode) => {
+const mount = (page: React.ReactNode, fromTermsList = false) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
   return render(
-    <MemoryRouter>
+    <MemoryRouter
+      initialEntries={[{ pathname: '/terms/42', state: { fromTermsList } }]}
+    >
       <QueryClientProvider client={client}>{page}</QueryClientProvider>
     </MemoryRouter>,
   )
 }
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
 })
 beforeEach(() => {
@@ -101,5 +104,12 @@ describe('TermsDetailPage API integration', () => {
     mount(<TermsDetailPage />)
     fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
     expect(mockNavigate).toHaveBeenCalledWith('/terms', { replace: true })
+  })
+
+  it('returns to the existing list entry when opened from the terms list', () => {
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+    mount(<TermsDetailPage />, true)
+    fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
+    expect(mockNavigate).toHaveBeenCalledWith(-1)
   })
 })
