@@ -166,7 +166,9 @@ const ReservationRequestContent = ({
         guestText={guestText}
         isConfirming={createReservationMutation.isPending}
         onConfirm={handleConfirmClick}
-        onOpenChange={setIsConfirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (!isRequestLockedRef.current) setIsConfirmOpen(nextOpen)
+        }}
         open={isConfirmOpen}
         restaurantAddress={restaurantAddress}
         visitDateTime={visitDateTime}

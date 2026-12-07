@@ -46,10 +46,12 @@ const ReviewNewPage = lazyRoute(() => import('@/pages/reviewNew'))
 const MyReviewsPage = lazyRoute(() => import('@/pages/myReviews'))
 const ReviewDetailPage = lazyRoute(() => import('@/pages/reviewDetail'))
 const ReviewEditPage = lazyRoute(() => import('@/pages/reviewEdit'))
+const ReviewReportPage = lazyRoute(() => import('@/pages/reviewReport'))
 const MypagePage = lazyRoute(() => import('@/pages/mypage'))
 const ProfileNewPage = lazyRoute(() => import('@/pages/profileNew'))
 const ProfileEditPage = lazyRoute(() => import('@/pages/profileEdit'))
 const WithdrawalPage = lazyRoute(() => import('@/pages/withdrawal'))
+const FriendInvitePage = lazyRoute(() => import('@/pages/friendInvite'))
 const NoticesPage = lazyRoute(() => import('@/pages/notices'))
 const NotificationsPage = lazyRoute(() => import('@/pages/notifications'))
 const NoticeDetailPage = lazyRoute(() => import('@/pages/noticeDetail'))
@@ -103,10 +105,12 @@ export const lazyPages = {
   myReviews: () => lazyPage(MyReviewsPage),
   reviewDetail: () => lazyPage(ReviewDetailPage),
   reviewEdit: () => lazyPage(ReviewEditPage),
+  reviewReport: () => lazyPage(ReviewReportPage),
   mypage: () => lazyPage(MypagePage),
   profileNew: () => lazyPage(ProfileNewPage),
   profileEdit: () => lazyPage(ProfileEditPage),
   withdrawal: () => lazyPage(WithdrawalPage),
+  friendInvite: () => lazyPage(FriendInvitePage),
   notices: () => lazyPage(NoticesPage),
   notifications: () => lazyPage(NotificationsPage),
   noticeDetail: () => lazyPage(NoticeDetailPage),

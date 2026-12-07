@@ -31,7 +31,7 @@ export const ReservationUnderlineTextField = ({
       </label>
       <input
         {...props}
-        className="border-warm-gray-100 typo-body-4 placeholder:text-warm-gray-300 text-primary-200 h-[43px] w-full border-0 border-b bg-transparent px-0 pt-2.5 pb-[9px] outline-none focus-visible:border-black"
+        className="border-warm-gray-100 typo-body-4 placeholder:text-warm-gray-300 text-primary-200 focus:border-primary-200 h-11 w-full border-0 border-b bg-transparent px-0 py-2.5 outline-none"
         id={inputId}
         onChange={handleChange}
         value={value}

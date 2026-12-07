@@ -27,6 +27,7 @@ import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/uti
 interface UseRestaurantDetailContentParams {
   enabled?: boolean
   initialTab?: RestaurantDetailTab
+  preserveInitialMenuPages?: boolean
   menuPageSize: number
   restaurantId: number
   summary: RestaurantSummary | undefined
@@ -35,6 +36,7 @@ interface UseRestaurantDetailContentParams {
 export const useRestaurantDetailContent = ({
   enabled = true,
   initialTab,
+  preserveInitialMenuPages = false,
   menuPageSize,
   restaurantId,
   summary,
@@ -80,8 +82,14 @@ export const useRestaurantDetailContent = ({
   )
 
   useEffect(() => {
-    if (enabled && initialTab) resetTabList(initialTab)
-  }, [enabled, initialTab, resetTabList])
+    if (
+      enabled &&
+      initialTab &&
+      !(initialTab === 'menu' && preserveInitialMenuPages)
+    ) {
+      resetTabList(initialTab)
+    }
+  }, [enabled, initialTab, preserveInitialMenuPages, resetTabList])
 
   const storeInformationQuery = useQuery({
     ...restaurantStoreInformationQueryOptions(restaurantId),

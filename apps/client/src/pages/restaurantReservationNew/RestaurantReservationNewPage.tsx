@@ -51,12 +51,9 @@ export const RestaurantReservationNewPage = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+    <div className="app-mobile-bottom-action-compact-content min-h-dvh bg-white pt-18.75">
       <PageFixedArea>
-        <div
-          className="app-mobile-fixed-top z-fixed bg-white"
-          data-testid="reservation-header"
-        >
+        <div className="app-mobile-fixed-top z-fixed bg-white">
           <Header
             leftAction={
               <IconButton
@@ -76,6 +73,7 @@ export const RestaurantReservationNewPage = () => {
         <ReservationRestaurantSummary
           imageUrl={restaurant.imageUrl}
           name={restaurant.name}
+          description={restaurant.description}
         />
 
         <form
@@ -89,7 +87,7 @@ export const RestaurantReservationNewPage = () => {
             name="guestName"
             maxLength={50}
             onValueChange={fields.guestName.onValueChange}
-            placeholder="예약자 성함을 입력해주세요."
+            placeholder="예약자명을 입력해주세요."
             value={fields.guestName.value}
           />
 
@@ -100,13 +98,14 @@ export const RestaurantReservationNewPage = () => {
             >
               인원
             </h2>
-            <div className="mt-1.5">
+            <div className="mt-3 flex flex-col gap-3">
               {guestCounters.map((counter) => (
                 <GuestCounter
                   key={counter.key}
                   label={counter.label}
                   onDecrease={counter.onDecrease}
                   onIncrease={counter.onIncrease}
+                  onValueChange={counter.onValueChange}
                   value={counter.value}
                 />
               ))}
@@ -121,6 +120,7 @@ export const RestaurantReservationNewPage = () => {
               날짜
             </h2>
             <Calendar
+              showWeekdays
               isDateDisabled={calendar.isDateDisabled}
               minMonth={calendar.minMonth}
               month={calendar.visibleMonth}

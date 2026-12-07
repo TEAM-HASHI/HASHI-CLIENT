@@ -22,7 +22,7 @@ export const ReservationBottomBar = ({
           type="submit"
           width="full"
         >
-          다음
+          예약하기
         </Button>
       }
     />

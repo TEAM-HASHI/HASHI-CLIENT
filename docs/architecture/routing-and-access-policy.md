@@ -37,6 +37,8 @@
 
 ## Public Routes
 
+알림 `/notifications`는 RootLayout 아래 BottomNavigationLayout 그룹의 public 경로이며 하단 내비게이션은 비회원 소식 패널에만 표시한다. 서비스 공지와 상세는 하단 내비게이션을 표시하지 않는다. 홈 종 아이콘으로 진입하고 기존 `/notices`와 별도로 유지한다.
+
 | Page                  | Path                                       | Notes                                                                                |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | 홈 페이지             | `/`                                        | 첫 진입 페이지입니다.                                                                |
@@ -68,6 +70,7 @@
 | 마이 리뷰 페이지      | `/my-reviews`                                       | 리뷰 쓰기, 작성한 리뷰보기 탭을 가집니다.                                                                                                                 |
 | 리뷰 상세 페이지      | `/reviews/:reviewId`                                |                                                                                                                                                           |
 | 리뷰 수정 페이지      | `/reviews/:reviewId/edit`                           |                                                                                                                                                           |
+| 리뷰 신고 페이지      | `/reviews/:reviewId/report`                         | 대상 상태를 확인한 후 신고 폼을 표시한다.                                                                                                                 |
 | 저장 페이지           | `/saved`                                            | API 기반 컬렉션 목록과 추가 조회를 제공합니다.                                                                                                            |
 | 컬렉션 생성           | `/saved/collections/new`                            | 독립 폼 페이지이며 하단 내비게이션을 표시하지 않습니다.                                                                                                   |
 | 컬렉션 수정           | `/saved/collections/:collectionId/edit`             | 독립 폼 페이지이며 변경이 있는 뒤로가기에 폐기 확인을 표시합니다.                                                                                         |
@@ -75,6 +78,7 @@
 | 마이 페이지           | `/mypage`                                           |                                                                                                                                                           |
 | 프로필 생성 페이지    | `/profile/new`                                      | 신규 회원 onboarding session만 접근하며, 인증 완료 회원은 홈으로 이동합니다.                                                                              |
 | 탈퇴 페이지           | `/withdrawal`                                       | 유지 여부 논의 중입니다.                                                                                                                                  |
+| 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 초대코드 API 연동 전입니다.                                                                                          |
 | 예약 페이지           | `/restaurants/:restaurantId/reservations/new`       |                                                                                                                                                           |
 | 어디든 예약 페이지    | `/reservations/anywhere`                            |                                                                                                                                                           |
 | 예약 요청 페이지      | `/reservations/request`                             |                                                                                                                                                           |

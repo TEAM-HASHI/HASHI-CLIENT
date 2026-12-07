@@ -68,7 +68,9 @@ export const RootLayout = () => {
     previousPathnameRef.current = pathname
     const shouldPreserveListScroll =
       navigationType === 'POP' &&
-      (pathname === ROUTES.magazines || pathname === ROUTES.search)
+      (pathname === ROUTES.magazines ||
+        pathname === ROUTES.search ||
+        pathname === ROUTES.notifications)
 
     if (!hasPathnameChanged || shouldPreserveListScroll) {
       return
@@ -101,7 +103,14 @@ export const RootLayout = () => {
         </main>
         <div ref={setFixedArea} data-page-fixed-root />
       </div>
-      <ToastRegion className="z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]" />
+      <ToastRegion
+        className="z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]"
+        style={
+          pathname === ROUTES.map
+            ? { paddingTop: 'calc(20px + var(--safe-area-top, 0px))' }
+            : undefined
+        }
+      />
     </PageFixedAreaProvider>
   )
 }
