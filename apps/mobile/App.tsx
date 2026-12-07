@@ -100,7 +100,10 @@ export const App = () => {
                   }}
                   allowsBackForwardNavigationGestures={false}
                   {...handlers}
-                  onLoadStart={webViewToast.reset}
+                  onLoadStart={() => {
+                    chrome.reset()
+                    webViewToast.reset()
+                  }}
                   renderError={() => <View />}
                 />
                 {chrome.slots.header && !hasError && (
@@ -174,8 +177,8 @@ export const App = () => {
                     pressed && styles.pressed,
                   ]}
                   onPress={() => {
-                    reset()
                     chrome.reset()
+                    reset()
                     webViewToast.reset()
                     retry()
                   }}

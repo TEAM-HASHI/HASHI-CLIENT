@@ -13,6 +13,21 @@ import type { BackLocation } from './deviceBack'
 
 type Slots = Partial<Record<ChromeSlot, ChromeOffer>>
 
+export const createChromeDocumentGate = () => {
+  let lastDocumentId: string | undefined
+  let retiredDocumentId: string | undefined
+  return {
+    reset: (location: BackLocation | undefined) => {
+      retiredDocumentId = location?.documentId ?? lastDocumentId
+    },
+    accepts: ({ documentId }: BackLocation) => {
+      if (documentId === retiredDocumentId) return false
+      lastDocumentId = documentId
+      return true
+    },
+  }
+}
+
 const matches = (offer: ChromeOffer, route: BackLocation) =>
   offer.documentId === route.documentId && offer.key === route.key
 
@@ -53,8 +68,12 @@ export const useNativeChrome = (
   getLocation: () => BackLocation | undefined,
 ) => {
   const [slots, setSlots] = useState<Slots>({})
+  const [documentGate] = useState(createChromeDocumentGate)
   const origin = webUrl ? new URL(webUrl).origin : ''
-  const reset = () => setSlots({})
+  const reset = () => {
+    documentGate.reset(getLocation())
+    setSlots({})
+  }
 
   const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
     if (getNavigationTarget(nativeEvent.url, origin) !== 'internal') return
@@ -65,7 +84,7 @@ export const useNativeChrome = (
       return
     }
     const location = getLocation()
-    if (!location) return
+    if (!location || !documentGate.accepts(location)) return
     setSlots((existing) => updateChromeSlots(existing, location, message))
   }
 

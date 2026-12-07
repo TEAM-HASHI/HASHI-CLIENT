@@ -4,7 +4,7 @@ import {
   CHROME_CHANNEL,
   type ChromeOffer,
 } from '@hashi/mobile-webview-protocol/chrome'
-import { updateChromeSlots } from './useNativeChrome'
+import { createChromeDocumentGate, updateChromeSlots } from './useNativeChrome'
 
 const route = { documentId: 'document', key: 'home' }
 const offer: ChromeOffer = {
@@ -15,6 +15,17 @@ const offer: ChromeOffer = {
   model: { kind: 'tabs', selected: 'home' },
   frame: { x: 0, y: 700, width: 393, height: 73 },
 }
+
+it('rejects late chrome from a reloading document but accepts its replacement', () => {
+  const gate = createChromeDocumentGate()
+  expect(gate.accepts(route)).toBe(true)
+  // Android can clear navigation state when the old document unloads first.
+  gate.reset(undefined)
+  expect(gate.accepts(route)).toBe(false)
+  gate.reset(undefined)
+  expect(gate.accepts(route)).toBe(false)
+  expect(gate.accepts({ ...route, documentId: 'replacement' })).toBe(true)
+})
 
 it('drops chrome on navigation and ignores offers from a previous route or document', () => {
   const slots = updateChromeSlots({}, route, offer)
