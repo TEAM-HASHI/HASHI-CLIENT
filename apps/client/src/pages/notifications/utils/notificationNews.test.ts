@@ -52,6 +52,7 @@ describe('소식 알림 선택 목적지', () => {
     'reservationChecking',
     'feeRefunded',
     'reservationConfirmed',
+    'alternativeReservationUnavailable',
     'visitReminder',
     'canceledByUser',
     'canceledByRestaurant',

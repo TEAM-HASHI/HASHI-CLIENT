@@ -8,6 +8,8 @@
 
 ## Route
 
+- HASHI-266: `location.state.fromNotifications === true`로 진입한 경우 뒤로가기는 `navigate(-1)`로 알림 목록에 복귀한다. 기존 예약 목록/예약 요청 진입 정책과 auth guard는 유지한다.
+
 - path: `/reservations/:reservationId`
 - path constant:
   - `ROUTES.reservationDetail`

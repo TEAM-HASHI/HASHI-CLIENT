@@ -7,9 +7,13 @@ import type { ServiceNotice } from '@/pages/notifications/types'
 
 interface ServiceNoticeDetailProps {
   notice: ServiceNotice
+  onInternalNavigate?: () => void
 }
 
-export const ServiceNoticeDetail = ({ notice }: ServiceNoticeDetailProps) => {
+export const ServiceNoticeDetail = ({
+  notice,
+  onInternalNavigate,
+}: ServiceNoticeDetailProps) => {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   return (
@@ -22,7 +26,10 @@ export const ServiceNoticeDetail = ({ notice }: ServiceNoticeDetailProps) => {
           {notice.displayDate}
         </p>
       </div>
-      <NoticeContent body={notice.body} />
+      <NoticeContent
+        body={notice.body}
+        onInternalNavigate={onInternalNavigate}
+      />
       <ul className="mt-5 flex flex-col gap-2">
         {notice.images.map((image, index) => (
           <li key={`${image.url}-${index}`}>

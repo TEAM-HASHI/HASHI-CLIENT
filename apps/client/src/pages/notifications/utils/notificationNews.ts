@@ -33,6 +33,11 @@ export const getNotificationDestination = (
   switch (notification.kind) {
     case 'pointsGranted':
       return { kind: 'mypage' }
+    case 'alternativeReservationUnavailable':
+      return {
+        kind: 'reservationDetail',
+        reservationId: notification.reservationId,
+      }
     case 'reservationUnavailable':
       return {
         kind: 'reservationAlternatives',

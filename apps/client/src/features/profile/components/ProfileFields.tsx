@@ -1,4 +1,4 @@
-import { InputField } from '@hashi/hds-ui'
+import { Button, InputField } from '@hashi/hds-ui'
 
 import { FieldError } from '@/features/profile/components/FieldError'
 
@@ -83,24 +83,36 @@ export const ProfileFields = ({
       </div>
 
       <div>
-        <InputField
-          aria-describedby={
-            fields.phoneNumber.errorMessage ? 'profile-phone-error' : undefined
-          }
-          autoComplete="tel"
-          className={PROFILE_INPUT_CLASS_NAME}
-          disabled={disabled}
-          inputMode="tel"
-          aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
-          label="연락처"
-          maxLength={13}
-          onBlur={fields.phoneNumber.onBlur}
-          onChange={(event) => {
-            fields.phoneNumber.onValueChange(event.target.value)
-          }}
-          placeholder="010-0000-0000"
-          value={fields.phoneNumber.value}
-        />
+        <div className="grid grid-cols-[minmax(0,1fr)_89px] items-end gap-1.75">
+          <InputField
+            aria-describedby={
+              fields.phoneNumber.errorMessage
+                ? 'profile-phone-error'
+                : undefined
+            }
+            autoComplete="tel"
+            className={PROFILE_INPUT_CLASS_NAME}
+            disabled={disabled}
+            inputMode="tel"
+            aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
+            label="연락처"
+            maxLength={13}
+            onBlur={fields.phoneNumber.onBlur}
+            onChange={(event) => {
+              fields.phoneNumber.onValueChange(event.target.value)
+            }}
+            placeholder="010-0000-0000"
+            value={fields.phoneNumber.value}
+          />
+          <Button
+            className="disabled:bg-warm-gray-300 disabled:text-warm-gray-50 h-11.25 rounded-[10px] px-2.75"
+            disabled
+            size="lg"
+            width="full"
+          >
+            인증하기
+          </Button>
+        </div>
         <FieldError
           id="profile-phone-error"
           message={fields.phoneNumber.errorMessage}
@@ -189,7 +201,7 @@ export const ProfileFields = ({
           {!fields.inviteCode.errorMessage &&
           fields.inviteCode.successMessage ? (
             <p
-              className="typo-body-7 text-success mt-2.25"
+              className="typo-body-7 text-success mt-2"
               id="profile-invite-code-success"
               role="status"
             >
