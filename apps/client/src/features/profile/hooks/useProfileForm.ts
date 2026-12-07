@@ -121,7 +121,7 @@ export const useProfileForm = ({
     phoneNumber:
       serverFieldErrors.phoneNumber ??
       (!isPhoneNumberValid && checkShouldShowError('phoneNumber')
-        ? '연락처를 정확히 입력해주세요.'
+        ? '올바른 휴대폰 번호를 입력해주세요.'
         : ''),
     englishName: serverFieldErrors.englishName ?? '',
     email:

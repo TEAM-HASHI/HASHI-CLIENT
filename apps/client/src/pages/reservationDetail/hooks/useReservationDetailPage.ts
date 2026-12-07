@@ -10,6 +10,7 @@ import { checkHasHttpStatus, checkIsNotFoundError } from '@/shared/api/apiError'
 import { HASHI_KAKAO_CHANNEL_URL } from '@/shared/constants/contact'
 
 type ReservationDetailLocationState = {
+  fromNotifications?: boolean
   fromReservationRequest?: boolean
   fromReservationList?: boolean
 }
@@ -64,7 +65,12 @@ export const useReservationDetailPage = () => {
       return
     }
 
-    if (checkIsReservationListEntryState(location.state)) {
+    if (
+      checkIsReservationListEntryState(location.state) ||
+      (typeof location.state === 'object' &&
+        location.state !== null &&
+        location.state.fromNotifications === true)
+    ) {
       navigate(-1)
       return
     }

@@ -1,13 +1,23 @@
 # Page Spec: `ProfileNewPage`
 
-Jira: HASHI-120
+Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
 
 ## Purpose
 
 - 카카오 간편 로그인 후 추가 정보가 필요한 신규 회원이 프로필 정보를 입력하고 온보딩을 완료할 수 있게 한다.
-- 이번 범위는 프로필 생성 화면 UI, page-local form 상태, 입력값 formatting, field validation, 중복 사전 검사와 `POST /api/v1/users/onboarding` API 연동, CTA 활성/비활성, 제출 후 다음 화면 이동까지 포함한다.
-- 연락처 인증은 MVP 범위에서 제외하고, 연락처 값 입력과 숫자 normalization만 처리한다.
+- 기존 입력값 formatting, field validation, 중복 사전 검사와 `POST /api/v1/users/onboarding` 제출·완료 후 이동 계약을 유지한다.
+- HASHI-287은 프로필 생성·수정 화면의 공통 UI를 정리한다. 연락처 인증 버튼은 UI만 표시하며, 서버 인증 설정·신규 가입 세션 인증 방식 확인 전까지 비활성화한다. 기존 가입 가능 조건과 제출 계약은 이번 변경에서 유지한다.
+- 최신 기획의 OCTOMO 인증은 후속 연동 대상이다. 실제 인증 없이 완료로 처리하거나 임의 인증 값을 만들지 않는다.
+- HASHI-253의 초대자 코드 UI를 재사용해 생성 화면에서만 입력받는다. HASHI-274에서 입력값을 검증하고, 유효한 코드만 가입 요청에 포함하며, 코드가 입력된 경우 유효해야 가입할 수 있다. 세부 동작은 아래 Requirements를 따른다.
 - 카카오 OAuth 신규 회원 응답으로 내려온 `signup_token`은 HttpOnly cookie로만 전달되며, 프론트는 직접 읽거나 저장하지 않는다.
+
+## 보류한 인증 동작
+
+- 현재 연락처 인증 버튼은 비활성화 상태이며, 아래 인증 전이는 아직 제품 화면에서 발생하지 않는다.
+- 번호 입력 중·완료 안내, 문자 앱 복귀 후 `인증 확인`, 성공 시 `인증완료` 표시는 서버 인증 계약 확인 후 연결한다. 생성 화면의 인증 번호 조건은 `010`으로 시작하는 11자리이며, 현재 비인증 가입·수정의 기존 번호 검증과 구분해 연동 시 적용한다.
+- 미수신은 `다시 확인`, 만료·인증 후 번호 변경은 `다시 인증`으로 처리해야 한다. 네트워크 오류를 미수신이나 인증 완료로 간주하지 않는다.
+- 인증 진행 중 번호 변경은 기존 요청을 무효화하고, 가입 시 서버가 인증된 번호를 검증해야 한다. 인증 완료에 따른 가입 조건도 실제 연동 시 적용한다.
+- 초대자 코드 유효·무효 안내는 검증 API 결과에 따라 표시하고, 입력한 코드는 가입 요청에 함께 보낸다(HASHI-274).
 
 ## Route
 
@@ -34,17 +44,6 @@ Jira: HASHI-120
 - auth status:
   - uses `useAuthStatus`: no, guard owns auth status
 
-## Location
-
-- page path:
-  - `apps/client/src/pages/profileNew/ProfileNewPage.tsx`
-- spec path:
-  - `apps/client/src/pages/profileNew/ProfileNewPage.spec.md`
-- route registration:
-  - existing `apps/client/src/app/router/path.ts`
-  - existing `apps/client/src/app/router/lazy.ts`
-  - existing `apps/client/src/app/router/routes.ts`
-
 ## Requirements
 
 - [ ] 상단에 `프로필 생성` 제목과 뒤로가기 버튼을 보여준다.
@@ -58,11 +57,9 @@ Jira: HASHI-120
 - [ ] 5MB를 초과하는 프로필 이미지는 등록하지 않고 `5MB 이하의 이미지만 등록해주세요.` 오류 문구를 표시한다.
 - [ ] `프로필 삭제` 버튼은 선택한 이미지를 제거하고 기본 프로필 이미지 상태로 되돌린다.
 - [ ] 신규 프로필 생성 화면에서 `프로필 삭제`는 선택 파일 reset만 의미한다. 공통 draft의 이미지 상태는 `keep`으로 돌아가며, 가입 요청에는 이미지 삭제 필드를 보내지 않는다.
-- [ ] 프로필 이미지는 90px 원형으로 노출하고, 수정 버튼은 28px 영역 안에 20px 아이콘을 사용한다.
-- [ ] 프로필 이미지와 `프로필 삭제` 액션은 4px 간격으로 배치한다.
 - [ ] 닉네임 입력 필드를 보여준다.
 - [ ] 닉네임은 필수값이며 local mock 기반 중복 차단은 하지 않는다.
-- [ ] 닉네임 중복 서버 응답이 오면 필드 아래에 `중복된 닉네임입니다.`를 `Body 7 / error` 문구로 표시한다.
+- [ ] 닉네임 중복 서버 응답이 오면 필드 아래에 `중복된 닉네임입니다.`를 필드 오류 문구로 표시한다.
 - [ ] 닉네임 중복·익명 닉네임 예약어 여부는 서버가 판단한다. 프론트는 예약어 목록을 관리하지 않고 서버에서 내려준 오류 메시지를 표시한다.
 - [ ] 생년월일 입력 필드를 보여준다.
 - [ ] 생년월일은 필수값이며, 숫자 8자리를 `YYYYMMDD` 원본 값으로 관리한다.
@@ -71,7 +68,7 @@ Jira: HASHI-120
 - [ ] 연락처 입력 필드를 보여준다.
 - [ ] 연락처는 필수값이며, 숫자만 원본 값으로 관리한다.
 - [ ] 연락처는 사용자가 입력하는 동안 전화번호 구간에 맞춰 hyphen(`-`)을 포함해 표시한다.
-- [ ] 연락처 인증 UI, 인증번호 입력, 인증 API 호출은 이번 범위에서 제외한다.
+- [ ] 연락처 옆에 비활성화된 `인증하기` 버튼을 표시한다. 문자 발송·수신 확인·만료·재인증과 인증 결과에 따른 가입 제한은 서버 확인 후 연동한다.
 - [ ] 영문 이름 입력 필드를 보여준다.
 - [ ] 영문 이름은 선택값이며 Swagger 계약에 따라 최대 20자까지 입력할 수 있다.
 - [ ] 이메일 입력 필드를 보여준다.
@@ -222,7 +219,7 @@ Jira: HASHI-120
   - error message: `생년월일을 정확히 입력해주세요.`
 - `phoneNumber`
   - rule: 숫자만 허용, normalization 이후 `^0\d{9,10}$`에 맞는 10~11자리
-  - error message: `연락처를 정확히 입력해주세요.`
+  - error message: `올바른 휴대폰 번호를 입력해주세요.`
 - `englishName`
   - rule: 선택값, 최대 20자
   - error message: 서버 `nameEng` field error의 `reason`
@@ -356,31 +353,6 @@ ProfileNewPage
   - new users with onboarding session can access `/profile/new`
   - authenticated members redirect from `/profile/new` to `ROUTES.home`
 
-## Styling
-
-- Tailwind layout:
-  - mobile-first, `RootLayout` mobile frame 기준
-  - page root는 `min-h-dvh bg-white`를 사용한다.
-  - header는 `app-mobile-fixed-top z-fixed bg-white` wrapper 안에서 모바일 프레임 상단에 고정한다.
-  - HDS `Header`는 기본 position이 `relative`이므로 `app-mobile-fixed-top`을 `Header`에 직접 붙이지 않는다.
-  - fixed header가 form을 덮지 않도록 form에 header height만큼 `pt-[75px]`를 둔다.
-  - `ProfileSection`과 `FormSection` 사이는 28px 간격을 둔다.
-  - form item 사이는 20px 간격을 둔다.
-  - form label은 HDS `InputField`의 `SubHeader2 / Black`을 사용하고, label과 input 사이는 8px 간격을 둔다.
-  - content 좌우 padding은 기존 예약 페이지 패턴처럼 page level에서 관리한다.
-- responsive:
-  - 앱 모바일 프레임 width를 따른다.
-- bottom action area:
-  - 하단 CTA는 문서 흐름 안에 배치하고 `mt-auto`로 짧은 화면에서도 하단에 위치시킨다.
-  - 입력 영역과 하단 버튼 사이에는 최소 70px의 여백과 액션바 상단 45px의 여백을 합산해 확보한다. 버튼 아래 여백은 48px이다.
-  - 하단 padding은 `var(--safe-area-bottom,0px)`를 고려한다.
-- scroll area:
-  - 입력 필드와 오류 문구가 키보드에 가려지지 않는지 수동 확인한다.
-- empty/loading/error layout:
-  - field error가 나타나도 input 자체 width가 변하지 않는다.
-  - CTA disabled 상태는 HDS `Button` disabled 스타일을 사용한다.
-  - CTA submitting 상태는 HDS `Button` loading과 disabled 상태를 사용한다.
-
 ## Implementation Notes
 
 - `ProfileNewPage`는 화면 섹션 조합만 담당한다.
@@ -398,7 +370,7 @@ ProfileNewPage
 - 온보딩 API와 presigned URL 발급 요청은 `credentials: 'include'`를 명시한다.
 - presigned URL의 `uploadUrl`은 S3 업로드에만 사용하고, 온보딩 API에는 `fileKey`만 `profileImageKey`로 보낸다.
 - 프로필 이미지 MIME allowlist와 file input `accept` 값은 `features/profile/constants/profileImage.ts`에서 단일 관리한다.
-- 하단 CTA는 기존 예약 페이지처럼 `form` attribute와 `PROFILE_NEW_FORM_ID`를 연결해 submit한다.
+- 하단 CTA는 `form` attribute와 `PROFILE_NEW_FORM_ID`를 연결해 submit한다.
 - `redirectTo`는 리뷰 작성/예약 플로우 복귀에 필요한 내부 route만 허용한다.
 - 공통 프로필 UI는 `@/features/profile/...`, 온보딩 전용 로직은 `@/pages/profileNew/...` alias를 사용한다.
 - HDS 컴포넌트에는 route, API, submit, tracking, 제품 검증 정책을 넣지 않는다.

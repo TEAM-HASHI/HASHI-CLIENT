@@ -1,8 +1,10 @@
+import { showToast, toastQueue } from '@hashi/hds-ui'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
@@ -12,12 +14,10 @@ import {
   randomRestaurantRecommendationQueryOptions,
   restaurantSummaryQueryOptions,
 } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import {
-  getRestaurantDetailTabState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { getRestaurantDetailTabState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
+import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 
 const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
@@ -49,6 +49,7 @@ export const TodayRestaurantPage = () => {
   const detailContent = useRestaurantDetailContent({
     enabled: hasRestaurantId,
     initialTab: initialTab ?? undefined,
+    preserveInitialMenuPages: restoredState.menuScrollY !== undefined,
     menuPageSize: TODAY_RESTAURANT_MENU_PAGE_SIZE,
     restaurantId,
     summary,
@@ -60,15 +61,14 @@ export const TodayRestaurantPage = () => {
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
   })
   const recommendAgainMutation = useMutation({
-    mutationFn: ({
-      excludeRestaurantId,
-    }: {
-      excludeRestaurantId?: number
-      fromPhotoTab: boolean
-    }) =>
+    mutationFn: ({ excludeRestaurantId }: { excludeRestaurantId?: number }) =>
       getRandomRestaurantRecommendation(
         excludeRestaurantId === undefined ? undefined : { excludeRestaurantId },
       ),
+    onError: (error) => {
+      toastQueue.clear()
+      showToast({ children: getErrorPresentation(error).message })
+    },
     onSuccess: (nextSummary) => {
       setRecommendedSummary(nextSummary)
       detailContent.resetDetailState(
@@ -76,12 +76,7 @@ export const TodayRestaurantPage = () => {
       )
     },
   })
-  const requestError =
-    initialSummaryQuery.error ??
-    (recommendAgainMutation.variables?.fromPhotoTab
-      ? null
-      : recommendAgainMutation.error) ??
-    detailContent.error
+  const requestError = initialSummaryQuery.error ?? detailContent.error
 
   if (requestError) {
     if (checkIsNotFoundError(requestError)) {
@@ -103,7 +98,7 @@ export const TodayRestaurantPage = () => {
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigateBackOrReplace(navigate, ROUTES.home)
+    navigate(ROUTES.home, { replace: true })
   }
 
   const handlePressRecommendAgain = () => {
@@ -113,7 +108,6 @@ export const TodayRestaurantPage = () => {
 
     recommendAgainMutation.mutate({
       excludeRestaurantId: restaurant.id ? Number(restaurant.id) : undefined,
-      fromPhotoTab: detailContent.activeTab === 'photo',
     })
   }
 
@@ -123,7 +117,8 @@ export const TodayRestaurantPage = () => {
       actions={detailActions}
       onPressBack={handlePressBack}
       onPressRecommendAgain={handlePressRecommendAgain}
-      shareUrl={ROUTES.todayRestaurant}
+      shareUrl={getRestaurantDetailPath(restaurant.id)}
+      initialMenuScrollY={restoredState.menuScrollY}
       shouldScrollToInitialTab={
         initialTab !== undefined && initialTab !== 'info'
       }

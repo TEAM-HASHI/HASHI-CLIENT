@@ -69,7 +69,7 @@ export const NotificationNewsPanel = ({
 
   if (state.status === 'guest')
     return (
-      <div className="flex flex-col items-center px-5 pt-40 text-center">
+      <div className="app-mobile-bottom-nav-content flex flex-col items-center px-5 pt-40.25 text-center">
         <img
           alt=""
           aria-hidden="true"
@@ -119,7 +119,7 @@ export const NotificationNewsPanel = ({
         ))}
       </ul>
       {state.isFetchNextPageError && !state.isFetchingNextPage ? (
-        <div className="pt-30 pb-10">
+        <div className="pt-25 pb-10">
           <NotificationLoadError
             onRetry={() => {
               void onLoadMore()

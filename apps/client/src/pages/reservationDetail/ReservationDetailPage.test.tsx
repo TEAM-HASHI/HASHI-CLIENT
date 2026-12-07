@@ -353,6 +353,15 @@ describe('ReservationDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(-1)
   })
 
+  it('returns to notifications when opened from a notification', async () => {
+    mockLocationState.current = { fromNotifications: true }
+    renderReservationDetailPage()
+    fireEvent.click(
+      await screen.findByRole('button', { name: '이전 페이지로 이동' }),
+    )
+    expect(mockNavigate).toHaveBeenCalledWith(-1)
+  })
+
   it('returns to the in-progress reservation list after a reservation request', async () => {
     mockLocationState.current = { fromReservationRequest: true }
 

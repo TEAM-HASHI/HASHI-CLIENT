@@ -52,6 +52,9 @@ it('preserves edited fields when a background refetch fails under the global err
     </QueryClientProvider>,
   )
   await screen.findByRole('textbox', { name: '생년월일' })
+  expect(
+    screen.queryByRole('textbox', { name: '초대자 코드 (선택)' }),
+  ).not.toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: '생년월일' }), {
     target: { value: '19990101' },
   })

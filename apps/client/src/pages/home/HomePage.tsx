@@ -1,7 +1,7 @@
-import { BellIcon } from '@hashi/hds-icons'
-import { IconButton } from '@hashi/hds-ui'
+import { NotificationBellIcon } from '@hashi/hds-icons'
+import { Link } from 'react-router-dom'
 
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
@@ -13,7 +13,6 @@ import { HomeSearchEntry } from '@/pages/home/components/HomeSearchEntry'
 import { HotSnsRestaurantSection } from '@/pages/home/components/HotSnsRestaurantSection'
 import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
-import { ComingSoonDialog } from '@/shared/components/comingSoonDialog'
 
 const NotificationConsentPreview = import.meta.env.DEV
   ? lazy(
@@ -23,7 +22,6 @@ const NotificationConsentPreview = import.meta.env.DEV
   : null
 
 export const HomePage = () => {
-  const [isNotificationGuideOpen, setIsNotificationGuideOpen] = useState(false)
   const [params] = useSearchParams()
   const requestedConsentPreview = import.meta.env.DEV
     ? params.get('previewNotificationConsent')
@@ -55,18 +53,18 @@ export const HomePage = () => {
             aria-label="홈 상단 영역"
             className="app-mobile-fixed-top z-fixed bg-white px-5 pt-[18px] pb-5"
           >
-            <div className="relative h-[23px]">
+            <div className="relative h-5.75">
               <HomeLogo />
-              <IconButton
-                aria-label="소식 알림"
-                className="absolute -top-2.5 -right-1.5 size-11"
-                onClick={() => setIsNotificationGuideOpen(true)}
+              <Link
+                aria-label="알림 보기"
+                className="absolute -top-2.5 -right-1.5 flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+                to={ROUTES.notifications}
               >
-                <BellIcon
+                <NotificationBellIcon
                   aria-hidden="true"
                   className="text-cool-gray-900 size-6"
                 />
-              </IconButton>
+              </Link>
             </div>
             <HomeSearchEntry to={searchPath} />
           </header>
@@ -102,10 +100,6 @@ export const HomePage = () => {
         open={authGate.open}
         onKakaoPress={authGate.onKakaoPress}
         onOpenChange={authGate.onOpenChange}
-      />
-      <ComingSoonDialog
-        open={isNotificationGuideOpen}
-        onOpenChange={setIsNotificationGuideOpen}
       />
     </>
   )

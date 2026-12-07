@@ -1,4 +1,4 @@
-import { InputField } from '@hashi/hds-ui'
+import { Button, InputField } from '@hashi/hds-ui'
 
 import { FieldError } from '@/features/profile/components/FieldError'
 import { INVITE_CODE_MAX_LENGTH } from '@/features/profile/hooks/useInviteCodeValidation'
@@ -84,24 +84,36 @@ export const ProfileFields = ({
       </div>
 
       <div>
-        <InputField
-          aria-describedby={
-            fields.phoneNumber.errorMessage ? 'profile-phone-error' : undefined
-          }
-          autoComplete="tel"
-          className={PROFILE_INPUT_CLASS_NAME}
-          disabled={disabled}
-          inputMode="tel"
-          aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
-          label="연락처"
-          maxLength={13}
-          onBlur={fields.phoneNumber.onBlur}
-          onChange={(event) => {
-            fields.phoneNumber.onValueChange(event.target.value)
-          }}
-          placeholder="010-0000-0000"
-          value={fields.phoneNumber.value}
-        />
+        <div className="grid grid-cols-[minmax(0,1fr)_89px] items-end gap-1.75">
+          <InputField
+            aria-describedby={
+              fields.phoneNumber.errorMessage
+                ? 'profile-phone-error'
+                : undefined
+            }
+            autoComplete="tel"
+            className={PROFILE_INPUT_CLASS_NAME}
+            disabled={disabled}
+            inputMode="tel"
+            aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
+            label="연락처"
+            maxLength={13}
+            onBlur={fields.phoneNumber.onBlur}
+            onChange={(event) => {
+              fields.phoneNumber.onValueChange(event.target.value)
+            }}
+            placeholder="010-0000-0000"
+            value={fields.phoneNumber.value}
+          />
+          <Button
+            className="disabled:bg-warm-gray-300 disabled:text-warm-gray-50 h-11.25 rounded-[10px] px-2.75"
+            disabled
+            size="lg"
+            width="full"
+          >
+            인증하기
+          </Button>
+        </div>
         <FieldError
           id="profile-phone-error"
           message={fields.phoneNumber.errorMessage}
@@ -180,7 +192,7 @@ export const ProfileFields = ({
           />
           <p
             aria-live="polite"
-            className={`typo-body-7 mt-2.25 empty:mt-0 ${fields.inviteCode.errorMessage ? 'text-error' : 'text-success'}`}
+            className={`typo-body-7 mt-2 empty:mt-0 ${fields.inviteCode.errorMessage ? 'text-error' : 'text-success'}`}
             id="profile-invite-code-message"
             role="status"
           >
