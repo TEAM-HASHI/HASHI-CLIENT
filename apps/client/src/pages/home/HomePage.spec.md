@@ -4,7 +4,7 @@
 
 - 기준: Figma [홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799), [로그인 안내](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12793-66037). 404의 동작은 [NotFoundPage 명세](../notFound/NotFoundPage.spec.md)를 따른다.
 - 기획 기준: HASHI-PLAN 원격 main `9d8d493`의 `HOME_MAIN`, `AUTH_LOGIN_REQUIRED`, `COMMON_NOT_FOUND`를 2026-12-02 확인했다. 아래 기존 승인 범위는 유지한다.
-- 홈 헤더에 알림 진입점을 제공한다. 기존 승인대로 기본 아이콘과 `ComingSoonDialog`를 사용하며, 미확인 알림 표시·알림 화면·신규 API는 추가하지 않는다. 최신 홈 명세에는 알림 동작이 별도로 정의되어 있지 않다.
+- 홈 헤더의 알림 진입점은 HASHI-266에서 `NotificationBellIcon`과 public `/notifications` 링크로 연결한다. 리디자인의 종 아이콘 위치와 44px 클릭 영역은 유지하며, 기존 준비 중 다이얼로그를 대체한다. 미확인 알림 표시와 신규 API는 후속 범위다.
 - 로그인 안내의 재생·모션 감소·실패 처리는 공용 [AuthGateBottomSheet 명세](../../features/auth/components/authGateBottomSheet/AuthGateBottomSheet.spec.md)를 따른다.
 - 로그인 시트만의 배경 표시는 HDS BottomSheet의 선택적 `overlayClassName`으로 적용한다. 다른 바텀시트의 기본 표시와 동작은 유지한다.
 - 로그인 여부에 따른 노출, 세션당 최초 안내, 바깥 영역·Escape 닫기, 카카오 로그인 시작과 목적지 전달, 홈의 기존 탐색·예약 진입은 유지한다. 신규 라우트·API는 추가하지 않는다.
