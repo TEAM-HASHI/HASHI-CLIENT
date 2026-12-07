@@ -29,6 +29,7 @@ type ReservationNewsKindTypes =
   | 'feeRefunded'
   | 'reservationConfirmed'
   | 'reservationUnavailable'
+  | 'alternativeReservationUnavailable'
   | 'visitReminder'
   | 'canceledByUser'
   | 'canceledByRestaurant'

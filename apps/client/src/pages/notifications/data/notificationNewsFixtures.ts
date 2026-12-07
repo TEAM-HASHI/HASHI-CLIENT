@@ -81,7 +81,7 @@ export const createNotificationNewsFixtures = (
       ...base(
         8,
         '요청하신 예약은 진행이 어려워요',
-        '대신 예약 가능한 다른 시간과 추천 식당을 준비했어요.',
+        '다른 시간으로 다시 요청하거나 추천 식당을 확인해 보세요.',
       ),
       kind: 'reservationUnavailable',
       reservationId: 'preview-8',
@@ -136,6 +136,15 @@ export const createNotificationNewsFixtures = (
     {
       ...base(14, '포인트 지급이 완료되었어요', '다음 예약에서 사용해보세요!'),
       kind: 'pointsGranted',
+    },
+    {
+      ...base(
+        15,
+        '예약에 실패했어요',
+        '[이치키누 하카다 부가다] 요청하신 식당에 예약을 시도했지만, 예약이 어려워요',
+      ),
+      kind: 'alternativeReservationUnavailable',
+      reservationId: 'preview-15',
     },
   ]
 }
