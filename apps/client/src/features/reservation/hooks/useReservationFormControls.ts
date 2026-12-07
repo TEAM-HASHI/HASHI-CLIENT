@@ -81,13 +81,13 @@ export const useReservationFormControls = ({
 
   const handleGuestCountChange = (
     guestType: ReservationGuestType,
-    amount: number,
+    update: (value: number) => number,
   ) => {
     setGuestCounts((currentGuestCounts) => ({
       ...currentGuestCounts,
       [guestType]: Math.min(
         100,
-        Math.max(0, currentGuestCounts[guestType] + amount),
+        Math.max(0, Math.trunc(update(currentGuestCounts[guestType]))),
       ),
     }))
   }
@@ -128,8 +128,11 @@ export const useReservationFormControls = ({
       key,
       label,
       value: guestCounts[key],
-      onDecrease: () => handleGuestCountChange(key, -1),
-      onIncrease: () => handleGuestCountChange(key, 1),
+      onDecrease: () => handleGuestCountChange(key, (value) => value - 1),
+      onIncrease: () => handleGuestCountChange(key, (value) => value + 1),
+      onValueChange: (value: number) => {
+        if (Number.isFinite(value)) handleGuestCountChange(key, () => value)
+      },
     })),
     validity: {
       totalGuestCount,

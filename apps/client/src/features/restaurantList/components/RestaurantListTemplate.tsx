@@ -1,33 +1,32 @@
 import { createRestaurantListSeoPage, PageSeo } from '@/shared/seo'
 import { BackIcon } from '@hashi/hds-icons'
-import { Button, Header, IconButton } from '@hashi/hds-ui'
+import { Button, Header, IconButton, ImageFallback } from '@hashi/hds-ui'
+import { useState } from 'react'
 
 import { RestaurantCard } from '@/features/restaurantList/components/RestaurantCard'
 import { RestaurantFilterBar } from '@/features/restaurantList/components/RestaurantFilterBar'
-import { RestaurantSortChipGroup } from '@/features/restaurantList/components/RestaurantSortChipGroup'
-import { CATEGORY_OPTIONS } from '@/features/restaurantList/constants'
+import {
+  CATEGORY_OPTIONS,
+  RESTAURANT_SORT_OPTIONS,
+} from '@/features/restaurantList/constants'
 import { useRestaurantListContent } from '@/features/restaurantList/hooks/useRestaurantListContent'
-import type {
-  FilterOption,
-  RestaurantListCurationType,
-} from '@/features/restaurantList/types'
+import type { RestaurantListCurationType } from '@/features/restaurantList/types'
 import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
 import { ListEmptyState } from '@/shared/components/listEmptyState'
-import { cn } from '@/shared/utils'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import hashiPickBanner from '@/shared/assets/images/hashi-pick-banner.png'
+import snsHotBanner from '@/shared/assets/images/sns-hot-banner.png'
 
 type RestaurantListTemplateProps = {
-  filterMode?: 'bottom-sheet' | 'inline-sort'
   title: string
   restaurantType: RestaurantListCurationType
-  sortOptions: FilterOption[]
 }
 
 const renderSkeletonItems = (count: number) => {
   return Array.from({ length: count }, (_, index) => (
     <li
       aria-hidden="true"
-      className="border-warm-gray-50 w-full border-b py-4 last:border-b-0"
+      className="border-warm-gray-50 w-full border-b px-5 pb-5"
       data-testid="restaurant-list-skeleton-item"
       key={index}
     >
@@ -50,11 +49,16 @@ const renderSkeletonItems = (count: number) => {
 }
 
 export const RestaurantListTemplate = ({
-  filterMode = 'bottom-sheet',
   title,
   restaurantType,
-  sortOptions,
 }: RestaurantListTemplateProps) => {
+  const [failedBanner, setFailedBanner] = useState<string>()
+  const bannerSrc =
+    restaurantType === 'hashi-pick'
+      ? hashiPickBanner
+      : restaurantType === 'sns-hot'
+        ? snsHotBanner
+        : undefined
   const {
     activeBottomSheet,
     categoryLabel,
@@ -73,7 +77,6 @@ export const RestaurantListTemplate = ({
     handleApplySort,
     handleBackClick,
     handleClickRestaurant,
-    handleChangeSort,
     handleCloseBottomSheet,
     handleOpenCategorySheet,
     handleOpenSortSheet,
@@ -85,7 +88,7 @@ export const RestaurantListTemplate = ({
     handleSelectSort,
   } = useRestaurantListContent({
     restaurantType,
-    sortOptions,
+    sortOptions: RESTAURANT_SORT_OPTIONS,
   })
   const shouldRenderEmptyState =
     visibleRestaurants.length === 0 &&
@@ -93,27 +96,7 @@ export const RestaurantListTemplate = ({
     !isFetchingNextPage
   const shouldRenderList =
     visibleRestaurants.length > 0 || hasMoreRestaurants || isFetchingNextPage
-  const hasFixedSort =
-    restaurantType === 'sns-hot' && filterMode === 'inline-sort'
-  const listClassName = cn(
-    'mx-auto flex w-full flex-col px-5',
-    restaurantType === 'sns-hot' ? 'gap-2' : 'gap-5',
-  )
-  const filterBar =
-    filterMode === 'inline-sort' ? (
-      <RestaurantSortChipGroup
-        onValueChange={handleChangeSort}
-        options={sortOptions}
-        selectedValue={selectedSort.value}
-      />
-    ) : (
-      <RestaurantFilterBar
-        categoryLabel={categoryLabel}
-        onClickCategory={handleOpenCategorySheet}
-        onClickSort={handleOpenSortSheet}
-        sortLabel={selectedSort.label}
-      />
-    )
+  const listClassName = 'mx-auto flex w-full flex-col gap-5 pt-3'
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
@@ -142,7 +125,6 @@ export const RestaurantListTemplate = ({
         >
           <Header
             className="text-primary-200"
-            elevated={restaurantType !== 'sns-hot'}
             leftAction={
               <IconButton
                 aria-label="뒤로가기"
@@ -154,20 +136,35 @@ export const RestaurantListTemplate = ({
             }
             title={<h1>{title}</h1>}
           />
-          {hasFixedSort ? filterBar : null}
         </div>
       </PageFixedArea>
 
       <div
-        className={cn(
-          'flex flex-1 flex-col',
-          hasFixedSort ? 'pt-[119px]' : 'pt-[75px]',
-        )}
+        className="flex flex-1 flex-col pt-[75px]"
         data-testid="restaurant-list-scroll-content"
       >
-        {!hasFixedSort ? (
-          <div className="sticky top-0 z-10 bg-white">{filterBar}</div>
-        ) : null}
+        {bannerSrc && failedBanner !== bannerSrc ? (
+          <img
+            alt={`${title} 소개`}
+            className="aspect-[393/200] w-full object-cover"
+            onError={() => setFailedBanner(bannerSrc)}
+            src={bannerSrc}
+          />
+        ) : (
+          <ImageFallback
+            aria-label={`${title} 소개 이미지`}
+            className="aspect-[393/200] w-full"
+            role="img"
+          />
+        )}
+        <div className="sticky top-0 z-10 bg-white">
+          <RestaurantFilterBar
+            categoryLabel={categoryLabel}
+            onClickCategory={handleOpenCategorySheet}
+            onClickSort={handleOpenSortSheet}
+            sortLabel={selectedSort.label}
+          />
+        </div>
 
         {isLoading ? (
           <ul
@@ -195,6 +192,7 @@ export const RestaurantListTemplate = ({
                     key={restaurant.id}
                     onClick={handleClickRestaurant}
                     restaurant={restaurant}
+                    showHashiPickBadge={restaurantType === 'hashi-pick'}
                   />
                 ))}
                 {hasMoreRestaurants && !hasNextPageError ? (
@@ -233,34 +231,30 @@ export const RestaurantListTemplate = ({
         )}
       </div>
 
-      {filterMode === 'bottom-sheet' ? (
-        <>
-          <FilterBottomSheet
-            layout="restaurant-list"
-            closeOnReset={false}
-            onApply={handleApplySort}
-            onOpenChange={handleCloseBottomSheet}
-            onReset={handleResetSort}
-            onSelect={handleSelectSort}
-            open={activeBottomSheet === 'sort'}
-            options={sortOptions}
-            selectedValue={draftSort.value}
-            title="정렬 순서"
-          />
-          <FilterBottomSheet
-            layout="restaurant-list"
-            closeOnReset={false}
-            onApply={handleApplyCategory}
-            onOpenChange={handleCloseBottomSheet}
-            onReset={handleResetCategory}
-            onSelect={handleSelectCategory}
-            open={activeBottomSheet === 'category'}
-            options={CATEGORY_OPTIONS}
-            selectedValue={draftCategory.value}
-            title="음식 장르 선택"
-          />
-        </>
-      ) : null}
+      <FilterBottomSheet
+        closeOnReset={false}
+        layout="restaurant-list"
+        onApply={handleApplySort}
+        onOpenChange={handleCloseBottomSheet}
+        onReset={handleResetSort}
+        onSelect={handleSelectSort}
+        open={activeBottomSheet === 'sort'}
+        options={RESTAURANT_SORT_OPTIONS}
+        selectedValue={draftSort.value}
+        title="정렬 순서"
+      />
+      <FilterBottomSheet
+        closeOnReset={false}
+        layout="restaurant-list"
+        onApply={handleApplyCategory}
+        onOpenChange={handleCloseBottomSheet}
+        onReset={handleResetCategory}
+        onSelect={handleSelectCategory}
+        open={activeBottomSheet === 'category'}
+        options={CATEGORY_OPTIONS}
+        selectedValue={draftCategory.value}
+        title="음식 장르 선택"
+      />
     </div>
   )
 }

@@ -54,7 +54,7 @@ export const AnywhereReservationPage = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+    <div className="app-mobile-bottom-action-compact-content min-h-dvh bg-white pt-18.75">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
@@ -67,7 +67,7 @@ export const AnywhereReservationPage = () => {
               <BackIcon className="size-6" />
             </IconButton>
           }
-          title="예약하기"
+          title="어디든 예약"
         />
       </PageFixedArea>
 
@@ -112,13 +112,14 @@ export const AnywhereReservationPage = () => {
             >
               인원
             </h2>
-            <div className="mt-1.5">
+            <div className="mt-3 flex flex-col gap-3">
               {guestCounters.map((counter) => (
                 <GuestCounter
                   key={counter.key}
                   label={counter.label}
                   onDecrease={counter.onDecrease}
                   onIncrease={counter.onIncrease}
+                  onValueChange={counter.onValueChange}
                   value={counter.value}
                 />
               ))}
@@ -133,6 +134,7 @@ export const AnywhereReservationPage = () => {
               날짜
             </h2>
             <Calendar
+              showWeekdays
               isDateDisabled={calendar.isDateDisabled}
               minMonth={calendar.minMonth}
               month={calendar.visibleMonth}
