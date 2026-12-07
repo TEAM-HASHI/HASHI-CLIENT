@@ -78,7 +78,7 @@ export const SERVICE_NOTICE_FIXTURES: ServiceNotice[] = Array.from(
         index < 6 ? item.title : `[서비스 안내 ${index + 1}] Hashi 이용 안내`,
       displayDate: index < 6 ? '2026.06.29' : '2026.06.28',
       body,
-      images: [{ url: noticeExample, width: 353, height: 177 }],
+      images: [{ url: noticeExample, width: 256, height: 256 }],
     }
   },
 )

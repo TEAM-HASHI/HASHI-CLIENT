@@ -180,7 +180,6 @@ export const NotificationsPage = () => {
   }
 
   const handleTabChange = (tab: NotificationTab) => {
-    if (activeTab === 'notice') listScroll.current = getPageScrollY()
     const next = new URLSearchParams(params)
     next.set('tab', tab)
     setParams(next, { replace: true })
