@@ -9,6 +9,7 @@ interface OnboardingFormDraft {
   phoneNumber: string
   englishName?: string
   email: string
+  inviteCode?: string
 }
 
 export const formatBirthDateForOnboarding = (value: string) => {
@@ -22,6 +23,7 @@ export const createOnboardingRequestBody = (
   profileImageKey?: string,
 ): OnboardingRequestBody => {
   const nameEng = draft.englishName?.trim()
+  const inviteCode = draft.inviteCode?.trim()
 
   return {
     nickname: draft.nickname,
@@ -29,6 +31,7 @@ export const createOnboardingRequestBody = (
     phone: normalizeDigits(draft.phoneNumber),
     email: draft.email,
     ...(nameEng ? { nameEng } : {}),
+    ...(inviteCode ? { inviteCode } : {}),
     ...(profileImageKey ? { profileImageKey } : {}),
   }
 }

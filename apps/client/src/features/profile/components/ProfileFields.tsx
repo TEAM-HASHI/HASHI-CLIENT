@@ -1,6 +1,7 @@
 import { Button, InputField } from '@hashi/hds-ui'
 
 import { FieldError } from '@/features/profile/components/FieldError'
+import { INVITE_CODE_MAX_LENGTH } from '@/features/profile/hooks/useInviteCodeValidation'
 
 const PROFILE_ENGLISH_NAME_MAX_LENGTH = 20
 const PROFILE_INPUT_CLASS_NAME =
@@ -174,19 +175,14 @@ export const ProfileFields = ({
       {fields.inviteCode ? (
         <div>
           <InputField
-            aria-describedby={
-              fields.inviteCode.errorMessage
-                ? 'profile-invite-code-error'
-                : fields.inviteCode.successMessage
-                  ? 'profile-invite-code-success'
-                  : undefined
-            }
+            aria-describedby="profile-invite-code-message"
             aria-invalid={Boolean(fields.inviteCode.errorMessage)}
             autoCapitalize="none"
             autoComplete="off"
             className={PROFILE_INPUT_CLASS_NAME}
             disabled={disabled || fields.inviteCode.disabled}
             label="초대자 코드 (선택)"
+            maxLength={INVITE_CODE_MAX_LENGTH}
             onBlur={fields.inviteCode.onBlur}
             onChange={(event) => {
               fields.inviteCode?.onValueChange(event.target.value)
@@ -194,20 +190,14 @@ export const ProfileFields = ({
             placeholder="초대자 코드를 입력해주세요."
             value={fields.inviteCode.value}
           />
-          <FieldError
-            id="profile-invite-code-error"
-            message={fields.inviteCode.errorMessage}
-          />
-          {!fields.inviteCode.errorMessage &&
-          fields.inviteCode.successMessage ? (
-            <p
-              className="typo-body-7 text-success mt-2"
-              id="profile-invite-code-success"
-              role="status"
-            >
-              {fields.inviteCode.successMessage}
-            </p>
-          ) : null}
+          <p
+            aria-live="polite"
+            className={`typo-body-7 mt-2 empty:mt-0 ${fields.inviteCode.errorMessage ? 'text-error' : 'text-success'}`}
+            id="profile-invite-code-message"
+            role="status"
+          >
+            {fields.inviteCode.errorMessage || fields.inviteCode.successMessage}
+          </p>
         </div>
       ) : null}
     </div>

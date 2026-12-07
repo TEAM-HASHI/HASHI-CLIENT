@@ -55,9 +55,18 @@ describe('ProfileFields 초대자 코드', () => {
     )
 
     expect(screen.getByLabelText('초대자 코드 (선택)')).toBeInvalid()
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('status')).toHaveTextContent(
       '존재하지 않는 코드 입니다.',
     )
-    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('문구가 없어도 낭독 영역은 항상 렌더링하고 입력은 10자로 제한한다', () => {
+    render(<ProfileFields fields={{ ...baseFields, inviteCode: field }} />)
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByLabelText('초대자 코드 (선택)')).toHaveAttribute(
+      'maxlength',
+      '10',
+    )
   })
 })
