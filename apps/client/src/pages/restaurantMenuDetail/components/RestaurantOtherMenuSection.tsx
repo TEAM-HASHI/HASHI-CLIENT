@@ -37,6 +37,7 @@ export const RestaurantOtherMenuSection = ({
       </h2>
       <div className="mt-2">
         <RestaurantMenuListSection
+          showCurrencyControl={false}
           hasMoreMenus={hasMoreMenus}
           isMenuListError={isError}
           isLoading={isLoading}

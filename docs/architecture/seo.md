@@ -45,12 +45,12 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 
 ### 비색인 대상
 
-| 분류                  | 대표 URL                                                                                 | robots              | 링크 탐색 |
-| --------------------- | ---------------------------------------------------------------------------------------- | ------------------- | --------- |
-| 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                             | `noindex, follow`   | 허용      |
-| 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms` | `noindex, follow`   | 허용      |
-| 인증·사용자 전용 화면 | `/mypage`, `/saved`, `/notifications`, `/notification-settings`, 예약·리뷰·OAuth 경로    | `noindex, nofollow` | 비권장    |
-| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                     | `noindex, nofollow` | 비권장    |
+| 분류                  | 대표 URL                                                                                                | robots              | 링크 탐색 |
+| --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------- | --------- |
+| 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                                            | `noindex, follow`   | 허용      |
+| 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms`                | `noindex, follow`   | 허용      |
+| 인증·사용자 전용 화면 | `/mypage`, `/saved`, `/notifications`, `/notification-settings`, `/friend-invite`, 예약·리뷰·OAuth 경로 | `noindex, nofollow` | 비권장    |
+| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                                    | `noindex, nofollow` | 비권장    |
 
 `noindex`는 검색결과 제외 요청이고, `follow`는 문서 안의 링크를 검색로봇이 탐색할 수 있게 하는 지시입니다. 민감정보 보호는 이 지시가 아니라 인증과 권한 검사로 처리합니다.
 
@@ -285,7 +285,7 @@ production build 후에는 다음 산출물 계약도 확인합니다.
 
 포괄 SPA rewrite를 사용하지 않으므로, 새 라우트는 `ROUTES`와 화면 등록만으로 배포할 수 없습니다. `vercel.json`의 rewrite와 `apps/client/src/shared/seo/routePolicy.ts`의 정책을 함께 등록하고 페이지 명세에 색인 여부를 기록합니다. 비색인 사용자 화면은 private noindex shell로 연결합니다.
 
-`pnpm --filter @hashi/client test seo/vercelRouting.test.ts src/shared/seo/routePolicy.test.ts`로 현재 ROUTES 전체의 서버 진입 경로와 SPA metadata를 검증합니다. 새 라우트가 실제 서버 404 또는 404 metadata로 빠지지 않아야 합니다. 이후 `/friend-invite` 같은 라우트를 추가하는 PR에도 같은 기준을 적용합니다.
+`pnpm --filter @hashi/client test seo/vercelRouting.test.ts src/shared/seo/routePolicy.test.ts`로 현재 ROUTES 전체의 서버 진입 경로와 SPA metadata를 검증합니다. 새 라우트가 실제 서버 404 또는 404 metadata로 빠지지 않아야 합니다. `/friend-invite`도 사용자 전용 비색인 경로로 등록되어 있습니다. 이후 라우트 추가 PR에도 같은 기준을 적용합니다.
 
 ### 새 색인 페이지 추가
 
@@ -315,7 +315,7 @@ canonical이나 robots를 한쪽에서 직접 수정하지 않습니다. 먼저 
 - `/map`은 고정 대표 URL만 색인합니다. 제목은 `도쿄 맛집 지도 | 지역별 식당 탐색·예약 | HASHI`, canonical은 `https://www.hashi.kr/map`입니다. 지도 SDK 좌표, 만료 시각, 검색 세션, 개인 컬렉션은 build/runtime 구조화 데이터에 넣지 않습니다.
 - 지도 카드 제목은 `/restaurants/{id}`의 실제 anchor입니다. 일반 클릭은 기존 패널을 열고, 수정 키 클릭·새 탭·링크 복사는 native anchor 동작을 유지합니다. 지도 패널 선택은 canonical을 식당 URL로 바꾸지 않습니다.
 - 목록의 최초 조회 범위와 기존 lazy-tab 정책을 유지합니다. SEO를 위해 메뉴·리뷰 탭 API를 선조회하지 않습니다. 메뉴 목록은 실제 로드된 첫 범위만 등록합니다.
-- 메뉴/식당의 확인된 404만 `NotFoundPage`를 등록합니다. 503·네트워크 등 일시 오류는 error boundary로 전달해 검증된 정적 head를 보존합니다.
+- 식당의 확인된 404는 `NotFoundPage`를 등록하고, 식당의 503·네트워크 등 일시 오류는 error boundary로 전달해 정적 head를 보존합니다. 메뉴는 최신 리디자인의 식당 정보·예약 액션을 유지하며 메뉴 영역에 로딩·없음·재시도를 표시합니다. 확인된 메뉴 404는 비색인 404 metadata를 등록하고, 메뉴의 일시 오류에서는 검증된 기존 head를 덮지 않습니다.
 - HTML 삽입은 `String.replace` callback을 사용해 `$&`, `$``, `$'`를 치환 명령이 아닌 원문으로 보존합니다.
 - 변경되지 않은 page model의 재렌더는 SEO 등록 effect를 다시 실행하지 않습니다.
 - 검증: `seoRegression.test.ts`, route coverage, 산출물 생성, 지도 카드 클릭, 메뉴 서버 오류 및 기존 화면 회귀 테스트를 함께 실행합니다.

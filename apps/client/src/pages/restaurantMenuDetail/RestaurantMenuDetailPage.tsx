@@ -1,6 +1,11 @@
-import { createMenuDetailSeoPage, PageSeo, parseSeoPrice } from '@/shared/seo'
+import {
+  createMenuDetailSeoPage,
+  createNotFoundSeoPage,
+  PageSeo,
+  parseSeoPrice,
+} from '@/shared/seo'
 import { BackIcon, ShareIcon } from '@hashi/hds-icons'
-import { Header, IconButton } from '@hashi/hds-ui'
+import { Button, Header, IconButton } from '@hashi/hds-ui'
 
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
@@ -14,6 +19,7 @@ import { NotFoundPage } from '@/pages/notFound'
 import { RestaurantOtherMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantOtherMenuSection'
 import { RestaurantSelectedMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantSelectedMenuSection'
 import { useRestaurantMenuDetailPage } from '@/pages/restaurantMenuDetail/hooks/useRestaurantMenuDetailPage'
+import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { useShareLink } from '@/shared/components/shareIconButton'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
@@ -22,9 +28,15 @@ export const RestaurantMenuDetailPage = () => {
   const {
     error,
     currentRestaurantId,
+    currentMenuId,
     isAuthGateOpen,
     isLoading,
     isNotFound,
+    isMenuNotFound,
+    isMenuLoading,
+    isMenuError,
+    isMenuRetrying,
+    onRetryMenu,
     hasMoreOtherMenus,
     isOtherMenusError,
     isOtherMenusLoading,
@@ -57,33 +69,41 @@ export const RestaurantMenuDetailPage = () => {
     throw error
   }
 
-  if (isLoading || !restaurant || !selectedMenu) {
+  if (isLoading || !restaurant) {
     return <LoadingScreen />
   }
 
   return (
     <>
-      <PageSeo
-        page={createMenuDetailSeoPage({
-          restaurant: { id: currentRestaurantId, name: restaurant.name },
-          menu: {
-            id: selectedMenu.id,
-            name: selectedMenu.name,
-            description: selectedMenu.description,
-            image: selectedMenu.imageUrl,
-            currency: selectedMenu.priceCurrency,
-            price: parseSeoPrice(selectedMenu.price),
-          },
-          otherMenus: otherMenus.slice(0, 10).map((menu) => ({
-            id: menu.id,
-            name: menu.name,
-            description: menu.description,
-            image: menu.imageUrl,
-            currency: menu.priceCurrency,
-            price: parseSeoPrice(menu.price),
-          })),
-        })}
-      />
+      {isMenuNotFound ? (
+        <PageSeo
+          page={createNotFoundSeoPage(
+            `/restaurants/${currentRestaurantId}/menus/${currentMenuId}`,
+          )}
+        />
+      ) : selectedMenu && !isMenuLoading && !isMenuError ? (
+        <PageSeo
+          page={createMenuDetailSeoPage({
+            restaurant: { id: currentRestaurantId, name: restaurant.name },
+            menu: {
+              id: selectedMenu.id,
+              name: selectedMenu.name,
+              description: selectedMenu.description,
+              image: selectedMenu.imageUrl,
+              currency: selectedMenu.priceCurrency,
+              price: parseSeoPrice(selectedMenu.price),
+            },
+            otherMenus: otherMenus.slice(0, 10).map((menu) => ({
+              id: menu.id,
+              name: menu.name,
+              description: menu.description,
+              image: menu.imageUrl,
+              currency: menu.priceCurrency,
+              price: parseSeoPrice(menu.price),
+            })),
+          })}
+        />
+      ) : null}
       <div
         className="app-mobile-bottom-action-compact-content min-h-dvh bg-white"
         data-testid="restaurant-menu-detail-page"
@@ -144,25 +164,48 @@ export const RestaurantMenuDetailPage = () => {
           }}
         />
 
-        <RestaurantImage
-          className="h-[234px] w-full object-cover"
-          markSize="lg"
-          src={selectedMenu.imageUrl}
-        />
+        {isMenuLoading ? (
+          <section aria-label="메뉴 상세" className="px-5 py-8" role="status">
+            메뉴 정보를 불러오는 중이에요.
+          </section>
+        ) : isMenuNotFound ? (
+          <section aria-label="메뉴 상세" className="px-5" role="alert">
+            <ListEmptyState description="메뉴를 찾을 수 없어요." />
+          </section>
+        ) : isMenuError ? (
+          <section
+            aria-label="메뉴 상세"
+            className="flex flex-col items-center gap-4 px-5 py-8"
+            role="alert"
+          >
+            <p>메뉴 정보를 불러오지 못했어요.</p>
+            <Button onClick={onRetryMenu} disabled={isMenuRetrying} size="sm">
+              다시 시도
+            </Button>
+          </section>
+        ) : selectedMenu ? (
+          <>
+            <RestaurantImage
+              className="h-[234px] w-full object-cover"
+              markSize="lg"
+              src={selectedMenu.imageUrl}
+            />
 
-        <RestaurantSelectedMenuSection menu={selectedMenu} />
+            <RestaurantSelectedMenuSection menu={selectedMenu} />
 
-        <RestaurantOtherMenuSection
-          hasMoreMenus={hasMoreOtherMenus}
-          isError={isOtherMenusError}
-          isLoading={isOtherMenusLoading}
-          isNextPageError={isOtherMenusNextPageError}
-          onRetry={onRetryOtherMenus}
-          loadMoreRef={otherMenuLoadMoreRef}
-          menus={otherMenus}
-          onPressMenuItem={onPressMenuItem}
-          totalCount={otherMenuTotalCount}
-        />
+            <RestaurantOtherMenuSection
+              hasMoreMenus={hasMoreOtherMenus}
+              isError={isOtherMenusError}
+              isLoading={isOtherMenusLoading}
+              isNextPageError={isOtherMenusNextPageError}
+              onRetry={onRetryOtherMenus}
+              loadMoreRef={otherMenuLoadMoreRef}
+              menus={otherMenus}
+              onPressMenuItem={onPressMenuItem}
+              totalCount={otherMenuTotalCount}
+            />
+          </>
+        ) : null}
 
         <RestaurantBottomBar
           likeCount={

@@ -21,6 +21,7 @@ const PUBLIC_NOINDEX_PATTERNS = [
   /^\/magazines\/[^/]+$/,
 ]
 const PRIVATE_NOINDEX_PATTERNS = [
+  /^\/friend-invite$/,
   /^\/notifications$/,
   /^\/notification-settings$/,
   /^\/saved(?:\/collections\/(?:new|[^/]+(?:\/(?:edit|restaurants\/edit))?))?$/,

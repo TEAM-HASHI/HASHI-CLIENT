@@ -9,6 +9,10 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/friend-invite",
+      "destination": "/private-noindex-shell.html"
+    },
+    {
       "source": "/notifications",
       "destination": "/private-noindex-shell.html"
     },

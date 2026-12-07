@@ -89,7 +89,7 @@ const {
 - `onAuthGateOpenChange`: auth gate bottom sheet open 상태를 외부 UI와 동기화한다.
 - `onPressKakao`: 현재 location을 redirect path로 보존한 뒤 Kakao OAuth를 시작한다.
 - `onPressLike`: 인증 전에는 auth gate를 열고, 인증 후에는 컬렉션 저장 모달 진입 상태를 현재 경로에 기록한다.
-- `onPressMenuItem`: 선택한 메뉴의 상세 route로 이동하고 source state를 전달한다.
+- `onPressMenuItem`: 일반 상세·오늘의 식당은 현재 메뉴 탭과 목록 스크롤 위치를 기존 history에 기록한 뒤 메뉴 상세로 이동하고 source를 전달한다. 오늘의 식당은 현재 식당 ID도 보존한다.
 - `onPressReservation`: 인증 전에는 auth gate를 열고, 인증 후에는 식당 예약 생성 route로 이동한다.
 
 ## Behavior

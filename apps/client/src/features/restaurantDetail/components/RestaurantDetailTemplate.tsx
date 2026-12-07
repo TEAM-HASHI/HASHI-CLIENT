@@ -38,6 +38,7 @@ interface RestaurantDetailTemplateProps {
   }
   actions: ReturnType<typeof useRestaurantDetailActions>
   shareUrl?: string
+  initialMenuScrollY?: number
   shouldScrollToInitialTab?: boolean
   title: string
   variant: RestaurantDetailVariant
@@ -49,6 +50,7 @@ export const RestaurantDetailTemplate = ({
   content,
   actions,
   shareUrl,
+  initialMenuScrollY,
   shouldScrollToInitialTab = false,
   title,
   variant,
@@ -111,14 +113,28 @@ export const RestaurantDetailTemplate = ({
     if (
       hasScrolledToInitialTabRef.current ||
       !shouldScrollToInitialTab ||
-      activeTab === 'info'
+      activeTab === 'info' ||
+      (activeTab === 'menu' && content.isMenuListLoading)
     ) {
       return
     }
 
-    hasScrolledToInitialTabRef.current = true
-    requestAnimationFrame(scrollToTabBarTop)
-  }, [activeTab, scrollToTabBarTop, shouldScrollToInitialTab])
+    const frame = requestAnimationFrame(() => {
+      hasScrolledToInitialTabRef.current = true
+      if (activeTab === 'menu' && initialMenuScrollY !== undefined) {
+        scrollPageTo({ top: initialMenuScrollY, behavior: 'auto' })
+      } else {
+        scrollToTabBarTop()
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [
+    activeTab,
+    content.isMenuListLoading,
+    initialMenuScrollY,
+    scrollToTabBarTop,
+    shouldScrollToInitialTab,
+  ])
 
   const handlePressCopyRestaurantName = async () => {
     const isCopied = await copyTextToClipboard(restaurant.name)
@@ -156,6 +172,7 @@ export const RestaurantDetailTemplate = ({
               ariaLabel: '공유하기',
               onClick: handleShare,
             }}
+            variant="largeTitle"
             title={headerTitle}
           />
         </div>
@@ -224,6 +241,11 @@ export const RestaurantDetailTemplate = ({
 
       <RestaurantDetailBody
         content={{ ...content, onTabChange: handleTabChange }}
+        menuEmptyDescription={
+          variant === 'today'
+            ? '메뉴 리스트를 준비중이에요.'
+            : '아직 등록된 메뉴가 없어요.'
+        }
         photos={photos}
         onPressMenuItem={onPressMenuItem}
         onPressWriteReview={onPressWriteReview}

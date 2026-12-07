@@ -34,6 +34,7 @@ describe('getRouteSeoFallback', () => {
   it.each([
     '/saved',
     '/notifications',
+    '/friend-invite',
     '/notification-settings',
     '/mypage',
     '/profile/new',
