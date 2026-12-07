@@ -19,22 +19,20 @@ describe('ReservationRequestNoteField', () => {
     expect(screen.getByText('/1000')).toBeInTheDocument()
   })
 
-  it('uses the default gray border and a black focus border', () => {
-    render(<ReservationRequestNoteField onValueChange={vi.fn()} value="" />)
-
-    const requestNoteField = screen.getByRole('textbox', {
-      name: '요청사항 (선택)',
-    })
-
-    expect(requestNoteField).toHaveClass(
-      'border-warm-gray-100',
-      'focus-visible:border-black',
-      'focus-visible:outline-0',
+  it('announces the limit only after reaching 1000 characters', () => {
+    const view = render(
+      <ReservationRequestNoteField onValueChange={vi.fn()} value="" />,
     )
-    expect(requestNoteField).not.toHaveClass(
-      'border-black',
-      'focus-visible:border-primary-400',
+    expect(
+      screen.queryByText('최대 1000자까지 입력할 수 있어요.'),
+    ).not.toBeInTheDocument()
+    view.rerender(
+      <ReservationRequestNoteField
+        onValueChange={vi.fn()}
+        value={'가'.repeat(1000)}
+      />,
     )
+    expect(screen.getByText('최대 1000자까지 입력할 수 있어요.')).toBeVisible()
   })
 
   it('passes the next request note to the controlled change callback', () => {

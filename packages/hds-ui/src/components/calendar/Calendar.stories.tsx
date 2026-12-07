@@ -59,6 +59,10 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
+export const WithWeekdays: Story = {
+  args: { showWeekdays: true },
+}
+
 export const SelectedDate: Story = {
   args: {
     selectedDate: new Date(2026, 5, 1),

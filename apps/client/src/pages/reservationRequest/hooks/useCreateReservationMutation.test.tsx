@@ -120,9 +120,11 @@ describe('useCreateReservationMutation', () => {
           result.current.mutateAsync(createReservationParams),
         ).rejects.toThrow(message)
       })
-      expect(showToast).toHaveBeenCalledExactlyOnceWith({
-        children: '예약 요청 중 문제가 발생했어요. 다시 시도해주세요.',
-      })
+      expect(showToast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          children: '예약 진행 중 문제가 발생했어요. 잠시후 다시 시도해주세요',
+        }),
+      )
       expect(captureError).toHaveBeenCalledExactlyOnceWith(error)
     },
   )

@@ -1,6 +1,8 @@
 import { CheckIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
 
+import paymentInfoIcon from '@/shared/assets/images/reservation-payment-info.svg'
+
 import { formatWon } from '@/pages/reservationRequest/utils/formatWon'
 
 interface ReservationConfirmDialogProps {
@@ -56,18 +58,10 @@ export const ReservationConfirmDialog = ({
   visitDateTime,
   finalPaymentAmount,
 }: ReservationConfirmDialogProps) => {
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && isConfirming) {
-      return
-    }
-
-    onOpenChange(nextOpen)
-  }
-
   return (
-    <Dialog.Root onOpenChange={handleOpenChange} open={open} type="alertdialog">
+    <Dialog.Root open={open} type="alertdialog">
       <Dialog.Content className="w-[319px] p-0">
-        <Dialog.Header className="bg-cool-gray-50 w-full gap-2 px-[18px] pt-[25px] pb-[21px]">
+        <Dialog.Header className="bg-warm-gray-50 w-full gap-2 px-[18px] pt-[25px] pb-[21px]">
           <Dialog.Icon className="size-[27px] rounded-full bg-black text-white">
             <CheckIcon className="size-[26px]" />
           </Dialog.Icon>
@@ -97,26 +91,32 @@ export const ReservationConfirmDialog = ({
           </div>
         </Dialog.Body>
 
-        <div className="bg-cool-gray-50 mt-[42px] h-2 w-full" />
+        <div className="bg-warm-gray-50 mt-[42px] h-2 w-full" />
 
         <Dialog.Body className="px-6 pt-[19px]">
           <div className="flex items-center justify-between">
-            <span className="typo-body-3 text-cool-gray-500">
-              최종 결제 금액
-            </span>
+            <span className="typo-body-3 text-primary-200">최종 결제 금액</span>
             <strong className="typo-sub-header-2 text-cool-gray-900">
               {formatWon(finalPaymentAmount)}
             </strong>
           </div>
         </Dialog.Body>
 
+        <div className="typo-caption-2 text-primary-200 flex w-full items-center px-4">
+          <img src={paymentInfoIcon} alt="" className="size-6 shrink-0" />
+          <p>결제금은 예약 확정 시 정상처리됩니다.</p>
+        </div>
+
         <Dialog.Footer className="mt-[22px] gap-3 px-4 pb-[17px]">
-          <Dialog.Close
+          <Button
             className={`${actionButtonClassName} bg-secondary-200 text-black`}
-            isDisabled={isConfirming}
+            disabled={isConfirming}
+            onClick={() => onOpenChange(false)}
+            variant="ghost"
+            width="full"
           >
             취소
-          </Dialog.Close>
+          </Button>
           <Button
             className="typo-sub-header-2 h-[46px]"
             disabled={isConfirming}
