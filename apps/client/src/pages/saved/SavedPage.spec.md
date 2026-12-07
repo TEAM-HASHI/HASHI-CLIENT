@@ -2,6 +2,8 @@
 
 컬렉션과 저장한 식당을 조회하고 관리한다. API 요청·인증·캐시·폼 검증은 [컬렉션 API 명세](./CollectionApi.spec.md)를 따른다.
 
+- Jira: [HASHI-283](https://siksa.atlassian.net/browse/HASHI-283), [HASHI-224](https://siksa.atlassian.net/browse/HASHI-224), [HASHI-238](https://siksa.atlassian.net/browse/HASHI-238), [HASHI-239](https://siksa.atlassian.net/browse/HASHI-239)
+
 ## 라우트와 화면 책임
 
 | 경로                                                              | 접근                           | 화면                                         |
@@ -36,6 +38,10 @@
 - 지도 목록·상세 패널의 높이는 공통 DragPanel 단계와 지도 화면의 가용 높이에 맞춘다. 생성·수정 화면에서 돌아오면 원래 지도와 컬렉션 패널을 복원한다. 지도 자체의 화면 구성은 [지도 화면 명세](../map/MapPage.spec.md)를 따른다.
 
 ## 디자인
+
+- 컬렉션 메뉴 너비는 140px, 메뉴 항목 높이는 40px이다.
+- 컬렉션 폼의 오류 안내는 입력창 아래 12px에 배치하며, 오류 문구와 글자 수를 세로 가운데 정렬한다.
+- [폼 오류](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9996-80461)
 
 - [저장 목록](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=8317-37705), [일반 상세](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=10043-181196), [지도 북마크 목록](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=8317-39104), [지도 상세 헤더](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9171-73947)
 - [컬렉션 커버](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=8317-38262), [생성](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9996-80308), [수정](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9996-80543), [저장 대상 선택](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=8317-38885)

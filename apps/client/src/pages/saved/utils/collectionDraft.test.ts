@@ -32,7 +32,9 @@ describe('컬렉션 입력 검증', () => {
     expect(
       validateCollectionFields({ ...draft, name: ' ' + '가'.repeat(20) }),
     ).toBe('nameLength')
-    expect(isDuplicateCollectionName({ ...draft, name: ' 여행 ' }, collections)).toBe(true)
+    expect(
+      isDuplicateCollectionName({ ...draft, name: ' 여행 ' }, collections),
+    ).toBe(true)
     expect(isDuplicateCollectionName(draft, collections, '8')).toBe(false)
   })
 

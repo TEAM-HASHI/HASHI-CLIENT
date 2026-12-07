@@ -143,7 +143,7 @@
 
 저장 목록·컬렉션 상세는 API 기반 화면이며 BottomNavigationLayout을 사용합니다.
 제품 라우트는 `SavedApiPage`·`CollectionFormQueryPage`·`CollectionEditorQueryPage`로 lazy load합니다.
-목 데이터 Provider는 제품 RootLayout에서 사용하지 않으며 지도/퍼블리싱 fixture에서만 명시적으로 제공합니다.
+저장과 지도에서 사용하는 컬렉션 데이터는 `features/collection`의 공용 API에서 조회합니다.
 컬렉션 생성·수정·식당 편집은 하단 내비게이션 없는 독립 페이지입니다.
 지도(`/map`)는 공개 지역·식당 조회를 사용하는 지도·검색·필터·목록·상세 화면을 제공합니다.
 지도 SDK는 Google Maps를 사용합니다. 지역 설정 실패 시 샘플 데이터로 대체하지 않습니다. 요약·매장 정보·메뉴·사진·리뷰 및 저장 수/로그인 사용자 저장 여부는 조회 API로 연결하며, 저장/예약 mutation은 연결하지 않습니다. 사진 탭은 공통 상세 feature의 공개 사진 API, 필터와 커서 페이지네이션을 재사용하며 요약 이미지를 전체 사진 목록으로 간주하지 않습니다.

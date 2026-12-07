@@ -187,6 +187,11 @@ MyReviewsPage
 - auth redirect:
   - unauthenticated users redirect to `ROUTES.loginRequired` through `AuthOnlyRoute`
 
+## 디자인 기준
+
+- 목록 좌우 여백은 20px, 카드 간격은 12px이다. 카드 높이는 116px이며 92px 썸네일과 상하 12px 여백을 포함한다.
+- 긴 식당 이름은 두 줄까지 표시한다. 더보기 아이콘은 18px, 클릭 영역은 44×44px이다.
+
 ## Verification
 
 - [x] `pnpm --filter @hashi/client lint`

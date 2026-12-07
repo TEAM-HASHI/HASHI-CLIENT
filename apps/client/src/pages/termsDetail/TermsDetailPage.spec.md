@@ -1,5 +1,8 @@
 # 약관 상세
 
+- Jira: [HASHI-207](https://siksa.atlassian.net/browse/HASHI-207)
+- Figma: [약관 상세 레이아웃](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9343-110036), [조항 본문](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=9343-111141)
+
 `/terms/:policyId`는 로그인 없이 볼 수 있다. `policyId`는 양의 안전한 정수인 서버 약관 ID이며, `GET /api/v1/terms/{termsId}`로 조회한다. 쓰기 요청은 없다.
 
 ## 표시와 상태
@@ -11,3 +14,9 @@
 ## 탐색과 검증
 
 목록에서 진입했다면 뒤로가기 시 이전 방문 이력과 스크롤 위치를 복원한다. 직접 진입했다면 약관 목록으로 이동한다. 응답 표시, 잘못된 ID·404·빈 데이터·재시도, 일반 텍스트 처리와 뒤로가기 동작을 검증한다.
+
+## 디자인 기준
+
+- 헤더 아래 여백은 24px이고, 접힌 조항 행 높이는 48px이다.
+- 조항 본문은 HDS 기본 캡션(12px, 줄높이 18px)을 사용한다.
+- Hashi 이용약관의 헤더 제목·부제는 검정색, 나머지 약관은 공통 헤더 기본색을 사용한다.
