@@ -15,6 +15,11 @@
     );
   }
 
+  :root[data-android-native-insets] {
+    --safe-area-top: 0px;
+    --safe-area-bottom: 0px;
+  }
+
   *,
   *::before,
   *::after {

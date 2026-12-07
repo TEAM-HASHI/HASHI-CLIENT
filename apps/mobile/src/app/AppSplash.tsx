@@ -79,7 +79,9 @@ const styles = StyleSheet.create({
   logo: { width: 132, height: 41.25 },
   tagline: {
     color: '#000000',
-    fontFamily: 'Pretendard-SemiBold',
+    ...(Platform.OS === 'ios'
+      ? { fontWeight: '600' }
+      : { fontFamily: 'Pretendard-SemiBold' }),
     fontSize: 18,
     includeFontPadding: false,
     textAlign: 'center',

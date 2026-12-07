@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
+import {
+  CHROME_CHANNEL,
+  CHROME_USER_AGENT,
+  HOME_HEADER_PASSTHROUGH_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/chrome'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -315,6 +321,38 @@ describe('HomePage', () => {
 
   it('opens the public notification page from the home bell', () => {
     renderHomePage()
+    fireEvent.click(screen.getByRole('link', { name: '알림 보기' }))
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      ROUTES.notifications,
+    )
+  })
+
+  it('keeps the notification link usable after native takes over the logo and search', async () => {
+    window.sessionStorage.setItem('hashi:home-auth-gate-shown', 'true')
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `HASHINavigation/1 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT}`,
+    )
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 393, 100),
+    )
+    const postMessage = vi.fn()
+    vi.stubGlobal('ReactNativeWebView', { postMessage })
+    renderHomePage()
+
+    await waitFor(() => expect(postMessage).toHaveBeenCalled())
+    const offer = JSON.parse(postMessage.mock.lastCall![0])
+    expect(offer).toMatchObject({ model: { kind: 'home' } })
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(CHROME_CHANNEL, {
+          detail: { ...offer, type: 'accepted' },
+        }),
+      )
+    })
+
+    expect(
+      screen.queryByRole('link', { name: '식당 또는 메뉴 검색하기' }),
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: '알림 보기' }))
     expect(screen.getByTestId('location-pathname')).toHaveTextContent(
       ROUTES.notifications,

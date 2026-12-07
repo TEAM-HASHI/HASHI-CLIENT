@@ -73,7 +73,10 @@ const Toast = ({ className, ...props }: ToastProps) => {
             {icon}
           </span>
         ) : null}
-        <span className="typo-long-body-1 line-clamp-2 min-w-0">
+        <span
+          data-hds-toast=""
+          className="typo-long-body-1 line-clamp-2 min-w-0"
+        >
           {children}
         </span>
       </AriaToastContent>

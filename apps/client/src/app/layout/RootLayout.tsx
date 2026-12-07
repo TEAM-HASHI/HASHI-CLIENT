@@ -1,4 +1,3 @@
-import { ToastRegion } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import type { FallbackProps } from 'react-error-boundary'
 import {
@@ -11,6 +10,7 @@ import {
 import { ROUTES } from '@/app/router/path'
 import { isProtectedBackRoute } from '@/app/router/protectedBackRoutes'
 import { usePageScrollLayout } from '@/app/layout/usePageScrollLayout'
+import { AppToastRegion } from '@/app/layout/AppToastRegion'
 import { useNativeNavigation } from '@/app/layout/useNativeNavigation'
 import { scrollPageTo } from '@/shared/utils/pageScroll'
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
@@ -125,14 +125,7 @@ export const RootLayout = () => {
         </main>
         <div ref={setFixedArea} data-page-fixed-root />
       </div>
-      <ToastRegion
-        className="z-toast fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] px-5 pt-[calc(32px+var(--safe-area-top,0px))]"
-        style={
-          pathname === ROUTES.map
-            ? { paddingTop: 'calc(20px + var(--safe-area-top, 0px))' }
-            : undefined
-        }
-      />
+      <AppToastRegion compact={pathname === ROUTES.map} />
     </PageFixedAreaProvider>
   )
 }

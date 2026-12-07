@@ -1,6 +1,6 @@
-import { NoteIcon } from '@hashi/hds-icons'
-import { useEffect, useRef, useState } from 'react'
+import { SearchToastWarningIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -123,12 +123,7 @@ export const SearchPage = () => {
     if (error) {
       showToast({
         children: error,
-        icon: (
-          <NoteIcon
-            aria-hidden="true"
-            className="text-cool-gray-900 size-6.5"
-          />
-        ),
+        icon: <SearchToastWarningIcon />,
       })
       return
     }

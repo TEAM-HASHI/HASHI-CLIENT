@@ -14,6 +14,7 @@
     "test": "vitest run --environment node"
   },
   "dependencies": {
+    "@hashi/hds-icons": "workspace:*",
     "@hashi/mobile-webview-protocol": "workspace:*",
     "@react-native-kakao/core": "3.2.0",
     "@react-native-kakao/user": "3.2.0",
@@ -27,6 +28,7 @@
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
     "react-native-view-shot": "6.1.1",
     "react-native-webview": "14.0.1"
   },

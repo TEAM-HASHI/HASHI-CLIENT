@@ -1,4 +1,4 @@
-import { NoteIcon } from '@hashi/hds-icons'
+import { MapToastWarningIcon, NoteIcon } from '@hashi/hds-icons'
 import { Button, DragPanel, DRAG_PANEL_HEIGHTS, showToast } from '@hashi/hds-ui'
 import {
   useEffect,
@@ -261,9 +261,7 @@ const MapMainPage = () => {
     const isRegion = state.emptyEvent.kind === 'region'
     setStage(isRegion ? 'collapsed' : 'normal')
     showToast({
-      icon: (
-        <NoteIcon aria-hidden="true" className="text-primary-100 size-6.5" />
-      ),
+      icon: <MapToastWarningIcon />,
       children: isRegion
         ? '이 지역에는 아직 등록된 맛집이 없어요.'
         : '조건에 맞는 맛집이 없어요.',

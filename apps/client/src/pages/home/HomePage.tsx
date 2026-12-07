@@ -1,8 +1,8 @@
 import { NotificationBellIcon } from '@hashi/hds-icons'
-import { Link } from 'react-router-dom'
-
+import { HOME_HEADER_PASSTHROUGH_USER_AGENT } from '@hashi/mobile-webview-protocol/chrome'
 import { lazy, Suspense } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
@@ -14,6 +14,7 @@ import { HotSnsRestaurantSection } from '@/pages/home/components/HotSnsRestauran
 import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { useHomeScrollRestoration } from '@/pages/home/hooks/useHomeScrollRestoration'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
 
 const NotificationConsentPreview = import.meta.env.DEV
   ? lazy(
@@ -21,6 +22,7 @@ const NotificationConsentPreview = import.meta.env.DEV
         import('@/pages/home/components/notificationConsent/NotificationConsentPreview'),
     )
   : null
+const homeHeader = { kind: 'home' } as const
 
 export const HomePage = () => {
   const [params] = useSearchParams()
@@ -47,6 +49,18 @@ export const HomePage = () => {
   const isLoading =
     homeBannersState.isLoading || hotSnsRestaurantsQuery.isLoading
   useHomeScrollRestoration(isLoading)
+  const navigate = useNavigate()
+  const { ref: headerRef, replaced } = useNativeChromeSlot<HTMLElement>(
+    navigator.userAgent.split(' ').includes(HOME_HEADER_PASSTHROUGH_USER_AGENT)
+      ? homeHeader
+      : null,
+    (action) => {
+      if (action === 'search') void navigate(searchPath)
+    },
+  )
+  const nativeReplacementStyle = replaced
+    ? ({ visibility: 'hidden' } as const)
+    : undefined
 
   return (
     <>
@@ -57,11 +71,14 @@ export const HomePage = () => {
         <h1 className="sr-only">Hashi 홈</h1>
         <PageFixedArea>
           <header
+            ref={headerRef}
             aria-label="홈 상단 영역"
             className="app-mobile-fixed-top z-fixed bg-white px-5 pt-[18px] pb-5"
           >
             <div className="relative h-5.75">
-              <HomeLogo />
+              <div style={nativeReplacementStyle}>
+                <HomeLogo />
+              </div>
               <Link
                 aria-label="알림 보기"
                 className="absolute -top-2.5 -right-1.5 flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -73,7 +90,9 @@ export const HomePage = () => {
                 />
               </Link>
             </div>
-            <HomeSearchEntry to={searchPath} />
+            <div style={nativeReplacementStyle}>
+              <HomeSearchEntry to={searchPath} />
+            </div>
           </header>
         </PageFixedArea>
         <HomeCurationSection

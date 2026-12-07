@@ -2,16 +2,21 @@ import type { ConfigContext, ExpoConfig } from 'expo/config'
 
 export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   const nativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim()
-  // EAS reads app config locally before loading the preview environment.
-  const buildProfile = process.env.EAS_BUILD_PROFILE
+  const iosReleaseVersion = process.env.HASHI_IOS_RELEASE_VERSION
+  // Profile env is available during local config resolution, unlike EAS_BUILD_PROFILE.
+  const buildProfile = iosReleaseVersion
+    ? 'ios-production'
+    : process.env.EAS_BUILD_PROFILE
   if (
     (buildProfile === 'development' ||
       buildProfile === 'ios-qa' ||
-      buildProfile === 'android-qa') &&
+      buildProfile === 'android-qa' ||
+      buildProfile === 'android-play-closed' ||
+      buildProfile === 'ios-production') &&
     !nativeAppKey
   ) {
     throw new Error(
-      'EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY is required for login test builds.',
+      `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY is required for the ${buildProfile} build.`,
     )
   }
   const plugins = [...(config.plugins ?? [])]
@@ -27,6 +32,7 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   }
   return {
     ...config,
+    ...(iosReleaseVersion ? { version: iosReleaseVersion } : {}),
     plugins,
   }
 }

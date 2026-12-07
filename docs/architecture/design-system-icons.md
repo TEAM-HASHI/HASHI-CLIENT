@@ -18,6 +18,10 @@ packages/hds-icons/src/
 
 현재 `src/rawIcons/*.svg`를 `pnpm --filter @hashi/hds-icons gen:icons`로 변환합니다. 설치된 SVGR이 `src/icons/*.tsx`와 icon barrel을 생성합니다. 생성 컴포넌트는 SVGProps를 받고 기본 크기는 1em이며, 호출부가 크기·색상·접근성 속성을 지정합니다.
 
+같은 명령이 RN에서 쓰는 하단 탭·검색·토스트의 SVG 데이터를 `packages/hds-icons-native/src/artwork.ts`에 생성합니다. 앱의 공개 import는 `@hashi/hds-icons/native`이며, 내부 패키지가 모바일과 같은 React·`react-native-svg`를 사용합니다. 웹의 기본 아이콘 진입점은 이 렌더러를 불러오지 않습니다. 그림을 바꿀 때는 원본 SVG를 수정한 뒤 다시 생성합니다.
+
+지도·검색 경고 토스트는 같은 SVG 원본에서 웹 컴포넌트와 RN XML을 생성합니다. 기본 크기 26×26과 원본 색을 유지합니다. 웹 아이콘 전체를 다시 만들지 않고 RN XML만 갱신하려면 `pnpm --filter @hashi/hds-icons gen:icons --native-only`를 사용합니다.
+
 ## Public API
 
 아이콘은 `@hashi/hds-icons`에서 import합니다.
@@ -28,6 +32,8 @@ import type { IconProps } from '@hashi/hds-icons'
 ```
 
 Root entry는 public icon component와 `IconProps`만 노출합니다.
+
+RN은 `@hashi/hds-icons/native`에서 필요한 컴포넌트만 가져옵니다. `size`는 가로·세로에 같이 적용합니다. 단색 아이콘만 `color`를 지원하며, 경고 아이콘은 원본 색을 유지합니다. 예약 탭 아이콘은 흰 구분선을 유지하고 `selected`로 전경색을 선택합니다. SVG 렌더러는 모바일과 같은 버전을 사용합니다.
 
 ## Naming
 

@@ -2,8 +2,9 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react'
 import { Animated, PixelRatio, Platform, type View } from 'react-native'
 import { captureRef } from 'react-native-view-shot'
 import type { PreviewCaptureAnswer } from '@hashi/mobile-webview-protocol'
+import type { ChromeSlot } from '@hashi/mobile-webview-protocol/chrome'
 
-type Capture = { key: string; uri: string }
+type Capture = { key: string; uri: string; chrome: readonly ChromeSlot[] }
 type Inject = (detail: PreviewCaptureAnswer) => void
 type Scene = { id: number; before: string; current: string; barHeight: number }
 const MAX_PREVIEWS = 8
@@ -118,6 +119,7 @@ export const useBackPreview = () => {
     inject: Inject,
     width: number,
     height: number,
+    chrome: readonly ChromeSlot[] = [],
   ) => {
     const target = surface.current
     if (Date.now() >= expiresAt) return
@@ -136,7 +138,7 @@ export const useBackPreview = () => {
         return
       }
       const history = captures.current
-      history.set(id, { key, uri: data })
+      history.set(id, { key, uri: data, chrome })
       let cacheSize = [...history.values()].reduce(
         (size, entry) => size + entry.uri.length,
         0,
@@ -184,8 +186,8 @@ export const useBackPreview = () => {
     finish,
     clearScene,
     startDrag,
-    getDestinationKey: (key: string) =>
-      routeKey.current === key ? previous.current?.key : undefined,
+    getDestination: (key: string) =>
+      routeKey.current === key ? previous.current : undefined,
     hold: () => setHolding(true),
     onImageLoad: (id: number, part: 'before' | 'current') => {
       if (gesture.current?.id !== id) return

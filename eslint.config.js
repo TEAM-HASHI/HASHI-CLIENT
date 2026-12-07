@@ -58,6 +58,7 @@ export default tseslint.config(
       'apps/admin/**/*.{ts,tsx}',
       'apps/mobile/**/*.{ts,tsx}',
       'packages/hds-icons/src/**/*.{ts,tsx}',
+      'packages/hds-icons-native/src/**/*.{ts,tsx}',
       'packages/hds-ui/src/**/*.{ts,tsx}',
     ],
     languageOptions: {
