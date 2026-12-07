@@ -1,6 +1,5 @@
+import { ReceiptCheckIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
-
-import reviewGuideUrl from '@/features/restaurantDetail/assets/review-guide.svg'
 
 interface ReviewUnavailableModalProps {
   open: boolean
@@ -22,7 +21,10 @@ export const ReviewUnavailableModal = ({
       >
         <Dialog.Header>
           <Dialog.Icon>
-            <img src={reviewGuideUrl} alt="" width={24} height={24} />
+            <ReceiptCheckIcon
+              aria-hidden="true"
+              className="text-cool-gray-900 size-6"
+            />
           </Dialog.Icon>
           <div className="flex flex-col items-center gap-2">
             <Dialog.Title className="typo-header-3 text-cool-gray-900 leading-[1.5]">
