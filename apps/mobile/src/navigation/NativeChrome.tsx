@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { SvgXml } from 'react-native-svg'
-import { nativeIconXml } from '@hashi/hds-icons/native'
+import {
+  HomeIcon,
+  MapIcon,
+  MyIcon,
+  MyReservationIcon,
+  SaveIcon,
+  SearchIcon,
+} from '@hashi/hds-icons/native'
 import {
   TAB_IDS,
   TAB_LABELS,
@@ -10,13 +16,11 @@ import {
 } from '@hashi/mobile-webview-protocol/chrome'
 
 const tabIcons = {
-  home: nativeIconXml.home,
-  save: nativeIconXml.save,
-  map: nativeIconXml.map,
-  myReservations: nativeIconXml['my-reservation'],
-  mypage: nativeIconXml.my,
+  home: HomeIcon,
+  save: SaveIcon,
+  map: MapIcon,
+  mypage: MyIcon,
 }
-const iconSize = 24
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const logo = require('../../assets/navigation/hashi-logo.png')
 
@@ -74,6 +78,7 @@ export const NativeChrome = ({
         {TAB_IDS.map((id) => {
           const label = TAB_LABELS[id]
           const selected = id === model.selected
+          const Icon = id === 'myReservations' ? undefined : tabIcons[id]
           return (
             <Pressable
               key={id}
@@ -83,13 +88,11 @@ export const NativeChrome = ({
               onPress={() => send(offer, id)}
               style={styles.tab}
             >
-              <SvgXml
-                accessible={false}
-                xml={tabIcons[id]}
-                width={iconSize}
-                height={iconSize}
-                color={selected ? '#273033' : '#b3b3b3'}
-              />
+              {Icon ? (
+                <Icon color={selected ? '#273033' : '#b3b3b3'} />
+              ) : (
+                <MyReservationIcon selected={selected} />
+              )}
               <Text numberOfLines={1} style={styles.tabLabel}>
                 {label}
               </Text>
@@ -124,13 +127,7 @@ export const NativeChrome = ({
             pressed && styles.searchPressed,
           ]}
         >
-          <SvgXml
-            accessible={false}
-            xml={nativeIconXml.search}
-            width={iconSize}
-            height={iconSize}
-            color="#4a5b63"
-          />
+          <SearchIcon color="#4a5b63" />
           <Text numberOfLines={1} style={styles.searchLabel}>
             식당 혹은 메뉴를 검색해보세요
           </Text>

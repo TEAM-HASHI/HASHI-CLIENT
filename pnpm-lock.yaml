@@ -522,9 +522,9 @@ importers:
 
   packages/hds-icons:
     dependencies:
-      react:
-        specifier: '>=19.0.0 <20.0.0'
-        version: 19.2.7
+      '@hashi/hds-icons-native':
+        specifier: workspace:*
+        version: link:../hds-icons-native
     devDependencies:
       '@hashi/tsconfig':
         specifier: workspace:*
@@ -541,6 +541,30 @@ importers:
       prettier:
         specifier: 'catalog:'
         version: 3.8.4
+      react:
+        specifier: 'catalog:'
+        version: 19.2.7
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/hds-icons-native:
+    devDependencies:
+      '@hashi/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/react':
+        specifier: ~19.3.0
+        version: 19.3.0
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-native:
+        specifier: 0.88.1
+        version: 0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
+      react-native-svg:
+        specifier: 15.16.0
+        version: 15.16.0(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

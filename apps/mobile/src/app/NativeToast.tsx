@@ -6,13 +6,27 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SvgXml } from 'react-native-svg'
-import { nativeIconXml } from '@hashi/hds-icons/native'
+import {
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  MapToastWarningIcon,
+  NoteIcon,
+  SearchToastWarningIcon,
+} from '@hashi/hds-icons/native'
 import type { ActiveToast } from '../webview/useWebViewToast'
+
+const toastIcons = {
+  copy: <CopyIcon color="#fff" />,
+  link: <LinkIcon />,
+  check: <CheckIcon size={26} color="#32df89" />,
+  note: <NoteIcon />,
+  'map-toast-warning': <MapToastWarningIcon />,
+  'search-toast-warning': <SearchToastWarningIcon />,
+}
 
 export const NativeToast = ({ toast }: { toast: ActiveToast }) => {
   const { icon, text } = toast
-  const iconSize = icon === 'copy' || icon === 'link' ? 24 : 26
 
   useEffect(() => {
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text)
@@ -22,17 +36,7 @@ export const NativeToast = ({ toast }: { toast: ActiveToast }) => {
     <View pointerEvents="none" style={styles.overlay}>
       <View style={styles.frame}>
         <View style={styles.toast}>
-          {icon && (
-            <View style={styles.icon}>
-              <SvgXml
-                accessible={false}
-                width={iconSize}
-                height={iconSize}
-                xml={nativeIconXml[icon]}
-                color={icon === 'check' ? '#32df89' : '#fff'}
-              />
-            </View>
-          )}
+          {icon && <View style={styles.icon}>{toastIcons[icon]}</View>}
           <Text
             accessibilityLiveRegion="polite"
             numberOfLines={2}

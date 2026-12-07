@@ -20,6 +20,9 @@
     "lint": "eslint . --config ../../eslint.config.js",
     "gen:icons": "node scripts/generateIcons.mjs"
   },
+  "dependencies": {
+    "@hashi/hds-icons-native": "workspace:*"
+  },
   "peerDependencies": {
     "react": ">=19.0.0 <20.0.0"
   },
@@ -29,6 +32,7 @@
     "@svgr/plugin-jsx": "^8.1.0",
     "@types/react": "catalog:",
     "prettier": "catalog:",
+    "react": "catalog:",
     "typescript": "catalog:"
   }
 }

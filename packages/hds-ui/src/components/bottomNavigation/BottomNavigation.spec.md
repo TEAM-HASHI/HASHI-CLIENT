@@ -32,6 +32,8 @@ BottomNavigation
 
 ## Props
 
+`ref`는 루트 `<nav>`를 가리킵니다. 앱은 이 요소의 실제 영역을 측정해 RN 탭을 배치합니다.
+
 ### value
 
 - type: `string`

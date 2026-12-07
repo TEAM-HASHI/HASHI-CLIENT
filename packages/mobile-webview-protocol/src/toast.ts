@@ -1,7 +1,15 @@
 export const TOAST_USER_AGENT = 'HASHIToast/1'
+export const TOAST_ARTWORK_USER_AGENT = 'HASHIToast/2'
 export const TOAST_CHANNEL = 'hashi:toast:v1'
 
-const toastIcons = ['link', 'copy', 'check', 'note'] as const
+const toastIcons = [
+  'link',
+  'copy',
+  'check',
+  'note',
+  'map-toast-warning',
+  'search-toast-warning',
+] as const
 export type ToastIcon = (typeof toastIcons)[number]
 
 type ToastIdentity = { channel: typeof TOAST_CHANNEL; id: string }

@@ -1,6 +1,15 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import {
+  CopyIcon,
+  LinkIcon,
+  MapToastWarningIcon,
+  MyReservationIcon,
+  SearchToastWarningIcon,
+} from '@hashi/hds-icons/native'
 import { TOAST_CHANNEL } from '@hashi/mobile-webview-protocol/toast'
 import { readWebViewToast, updateWebViewToast } from './useWebViewToast'
+
+vi.mock('react-native-svg', () => ({ SvgXml: () => null }))
 
 const origin = 'https://qa.example.com'
 const toast = {
@@ -37,4 +46,34 @@ it('ignores a dismissal for a toast that has already been replaced', () => {
   expect(
     updateWebViewToast(replacement, { ...dismiss, id: replacement.id }),
   ).toBeNull()
+})
+
+it('keeps copy tintable and accepts distinct map and search warning artwork', () => {
+  const copy = CopyIcon({ color: '#fff' })
+  expect(copy.props.color).toBe('#fff')
+  expect(copy.props.xml).toContain('fill="currentColor"')
+  expect(LinkIcon({ color: '#123456' }).props.xml).toContain(
+    'stroke="currentColor"',
+  )
+  for (const [icon, WarningIcon, outline] of [
+    ['map-toast-warning', MapToastWarningIcon, '#F6F6F6'],
+    ['search-toast-warning', SearchToastWarningIcon, '#273033'],
+  ] as const) {
+    const message = { ...toast, icon }
+    expect(
+      readWebViewToast({ url: origin, data: JSON.stringify(message) }, origin),
+    ).toEqual(message)
+    const warning = WarningIcon({ ...{ size: 26, color: '#000' } })
+    expect(warning.props.color).toBeUndefined()
+    expect(warning.props.xml).toContain(`fill="${outline}"`)
+    expect(warning.props.xml).toContain('fill="#FF5D5D"')
+  }
+})
+
+it('changes the reservation tab state without tinting the white separator', () => {
+  const active = MyReservationIcon({ selected: true })
+  const inactive = MyReservationIcon({ selected: false })
+  expect(active.props.color).not.toBe(inactive.props.color)
+  expect(active.props.xml).toBe(inactive.props.xml)
+  expect(active.props.xml).toContain('fill="white"')
 })

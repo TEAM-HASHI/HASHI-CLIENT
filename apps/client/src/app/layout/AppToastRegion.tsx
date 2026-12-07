@@ -4,10 +4,17 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { CheckIcon, CopyIcon, LinkIcon } from '@hashi/hds-icons'
+import {
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  MapToastWarningIcon,
+  SearchToastWarningIcon,
+} from '@hashi/hds-icons'
 import { ToastRegion, toastQueue } from '@hashi/hds-ui'
 import {
   isToastMessage,
+  TOAST_ARTWORK_USER_AGENT,
   TOAST_CHANNEL,
   TOAST_USER_AGENT,
   type ToastIcon,
@@ -22,17 +29,24 @@ const WebToastRegion = ({ compact }: { compact: boolean }) => (
   <ToastRegion
     className={webPosition}
     style={
-      compact ? { paddingTop: 'calc(20px + var(--safe-area-top, 0px))' } : undefined
+      compact
+        ? { paddingTop: 'calc(20px + var(--safe-area-top, 0px))' }
+        : undefined
     }
   />
 )
 
-const getToastIcon = (icon: ReactNode): ToastIcon | undefined => {
+const getToastIcon = (
+  icon: ReactNode,
+  supportsArtwork: boolean,
+): ToastIcon | undefined => {
   if (!isValidElement(icon)) return
   if (icon.type === LinkIcon) return 'link'
-  if (icon.type === CopyIcon) return 'copy'
   if (icon.type === CheckIcon) return 'check'
-  if (icon.type === 'img') return 'note'
+  if (!supportsArtwork) return
+  if (icon.type === CopyIcon) return 'copy'
+  if (icon.type === MapToastWarningIcon) return 'map-toast-warning'
+  if (icon.type === SearchToastWarningIcon) return 'search-toast-warning'
 }
 
 const subscribe = (callback: () => void) => toastQueue.subscribe(callback)
@@ -50,14 +64,20 @@ const NativeToastRelay = ({
   compact: boolean
 }) => {
   const toast = useSyncExternalStore(subscribe, getToast)
+  const icon = getToastIcon(
+    toast?.content.icon,
+    navigator.userAgent.split(' ').includes(TOAST_ARTWORK_USER_AGENT),
+  )
   const message =
-    toast && typeof toast.content.children === 'string'
+    toast &&
+    typeof toast.content.children === 'string' &&
+    (!toast.content.icon || icon !== undefined)
       ? ({
           channel: TOAST_CHANNEL,
           type: 'show',
           id: toast.key,
           text: toast.content.children,
-          icon: getToastIcon(toast.content.icon),
+          icon,
         } satisfies ToastMessage)
       : undefined
   const payload = isToastMessage(message) ? JSON.stringify(message) : undefined

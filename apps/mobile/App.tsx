@@ -15,7 +15,10 @@ import {
   ATOMIC_TABS_USER_AGENT,
   CHROME_USER_AGENT,
 } from '@hashi/mobile-webview-protocol/chrome'
-import { TOAST_USER_AGENT } from '@hashi/mobile-webview-protocol/toast'
+import {
+  TOAST_ARTWORK_USER_AGENT,
+  TOAST_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/toast'
 
 import { AppSplash } from './src/app/AppSplash'
 import { NativeToast } from './src/app/NativeToast'
@@ -88,7 +91,7 @@ export const App = () => {
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${TOAST_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
                     onNavigationMessage(event)
