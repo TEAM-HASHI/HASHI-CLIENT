@@ -18,12 +18,16 @@ import {
   REVIEW_PAGE_SIZE,
   type ReviewSortValue,
 } from '@/features/restaurantDetail/constants/restaurantReview'
-import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
+import type {
+  RestaurantDetailTab,
+  RestaurantReview,
+} from '@/features/restaurantDetail/types/restaurantDetail'
 import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
 
 interface UseRestaurantDetailContentParams {
   enabled?: boolean
   initialTab?: RestaurantDetailTab
+  preserveInitialMenuPages?: boolean
   menuPageSize: number
   restaurantId: number
   summary: RestaurantSummary | undefined
@@ -32,6 +36,7 @@ interface UseRestaurantDetailContentParams {
 export const useRestaurantDetailContent = ({
   enabled = true,
   initialTab,
+  preserveInitialMenuPages = false,
   menuPageSize,
   restaurantId,
   summary,
@@ -42,9 +47,8 @@ export const useRestaurantDetailContent = ({
   const [selectedReviewSort, setSelectedReviewSort] =
     useState<ReviewSortValue>('latest')
   const [isReviewImageViewerOpen, setIsReviewImageViewerOpen] = useState(false)
-  const [reviewImageViewerImageUrls, setReviewImageViewerImageUrls] = useState<
-    string[]
-  >([])
+  const [reviewImageViewerReview, setReviewImageViewerReview] =
+    useState<RestaurantReview>()
   const [reviewImageViewerInitialIndex, setReviewImageViewerInitialIndex] =
     useState(0)
   const [isReviewUnavailableModalOpen, setIsReviewUnavailableModalOpen] =
@@ -78,8 +82,14 @@ export const useRestaurantDetailContent = ({
   )
 
   useEffect(() => {
-    if (enabled && initialTab) resetTabList(initialTab)
-  }, [enabled, initialTab, resetTabList])
+    if (
+      enabled &&
+      initialTab &&
+      !(initialTab === 'menu' && preserveInitialMenuPages)
+    ) {
+      resetTabList(initialTab)
+    }
+  }, [enabled, initialTab, preserveInitialMenuPages, resetTabList])
 
   const storeInformationQuery = useQuery({
     ...restaurantStoreInformationQueryOptions(restaurantId),
@@ -137,7 +147,8 @@ export const useRestaurantDetailContent = ({
       (review) => review.id === reviewId,
     )
 
-    setReviewImageViewerImageUrls(selectedReview?.images ?? [])
+    if (!selectedReview?.images.length) return
+    setReviewImageViewerReview(selectedReview)
     setReviewImageViewerInitialIndex(imageIndex)
     setIsReviewImageViewerOpen(true)
   }
@@ -148,7 +159,7 @@ export const useRestaurantDetailContent = ({
     setActiveTab(tab)
     setSelectedReviewSort('latest')
     setIsReviewImageViewerOpen(false)
-    setReviewImageViewerImageUrls([])
+    setReviewImageViewerReview(undefined)
     setReviewImageViewerInitialIndex(0)
     setIsReviewUnavailableModalOpen(false)
   }
@@ -212,7 +223,8 @@ export const useRestaurantDetailContent = ({
     onTabChange: handleTabChange,
     resetDetailState,
     restaurant,
-    reviewImageViewerImageUrls,
+    reviewImageViewerImageUrls: reviewImageViewerReview?.images ?? [],
+    reviewImageViewerReview,
     reviewImageViewerInitialIndex,
     reviewLoadMoreRef: infiniteLists.reviewLoadMoreRef,
     selectedReviewSort,

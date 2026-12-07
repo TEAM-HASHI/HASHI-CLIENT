@@ -51,8 +51,13 @@ const MypagePage = lazyRoute(() => import('@/pages/mypage'))
 const ProfileNewPage = lazyRoute(() => import('@/pages/profileNew'))
 const ProfileEditPage = lazyRoute(() => import('@/pages/profileEdit'))
 const WithdrawalPage = lazyRoute(() => import('@/pages/withdrawal'))
+const FriendInvitePage = lazyRoute(() => import('@/pages/friendInvite'))
 const NoticesPage = lazyRoute(() => import('@/pages/notices'))
+const NotificationsPage = lazyRoute(() => import('@/pages/notifications'))
 const NoticeDetailPage = lazyRoute(() => import('@/pages/noticeDetail'))
+const NotificationSettingsPage = lazyRoute(
+  () => import('@/pages/notificationSettings'),
+)
 const TermsPage = lazyRoute(() => import('@/pages/terms'))
 const TermsDetailPage = lazyRoute(() => import('@/pages/termsDetail'))
 const RestaurantReservationNewPage = lazyRoute(
@@ -105,8 +110,11 @@ export const lazyPages = {
   profileNew: () => lazyPage(ProfileNewPage),
   profileEdit: () => lazyPage(ProfileEditPage),
   withdrawal: () => lazyPage(WithdrawalPage),
+  friendInvite: () => lazyPage(FriendInvitePage),
   notices: () => lazyPage(NoticesPage),
+  notifications: () => lazyPage(NotificationsPage),
   noticeDetail: () => lazyPage(NoticeDetailPage),
+  notificationSettings: () => lazyPage(NotificationSettingsPage),
   terms: () => lazyPage(TermsPage),
   termsDetail: () => lazyPage(TermsDetailPage),
   restaurantReservationNew: () => lazyPage(RestaurantReservationNewPage),

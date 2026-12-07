@@ -1,5 +1,14 @@
 # Page Spec: `HomePage`
 
+## HASHI-258 홈·로그인·404 리디자인
+
+- 기준: Figma [홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799), [로그인 안내](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12793-66037). 404의 동작은 [NotFoundPage 명세](../notFound/NotFoundPage.spec.md)를 따른다.
+- 기획 기준: HASHI-PLAN 원격 main `9d8d493`의 `HOME_MAIN`, `AUTH_LOGIN_REQUIRED`, `COMMON_NOT_FOUND`를 2026-12-02 확인했다. 아래 기존 승인 범위는 유지한다.
+- 홈 헤더의 알림 진입점은 HASHI-266에서 `NotificationBellIcon`과 public `/notifications` 링크로 연결한다. 리디자인의 종 아이콘 위치와 44px 클릭 영역은 유지하며, 기존 준비 중 다이얼로그를 대체한다. 미확인 알림 표시와 신규 API는 후속 범위다.
+- 로그인 안내의 재생·모션 감소·실패 처리는 공용 [AuthGateBottomSheet 명세](../../features/auth/components/authGateBottomSheet/AuthGateBottomSheet.spec.md)를 따른다.
+- 로그인 시트만의 배경 표시는 HDS BottomSheet의 선택적 `overlayClassName`으로 적용한다. 다른 바텀시트의 기본 표시와 동작은 유지한다.
+- 로그인 여부에 따른 노출, 세션당 최초 안내, 바깥 영역·Escape 닫기, 카카오 로그인 시작과 목적지 전달, 홈의 기존 탐색·예약 진입은 유지한다. 신규 라우트·API는 추가하지 않는다.
+
 ## Purpose
 
 - 사용자가 Hashi 서비스의 주요 기능과 추천 콘텐츠를 한눈에 확인하고 검색, 큐레이션, 예약, SNS 기반 맛집 콘텐츠, 하단 탭 화면으로 빠르게 이동할 수 있는 첫 진입 화면을 제공합니다.
@@ -72,7 +81,7 @@
   - `packages/hds-icons/src/icons/HashiPickIcon.tsx`는 퀵 버튼용 하시 PICK 아이콘입니다.
   - `packages/hds-icons/src/rawIcons/hashi-pick.svg`도 브랜드 로고가 아닙니다.
   - `packages/hds-ui/src/components/carousel/assets/banner_magazine.png`는 Storybook용 carousel 예시 asset입니다.
-  - `apps/client/src/shared/assets/images/empty.webp`, `not-found.webp`는 상태 화면 이미지입니다.
+  - `apps/client/src/shared/assets/images/empty.webp`, `not-found-redesign.svg`는 상태 화면 이미지입니다.
 
 ## Logo Asset Decision
 
@@ -82,23 +91,6 @@
   - `apps/client/src/shared/assets/logos/hashi-logo.svg`
 - 사용 방식:
   - SVG를 React component로 새로 수동 변환하지 않고 Vite asset import로 사용합니다.
-  - 예시:
-
-```tsx
-import hashiLogoSrc from '@/shared/assets/logos/hashi-logo.svg'
-
-export const HomeLogo = () => {
-  return (
-    <img
-      src={hashiLogoSrc}
-      alt="Hashi"
-      className="h-[23px] w-[73px]"
-      width={73}
-      height={23}
-    />
-  )
-}
-```
 
 - HDS 승격 금지:
   - 브랜드 로고는 제품 브랜드 asset이므로 `packages/hds-icons`나 `packages/hds-ui`에 넣지 않습니다.
@@ -108,13 +100,14 @@ export const HomeLogo = () => {
 
 ## Requirements
 
+- 홈 로고 오른쪽의 `@hashi/hds-icons`의 `NotificationBellIcon`를 public `ROUTES.notifications` 링크로 연결한다. [Figma 홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799)의 `icon_bell` (`11320:170406`) 24 × 24px 형태를 React 아이콘 컴포넌트로 사용한다. 별도 SVG 이미지 파일은 추가하지 않는다. 실제 미읽음 조회와 빨간 점은 후속 범위다. 기존 로고/검색바 높이는 유지한다.
+
 - [x] 상단 상태바 영역 아래에 Hashi 로고를 노출합니다.
 - [x] 검색 진입 영역을 노출하고, 탭 또는 클릭 시 `ROUTES.search`로 이동합니다.
 - [x] Hashi 로고와 검색 진입 영역, 검색바 아래 여백은 홈 본문 스크롤과 무관하게 상단에 고정합니다.
 - [x] 메인 배너 섹션 타이틀 `맛집 큐레이션을 둘러보세요!`를 노출합니다.
 - [x] 메인 배너는 여러 장 carousel로 노출합니다.
-- [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다. 모서리 5px, indicator 오른쪽 20px/아래 23px, 활성 12×4px/비활성 4×4px, 간격 7px입니다.
-- [x] 메인 배너는 매거진 상단 대표 배너와 같은 `353:160` 이미지 비율을 사용합니다.
+- [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다.
 - [x] 메인 배너는 서버에서 받은 이미지와 매거진 ID를 사용해 해당 매거진 상세로 연결합니다.
 - [x] 퀵 버튼 4개를 노출합니다.
   - 하시 PICK: `ROUTES.hashiPickRestaurants`
@@ -326,9 +319,7 @@ BottomNavigationLayout
   - 각 버튼은 `button`보다 `Link`를 우선합니다.
   - 아이콘은 장식으로 처리하고 텍스트 label이 접근 가능한 이름이 되게 합니다.
 - Layout:
-  - 최소 모바일 폭에서도 4개 퀵 메뉴가 부모 폭을 넘지 않도록 `grid-cols-4`로 동일한 4칸을 나눕니다.
-- Notes:
-  - 현재 아이콘 SVG 자체에 고정 fill/stroke가 들어 있으므로 색상 변경이 필요하면 HDS icon 수정 전에 디자인 요구사항을 재확인합니다.
+  - 좁은 모바일 화면에서도 퀵 메뉴가 부모 영역을 넘지 않도록 합니다.
 
 ### 4. Anywhere reservation CTA
 
@@ -345,10 +336,6 @@ BottomNavigationLayout
   - `예약하기` 버튼 클릭 시에만 어디든 예약 화면으로 이동합니다.
   - CTA container 전체를 링크나 버튼으로 만들지 않습니다.
   - 어디든 예약 페이지는 `authOnly`이므로 비로그인 사용자는 기존 route guard 정책에 따라 `/login-required`로 이동합니다.
-- Styling:
-  - CTA container의 어두운 배경, 문구, 버튼 배치는 홈 페이지 전용 스타일입니다.
-  - `예약하기` 버튼 배경은 `bg-cool-gray-600` 토큰을 사용합니다.
-  - HDS `Button`의 기본 `primary`가 디자인과 맞지 않으면 `className`으로 홈 CTA 범위에서만 보정합니다.
 
 ### 5. SNS hot restaurants section
 
@@ -456,16 +443,13 @@ BottomNavigationLayout
 
 ## Styling
 
-- Tailwind layout:
-  - 본문은 `RootLayout`의 `app-mobile-frame` 기반 모바일 폭에 맞춥니다.
-  - 전체 배경은 현재 global base의 `cool-gray-50`를 따르고, 홈 콘텐츠 영역은 디자인에 맞게 흰색 표면을 구성합니다.
-  - section 간격은 이미지 기준으로 유지하되, 반복되는 arbitrary value는 최소화합니다.
+- 공통 `RootLayout`의 모바일 레이아웃을 사용합니다.
 - responsive:
-  - 최소 320px 폭에서도 검색 placeholder, CTA 문구, 버튼 텍스트가 겹치지 않아야 합니다.
-  - `--app-mobile-max-width: 430px` 안에서 자연스럽게 확장됩니다.
+  - 좁은 모바일 화면에서도 검색 placeholder, CTA 문구, 버튼 텍스트가 겹치지 않아야 합니다.
+  - 공통 앱 레이아웃의 모바일 너비 정책을 따릅니다.
 - fixed area:
-  - Hashi 로고와 검색 진입 영역은 `app-mobile-fixed-top z-fixed bg-white` wrapper 안에서 고정합니다.
-  - 검색바 아래 `20px` 여백까지 fixed wrapper에 포함해 스크롤 콘텐츠가 검색바 바로 아래로 비치지 않게 합니다.
+  - Hashi 로고와 검색 진입 영역은 상단 고정 영역에서 표시합니다.
+  - 스크롤 콘텐츠가 상단 고정 영역 아래로 겹치지 않도록 합니다.
   - 고정 상단 영역이 본문을 덮지 않도록 본문은 상단 영역 높이만큼 padding을 확보합니다.
   - 하단 네비게이션은 `BottomNavigationLayout`의 `app-mobile-fixed-bottom`이 담당합니다.
 - scroll area:
@@ -534,3 +518,11 @@ BottomNavigationLayout
 - [ ] 메인 배너 carousel swipe/scroll 동작 확인
 - [ ] 하단 네비게이션 active 상태와 탭 이동 확인
 - [ ] 320px, 393px, 430px 폭에서 텍스트 겹침과 하단 네비게이션 겹침 확인
+
+## HASHI-279 알림 동의 UI 검수
+
+개발 환경의 `?previewNotificationConsent=granted|denied|dismissed`에서 최초 동의 모달·결과 안내를 확인한다. 일반 홈과 production에는 자동 표시하지 않는다. UI 검수 어댑터는 실제 기기 권한 요청이나 광고성 수신 동의를 저장하지 않으며 기존 홈 API 흐름을 변경하지 않는다. 컴포넌트 계약은 notificationSettings/NotificationSettingsPage.spec.md를 따른다.
+
+동의 모달 검수 URL에서는 기존 자동 로그인 안내를 표시하거나 표시 이력을 저장하지 않는다. 검수 후 일반 홈에 진입하면 기존 세션 최초 노출 조건을 유지한다.
+
+검수 시나리오는 `HomePage`에서 한 번만 읽고 검증한다. 같은 값으로 로그인 안내 억제와 검수 컴포넌트 표시를 결정하고, 검수 컴포넌트에는 `permissionResult`로 전달한다. 시나리오가 바뀌면 모달 상태를 초기화한다. 검수 컴포넌트는 URL을 다시 해석하지 않는다.

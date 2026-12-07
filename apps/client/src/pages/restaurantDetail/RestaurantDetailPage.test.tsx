@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -17,6 +18,7 @@ vi.mock('@/features/restaurantDetail/api/restaurantPhotoSource', () => ({
   getRestaurantPhotoDataSource: mockPhotoDataSource,
 }))
 
+import { restaurantMenusInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
@@ -33,7 +35,9 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { activeTab?: string } | undefined,
+    state: undefined as
+      | { activeTab?: string; menuScrollY?: number }
+      | undefined,
   },
 }))
 const { mockParams } = vi.hoisted(() => ({
@@ -218,13 +222,13 @@ const restaurantReviews = {
   hasNext: false,
 }
 
-const renderPage = () => {
-  const queryClient = new QueryClient({
+const renderPage = (
+  queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
     },
-  })
-
+  }),
+) => {
   return render(
     <QueryClientProvider client={queryClient}>
       <RestaurantDetailPage />
@@ -405,6 +409,9 @@ describe('RestaurantDetailPage', () => {
     expect(
       screen.getByRole('dialog', { name: '리뷰 이미지 상세보기' }),
     ).toBeTruthy()
+    const viewer = screen.getByRole('dialog', { name: '리뷰 이미지 상세보기' })
+    expect(within(viewer).getByText('하시유저')).toBeInTheDocument()
+    expect(within(viewer).getByText('정말 맛있습니다.')).toBeInTheDocument()
     expect(
       screen
         .getAllByTestId('review-image-viewer-image')[0]
@@ -525,6 +532,61 @@ describe('RestaurantDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/100', {
       state: { source: 'detail' },
     })
+  })
+
+  it('records the menu list scroll before opening a menu detail', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: '메뉴' }))
+    const scroll = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(840)
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /시오라멘/ }))
+      expect(mockNavigate).toHaveBeenCalledWith('/restaurants/default', {
+        replace: true,
+        state: { activeTab: 'menu', menuScrollY: 840 },
+      })
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
+  it('restores the previous menu list scroll after returning from menu detail', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const firstPage = {
+      ...restaurantMenus,
+      menus: [restaurantMenus.menus[0]],
+      hasNext: true,
+      nextCursor: 100,
+    }
+    const secondPage = {
+      ...restaurantMenus,
+      menus: [
+        {
+          ...restaurantMenus.menus[0],
+          menuId: 999,
+          name: '두 번째 페이지 메뉴',
+        },
+      ],
+      hasNext: false,
+    }
+    mockedGetRestaurantMenus.mockImplementation(async ({ cursor }) =>
+      cursor === 100 ? secondPage : firstPage,
+    )
+    await queryClient.fetchInfiniteQuery({
+      ...restaurantMenusInfiniteQueryOptions(10, 10),
+      pages: 2,
+    })
+    mockLocationStore.state = { activeTab: 'menu', menuScrollY: 840 }
+    renderPage(queryClient)
+    await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
+    expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(mockScrollTo).toHaveBeenCalledWith({
+        top: 840,
+        behavior: 'auto',
+      }),
+    )
   })
 
   it('uses route state to select the initial active tab', async () => {
@@ -689,14 +751,14 @@ describe('RestaurantDetailPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: '실제 방문자만 작성할 수 있어요',
+        name: '예약하고 리뷰를 남겨보세요!',
       }),
     ).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '확인' }))
 
     expect(
-      screen.queryByRole('heading', { name: '실제 방문자만 작성할 수 있어요' }),
+      screen.queryByRole('heading', { name: '예약하고 리뷰를 남겨보세요!' }),
     ).not.toBeInTheDocument()
   })
 
@@ -720,7 +782,7 @@ describe('RestaurantDetailPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: '실제 방문자만 작성할 수 있어요',
+        name: '예약하고 리뷰를 남겨보세요!',
       }),
     ).toBeTruthy()
     expect(mockNavigate).not.toHaveBeenCalledWith(

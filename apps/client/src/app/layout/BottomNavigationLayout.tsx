@@ -6,11 +6,19 @@ import {
   SaveIcon,
 } from '@hashi/hds-icons'
 import { BottomNavigation, type BottomNavigationItem } from '@hashi/hds-ui'
-import { matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  matchPath,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { isCollectionMapState } from '@/features/collection/utils/collectionMapState'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
+import { cn } from '@/shared/utils'
 
 const bottomNavigationItems = [
   { value: 'home', label: '홈', icon: <HomeIcon /> },
@@ -82,13 +90,26 @@ const getBottomNavigationValue = (
 export const BottomNavigationLayout = () => {
   const location = useLocation()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const { isAuthenticated } = useAuthStatus()
+  const isNotifications = !!matchPath(ROUTES.notifications, location.pathname)
+  const isNotificationMember =
+    isAuthenticated ||
+    (import.meta.env.DEV && params.get('previewUser') === 'member')
+  const isGuestNews =
+    !isNotificationMember ||
+    (import.meta.env.DEV && params.get('previewNews') === 'guest')
+  const showNavigation =
+    !isNotifications ||
+    (isGuestNews && params.get('tab') !== 'notice' && !params.get('notice'))
   const loginRequiredState = location.state as LoginRequiredLocationState | null
   const collectionMap =
     location.pathname === ROUTES.map && isCollectionMapState(location.state)
       ? location.state
       : null
-  const navigationPath =
-    collectionMap && collectionMap.origin !== 'map'
+  const navigationPath = isNotifications
+    ? ROUTES.home
+    : collectionMap && collectionMap.origin !== 'map'
       ? collectionMap.origin === 'mypage'
         ? ROUTES.mypageSaved
         : ROUTES.saved
@@ -96,37 +117,48 @@ export const BottomNavigationLayout = () => {
 
   return (
     <>
-      <div className="app-mobile-bottom-nav-layout">
+      <div
+        className={isNotifications ? undefined : 'app-mobile-bottom-nav-layout'}
+      >
         <Outlet />
       </div>
-      <PageFixedArea>
-        <BottomNavigation
-          onClick={(event) => {
-            if (
-              location.pathname === ROUTES.map &&
-              event.target instanceof Element &&
-              event.target.closest('button[aria-current="page"]')
-            ) {
-              navigate(ROUTES.map, { replace: true, state: { resetMap: true } })
-            }
-          }}
-          className="app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[max(20px,var(--safe-area-bottom,0px))]"
-          items={bottomNavigationItems}
-          onValueChange={(value) => {
-            if (value in bottomNavigationPath) {
-              navigate(
-                bottomNavigationPath[
-                  value as keyof typeof bottomNavigationPath
-                ],
-              )
-            }
-          }}
-          value={getBottomNavigationValue(
-            navigationPath,
-            loginRequiredState?.from?.pathname,
-          )}
-        />
-      </PageFixedArea>
+      {showNavigation ? (
+        <PageFixedArea>
+          <BottomNavigation
+            onClick={(event) => {
+              if (
+                event.target instanceof Element &&
+                event.target.closest('button[aria-current="page"]')
+              ) {
+                if (isNotifications) navigate(ROUTES.home)
+                else if (location.pathname === ROUTES.map)
+                  navigate(ROUTES.map, {
+                    replace: true,
+                    state: { resetMap: true },
+                  })
+              }
+            }}
+            className={cn(
+              'app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[max(20px,var(--safe-area-bottom,0px))]',
+              isNotifications && 'h-21 pb-2.5',
+            )}
+            items={bottomNavigationItems}
+            onValueChange={(value) => {
+              if (value in bottomNavigationPath) {
+                navigate(
+                  bottomNavigationPath[
+                    value as keyof typeof bottomNavigationPath
+                  ],
+                )
+              }
+            }}
+            value={getBottomNavigationValue(
+              navigationPath,
+              loginRequiredState?.from?.pathname,
+            )}
+          />
+        </PageFixedArea>
+      ) : null}
     </>
   )
 }

@@ -37,6 +37,8 @@
 
 ## Public Routes
 
+알림 `/notifications`는 RootLayout 아래 BottomNavigationLayout 그룹의 public 경로이며 하단 내비게이션은 비회원 소식 패널에만 표시한다. 서비스 공지와 상세는 하단 내비게이션을 표시하지 않는다. 홈 종 아이콘으로 진입하고 기존 `/notices`와 별도로 유지한다.
+
 | Page                  | Path                                       | Notes                                                                                |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | 홈 페이지             | `/`                                        | 첫 진입 페이지입니다.                                                                |
@@ -76,6 +78,7 @@
 | 마이 페이지           | `/mypage`                                           |                                                                                                                                                           |
 | 프로필 생성 페이지    | `/profile/new`                                      | 신규 회원 onboarding session만 접근하며, 인증 완료 회원은 홈으로 이동합니다.                                                                              |
 | 탈퇴 페이지           | `/withdrawal`                                       | 유지 여부 논의 중입니다.                                                                                                                                  |
+| 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 초대코드 API 연동 전입니다.                                                                                          |
 | 예약 페이지           | `/restaurants/:restaurantId/reservations/new`       |                                                                                                                                                           |
 | 어디든 예약 페이지    | `/reservations/anywhere`                            |                                                                                                                                                           |
 | 예약 요청 페이지      | `/reservations/request`                             |                                                                                                                                                           |
@@ -149,3 +152,7 @@
 ### 이용약관 API route parameter (2026-10-17)
 
 `/terms/:policyId`의 parameter는 공개 목록 API가 제공하는 양의 정수 `termsId`를 사용한다. 정적 약관 slug가 아니라 서버 ID로 상세를 조회하며 잘못된 ID와 미게시/없는 약관의 404는 NotFound로 처리한다.
+
+### 알림 설정 — HASHI-279
+
+`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. 이번 범위는 페이지 내 로컬 토글의 퍼블리싱으로, 기기 권한·설정 저장 API는 후속 연동한다. 홈 최초 동의 모달은 명시적인 개발 검수 URL에서만 표시하며 일반 홈/production에 자동 노출하지 않는다.
