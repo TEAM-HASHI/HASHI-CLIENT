@@ -129,6 +129,9 @@ describe('컬렉션 서버 삭제 확인', () => {
       )
       .mockResolvedValueOnce({ ...detail, savedCount: 1 })
     const { user, client, onRemoved, onClose, onError } = setup('restaurants')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      /컬렉션에서 삭제한 장소는\s*다시 되돌릴 수 없어요\./,
+    )
     const confirm = screen.getByRole('button', { name: '삭제하기' })
     await waitFor(() => expect(confirm).toBeEnabled())
     fireEvent.click(confirm)
@@ -172,6 +175,9 @@ describe('컬렉션 서버 삭제 확인', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(undefined)
     const { user, client, onDeleted, onClose } = setup('collection')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      '삭제한 컬렉션은 다시 되돌릴 수 없어요.',
+    )
     expect(screen.getByRole('button', { name: '삭제하기' })).toBeDisabled()
     await act(async () => finish(detail))
     await user.click(screen.getByRole('button', { name: '삭제하기' }))
