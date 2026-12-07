@@ -1,5 +1,6 @@
 export const CHROME_CHANNEL = 'hashi:chrome:v1'
 export const CHROME_USER_AGENT = 'HASHIChrome/1'
+export const HOME_HEADER_PASSTHROUGH_USER_AGENT = 'HASHIHomeHeader/1'
 export const ATOMIC_TABS_USER_AGENT = 'HASHITabs/1'
 
 export const TAB_IDS = [

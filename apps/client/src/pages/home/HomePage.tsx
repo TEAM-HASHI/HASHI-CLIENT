@@ -1,4 +1,5 @@
 import { NotificationBellIcon } from '@hashi/hds-icons'
+import { HOME_HEADER_PASSTHROUGH_USER_AGENT } from '@hashi/mobile-webview-protocol/chrome'
 import { lazy, Suspense } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -50,11 +51,16 @@ export const HomePage = () => {
   useHomeScrollRestoration(isLoading)
   const navigate = useNavigate()
   const { ref: headerRef, replaced } = useNativeChromeSlot<HTMLElement>(
-    homeHeader,
+    navigator.userAgent.split(' ').includes(HOME_HEADER_PASSTHROUGH_USER_AGENT)
+      ? homeHeader
+      : null,
     (action) => {
       if (action === 'search') void navigate(searchPath)
     },
   )
+  const nativeReplacementStyle = replaced
+    ? ({ visibility: 'hidden' } as const)
+    : undefined
 
   return (
     <>
@@ -67,11 +73,12 @@ export const HomePage = () => {
           <header
             ref={headerRef}
             aria-label="홈 상단 영역"
-            style={replaced ? { visibility: 'hidden' } : undefined}
             className="app-mobile-fixed-top z-fixed bg-white px-5 pt-[18px] pb-5"
           >
             <div className="relative h-5.75">
-              <HomeLogo />
+              <div style={nativeReplacementStyle}>
+                <HomeLogo />
+              </div>
               <Link
                 aria-label="알림 보기"
                 className="absolute -top-2.5 -right-1.5 flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -83,7 +90,9 @@ export const HomePage = () => {
                 />
               </Link>
             </div>
-            <HomeSearchEntry to={searchPath} />
+            <div style={nativeReplacementStyle}>
+              <HomeSearchEntry to={searchPath} />
+            </div>
           </header>
         </PageFixedArea>
         <HomeCurationSection

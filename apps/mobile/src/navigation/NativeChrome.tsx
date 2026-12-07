@@ -132,7 +132,7 @@ export const NativeChrome = ({
         ref={surface}
         collapsable={onChromeReady ? false : undefined}
         accessibilityElementsHidden={!visible}
-        pointerEvents={visible ? 'auto' : 'none'}
+        pointerEvents={visible ? 'box-none' : 'none'}
         style={[styles.frame, bounds, styles.home, !visible && styles.hidden]}
       >
         <Image
@@ -198,7 +198,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     includeFontPadding: false,
   },
-  home: { paddingTop: 18, paddingHorizontal: 20 },
+  home: {
+    backgroundColor: 'transparent',
+    paddingTop: 18,
+    paddingHorizontal: 20,
+  },
   logo: { width: 73, height: 23 },
   search: {
     height: 45,
