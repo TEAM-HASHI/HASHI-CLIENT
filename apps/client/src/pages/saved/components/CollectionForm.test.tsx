@@ -243,6 +243,30 @@ describe('CollectionForm', () => {
     expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled()
   })
 
+  it('수정 중 일반 PUSH 이동은 이탈 확인이나 저장 없이 진행한다', async () => {
+    const onSubmit = vi.fn()
+    const router = renderForm(
+      <CollectionForm
+        collection={existingCollection}
+        collections={existingCollections}
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('컬렉션명'), {
+      target: { value: '수정 원문' },
+    })
+    expect(screen.getByRole('button', { name: '저장하기' })).toBeEnabled()
+
+    await act(async () => {
+      await router.navigate('/next')
+    })
+
+    expect(screen.getByText('다음 화면')).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('수정 중에도 브라우저 앞으로가기는 차단하지 않는다', async () => {
     const previousHistoryState = window.history.state
     try {

@@ -53,6 +53,45 @@ describe('서버 응답 목록 표시', () => {
 })
 
 describe('CollectionEditMenu', () => {
+  it('바깥 포인터와 Escape로 닫고 키보드로 선택하면 버튼에 포커스를 돌린다', async () => {
+    const user = userEvent.setup()
+    const onEdit = vi.fn()
+    const onDelete = vi.fn()
+    render(
+      <>
+        <CollectionEditMenu name="여행" onEdit={onEdit} onDelete={onDelete} />
+        <button>메뉴 밖</button>
+      </>,
+    )
+    const trigger = screen.getByRole('button', { name: '여행 더보기' })
+
+    await user.click(trigger)
+    fireEvent.pointerDown(screen.getByRole('button', { name: '메뉴 밖' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    const edit = screen.getByRole('menuitem', { name: '수정하기' })
+    const remove = screen.getByRole('menuitem', { name: '삭제하기' })
+    expect(edit).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(remove).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(edit).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(remove).toHaveFocus()
+    await user.keyboard('{ArrowUp}{Enter}')
+
+    expect(onEdit).toHaveBeenCalledOnce()
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
   it('다른 메뉴 항목을 터치하다 포커스 대상이 사라져도 선택한 동작을 실행한다', async () => {
     const onShare = vi.fn()
     render(
