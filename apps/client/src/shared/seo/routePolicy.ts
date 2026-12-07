@@ -35,7 +35,7 @@ const PRIVATE_NOINDEX_PATTERNS = [
   /^\/my-reservations$/,
   /^\/login-required$/,
   /^\/oauth\/callback\/kakao$/,
-  /^\/reviews\/[^/]+(?:\/edit)?$/,
+  /^\/reviews\/[^/]+(?:\/(?:edit|report))?$/,
   /^\/restaurants\/[^/]+\/reviews\/new$/,
   /^\/restaurants\/[^/]+\/reservations\/new$/,
   /^\/reservations\/(?:anywhere|request|[^/]+)$/,

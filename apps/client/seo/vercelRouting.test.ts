@@ -52,6 +52,7 @@ const privateNoindexRoutes = [
   '/notification-settings',
   '/restaurants/:restaurantId/reviews/new',
   '/reviews/:reviewId/edit',
+  '/reviews/:reviewId/report',
   '/reviews/:reviewId',
   '/restaurants/:restaurantId/reservations/new',
   '/reservations/anywhere',

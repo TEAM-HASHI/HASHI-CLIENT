@@ -40,6 +40,7 @@ describe('getRouteSeoFallback', () => {
     '/profile/new',
     '/restaurants/10/reservations/new',
     '/reviews/20/edit',
+    '/reviews/20/report',
     '/oauth/callback/kakao',
   ])('uses noindex, nofollow for private route %s', (pathname) => {
     expect(getRouteSeoFallback(pathname)).toMatchObject({
