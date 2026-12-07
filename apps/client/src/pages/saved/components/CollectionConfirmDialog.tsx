@@ -1,8 +1,9 @@
-import { NoteIcon, OrderCancelIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
+import collectionLock from '@/shared/assets/images/collection-lock.svg'
+import collectionTrash from '@/shared/assets/images/collection-trash.svg'
 import { cn } from '@/shared/utils'
 
 export const CollectionConfirmDialog = ({
@@ -42,21 +43,17 @@ export const CollectionConfirmDialog = ({
           sharing ? 'py-6.5' : 'py-6',
         )}
       >
-        <Dialog.Header>
+        <Dialog.Header className="gap-2">
           <Dialog.Icon>
-            {sharing ? (
-              <NoteIcon className="size-6" />
-            ) : (
-              <OrderCancelIcon className="size-6" />
-            )}
+            <img src={sharing ? collectionLock : collectionTrash} alt="" />
           </Dialog.Icon>
           <div className="flex w-full flex-col items-center gap-2">
             <Dialog.Title className="leading-normal">
               {sharing ? (
                 <>
-                  공개된 컬렉션만 공유할 수 있어요.
+                  공개 컬렉션만 공유할 수 있어요.
                   <br />
-                  공개로 변경하시겠어요?
+                  공개로 변경할까요?
                 </>
               ) : (
                 '정말 삭제하시겠습니까?'
@@ -67,11 +64,11 @@ export const CollectionConfirmDialog = ({
                 {deletingCollection ? (
                   '삭제한 컬렉션은 다시 되돌릴 수 없어요.'
                 ) : (
-                  <>
+                  <span>
                     컬렉션에서 삭제한 장소는
                     <br />
                     다시 되돌릴 수 없어요.
-                  </>
+                  </span>
                 )}
               </Dialog.Description>
             )}
@@ -83,7 +80,9 @@ export const CollectionConfirmDialog = ({
             {getErrorPresentation(error).message}
           </p>
         )}
-        <Dialog.Footer className="max-w-68 self-center">
+        <Dialog.Footer
+          className={cn('max-w-68 self-center', sharing && 'mt-8')}
+        >
           <Button
             size="md"
             variant="neutral"
