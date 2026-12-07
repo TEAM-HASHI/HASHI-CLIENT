@@ -263,7 +263,9 @@ const MapMainPage = () => {
     if (!state.notice || lastNotice.current === state.notice.id) return
     lastNotice.current = state.notice.id
     showToast({
-      icon: <img src={mapToastWarning} alt="" width={26} height={26} />,
+      icon: (
+        <NoteIcon aria-hidden="true" className="text-primary-100 size-6.5" />
+      ),
       children: state.notice.message,
     })
   }, [state.notice])
@@ -328,6 +330,9 @@ const MapMainPage = () => {
         ? 304
         : DRAG_PANEL_HEIGHTS.normal,
     maxHeight,
+    hasResults
+      ? Math.max(DRAG_PANEL_HEIGHTS.collapsed, availableHeight / 2)
+      : maxHeight,
   )
   const height = isCollapsedEmptyResult
     ? 30
@@ -336,13 +341,13 @@ const MapMainPage = () => {
       : stage === 'collapsed'
         ? 30
         : normalHeight
-  const listCoversToolbar =
+  const listCoversMap =
     hasResults &&
-    !filtered &&
     stage === 'expanded' &&
     !state.selectedRestaurant &&
     !savedCollectionsOpen &&
     !mapUnavailable
+  const listCoversToolbar = listCoversMap && !filtered
   const handleConditionsChange = (patch: Partial<MapConditions>) => {
     state.handleConditionsChange(patch)
     setStage('normal')
@@ -399,56 +404,59 @@ const MapMainPage = () => {
         }
       >
         {state.regions ? (
-          <MapViewport
-            initialBounds={state.regions.initialBounds}
-            initialFitEnabled={
-              height <= DRAG_PANEL_HEIGHTS.normal || !!state.selectedRestaurant
-            }
-            loadingRestaurants={state.status === 'loading'}
-            mapUnavailable={mapUnavailable}
-            onMapFailureChange={setMapUnavailable}
-            restaurants={state.restaurants}
-            areas={state.areas}
-            selectedId={state.selectedRestaurant?.id ?? null}
-            areaCode={state.conditions.areaCode}
-            resetVersion={state.resetVersion}
-            onSearchArea={(bounds) => {
-              state.handleSearchArea(bounds)
-              setStage('normal')
-            }}
-            zoomed={state.isExploring}
-            onExplore={state.handleExplore}
-            onOverview={state.handleOverview}
-            onCameraChange={state.handleCameraChange}
-            cameraRequest={state.cameraRequest}
-            searchPositions={state.searchPositions}
-            onUserMove={() => {
-              state.handleUserMove()
-              if (state.selectedRestaurant) setDetailStage('collapsed')
-              else setStage('collapsed')
-            }}
-            hasConditions={!!state.conditions.keyword}
-            panelHeight={
-              savedCollectionsOpen
-                ? Math.min(
-                    savedCollectionsHeight,
-                    getMapPanelMaxHeight(availableHeight),
-                  )
-                : mapUnavailable
-                  ? 0
-                  : state.selectedRestaurant
-                    ? detailStage === 'collapsed'
-                      ? 30
-                      : Math.min(DRAG_PANEL_HEIGHTS.normal, availableHeight)
-                    : height
-            }
-            onSelectRestaurant={handleSelect}
-            onSelectArea={(areaCode) => handleConditionsChange({ areaCode })}
-            onResetArea={handleReset}
-            onSaved={openSavedCollections}
-            savedOpen={savedCollectionsOpen}
-            onCloseDetail={handleCloseDetail}
-          />
+          <div inert={listCoversMap} aria-hidden={listCoversMap || undefined}>
+            <MapViewport
+              initialBounds={state.regions.initialBounds}
+              initialFitEnabled={
+                height <= DRAG_PANEL_HEIGHTS.normal ||
+                !!state.selectedRestaurant
+              }
+              loadingRestaurants={state.status === 'loading'}
+              mapUnavailable={mapUnavailable}
+              onMapFailureChange={setMapUnavailable}
+              restaurants={state.restaurants}
+              areas={state.areas}
+              selectedId={state.selectedRestaurant?.id ?? null}
+              areaCode={state.conditions.areaCode}
+              resetVersion={state.resetVersion}
+              onSearchArea={(bounds) => {
+                state.handleSearchArea(bounds)
+                setStage('normal')
+              }}
+              zoomed={state.isExploring}
+              onExplore={state.handleExplore}
+              onOverview={state.handleOverview}
+              onCameraChange={state.handleCameraChange}
+              cameraRequest={state.cameraRequest}
+              searchPositions={state.searchPositions}
+              onUserMove={() => {
+                state.handleUserMove()
+                if (state.selectedRestaurant) setDetailStage('collapsed')
+                else setStage('collapsed')
+              }}
+              hasConditions={!!state.conditions.keyword}
+              panelHeight={
+                savedCollectionsOpen
+                  ? Math.min(
+                      savedCollectionsHeight,
+                      getMapPanelMaxHeight(availableHeight),
+                    )
+                  : mapUnavailable
+                    ? 0
+                    : state.selectedRestaurant
+                      ? detailStage === 'collapsed'
+                        ? 30
+                        : Math.min(DRAG_PANEL_HEIGHTS.normal, availableHeight)
+                      : height
+              }
+              onSelectRestaurant={handleSelect}
+              onSelectArea={(areaCode) => handleConditionsChange({ areaCode })}
+              onResetArea={handleReset}
+              onSaved={openSavedCollections}
+              savedOpen={savedCollectionsOpen}
+              onCloseDetail={handleCloseDetail}
+            />
+          </div>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">
             <MapStatusView

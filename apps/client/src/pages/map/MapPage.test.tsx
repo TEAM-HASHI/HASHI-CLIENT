@@ -302,6 +302,74 @@ describe('MapPage API integration', () => {
     ).toBeVisible()
   })
 
+  it.each([false, true])(
+    'keeps normal results below maximum on a short viewport (filtered: %s)',
+    async (filtered) => {
+      const available = 316
+      const rect = document.body.getBoundingClientRect()
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        ...rect,
+        height: available,
+        bottom: available,
+      })
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(available)
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter>
+          <MapPage />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      if (filtered)
+        await user.click(screen.getByRole('button', { name: '카페' }))
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+      const normal = Number(handle.getAttribute('aria-valuenow'))
+      const maximum = Number(handle.getAttribute('aria-valuemax'))
+      expect(normal).toBeGreaterThan(
+        Number(handle.getAttribute('aria-valuemin')),
+      )
+      expect(normal).toBeLessThan(maximum)
+      expect(available - normal).toBeGreaterThanOrEqual(normal)
+      handle.focus()
+      await user.keyboard('{End}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBe(maximum)
+      await user.keyboard('{ArrowDown}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBe(normal)
+    },
+  )
+
+  it.each([false, true])(
+    'isolates covered map controls while the result list is expanded (filtered: %s)',
+    async (filtered) => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter>
+          <MapPage />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      if (filtered)
+        await user.click(screen.getByRole('button', { name: '카페' }))
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      const map = screen.getByRole('region', { name: '도쿄 맛집 지도' })
+      const saved = screen.getByRole('button', { name: '저장 목록 보기' })
+      const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+      handle.focus()
+      await user.keyboard('{End}')
+      expect(map.closest('[inert]')).not.toBeNull()
+      expect(
+        screen.queryByRole('button', { name: '저장 목록 보기' }),
+      ).not.toBeInTheDocument()
+      if (filtered) expect(screen.getByRole('searchbox')).toBeVisible()
+      else expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+      await user.keyboard('{ArrowDown}')
+      expect(map.closest('[inert]')).toBeNull()
+      expect(screen.getByRole('button', { name: '저장 목록 보기' })).toBe(saved)
+      expect(screen.getByRole('searchbox')).toBeVisible()
+    },
+  )
+
   it.each([
     ['list', 'normal'],
     ['list', 'maximum'],
@@ -1010,7 +1078,6 @@ describe('MapPage API integration', () => {
         .closest('[data-map-list]')!.parentElement!.scrollTop,
     ).toBe(0)
   })
-
 
   it('sorts the server list and closes the sort menu on selection', async () => {
     const user = userEvent.setup()
