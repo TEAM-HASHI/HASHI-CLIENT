@@ -67,13 +67,26 @@ const renderHomePage = (entry: string = ROUTES.home) => {
 }
 
 describe('HomePage', () => {
-  it('동의 검수 모달에 로그인 안내가 중첩되지 않는다', async () => {
-    renderHomePage('/?previewNotificationConsent=granted')
-    await screen.findByRole('alertdialog', {}, { timeout: 10000 })
-    expect(
-      screen.queryByRole('dialog', { name: '로그인 안내', hidden: true }),
-    ).not.toBeInTheDocument()
-  })
+  it.each(['granted', 'denied', 'dismissed'])(
+    '동의 검수 %s 모달에 로그인 안내가 중첩되지 않는다',
+    async (scenario) => {
+      renderHomePage(`/?previewNotificationConsent=${scenario}`)
+      await screen.findByRole('alertdialog', {}, { timeout: 10000 })
+      expect(
+        screen.queryByRole('dialog', { name: '로그인 안내', hidden: true }),
+      ).not.toBeInTheDocument()
+    },
+  )
+  it.each(['', '?previewNotificationConsent=unknown'])(
+    '검수 조건이 없는 홈 %s에서는 로그인 안내만 표시한다',
+    async (query) => {
+      renderHomePage('/' + query)
+      expect(
+        await screen.findByRole('dialog', { name: '로그인 안내' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    },
+  )
   it('동의 검수 후 일반 홈에 진입하면 로그인 안내를 표시한다', async () => {
     const preview = renderHomePage('/?previewNotificationConsent=granted')
     await screen.findByRole('alertdialog', {}, { timeout: 10000 })

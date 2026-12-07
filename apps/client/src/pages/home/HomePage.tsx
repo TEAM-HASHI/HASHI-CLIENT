@@ -25,11 +25,15 @@ const NotificationConsentPreview = import.meta.env.DEV
 export const HomePage = () => {
   const [isNotificationGuideOpen, setIsNotificationGuideOpen] = useState(false)
   const [params] = useSearchParams()
-  const isConsentPreview =
-    import.meta.env.DEV &&
-    ['granted', 'denied', 'dismissed'].includes(
-      params.get('previewNotificationConsent') ?? '',
-    )
+  const requestedConsentPreview = import.meta.env.DEV
+    ? params.get('previewNotificationConsent')
+    : null
+  const consentPreviewScenario =
+    requestedConsentPreview === 'granted' ||
+    requestedConsentPreview === 'denied' ||
+    requestedConsentPreview === 'dismissed'
+      ? requestedConsentPreview
+      : null
   const {
     authGate,
     getRestaurantDetailPath,
@@ -40,7 +44,7 @@ export const HomePage = () => {
     hotSnsRestaurantsQuery,
     quickLinks,
     searchPath,
-  } = useHomePage({ suppressAuthGate: isConsentPreview })
+  } = useHomePage({ suppressAuthGate: consentPreviewScenario !== null })
 
   return (
     <>
@@ -86,9 +90,12 @@ export const HomePage = () => {
           restaurants={hotSnsRestaurants}
         />
       </div>
-      {NotificationConsentPreview ? (
+      {NotificationConsentPreview && consentPreviewScenario ? (
         <Suspense fallback={null}>
-          <NotificationConsentPreview />
+          <NotificationConsentPreview
+            key={consentPreviewScenario}
+            permissionResult={consentPreviewScenario}
+          />
         </Suspense>
       ) : null}
       <AuthGateBottomSheet

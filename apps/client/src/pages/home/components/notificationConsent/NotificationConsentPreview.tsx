@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
 import { NotificationConsentDialog } from '@/features/notificationPreferences/components/NotificationConsentDialog'
 import {
@@ -7,26 +6,14 @@ import {
   type NotificationPermissionResult,
 } from '@/features/notificationPreferences/components/NotificationConsentResult'
 
-/** UI 검수만 담당한다. 실제 권한 요청·동의 저장·최초 실행 판단은 연결하지 않는다. */
-export const NotificationConsentPreview = () => {
-  const [params] = useSearchParams()
-  const scenario = import.meta.env.DEV
-    ? params.get('previewNotificationConsent')
-    : null
-  if (
-    scenario !== 'granted' &&
-    scenario !== 'denied' &&
-    scenario !== 'dismissed'
-  )
-    return null
-  return <ConsentPreview key={scenario} permissionResult={scenario} />
+interface NotificationConsentPreviewProps {
+  permissionResult: NotificationPermissionResult
 }
 
-const ConsentPreview = ({
+/** 홈에서 확인한 검수 결과를 표시한다. 실제 권한 요청·동의 저장·최초 실행 판단은 연결하지 않는다. */
+export const NotificationConsentPreview = ({
   permissionResult,
-}: {
-  permissionResult: NotificationPermissionResult
-}) => {
+}: NotificationConsentPreviewProps) => {
   const [open, setOpen] = useState(true)
   const [result, setResult] = useState<NotificationPermissionResult | null>(
     null,
