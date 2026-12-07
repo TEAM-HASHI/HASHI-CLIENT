@@ -24,6 +24,7 @@
     "@vis.gl/react-google-maps": "1.10.1",
     "clsx": "catalog:",
     "ky": "catalog:",
+    "lottie-web": "5.13.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-error-boundary": "catalog:",

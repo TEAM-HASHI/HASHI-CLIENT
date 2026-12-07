@@ -1,5 +1,6 @@
 export { default as BackIcon } from './BackIcon'
 export { default as BarMarkerIcon } from './BarMarkerIcon'
+export { default as BellIcon } from './BellIcon'
 export { default as CafeMarkerIcon } from './CafeMarkerIcon'
 export { default as CalendarIcon } from './CalendarIcon'
 export { default as CameraIcon } from './CameraIcon'

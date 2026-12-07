@@ -38,6 +38,7 @@
 | E2E test                    | `Playwright`                                  | `@playwright/test@^1.55.0`               | Current | client e2e scaffold 기준                   |
 | Web quality check           | `Lighthouse CI`                               | `@lhci/cli@^0.15.1`                      | Current | Client Lighthouse 검사 기준                |
 | Icon pipeline               | `SVGR`                                        | `@svgr/core@^8.1.0`                      | Current | `packages/hds-icons` generator 기준        |
+| Animation                   | `lottie-web`                                  | `5.13.0`                                 | Current | client 로그인 안내 모션                    |
 | Error monitoring            | `Sentry`                                      | `@sentry/react@^10.60.0`                 | Current | React SDK와 Vite plugin 기준               |
 | Git hook                    | `Husky`, `lint-staged`                        | `husky@^9.1.7`, `lint-staged@^17.0.8`    | Current | prepare script와 lint-staged config 기준   |
 | UI docs/component test      | `Storybook`, `Chromatic`                      | `storybook@^10.4.6`, `chromatic@^17.5.0` | Current | HDS UI Storybook 기준                      |

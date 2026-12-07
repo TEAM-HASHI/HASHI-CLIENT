@@ -11,6 +11,10 @@ const getManualChunk = (id: string) => {
     return undefined
   }
 
+  if (id.includes('/lottie-web/')) {
+    return undefined
+  }
+
   if (id.includes('/react/') || id.includes('/react-dom/')) {
     return 'vendor-react'
   }
