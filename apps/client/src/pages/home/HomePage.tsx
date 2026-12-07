@@ -1,7 +1,8 @@
 import { BellIcon } from '@hashi/hds-icons'
 import { IconButton } from '@hashi/hds-ui'
-import { useState } from 'react'
 
+import { lazy, Suspense, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { AnywhereReservationCta } from '@/pages/home/components/AnywhereReservationCta'
@@ -14,8 +15,25 @@ import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { ComingSoonDialog } from '@/shared/components/comingSoonDialog'
 
+const NotificationConsentPreview = import.meta.env.DEV
+  ? lazy(
+      () =>
+        import('@/pages/home/components/notificationConsent/NotificationConsentPreview'),
+    )
+  : null
+
 export const HomePage = () => {
   const [isNotificationGuideOpen, setIsNotificationGuideOpen] = useState(false)
+  const [params] = useSearchParams()
+  const requestedConsentPreview = import.meta.env.DEV
+    ? params.get('previewNotificationConsent')
+    : null
+  const consentPreviewScenario =
+    requestedConsentPreview === 'granted' ||
+    requestedConsentPreview === 'denied' ||
+    requestedConsentPreview === 'dismissed'
+      ? requestedConsentPreview
+      : null
   const {
     authGate,
     getRestaurantDetailPath,
@@ -26,7 +44,7 @@ export const HomePage = () => {
     hotSnsRestaurantsQuery,
     quickLinks,
     searchPath,
-  } = useHomePage()
+  } = useHomePage({ suppressAuthGate: consentPreviewScenario !== null })
 
   return (
     <>
@@ -72,6 +90,14 @@ export const HomePage = () => {
           restaurants={hotSnsRestaurants}
         />
       </div>
+      {NotificationConsentPreview && consentPreviewScenario ? (
+        <Suspense fallback={null}>
+          <NotificationConsentPreview
+            key={consentPreviewScenario}
+            permissionResult={consentPreviewScenario}
+          />
+        </Suspense>
+      ) : null}
       <AuthGateBottomSheet
         open={authGate.open}
         onKakaoPress={authGate.onKakaoPress}

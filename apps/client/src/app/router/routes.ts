@@ -59,6 +59,10 @@ export const appRoutes: RouteObject[] = [
         ],
       },
       {
+        path: ROUTES.notificationSettings,
+        element: withLazyFallback(lazyPages.notificationSettings()),
+      },
+      {
         path: ROUTES.comingSoon,
         element: withLazyFallback(lazyPages.comingSoon()),
       },

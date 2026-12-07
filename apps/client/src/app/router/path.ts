@@ -26,6 +26,7 @@ export const ROUTES = {
   profileNew: '/profile/new',
   profileEdit: '/profile/edit',
   withdrawal: '/withdrawal',
+  notificationSettings: '/notification-settings',
   notices: '/notices',
   notifications: '/notifications',
   noticeDetail: '/notices/:noticeId',

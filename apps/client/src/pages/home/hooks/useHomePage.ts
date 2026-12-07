@@ -38,7 +38,7 @@ const markAuthGateShown = () => {
   }
 }
 
-export const useHomePage = () => {
+export const useHomePage = ({ suppressAuthGate = false } = {}) => {
   const { isAuthenticated } = useAuthStatus()
   const { startKakaoOAuth } = useKakaoOAuthStart()
   const hotSnsRestaurantsQuery = useHotSnsRestaurantsQuery()
@@ -65,11 +65,14 @@ export const useHomePage = () => {
     })
   }, [magazineBannersQuery.data?.banners])
 
+  const shouldShowAuthGate =
+    !suppressAuthGate && !isAuthenticated && isAuthGateOpen
+
   useEffect(() => {
-    if (!isAuthenticated && isAuthGateOpen) {
+    if (shouldShowAuthGate) {
       markAuthGateShown()
     }
-  }, [isAuthenticated, isAuthGateOpen])
+  }, [shouldShowAuthGate])
 
   const handleAnywhereReservationPress = () => {
     navigate(ROUTES.anywhereReservation)
@@ -77,7 +80,7 @@ export const useHomePage = () => {
 
   return {
     authGate: {
-      open: !isAuthenticated && isAuthGateOpen,
+      open: shouldShowAuthGate,
       onKakaoPress: () => startKakaoOAuth(getPathFromLocation(location)),
       onOpenChange: setIsAuthGateOpen,
     },
