@@ -1,4 +1,4 @@
-import type { SyntheticEvent } from 'react'
+import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useProfileForm } from '@/features/profile/hooks/useProfileForm'
@@ -14,6 +14,7 @@ export const useProfileNewPage = () => {
   const [searchParams] = useSearchParams()
   const { getUploadedProfileImageKey } = useUploadedProfileImageKey()
   const form = useProfileForm()
+  const [inviteCode, setInviteCode] = useState('')
   const availability = useProfileAvailability({
     nickname: form.fields.nickname.value,
     phoneNumber: form.fields.phoneNumber.value,
@@ -52,7 +53,10 @@ export const useProfileNewPage = () => {
 
   return {
     form,
-    fields: availability.bindFields(form.fields),
+    fields: {
+      ...availability.bindFields(form.fields),
+      inviteCode: { value: inviteCode, onValueChange: setInviteCode },
+    },
     canSubmit,
     formId: PROFILE_NEW_FORM_ID,
     handleBackClick,

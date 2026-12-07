@@ -14,7 +14,7 @@ export const ProfileFormBottomBar = ({
   loading = false,
 }: ProfileFormBottomBarProps) => {
   return (
-    <div className="mt-auto bg-white px-5 pt-11.25 pb-[calc(48px+var(--safe-area-bottom,0px))]">
+    <div className="mt-auto bg-white px-5 pt-28.75 pb-[calc(48px+var(--safe-area-bottom,0px))]">
       <Button
         disabled={disabled}
         form={formId}
