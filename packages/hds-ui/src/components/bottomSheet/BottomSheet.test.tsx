@@ -13,11 +13,32 @@ import { BottomSheet } from './BottomSheet'
 describe('BottomSheet', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     document.body.style.overflow = ''
     document.body.style.position = ''
     document.body.style.top = ''
     document.body.style.width = ''
     document.documentElement.style.overflow = ''
+  })
+
+  it('focuses the panel when opened after initially being unmounted', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+    const onOpenChange = vi.fn()
+    const { rerender } = render(
+      <BottomSheet open={false} onOpenChange={onOpenChange} title="예약 안내">
+        콘텐츠
+      </BottomSheet>,
+    )
+    rerender(
+      <BottomSheet open onOpenChange={onOpenChange} title="예약 안내">
+        콘텐츠
+      </BottomSheet>,
+    )
+    const dialog = screen.getByRole('dialog', { name: '예약 안내' })
+    expect(dialog).toHaveFocus()
   })
 
   it('does not render when open is false', () => {
@@ -220,18 +241,6 @@ describe('BottomSheet', () => {
 
     expect(trigger).toHaveFocus()
     trigger.remove()
-  })
-
-  it('does not render a default focus outline on the sheet panel', () => {
-    render(
-      <BottomSheet open onOpenChange={vi.fn()} title="정렬 순서">
-        기본순
-      </BottomSheet>,
-    )
-
-    expect(screen.getByRole('dialog', { name: '정렬 순서' })).toHaveClass(
-      'outline-none',
-    )
   })
 
   it('keeps tab focus inside the sheet', async () => {

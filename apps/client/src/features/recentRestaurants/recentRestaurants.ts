@@ -74,8 +74,6 @@ export const removeRecentRestaurants = (ids: number[]) => {
   if (next.length !== current.length) writeRestaurants(next)
 }
 
-export const clearRecentRestaurants = () => writeRestaurants([])
-
 const subscribe = (onChange: () => void) => {
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY || event.key === null) onChange()
