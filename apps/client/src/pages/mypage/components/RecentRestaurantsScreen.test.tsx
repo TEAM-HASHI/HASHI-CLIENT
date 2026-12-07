@@ -1,11 +1,23 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RecentRestaurantsScreen } from '@/pages/mypage/components/RecentRestaurantsScreen'
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.stubGlobal(
+    'PointerEvent',
+    class extends MouseEvent {
+      pointerId = 1
+      isPrimary = true
+    },
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const restaurant = {
   id: 12,
@@ -24,6 +36,8 @@ const actions = () => ({
   onBack: vi.fn(),
   onRestaurantClick: vi.fn(),
   onSave: vi.fn(),
+  onDelete: vi.fn(),
+  onDeleteAll: vi.fn(),
 })
 
 describe('RecentRestaurantsScreen', () => {
@@ -87,5 +101,117 @@ describe('RecentRestaurantsScreen', () => {
     expect(
       screen.queryByText('아직 둘러본 맛집이 없어요'),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('최근 본 이력 삭제', () => {
+  it('키보드로 개별 삭제에 접근하고 실행할 수 있다', async () => {
+    const handlers = actions()
+    const user = userEvent.setup()
+    render(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    const save = screen.getByRole('button', { name: `${restaurant.name} 저장` })
+    save.focus()
+    await user.tab()
+    expect(
+      screen.getByRole('button', { name: `${restaurant.name} 이력 삭제` }),
+    ).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(handlers.onDelete).toHaveBeenCalledExactlyOnceWith(12)
+    expect(handlers.onRestaurantClick).not.toHaveBeenCalled()
+  })
+
+  it('오른쪽 스와이프로 삭제를 열고 상세 이동·저장 없이 해당 이력만 삭제 요청한다', async () => {
+    const handlers = actions()
+    render(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    const card = screen.getByRole('button', {
+      name: `${restaurant.name} 상세 보기`,
+    })
+    fireEvent.pointerDown(card, { clientX: 50, clientY: 100, button: 0 })
+    fireEvent.pointerUp(card, { clientX: 150, clientY: 105 })
+    fireEvent.click(card, { detail: 1 })
+    await userEvent
+      .setup()
+      .click(
+        screen.getByRole('button', { name: `${restaurant.name} 이력 삭제` }),
+      )
+    expect(handlers.onDelete).toHaveBeenCalledExactlyOnceWith(12)
+    expect(handlers.onRestaurantClick).not.toHaveBeenCalled()
+    expect(handlers.onSave).not.toHaveBeenCalled()
+    expect(handlers.onDeleteAll).not.toHaveBeenCalled()
+  })
+
+  it('전체 삭제는 현재 페이지의 개별 삭제와 구분해 요청한다', async () => {
+    const handlers = actions()
+    const { rerender } = render(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: '전체 삭제' }))
+    expect(handlers.onDeleteAll).toHaveBeenCalledOnce()
+    expect(handlers.onDelete).not.toHaveBeenCalled()
+    rerender(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [] }}
+      />,
+    )
+    expect(screen.getByText('아직 둘러본 맛집이 없어요')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '전체 삭제' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('조회 중·오류에서는 전체 삭제를 제공하지 않는다', () => {
+    const handlers = actions()
+    const { rerender } = render(
+      <RecentRestaurantsScreen {...handlers} state={{ status: 'loading' }} />,
+    )
+    expect(
+      screen.queryByRole('button', { name: '전체 삭제' }),
+    ).not.toBeInTheDocument()
+    rerender(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'error', onRetry: vi.fn() }}
+      />,
+    )
+    expect(
+      screen.queryByRole('button', { name: '전체 삭제' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('세로 스크롤과 사진 가로 탐색은 이력 삭제를 실행하지 않는다', () => {
+    const handlers = actions()
+    render(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    const card = screen.getByRole('button', {
+      name: `${restaurant.name} 상세 보기`,
+    })
+    fireEvent.pointerDown(card, { clientX: 50, clientY: 100, button: 0 })
+    fireEvent.pointerUp(card, { clientX: 55, clientY: 200 })
+    const photo = screen.getByAltText(`${restaurant.name} 사진 1`)
+    fireEvent.pointerDown(photo, { clientX: 50, clientY: 100, button: 0 })
+    fireEvent.pointerUp(photo, { clientX: 150, clientY: 100 })
+    expect(handlers.onDelete).not.toHaveBeenCalled()
+    fireEvent.click(card)
+    expect(handlers.onRestaurantClick).toHaveBeenCalledWith(12)
   })
 })
