@@ -68,6 +68,7 @@ export const useRestaurantMenuDetailPage = () => {
   })
   const menuQuery = useQuery({
     ...restaurantMenuQueryOptions(parsedRestaurantId ?? 0, parsedMenuId ?? 0),
+    throwOnError: false,
     enabled: hasValidParams,
   })
   const menusQuery = useInfiniteQuery({
@@ -105,12 +106,12 @@ export const useRestaurantMenuDetailPage = () => {
     currentRestaurantId,
     currentMenuId,
   )
-  const requestError = summaryQuery.error ?? menuQuery.error
-  const isNotFound =
-    !hasValidParams ||
-    checkIsNotFoundError(requestError) ||
-    (!menuQuery.isPending && selectedMenu === null)
-  const isLoading = summaryQuery.isPending || menuQuery.isPending
+  const requestError = summaryQuery.error
+  const isNotFound = !hasValidParams || checkIsNotFoundError(requestError)
+  const isLoading = summaryQuery.isPending
+  const isMenuNotFound =
+    checkIsNotFoundError(menuQuery.error) ||
+    (!menuQuery.isPending && !menuQuery.isError && selectedMenu === null)
   const restaurant = summaryQuery.data
     ? {
         name: summaryQuery.data.name,
@@ -136,7 +137,14 @@ export const useRestaurantMenuDetailPage = () => {
       })
       return
     }
-    navigateBackOrReplace(navigate, getReturnPath())
+    if (sourceState.source) {
+      navigateBackOrReplace(navigate, getReturnPath())
+      return
+    }
+    navigate(getReturnPath(), {
+      replace: true,
+      state: { activeTab: 'menu' },
+    })
   }
 
   const handlePressLike = () => {
@@ -170,12 +178,12 @@ export const useRestaurantMenuDetailPage = () => {
     )
 
     if (!sourceState.source) {
-      navigate(nextPath)
+      navigate(nextPath, { replace: true })
       return
     }
 
     navigate(nextPath, {
-      ...(sourceState.source === 'map' ? { replace: true } : {}),
+      replace: true,
       state: { source: sourceState.source },
     })
   }
@@ -196,6 +204,9 @@ export const useRestaurantMenuDetailPage = () => {
     navigate(getReturnPath(), {
       state: {
         activeTab: tab,
+        ...(sourceState.source === 'today' && {
+          restaurantId: parsedRestaurantId,
+        }),
       },
     })
   }
@@ -205,6 +216,11 @@ export const useRestaurantMenuDetailPage = () => {
     isAuthGateOpen,
     isLoading,
     isNotFound,
+    isMenuNotFound,
+    isMenuLoading: menuQuery.isPending,
+    isMenuError: menuQuery.isError,
+    isMenuRetrying: menuQuery.isFetching,
+    onRetryMenu: () => menuQuery.refetch(),
     hasMoreOtherMenus: menusQuery.hasNextPage,
     isOtherMenusError: menusQuery.isError && !menusQuery.data,
     isOtherMenusLoading: menusQuery.isPending,
