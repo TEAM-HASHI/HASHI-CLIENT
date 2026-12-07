@@ -3,7 +3,6 @@ import {
   getRecentRestaurants,
   saveRecentRestaurant,
   removeRecentRestaurants,
-  clearRecentRestaurants,
 } from '@/features/recentRestaurants/recentRestaurants'
 
 afterEach(() => {
@@ -36,6 +35,5 @@ it('ignores malformed stored values and does not throw when storage is unavailab
   })
   expect(() => saveRecentRestaurant({ id: 1, name: '식당' })).not.toThrow()
   expect(() => removeRecentRestaurants([1])).not.toThrow()
-  expect(() => clearRecentRestaurants()).not.toThrow()
   expect(getRecentRestaurants()).toEqual([])
 })

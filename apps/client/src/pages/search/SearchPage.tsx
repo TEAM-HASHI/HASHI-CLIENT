@@ -27,7 +27,7 @@ import { useSearchRestaurantResults } from '@/pages/search/hooks/useSearchRestau
 import { useSearchUrlState } from '@/pages/search/hooks/useSearchUrlState'
 import { useSearchKeywordRecommendationsQuery } from '@/pages/search/queries/useSearchKeywordRecommendationsQuery'
 import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
-import { ListEmptyState } from '@/shared/components/listEmptyState'
+import { SearchEmptyState } from '@/pages/search/components/SearchEmptyState'
 import { cn } from '@/shared/utils'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
@@ -62,6 +62,7 @@ export const SearchPage = () => {
     recentSearchKeywords,
     saveRecentSearchKeyword,
     clearRecentSearchKeywords,
+    removeRecentSearchKeyword,
   } = useRecentSearchKeywords()
   const searchKeywordRecommendationsQuery =
     useSearchKeywordRecommendationsQuery({ enabled: searchParams === null })
@@ -154,7 +155,7 @@ export const SearchPage = () => {
       navigate(ROUTES.map, { replace: true })
       return
     }
-    if (location.key !== 'default') {
+    if (window.history.state?.idx > 0) {
       navigate(-1)
       return
     }
@@ -212,6 +213,7 @@ export const SearchPage = () => {
             recommendedSearchKeywords={recommendedSearchKeywords}
             onKeywordSelect={submitSearch}
             onRecentKeywordsClear={clearRecentSearchKeywords}
+            onRecentKeywordRemove={removeRecentSearchKeyword}
           />
         ) : (
           <>
@@ -231,10 +233,7 @@ export const SearchPage = () => {
                 )}
               </>
             ) : (
-              <ListEmptyState
-                className="min-h-0 flex-1 pb-[127px]"
-                description="검색된 식당이 없습니다."
-              />
+              <SearchEmptyState />
             )}
           </>
         )}
