@@ -39,11 +39,11 @@ Jira: HASHI-208
   - `apps/client/src/pages/noticeDetail/NoticeDetailPage.tsx`
 - spec path:
   - `apps/client/src/pages/noticeDetail/NoticeDetailPage.spec.md`
-- page-local components:
-  - `components/NoticeContent.tsx`
-  - `components/NoticeAttachmentImage.tsx`
-  - `components/NoticeImageViewer.tsx`
-  - `components/NoticeZoomImage.tsx`
+- shared feature components (HASHI-261에서 서비스 공지 화면과 재사용):
+  - `apps/client/src/features/notice/components/NoticeContent.tsx`
+  - `apps/client/src/features/notice/components/NoticeAttachmentImage.tsx`
+  - `apps/client/src/features/notice/components/NoticeImageViewer.tsx`
+  - `apps/client/src/features/notice/components/NoticeZoomImage.tsx`
 
 ## Requirements
 
@@ -153,3 +153,5 @@ NoticeDetailPage
 
 - 공지 목록·상세 테스트 22개 및 client lint·typecheck·build 통과.
 - 393px 브라우저에서 수정된 스타일 확인. 로컬 API 테스트 응답을 사용했으며 실제 게시 데이터 검증과 배포는 별도다.
+
+- 공통 `NoticeImageViewer`는 HDS Dialog의 최상위 overlay, 내부 포커스 유지, Escape 닫기 및 첨부 버튼 포커스 복원을 사용한다.

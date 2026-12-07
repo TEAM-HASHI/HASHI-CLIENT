@@ -597,3 +597,7 @@ types:
 ## Open Questions
 
 - 없음.
+
+## HASHI-279 서비스 알림
+
+서비스 이용 메뉴에 서비스 알림을 추가하며 ROUTES.notificationSettings(`/notification-settings`)로 이동한다. 대상 화면은 비회원도 직접 접근 가능한 public route다. 토글은 로컬 퍼블리싱 상태이며 서버 설정 저장은 후속 연동한다.

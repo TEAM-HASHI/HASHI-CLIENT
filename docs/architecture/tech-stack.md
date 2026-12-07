@@ -38,6 +38,7 @@
 | E2E test                    | `Playwright`                                  | `@playwright/test@^1.55.0`               | Current | client e2e scaffold 기준                   |
 | Web quality check           | `Lighthouse CI`                               | `@lhci/cli@^0.15.1`                      | Current | Client Lighthouse 검사 기준                |
 | Icon pipeline               | `SVGR`                                        | `@svgr/core@^8.1.0`                      | Current | `packages/hds-icons` generator 기준        |
+| Animation                   | `lottie-web`                                  | `5.13.0`                                 | Current | client 로그인 안내 모션                    |
 | Error monitoring            | `Sentry`                                      | `@sentry/react@^10.60.0`                 | Current | React SDK와 Vite plugin 기준               |
 | Git hook                    | `Husky`, `lint-staged`                        | `husky@^9.1.7`, `lint-staged@^17.0.8`    | Current | prepare script와 lint-staged config 기준   |
 | UI docs/component test      | `Storybook`, `Chromatic`                      | `storybook@^10.4.6`, `chromatic@^17.5.0` | Current | HDS UI Storybook 기준                      |
@@ -45,6 +46,8 @@
 | Infra                       | `AWS`                                         | 도입 시 결정                             | Planned | AWS 리소스가 필요해질 때 별도 문서화       |
 
 ## Official Docs
+
+- Mobile (Current): `apps/mobile`은 Expo SDK 58, React Native 0.88, React 19.3 기반 WebView 앱 셸입니다. 모바일 전용 버전은 해당 `package.json`을 따르며 웹 catalog 버전은 변경하지 않습니다. [실행·검증](./mobile-webview.md), [Expo](https://docs.expo.dev/), [WebView](https://github.com/react-native-webview/react-native-webview).
 
 - 지도: `@vis.gl/react-google-maps@1.10.1` (Current, client 전용). [공식 문서](https://visgl.github.io/react-google-maps/). Google Maps JavaScript SDK와 Advanced Marker를 연결하며 식당 데이터 API와는 별개입니다.
 

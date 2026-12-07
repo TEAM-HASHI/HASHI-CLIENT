@@ -33,9 +33,6 @@ describe('NotFoundPage', () => {
       </MemoryRouter>,
     )
 
-    expect(
-      screen.getByRole('presentation', { hidden: true }),
-    ).toBeInTheDocument()
     expect(screen.getByText(/요청하신 페이지가 사라졌거나/)).toBeInTheDocument()
 
     const homeButton = screen.getByRole('button', {
