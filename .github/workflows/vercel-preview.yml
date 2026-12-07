@@ -93,7 +93,7 @@ jobs:
       - name: Deploy Preview
         id: deploy
         run: |
-          url=$(pnpm exec vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          url=$(pnpm exec vercel deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN")
           pnpm exec vercel alias set "$url" "$PREVIEW_HOST" --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview_url=https://$PREVIEW_HOST" >> "$GITHUB_OUTPUT"

@@ -167,6 +167,7 @@ UI 변경:
   - CI, ESLint, package, lockfile, workspace, Turbo 설정처럼 전체 프로젝트에 영향을 줄 수 있는 파일이 변경되거나 비교할 commit을 찾지 못하면 전체 검증으로 fallback합니다.
   - `Client, HDS & Mobile Tests`는 client·mobile 코드, 공통 package/config, package/workspace/Turbo 설정 또는 CI workflow·범위 감지 스크립트 변경에서 `pnpm test`를 실행합니다. 이 범위에 영향을 주지 않는 문서나 admin-only 변경에서는 test를 생략합니다.
 - `vercel-preview.yml`: client 빌드 결과에 영향을 주는 경로가 변경된 경우에만 Preview 배포와 Preview 기반 Lighthouse 측정을 실행합니다.
+  - `vercel deploy --prebuilt --archive=tgz`로 빌드 산출물을 압축해 업로드합니다. SEO HTML 등 개별 파일 수 증가에 따른 업로드 요청 한도 소모를 줄이며, 실제 배포 성공 여부는 원격 workflow에서 확인합니다.
   - 모든 PR과 `develop` Preview가 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app` 별칭을 공유합니다. 배포 job을 직렬화하며, 마지막으로 별칭 연결에 성공한 배포가 표시됩니다. PR별 화면을 동시에 유지하는 주소가 아닙니다. 대기 중 workflow/job은 GitHub concurrency 정책에 따라 더 최신 실행으로 대체될 수 있습니다.
   - 배포 후 `vercel alias set`으로 고정 별칭을 연결하며, 실패하면 성공 댓글을 남기지 않습니다. PR 댓글의 QA 링크는 고정 주소, 고유 배포 링크는 해당 PR 빌드 확인용입니다. production/admin 별칭은 변경하지 않습니다.
   - Preview build의 `VITE_KAKAO_REDIRECT_URI`는 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao`로 지정합니다. Vercel에서 내려받은 Preview 환경 변수보다 빌드 프로세스 환경 변수를 우선 사용합니다. 로컬·production 설정은 변경하지 않습니다.

@@ -113,6 +113,13 @@ test('publishes a shared alias while retaining the immutable URL for Lighthouse'
   )
 })
 
+test('uploads prebuilt output as a tgz archive to avoid per-file upload limits', () => {
+  const result = runStep('Deploy Preview')
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.calls[0].args.includes('--prebuilt'))
+  assert.ok(result.calls[0].args.includes('--archive=tgz'))
+})
+
 test('failed deployment never updates the shared alias or publishes success outputs', () => {
   const result = runStep('Deploy Preview', { FAIL_DEPLOY: '1' })
   assert.notEqual(result.status, 0)
