@@ -23,7 +23,9 @@ const motion = vi.hoisted(() => ({
   goToAndStop: vi.fn(),
   load: vi.fn(),
 }))
-vi.mock('lottie-web', () => ({ default: { loadAnimation: motion.load } }))
+vi.mock('lottie-web/build/player/lottie_light', () => ({
+  default: { loadAnimation: motion.load },
+}))
 
 describe('AuthGateBottomSheet', () => {
   beforeEach(() => {
@@ -37,7 +39,7 @@ describe('AuthGateBottomSheet', () => {
       totalFrames: 324,
       addEventListener: (name: string, callback: () => void) => {
         if (name === 'DOMLoaded') motion.loaded = callback
-        if (name === 'data_failed') motion.failed = callback
+        if (name === 'error') motion.failed = callback
       },
     }))
   })
@@ -108,7 +110,7 @@ describe('AuthGateBottomSheet', () => {
 
     expect(handleKakaoPress).toHaveBeenCalled()
   })
-  it('plays once after the sheet opens and destroys the player on close', async () => {
+  it('plays once after opening and keeps the player until the closing animation finishes', async () => {
     let finishOpening!: () => void
     const finished = new Promise<void>((resolve) => {
       finishOpening = resolve
@@ -130,6 +132,11 @@ describe('AuthGateBottomSheet', () => {
     rerender(<AuthGateBottomSheet {...props} open />)
     expect(motion.play).toHaveBeenCalledTimes(1)
     rerender(<AuthGateBottomSheet {...props} open={false} />)
+    expect(motion.destroy).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('dialog').querySelector('img'),
+    ).not.toBeInTheDocument()
+    fireEvent.animationEnd(screen.getByRole('dialog'))
     expect(motion.destroy).toHaveBeenCalledTimes(1)
     delete (Element.prototype as unknown as { getAnimations?: unknown })
       .getAnimations
@@ -185,7 +192,7 @@ describe('AuthGateBottomSheet', () => {
     expect(motion.goToAndStop).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the static illustration when animation data fails', async () => {
+  it('restores the static illustration after a ready player fails', async () => {
     render(
       <AuthGateBottomSheet
         open
@@ -194,9 +201,40 @@ describe('AuthGateBottomSheet', () => {
       />,
     )
     await waitFor(() => expect(motion.failed).toBeDefined())
+    await act(async () => motion.loaded?.())
+    expect(
+      screen.getByRole('dialog').querySelector('img'),
+    ).not.toBeInTheDocument()
     act(() => motion.failed?.())
     expect(screen.getByRole('dialog').querySelector('img')).toBeInTheDocument()
-    expect(motion.play).not.toHaveBeenCalled()
+  })
+
+  it('restarts once when reopened before the closing animation finishes', async () => {
+    const props = { onOpenChange: vi.fn(), onKakaoPress: vi.fn() }
+    const { rerender } = render(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    await act(async () => motion.loaded?.())
+    rerender(<AuthGateBottomSheet {...props} open={false} />)
+    rerender(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.load).toHaveBeenCalledTimes(2))
+    await act(async () => motion.loaded?.())
+    expect(motion.play).toHaveBeenCalledTimes(2)
+    expect(motion.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores the illustration if a replacement player fails on rapid reentry', async () => {
+    const props = { onOpenChange: vi.fn(), onKakaoPress: vi.fn() }
+    const { rerender } = render(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.loaded).toBeDefined())
+    await act(async () => motion.loaded?.())
+    motion.load.mockImplementationOnce(() => {
+      throw new Error('Player unavailable')
+    })
+    rerender(<AuthGateBottomSheet {...props} open={false} />)
+    rerender(<AuthGateBottomSheet {...props} open />)
+    await waitFor(() => expect(motion.load).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('dialog').querySelector('img')).toBeInTheDocument()
+    expect(motion.destroy).toHaveBeenCalledTimes(1)
   })
 
   it('creates a new player on reentry', async () => {

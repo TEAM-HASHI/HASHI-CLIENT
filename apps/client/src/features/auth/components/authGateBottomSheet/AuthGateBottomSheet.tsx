@@ -38,9 +38,9 @@ export const AuthGateBottomSheet = ({
             일본 미식 여행을 즐겨보세요!
           </span>
         </p>
-        <LoginGraphic key={String(isOpen)} play={isOpen} />
+        <LoginGraphic play={isOpen} />
         <KakaoStartButton
-          className="absolute top-[300px] left-1/2 -translate-x-1/2 text-black"
+          className="absolute top-[300px] left-1/2 -translate-x-1/2"
           onPress={onKakaoPress}
         >
           카카오로 로그인하기
@@ -53,11 +53,22 @@ export const AuthGateBottomSheet = ({
 const LoginGraphic = ({ play }: { play: boolean }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
+  const animationRef = useRef<AnimationItem | undefined>(undefined)
+
+  useEffect(
+    () => () => {
+      animationRef.current?.destroy()
+      animationRef.current = undefined
+    },
+    [],
+  )
 
   useEffect(() => {
     const container = containerRef.current
     if (!play || !container) return
 
+    animationRef.current?.destroy()
+    animationRef.current = undefined
     let disposed = false
     let animation: AnimationItem | undefined
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -75,7 +86,7 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
     const load = async () => {
       try {
         const [lottie, data] = await Promise.all([
-          import('lottie-web'),
+          import('lottie-web/build/player/lottie_light'),
           import('@/shared/assets/images/login-chopsticks.json'),
         ])
         if (disposed) return
@@ -86,6 +97,7 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
           autoplay: false,
           animationData: structuredClone(data.default),
         })
+        animationRef.current = animation
         animation.addEventListener('DOMLoaded', () => {
           if (disposed) return
           setReady(true)
@@ -102,6 +114,7 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
         animation.addEventListener('error', showFallback)
       } catch {
         // Keep the original illustration when the player cannot load.
+        if (!disposed) setReady(false)
       }
     }
     reducedMotion.addEventListener('change', stopAtEnd)
@@ -109,7 +122,6 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
     return () => {
       disposed = true
       reducedMotion.removeEventListener('change', stopAtEnd)
-      animation?.destroy()
     }
   }, [play])
 

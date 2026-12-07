@@ -44,7 +44,10 @@ export const HomePage = () => {
                 className="absolute -top-2.5 -right-1.5 size-11"
                 onClick={() => setIsNotificationGuideOpen(true)}
               >
-                <BellIcon aria-hidden="true" className="size-6" />
+                <BellIcon
+                  aria-hidden="true"
+                  className="text-cool-gray-900 size-6"
+                />
               </IconButton>
             </div>
             <HomeSearchEntry to={searchPath} />
