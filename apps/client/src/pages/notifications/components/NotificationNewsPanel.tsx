@@ -1,5 +1,7 @@
 import { Button } from '@hashi/hds-ui'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+
+import { NotificationLoadError } from '@/features/notification/components'
 
 import { NewsEmptyState } from '@/pages/notifications/components/NewsEmptyState'
 import { NewsNotificationItem } from '@/pages/notifications/components/NewsNotificationItem'
@@ -12,7 +14,7 @@ import emptyBook from '@/shared/assets/images/empty.webp'
 import { KakaoStartButton } from '@/shared/components/kakaoStartButton'
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
 
-export interface NotificationNewsPanelProps {
+interface NotificationNewsPanelProps {
   state: NotificationNewsStateTypes
   now: number
   onSelect: (
@@ -22,8 +24,6 @@ export interface NotificationNewsPanelProps {
   onLogin: () => void
   onRetry: () => void
   onLoadMore: () => void | Promise<unknown>
-  /** 261번 알림 공통 오류 UI를 호출부에서 조립한다. */
-  renderError: (onRetry: () => void) => ReactNode
 }
 
 export const NotificationNewsPanel = ({
@@ -33,8 +33,31 @@ export const NotificationNewsPanel = ({
   onLogin,
   onRetry,
   onLoadMore,
-  renderError,
 }: NotificationNewsPanelProps) => {
+  const listRef = useRef<HTMLUListElement>(null)
+  const manualLoadIds = useRef<Set<string> | null>(null)
+
+  useLayoutEffect(() => {
+    const previousIds = manualLoadIds.current
+    if (!previousIds || state.status !== 'success') return
+    if (state.isFetchNextPageError) {
+      manualLoadIds.current = null
+      return
+    }
+    const index = state.notifications.findIndex(
+      (notification) => !previousIds.has(notification.id),
+    )
+    if (index < 0) return
+    listRef.current?.children[index]?.querySelector('button')?.focus()
+    manualLoadIds.current = null
+  }, [state])
+
+  const handleManualLoadMore = () => {
+    if (state.status !== 'success') return
+    manualLoadIds.current = new Set(state.notifications.map(({ id }) => id))
+    void onLoadMore()
+  }
+
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
     enabled:
       state.status === 'success' &&
@@ -76,12 +99,16 @@ export const NotificationNewsPanel = ({
       </p>
     )
   if (state.status === 'error')
-    return <div className="px-5 pt-50">{renderError(onRetry)}</div>
+    return (
+      <div className="px-5 pt-50">
+        <NotificationLoadError onRetry={onRetry} />
+      </div>
+    )
   if (state.notifications.length === 0) return <NewsEmptyState />
 
   return (
     <section aria-label="소식 알림" className="px-5 pb-10">
-      <ul aria-label="소식 알림 목록">
+      <ul ref={listRef} aria-label="소식 알림 목록">
         {state.notifications.map((notification) => (
           <NewsNotificationItem
             key={notification.id}
@@ -93,9 +120,11 @@ export const NotificationNewsPanel = ({
       </ul>
       {state.isFetchNextPageError && !state.isFetchingNextPage ? (
         <div className="pt-30 pb-10">
-          {renderError(() => {
-            void onLoadMore()
-          })}
+          <NotificationLoadError
+            onRetry={() => {
+              void onLoadMore()
+            }}
+          />
         </div>
       ) : null}
       {state.isFetchingNextPage ? (
@@ -112,9 +141,7 @@ export const NotificationNewsPanel = ({
         <div ref={loadMoreRef} className="flex min-h-10 justify-center">
           <Button
             className="sr-only focus:not-sr-only"
-            onClick={() => {
-              void onLoadMore()
-            }}
+            onClick={handleManualLoadMore}
             variant="neutral"
             size="sm"
           >

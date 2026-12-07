@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationNewsPanel } from '@/pages/notifications/components/NotificationNewsPanel'
@@ -38,11 +40,6 @@ const setup = (state: NotificationNewsStateTypes) => {
       onLogin={onLogin}
       onRetry={onRetry}
       onLoadMore={onLoadMore}
-      renderError={(retry) => (
-        <div role="alert">
-          <button onClick={retry}>다시 시도하기</button>
-        </div>
-      )}
     />,
   )
   return { onSelect, onLogin, onRetry, onLoadMore }
@@ -93,6 +90,9 @@ describe('소식 알림 패널', () => {
   })
   it('첫 조회 오류는 전체 재시도 액션을 제공한다', () => {
     const { onRetry, onLoadMore } = setup({ status: 'error' })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '정보를 불러오는 중 문제가 발생했어요.',
+    )
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
     expect(onRetry).toHaveBeenCalledOnce()
     expect(onLoadMore).not.toHaveBeenCalled()
@@ -142,4 +142,65 @@ describe('소식 알림 패널', () => {
       screen.queryByRole('button', { name: '다시 시도하기' }),
     ).not.toBeInTheDocument()
   })
+})
+
+it('수동 추가 조회의 마지막 페이지는 새 첫 알림으로 키보드 포커스를 옮긴다', async () => {
+  const user = userEvent.setup()
+  const Page = () => {
+    const [loaded, setLoaded] = useState(false)
+    return (
+      <NotificationNewsPanel
+        state={{
+          ...success,
+          notifications: loaded
+            ? [notification, { ...notification, id: 'two', title: '새 알림' }]
+            : [notification],
+          hasNextPage: !loaded,
+        }}
+        now={Date.parse('2026-11-24T01:00:00Z')}
+        onSelect={vi.fn()}
+        onLogin={vi.fn()}
+        onRetry={vi.fn()}
+        onLoadMore={() => setLoaded(true)}
+      />
+    )
+  }
+  render(<Page />)
+  const more = screen.getByRole('button', { name: '알림 더 보기' })
+  more.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('button', { name: '안 읽음: 새 알림' })).toHaveFocus()
+})
+
+it('자동으로 알림이 추가되면 기존 키보드 포커스를 유지한다', () => {
+  const props = {
+    now: Date.parse('2026-11-24T01:00:00Z'),
+    onSelect: vi.fn(),
+    onLogin: vi.fn(),
+    onRetry: vi.fn(),
+    onLoadMore: vi.fn(),
+  }
+  const { rerender } = render(
+    <NotificationNewsPanel
+      {...props}
+      state={{ ...success, hasNextPage: true }}
+    />,
+  )
+  const first = screen.getByRole('button', {
+    name: '안 읽음: 예약 수수료가 환불됐어요',
+  })
+  first.focus()
+  rerender(
+    <NotificationNewsPanel
+      {...props}
+      state={{
+        ...success,
+        notifications: [
+          notification,
+          { ...notification, id: 'two', title: '새 알림' },
+        ],
+      }}
+    />,
+  )
+  expect(first).toHaveFocus()
 })

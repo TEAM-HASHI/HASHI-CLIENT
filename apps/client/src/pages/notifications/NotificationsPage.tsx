@@ -152,15 +152,7 @@ export const NotificationsPage = () => {
     }
     if (activeTab === 'news') {
       if (news.state)
-        return (
-          <NotificationNewsPanel
-            {...news}
-            state={news.state}
-            renderError={(onRetry) => (
-              <NotificationLoadError onRetry={onRetry} />
-            )}
-          />
-        )
+        return <NotificationNewsPanel {...news} state={news.state} />
       return (
         <p className="typo-body-7 text-warm-gray-300 px-5 pt-50 text-center">
           소식 알림은 준비 중이에요.

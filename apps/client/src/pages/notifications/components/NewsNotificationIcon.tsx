@@ -37,19 +37,9 @@ export const NewsNotificationIcon = ({
       case 'feeRefunded':
         return <MoneyIcon className="size-6" />
       case 'paymentRequested':
-        return (
-          <MoneySmallIcon
-            className="text-cool-gray-900 size-6"
-            viewBox="0 0 24 24"
-          />
-        )
+        return <MoneySmallIcon className="text-cool-gray-900 size-4" />
       case 'paymentReminder':
-        return (
-          <MoneySmallIcon
-            className="text-primary-400 size-6"
-            viewBox="0 0 24 24"
-          />
-        )
+        return <MoneySmallIcon className="text-primary-400 size-4" />
       case 'reservationUnavailable':
         return <WarningOutlineIcon className="size-6" />
       case 'visitReminder':
@@ -73,7 +63,13 @@ export const NewsNotificationIcon = ({
         isRead && 'opacity-45 grayscale',
       )}
     >
-      <span className="flex size-6 items-center justify-end">
+      <span
+        className={cn(
+          'flex size-6 items-center justify-end',
+          (kind === 'paymentRequested' || kind === 'paymentReminder') &&
+            'justify-center',
+        )}
+      >
         {renderIcon()}
       </span>
     </span>

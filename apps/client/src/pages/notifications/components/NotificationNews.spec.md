@@ -7,7 +7,7 @@ HASHI-PLAN c7d2b3a NOTIFICATION_NEWS.md 및 Figma UHaom01PvoRx2wRCYa1kS1: 목록
 
 ## Public API / ownership
 
-`NotificationNewsPanel({ state, now, onSelect, onLogin, onRetry, onLoadMore, renderError })`.
+`NotificationNewsPanel({ state, now, onSelect, onLogin, onRetry, onLoadMore })`.
 
 - 상태는 guest/loading/error/success로 분리한다. success는 notifications/hasNextPage/isFetchingNextPage/isFetchNextPageError를 받는다.
 - 호출부가 최신 조회 상태·epoch milliseconds인 now·정상화된 ISO createdAt을 주입한다. 서버 DTO를 임의로 정의하지 않는다.
@@ -22,7 +22,7 @@ HASHI-PLAN c7d2b3a NOTIFICATION_NEWS.md 및 Figma UHaom01PvoRx2wRCYa1kS1: 목록
 좌우20px·아이콘34px·간격12px·최소104px 행. 제목 한 줄 말줄임, 본문 줄바꿈, 날짜 열 고정. 읽음과 발송 시각을 접근 가능한 이름/설명으로 전달한다.
 기존 CalendarIcon·MoneyIcon·MoneySmallIcon·empty.webp·KakaoStartButton을 재사용한다. 새 순수 그림은 HDS의 rawIcons → SVGR 생성 컴포넌트 → public export 경로를 따른다. 알림 종류별 선택과 읽음 스타일은 NewsNotificationIcon에 유지하고 HDS는 알림 타입·라우트·데이터에 의존하지 않는다. PNG 아이콘·SVG img·별도 자산 README는 추가하지 않는다.
 
-Figma 원본: calendar-new 11954:53282, calendar-pending 11954:53273, calendar-check 12105:53127, warning-outline 11954:53300, clock-line 11954:53291, calendar-cancel 11954:53404, checklist 11954:53248, checklist-success 11954:53249, paper-plane 11954:53458. 24px 아이콘 슬롯과 리뷰/포인트 20px 그림의 우측 정렬, 빈 상태 133×120 비율을 유지한다. 입금 2종은 MoneySmallIcon의 기존 경로를 재사용하고 호출부에서 24px viewBox와 임박 색상을 지정한다.
+Figma 원본: calendar-new 11954:53282, calendar-pending 11954:53273, calendar-check 12105:53127, warning-outline 11954:53300, clock-line 11954:53291, calendar-cancel 11954:53404, checklist 11954:53248, checklist-success 11954:53249, paper-plane 11954:53458. 24px 아이콘 슬롯과 리뷰/포인트 20px 그림의 우측 정렬, 빈 상태 133×120 비율을 유지한다. 입금 2종은 MoneySmallIcon의 원본 16×16 viewBox를 유지하고 16px 그림을 24px 슬롯 중앙에 배치한다. 임박 색상은 호출부가 지정한다.
 Figma 회색 텍스트 대비 개선은 디자인 후속 검토 사항이다.
 
 ## Integration / preview
@@ -36,3 +36,8 @@ production에서는 previewNews와 news fixture를 사용하지 않는다. 실�
 
 시간 경계·한국 날짜·14종 목적지·잘못된 날짜 테스트26개, 패널 상태·선택·접근성 테스트11개. 통합 페이지 테스트에서 로그인 복귀·탭 전환·읽음/페이지 보존·오류 재시도를 검증한다.
 320/393/430px 검수, 전체 pnpm verify 및 production dist fixture 제외 검사를 수행한다. 기존 별도 preview 기준 검수 기록은 이전 커밋에 보존한다.
+
+## 리뷰 반영
+
+- 오류 UI는 패널에서 NotificationLoadError를 직접 사용하고 호출부의 renderError 대역은 제거한다.
+- 수동 추가 조회 후 새로 추가된 첫 알림에 포커스를 옮긴다. 자동 추가 조회에서는 기존 포커스를 유지한다.
