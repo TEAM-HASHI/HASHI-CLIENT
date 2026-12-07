@@ -193,6 +193,7 @@ const SavedApiScreen = ({
         ),
       },
     )
+    return 'navigating' as const
   }
   return (
     <>

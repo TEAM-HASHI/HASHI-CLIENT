@@ -34,6 +34,7 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { BottomActionBar } from '@/shared/components/bottomActionBar/BottomActionBar'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const SELECTION_CLASS =
   'shrink-0 [&>span:first-of-type]:size-6 [&>span:first-of-type]:rounded-full [&>span:first-of-type]:border [&>span:first-of-type]:border-warm-gray-100 [&>span:first-of-type]:bg-white [&>span:first-of-type]:text-warm-gray-100 [&>span:first-of-type>svg]:size-5 [&>input:checked+span]:bg-cool-gray-900 [&>input:checked+span]:border-cool-gray-900 [&>input:checked+span]:text-white'
@@ -157,6 +158,7 @@ const CollectionEditorQuery = ({
         ),
       },
     )
+    return 'navigating' as const
   }
   const clearCompleted = (ids: readonly number[]) => {
     setSelected((current) => current.filter((id) => !ids.includes(Number(id))))
@@ -178,7 +180,9 @@ const CollectionEditorQuery = ({
         },
         { replace: true },
       )
+    return 'navigating' as const
   }
+  useNativeBack(close)
   if (!isAuthenticated) return null
   return (
     <>

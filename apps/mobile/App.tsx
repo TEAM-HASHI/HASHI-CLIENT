@@ -1,5 +1,6 @@
 import {
-  ActivityIndicator,
+  Animated,
+  Image,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -10,6 +11,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 
 import { AppSplash } from './src/app/AppSplash'
+import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
+import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
 import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
@@ -17,9 +20,23 @@ import { useAppWebView } from './src/webview/useAppWebView'
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 
 export const App = () => {
-  const authBridge = useAppAuthBridge(WEB_URL)
-  const { request, isLoading, hasError, retry, handlers } =
-    useAppWebView(WEB_URL)
+  const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
+  const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
+  const {
+    reset,
+    onMessage: onNavigationMessage,
+    clearPreviewHistory,
+    previewSurface,
+    previewScene,
+    previewHolding,
+    previewBarHeight,
+    previewVisibility,
+    previewHeight,
+    previewOffset,
+    onPreviewImageLoad,
+    onPreviewLayout,
+    gestureHandlers,
+  } = useDeviceNavigation(WEB_URL, hasError, authView)
 
   return (
     <SafeAreaProvider>
@@ -34,31 +51,70 @@ export const App = () => {
             </Text>
           </View>
         ) : (
-          <View style={styles.content}>
-            <WebView<unknown>
-              {...authBridge}
-              applicationNameForUserAgent="HASHIApp/1"
-              key={request.attempt}
-              style={styles.content}
-              source={{ uri: request.uri }}
-              originWhitelist={['*']}
-              contentInsetAdjustmentBehavior="never"
-              automaticallyAdjustContentInsets={false}
-              mixedContentMode="never"
-              {...handlers}
-              renderError={() => <View />}
-            />
-            {isLoading && !hasError && (
-              <View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, styles.loading]}
+          <View
+            style={[styles.content, styles.viewport]}
+            onLayout={onPreviewLayout}
+            {...gestureHandlers}
+          >
+            <View
+              ref={previewSurface}
+              collapsable={false}
+              style={[styles.content, styles.surface]}
+            >
+              <WebView<unknown>
+                ref={authView}
+                key={request.attempt}
+                style={styles.content}
+                source={{ uri: request.uri }}
+                originWhitelist={['*']}
+                contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustContentInsets={false}
+                mixedContentMode="never"
+                applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2${BACK_PREVIEW_USER_AGENT}`}
+                onMessage={(event) => {
+                  onAuthMessage(event, clearPreviewHistory)
+                  onNavigationMessage(event)
+                }}
+                allowsBackForwardNavigationGestures={false}
+                {...handlers}
+                renderError={() => <View />}
+              />
+            </View>
+            {previewScene && !hasError && (
+              <Animated.View
+                key={previewScene.id}
+                accessibilityElementsHidden
+                pointerEvents={previewHolding ? 'auto' : 'none'}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.viewport,
+                  {
+                    bottom: Math.max(previewScene.barHeight, previewBarHeight),
+                    opacity: previewVisibility,
+                  },
+                ]}
               >
-                <ActivityIndicator
-                  size="large"
-                  color="#272f32"
-                  accessibilityLabel="불러오는 중"
+                <Image
+                  accessible={false}
+                  onLoad={() => onPreviewImageLoad(previewScene.id, 'before')}
+                  resizeMode="stretch"
+                  source={{ uri: previewScene.before }}
+                  style={[styles.backPreview, { height: previewHeight }]}
                 />
-              </View>
+                <Animated.Image
+                  accessible={false}
+                  onLoad={() => onPreviewImageLoad(previewScene.id, 'current')}
+                  resizeMode="stretch"
+                  source={{ uri: previewScene.current }}
+                  style={[
+                    styles.backPreview,
+                    {
+                      height: previewHeight,
+                      transform: [{ translateX: previewOffset }],
+                    },
+                  ]}
+                />
+              </Animated.View>
             )}
             {hasError && (
               <View style={[StyleSheet.absoluteFill, styles.message]}>
@@ -72,7 +128,10 @@ export const App = () => {
                     styles.retry,
                     pressed && styles.pressed,
                   ]}
-                  onPress={retry}
+                  onPress={() => {
+                    reset()
+                    retry()
+                  }}
                 >
                   <Text style={styles.retryLabel}>다시 시도</Text>
                 </Pressable>
@@ -89,7 +148,9 @@ export const App = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
   content: { flex: 1 },
-  loading: { alignItems: 'center', justifyContent: 'center' },
+  viewport: { overflow: 'hidden' },
+  surface: { backgroundColor: '#ffffff' },
+  backPreview: { position: 'absolute', top: 0, left: 0, width: '100%' },
   message: {
     flex: 1,
     alignItems: 'center',

@@ -13,6 +13,7 @@ import { useState, type ReactElement } from 'react'
 import { CollectionForm } from '@/pages/saved/components/CollectionForm'
 import { normalizeCollectionDraft } from '@/pages/saved/utils/collectionDraft'
 import { ApiError } from '@/shared/api/apiError'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
 const existing = {
   id: '8',
@@ -24,7 +25,11 @@ const existing = {
 } as const
 const collections = [existing]
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 const renderForm = (element: ReactElement, withForwardEntry = false) => {
   const router = createMemoryRouter(
     [
@@ -45,6 +50,33 @@ const renderForm = (element: ReactElement, withForwardEntry = false) => {
   return router
 }
 describe('CollectionForm', () => {
+  it.each([undefined, existing])(
+    'keeps an edited draft when device back is cancelled',
+    (collection) => {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+        'HASHINavigation/1',
+      )
+      vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+      const onClose = vi.fn()
+      renderForm(
+        <CollectionForm
+          collections={collections}
+          collection={collection}
+          onSubmit={vi.fn()}
+          onClose={onClose}
+        />,
+      )
+      const name = screen.getByLabelText('컬렉션명')
+      fireEvent.change(name, { target: { value: '기기에서 입력한 이름' } })
+      expect(
+        fireEvent(window, new Event(NATIVE_BACK_EVENT, { cancelable: true })),
+      ).toBe(false)
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: '계속하기' }))
+      expect(name).toHaveValue('기기에서 입력한 이름')
+      expect(onClose).not.toHaveBeenCalled()
+    },
+  )
   it('서버 응답을 기다리며 중복 제출을 막고 실패한 입력으로 재시도한 뒤 성공할 때만 복귀한다', async () => {
     let rejectRequest!: (error: Error) => void
     const pending = new Promise<void>((_, reject) => {

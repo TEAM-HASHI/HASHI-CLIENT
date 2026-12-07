@@ -5,6 +5,10 @@ import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import collectionLock from '@/shared/assets/images/collection-lock.svg'
 import collectionTrash from '@/shared/assets/images/collection-trash.svg'
 import { cn } from '@/shared/utils'
+import {
+  useNativeBack,
+  type NativeBackHandler,
+} from '@/shared/navigation/nativeNavigation'
 
 export const CollectionConfirmDialog = ({
   open,
@@ -19,7 +23,7 @@ export const CollectionConfirmDialog = ({
   sharing?: boolean
   deletingCollection?: boolean
   canConfirm?: boolean
-  onClose: () => void
+  onClose: NativeBackHandler
   onConfirm: () => void | Promise<void>
   children?: ReactNode
 }) => {
@@ -27,8 +31,9 @@ export const CollectionConfirmDialog = ({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const close = () => {
-    if (!submitting.current) onClose()
+    if (!submitting.current) return onClose()
   }
+  useNativeBack(close, open, 'overlay')
   return (
     <Dialog.Root
       type="alertdialog"

@@ -71,12 +71,6 @@ export const RestaurantDetailBody = ({
   } = {
     '--restaurant-menu-empty-height': menuEmptyHeight,
     scrollMarginTop: headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
-    ...(activeTab !== 'info' && {
-      minHeight:
-        activeTab === 'menu'
-          ? menuEmptyHeight
-          : `calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
-    }),
   }
   const section =
     activeTab === 'info' ? (

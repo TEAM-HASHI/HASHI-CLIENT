@@ -103,7 +103,7 @@ export const BottomSheet = ({
       <div
         aria-label={title ? undefined : ariaLabel}
         aria-labelledby={title ? titleId : undefined}
-        aria-modal="true"
+        aria-modal={open || undefined}
         className={cn(
           'relative w-full rounded-t-[20px] bg-white pb-(--safe-area-bottom,0px) will-change-transform outline-none',
           panelAnimationClass,

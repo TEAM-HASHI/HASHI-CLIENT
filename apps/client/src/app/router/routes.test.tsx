@@ -36,6 +36,7 @@ import {
 } from '@/shared/auth/authSession'
 import { createQueryClient } from '@/shared/lib/queryClient'
 import { ROUTES } from '@/app/router/path'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { clearMapSession } from '@/pages/map/utils/mapSession'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
@@ -192,6 +193,36 @@ const renderRoute = async (
 }
 
 describe('appRoutes', () => {
+  it('closes a restored save dialog via app back without leaving Saved', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      setAccessToken('test-session')
+      const { router } = await renderRoute(ROUTES.home, {
+        pathname: ROUTES.saved,
+        state: { collectionSaveRestaurantId: '55' },
+      })
+      expect(
+        await screen.findByRole('dialog', { name: '컬렉션 저장' }),
+      ).toBeVisible()
+
+      await act(async () => {
+        expect(dispatchNativeBack().intercepted).toBe(true)
+      })
+
+      expect(
+        screen.queryByRole('dialog', { name: '컬렉션 저장' }),
+      ).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(ROUTES.saved)
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('지도 북마크는 모달 대신 생성·커버·저장 수·메뉴가 있는 컬렉션 패널을 연다', async () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')

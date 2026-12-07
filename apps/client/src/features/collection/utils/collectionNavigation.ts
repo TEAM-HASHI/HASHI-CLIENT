@@ -117,14 +117,6 @@ export const getCollectionSaveChanges = (state: unknown) => {
   return changes
 }
 
-// React Router가 관리하는 history index. 메모리 라우터에는 없어 POP으로 대체한다.
-export const getCollectionHistoryIndex = () => {
-  const state: unknown = window.history.state
-  return isRecord(state) && typeof state.idx === 'number'
-    ? state.idx
-    : undefined
-}
-
 export const getCollectionManagementState = (
   state: unknown,
   action: CollectionManagementAction | null,

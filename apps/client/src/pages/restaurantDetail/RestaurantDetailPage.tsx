@@ -9,10 +9,8 @@ import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
 import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import {
-  getRestaurantDetailTabState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { getRestaurantDetailTabState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { goBackOr } from '@/shared/navigation/nativeNavigation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
@@ -73,7 +71,7 @@ const RestaurantDetailContent = ({
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigateBackOrReplace(navigate, ROUTES.home)
+    goBackOr(navigate, ROUTES.home)
   }
 
   return (

@@ -132,6 +132,7 @@ export const useMagazinesPage = () => {
     isRecommendedMagazineError,
     isNextMagazinePageError,
     isRecommendedMagazineLoading,
+    isRestoring,
     loadMoreRef,
     refetchRecommendedMagazines: magazinesQuery.refetch,
     retryNextMagazinePage: fetchNextPage,

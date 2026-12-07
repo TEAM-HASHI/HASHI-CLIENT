@@ -10,20 +10,20 @@ vi.mock('react', () => ({
 }))
 
 vi.mock('../features/auth/nativeAppAuth', () => ({
-  nativeAppAuth: { restore: vi.fn() },
+  nativeAppAuth: { restore: vi.fn(), logout: vi.fn() },
 }))
 
 const webUrl = 'https://mobile-qa.example.test/'
 const requestId = '12345678-1234-1234-1234-123456789abc'
 
-const messageFrom = (url: string) =>
+const messageFrom = (url: string, action = 'restore') =>
   ({
     nativeEvent: {
       url,
       data: JSON.stringify({
         channel: 'hashi-app-auth-v1',
         id: requestId,
-        action: 'restore',
+        action,
       }),
     },
   }) as WebViewMessageEvent
@@ -78,5 +78,23 @@ describe('WebView app auth bridge', () => {
 
     expect(oldView.injectJavaScript).not.toHaveBeenCalled()
     expect(newView.injectJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('clears private previews only for an accepted logout request', async () => {
+    const bridge = useAppAuthBridge(webUrl)
+    bridge.ref.current = createView().view
+    vi.mocked(nativeAppAuth.logout).mockResolvedValue({ status: 'signed-out' })
+    const clearPreviews = vi.fn()
+
+    bridge.onMessage(
+      messageFrom('https://other.example.test/', 'logout'),
+      clearPreviews,
+    )
+    expect(clearPreviews).not.toHaveBeenCalled()
+
+    bridge.onMessage(messageFrom(webUrl, 'logout'), clearPreviews)
+    await Promise.resolve()
+
+    expect(clearPreviews).toHaveBeenCalledOnce()
   })
 })
