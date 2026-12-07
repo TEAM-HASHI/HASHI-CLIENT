@@ -1,4 +1,5 @@
 name: Chromatic Deployment
+# HASHI-296: Temporary PR-only trigger to verify the new project token.
 
 on:
   pull_request:
