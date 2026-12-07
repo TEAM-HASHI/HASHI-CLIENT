@@ -321,40 +321,34 @@ export const CollectionActionMenu = ({
   onShare,
   onDelete,
   restaurant = false,
-  shareInMenu = false,
 }: {
   label: string
   onManage: () => void
   onShare?: () => void
   onDelete: () => void
   restaurant?: boolean
-  shareInMenu?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   return (
     <div className="flex shrink-0 items-center gap-3">
-      {onShare && !restaurant && !shareInMenu && (
+      {onShare && !restaurant && (
         <IconButton size="xs" aria-label="컬렉션 공유" onClick={onShare}>
           <ShareIcon className="text-cool-gray-900 size-6" />
         </IconButton>
       )}
       <CollectionDropdown
         action
-        darkIcon={!restaurant && !shareInMenu}
+        darkIcon={!restaurant}
         label={label}
         value="manage"
         open={open}
         onOpenChange={setOpen}
         options={[
           { value: 'manage', label: restaurant ? '이동하기' : '편집하기' },
-          ...(onShare && shareInMenu && !restaurant
-            ? [{ value: 'share', label: '공유하기' }]
-            : []),
           { value: 'delete', label: '삭제하기', destructive: true },
         ]}
         onChange={(value) => {
           if (value === 'manage') onManage()
-          else if (value === 'share') onShare?.()
           else onDelete()
         }}
       />

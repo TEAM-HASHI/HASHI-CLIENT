@@ -9,6 +9,7 @@ import { cn } from '@/shared/utils'
 export const CollectionConfirmDialog = ({
   open,
   sharing = false,
+  deletingCollection = false,
   canConfirm = true,
   onClose,
   onConfirm,
@@ -16,6 +17,7 @@ export const CollectionConfirmDialog = ({
 }: {
   open: boolean
   sharing?: boolean
+  deletingCollection?: boolean
   canConfirm?: boolean
   onClose: () => void
   onConfirm: () => void | Promise<void>
@@ -59,11 +61,15 @@ export const CollectionConfirmDialog = ({
             </Dialog.Title>
             {!sharing && (
               <Dialog.Description className="typo-body-6 flex min-h-9.5 items-center justify-center leading-[1.36]">
-                <span>
-                  컬렉션에서 삭제한 장소는
-                  <br />
-                  다시 되돌릴 수 없어요.
-                </span>
+                {deletingCollection ? (
+                  '삭제한 컬렉션은 다시 되돌릴 수 없어요.'
+                ) : (
+                  <span>
+                    컬렉션에서 삭제한 장소는
+                    <br />
+                    다시 되돌릴 수 없어요.
+                  </span>
+                )}
               </Dialog.Description>
             )}
           </div>

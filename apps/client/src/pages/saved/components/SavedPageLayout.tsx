@@ -2,6 +2,8 @@ import { BackIcon, PlusIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 import type { ReactNode, Ref } from 'react'
 
+import { cn } from '@/shared/utils'
+
 type SavedPageLayoutProps = {
   detail: boolean
   title?: string
@@ -71,7 +73,10 @@ export const SavedPageLayout = ({
                 }
                 contentClassName={
                   detail
-                    ? '[&>div:first-child]:typo-sub-header-2 inset-x-22'
+                    ? cn(
+                        '[&>div:first-child]:typo-sub-header-2',
+                        headerActions ? 'inset-x-22' : 'inset-x-12',
+                      )
                     : undefined
                 }
               />

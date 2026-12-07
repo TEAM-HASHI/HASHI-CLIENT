@@ -22,14 +22,14 @@ export const CollectionEditorHeader = ({
     <Header
       title={title}
       subtitle="편집하기"
-      contentClassName="inset-x-20 [&>div:first-child]:typo-sub-header-2"
+      contentClassName="inset-x-22 [&>div:first-child]:typo-sub-header-2"
       leftAction={
         <IconButton size="xs" aria-label="편집 종료" onClick={onClose}>
           <BackIcon className="size-6" />
         </IconButton>
       }
     />
-    <div className="text-cool-gray-900 absolute top-8 right-5 flex items-center gap-3">
+    <div className="text-cool-gray-900 absolute top-7 right-5 flex items-center gap-3">
       <IconButton
         size="xs"
         aria-label="컬렉션 공유"

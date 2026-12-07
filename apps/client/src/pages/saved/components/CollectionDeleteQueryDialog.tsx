@@ -73,6 +73,7 @@ const CollectionDeleteQueryDialogContent = (
   return (
     <CollectionConfirmDialog
       open
+      deletingCollection={props.kind === 'collection'}
       canConfirm={owned && !queryError && validSelection}
       onClose={props.onClose}
       onConfirm={async () => {
