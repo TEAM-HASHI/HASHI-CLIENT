@@ -45,6 +45,7 @@ Jira: 미발급 (2차 스프린트 "친구 초대" 범위)
 - [x] 소개 문구(`친구도 나도, 각각 4,000P`)와 설명을 보여준다.
 - [x] 내 초대코드와 `복사` 버튼을 보여주고, 누르면 코드를 클립보드에 복사한 뒤 토스트를 띄운다.
 - [x] `초대 링크 공유`를 누르면 OS 공유 시트(`navigator.share`)를 연다. 지원하지 않거나 실패하면 초대 링크를 복사하고 토스트를 띄운다. 사용자가 시트를 닫으면 아무것도 하지 않는다.
+- [x] 코드·링크 복사에 실패하면 `복사하지 못했어요. 다시 시도해주세요.` 토스트를 띄운다. 같은 버튼을 다시 눌러 재시도한다.
 - [x] `포인트는 이렇게 받아요!` 3단계 안내를 보여준다.
 - [ ] 내 초대코드를 서버에서 조회한다. (API 미제공 — 현재 Figma 예시 값 `HASHI7A2` 고정)
 - [x] 마이페이지 이벤트 배너(`MypageEventBanner`)에서 이 페이지로 진입한다.
@@ -66,4 +67,4 @@ Jira: 미발급 (2차 스프린트 "친구 초대" 범위)
 
 - HDS component: `Header`, `IconButton`, `Button`, `showToast`, `toastQueue`
 - app shared: `PageFixedArea`, `copyTextToClipboard`
-- icon: `BackIcon`, `LinkIcon`·`CopyIcon`(토스트), page-local `assets/invite-link.svg`, `invite-code.svg`, `invite-point-coins.svg` (안내 3단계, Figma export)
+- icon: `BackIcon`, `LinkIcon`·`CopyIcon`(토스트), page-local `components/InviteGuideIcons.tsx`의 `InviteLinkIcon`·`InviteCodeIcon`·`InvitePointCoinsIcon` (안내 3단계, Figma SVG를 React 컴포넌트로 옮김)

@@ -50,6 +50,32 @@ describe('FriendInvitePage', () => {
     expect(copyTextToClipboard).toHaveBeenCalledWith('HASHI7A2')
   })
 
+  it('코드 복사에 실패하면 다시 시도 안내 토스트를 보여준다', async () => {
+    vi.mocked(copyTextToClipboard).mockResolvedValueOnce(false)
+    render(<FriendInvitePage />)
+
+    fireEvent.click(screen.getByRole('button', { name: '복사' }))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith({
+        children: '복사하지 못했어요. 다시 시도해주세요.',
+      }),
+    )
+  })
+
+  it('공유 미지원으로 링크 복사에 실패해도 다시 시도 안내 토스트를 보여준다', async () => {
+    vi.mocked(copyTextToClipboard).mockResolvedValueOnce(false)
+    render(<FriendInvitePage />)
+
+    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith({
+        children: '복사하지 못했어요. 다시 시도해주세요.',
+      }),
+    )
+  })
+
   it('공유를 지원하면 초대 링크를 공유 시트로 보낸다', async () => {
     const share = vi.fn().mockResolvedValue(undefined)
     setShare(share)

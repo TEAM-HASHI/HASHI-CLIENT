@@ -1,7 +1,7 @@
 import { Carousel } from '@hashi/hds-ui'
 
 import { ROUTES } from '@/app/router/path'
-import pointsIconUrl from '@/pages/mypage/assets/event-banner-points.svg'
+import { EventBannerPointsIcon } from '@/pages/mypage/components/EventBannerPointsIcon'
 
 type MypageEventBannerItem = {
   id: string
@@ -47,10 +47,9 @@ export const MypageEventBanner = ({ onNavigate }: MypageEventBannerProps) => {
                     </span>
                   </span>
                 </span>
-                <img
-                  alt=""
+                <EventBannerPointsIcon
+                  aria-hidden="true"
                   className="h-9.5 w-11.5 shrink-0"
-                  src={pointsIconUrl}
                 />
               </button>
             </Carousel.Item>

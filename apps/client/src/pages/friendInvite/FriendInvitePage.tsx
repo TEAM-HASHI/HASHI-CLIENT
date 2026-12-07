@@ -10,9 +10,11 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import inviteCodeUrl from '@/pages/friendInvite/assets/invite-code.svg'
-import inviteLinkUrl from '@/pages/friendInvite/assets/invite-link.svg'
-import pointCoinsUrl from '@/pages/friendInvite/assets/invite-point-coins.svg'
+import {
+  InviteCodeIcon,
+  InviteLinkIcon,
+  InvitePointCoinsIcon,
+} from '@/pages/friendInvite/components/InviteGuideIcons'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { copyTextToClipboard } from '@/shared/utils'
 
@@ -23,22 +25,35 @@ const MOCK_INVITE_CODE = 'HASHI7A2'
 const getInviteUrl = (inviteCode: string) =>
   `${window.location.origin}/?inviteCode=${encodeURIComponent(inviteCode)}`
 
-const showCopiedToast = (icon: ReactNode, message: string) => {
+const COPY_FAILED_MESSAGE = '복사하지 못했어요. 다시 시도해주세요.'
+
+// 실패하면 안내만 하고, 사용자가 같은 버튼을 다시 눌러 재시도한다.
+const copyWithToast = async (
+  text: string,
+  icon: ReactNode,
+  successMessage: string,
+) => {
+  const isCopied = await copyTextToClipboard(text)
+
   toastQueue.clear()
-  showToast({ icon, children: message })
+  showToast(
+    isCopied
+      ? { icon, children: successMessage }
+      : { children: COPY_FAILED_MESSAGE },
+  )
 }
 
-const GUIDE_STEPS: { iconUrl: string; text: ReactNode }[] = [
+const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
   {
-    iconUrl: inviteLinkUrl,
+    Icon: InviteLinkIcon,
     text: '내 코드나 초대 링크를 친구에게 보내요.',
   },
   {
-    iconUrl: inviteCodeUrl,
+    Icon: InviteCodeIcon,
     text: '친구가 가입할 때 초대자 코드를 입력해요.',
   },
   {
-    iconUrl: pointCoinsUrl,
+    Icon: InvitePointCoinsIcon,
     text: (
       <>
         친구의 첫 예약 결제 완료 시, 두 분께{' '}
@@ -53,14 +68,12 @@ export const FriendInvitePage = () => {
   const navigate = useNavigate()
   const inviteCode = MOCK_INVITE_CODE
 
-  const handleCopyCode = async () => {
-    if (await copyTextToClipboard(inviteCode)) {
-      showCopiedToast(
-        <CopyIcon className="size-6" />,
-        '초대코드가 복사되었어요.',
-      )
-    }
-  }
+  const handleCopyCode = () =>
+    copyWithToast(
+      inviteCode,
+      <CopyIcon className="size-6" />,
+      '초대코드가 복사되었어요.',
+    )
 
   const handleShareLink = async () => {
     const url = getInviteUrl(inviteCode)
@@ -79,12 +92,11 @@ export const FriendInvitePage = () => {
       }
     }
 
-    if (await copyTextToClipboard(url)) {
-      showCopiedToast(
-        <LinkIcon className="size-6" />,
-        '초대 링크가 복사되었어요.',
-      )
-    }
+    await copyWithToast(
+      url,
+      <LinkIcon className="size-6" />,
+      '초대 링크가 복사되었어요.',
+    )
   }
 
   return (
@@ -140,14 +152,10 @@ export const FriendInvitePage = () => {
             포인트는 이렇게 받아요!
           </h2>
           <ol className="mt-3.5 flex flex-col gap-3.25">
-            {GUIDE_STEPS.map((step, index) => (
+            {GUIDE_STEPS.map(({ Icon, text }, index) => (
               <li className="flex items-center gap-2.5" key={index}>
-                <img
-                  alt=""
-                  className="size-10.75 shrink-0"
-                  src={step.iconUrl}
-                />
-                <span className="typo-body-3 break-keep">{step.text}</span>
+                <Icon aria-hidden="true" className="size-10.75 shrink-0" />
+                <span className="typo-body-3 break-keep">{text}</span>
               </li>
             ))}
           </ol>
