@@ -130,6 +130,27 @@ describe('ProfileNewPage', () => {
     clearAuthSession()
   })
 
+  it('keeps the onboarding-only invite code as input without submitting it before integration', async () => {
+    mockedRequestOnboarding.mockResolvedValue({
+      userId: 1,
+      accessToken: 'test-token',
+    })
+    renderProfileNewPage()
+    const inviteCode = screen.getByRole('textbox', {
+      name: '초대자 코드 (선택)',
+    })
+    fireEvent.change(inviteCode, { target: { value: 'HASHI7A2' } })
+    await fillValidProfileForm()
+    expect(inviteCode).toHaveValue('HASHI7A2')
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    await waitFor(() =>
+      expect(mockedRequestOnboarding).toHaveBeenCalledTimes(1),
+    )
+    expect(mockedRequestOnboarding.mock.calls[0][0]).not.toHaveProperty(
+      'inviteCode',
+    )
+  })
+
   it.each(['duplicate', 'failure'] as const)(
     'blocks onboarding while checking and preserves all input after an availability %s',
     async (outcome) => {
