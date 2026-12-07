@@ -53,6 +53,10 @@ describe('MypagePage', () => {
       await screen.findByRole('button', { name: /친구 초대하고/ }),
     )
     expect(mockNavigate).toHaveBeenCalledWith('/friend-invite')
+    expect(
+      screen.getAllByRole('button', { name: /친구 초대하고 4000 포인트 받기/ }),
+    ).toHaveLength(1)
+    expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
   })
 
   it('최근 본 식당 메뉴는 서버 연결 전까지 준비중 안내를 표시한다', async () => {
@@ -146,6 +150,13 @@ describe('MypagePage', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('서비스 알림 메뉴의 기존 이동을 유지한다', async () => {
+    renderMypagePage()
+    const user = (await import('@testing-library/user-event')).default.setup()
+    await user.click(await screen.findByRole('button', { name: '서비스 알림' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/notification-settings')
+  })
 
   it('기존 프로필 수정과 마이 리뷰 이동을 유지한다', async () => {
     renderMypagePage()

@@ -125,6 +125,28 @@ describe('최근 본 이력 삭제', () => {
     expect(handlers.onRestaurantClick).not.toHaveBeenCalled()
   })
 
+  it('키보드로 연 삭제를 Escape로 닫으면 식당 카드로 포커스를 돌려준다', async () => {
+    const handlers = actions()
+    const user = userEvent.setup()
+    render(
+      <RecentRestaurantsScreen
+        {...handlers}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    screen.getByRole('button', { name: `${restaurant.name} 저장` }).focus()
+    await user.tab()
+    expect(
+      screen.getByRole('button', { name: `${restaurant.name} 이력 삭제` }),
+    ).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(
+      screen.getByRole('button', { name: `${restaurant.name} 상세 보기` }),
+    ).toHaveFocus()
+    expect(handlers.onDelete).not.toHaveBeenCalled()
+    expect(handlers.onRestaurantClick).not.toHaveBeenCalled()
+  })
+
   it('오른쪽 스와이프로 삭제를 열고 상세 이동·저장 없이 해당 이력만 삭제 요청한다', async () => {
     const handlers = actions()
     render(

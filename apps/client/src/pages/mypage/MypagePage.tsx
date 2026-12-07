@@ -51,7 +51,6 @@ export const MypagePage = () => {
           />
         </div>
 
-
         <div className="flex flex-col gap-4.5">
           {menuSections.map((section) => (
             <MypageMenuSection

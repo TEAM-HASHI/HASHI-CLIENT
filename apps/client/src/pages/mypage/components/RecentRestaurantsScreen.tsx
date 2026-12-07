@@ -2,6 +2,7 @@ import {
   BackIcon,
   ClockSmallIcon,
   MoneySmallIcon,
+  LoadErrorIcon,
   SaveBlankIcon,
   SaveIcon,
   StarFillIcon,
@@ -13,7 +14,6 @@ import { cn } from '@/shared/utils'
 
 import { RestaurantImageList } from '@/features/restaurantList/components/RestaurantImageList'
 import recentEmpty from '@/shared/assets/images/mypage/recent-empty.svg'
-import errorMark from '@/shared/assets/images/map/error-mark.svg'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 
 export interface RecentRestaurant {
@@ -87,7 +87,10 @@ export const RecentRestaurantsScreen = ({
           className="flex flex-1 flex-col items-center justify-center gap-4 px-5 pb-10 text-center"
           role="alert"
         >
-          <img alt="" src={errorMark} />
+          <LoadErrorIcon
+            aria-hidden="true"
+            className="text-warm-gray-300 h-auto w-12"
+          />
           <p className="typo-caption-3 text-warm-gray-300">
             정보를 불러오는 중 문제가 발생했어요.
           </p>
@@ -118,7 +121,12 @@ export const RecentRestaurantsScreen = ({
                   className="border-warm-gray-50 relative border-b last:border-b-0"
                   key={restaurant.id}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape') setOpenId(null)
+                    if (event.key === 'Escape') {
+                      setOpenId(null)
+                      event.currentTarget
+                        .querySelector<HTMLButtonElement>('button')
+                        ?.focus()
+                    }
                   }}
                 >
                   <div
@@ -252,7 +260,7 @@ export const RecentRestaurantsScreen = ({
                     aria-label={`${restaurant.name} 이력 삭제`}
                     className={cn(
                       'typo-body-3 bg-primary-400 text-primary-100 absolute inset-y-0 -left-5 w-28',
-                      openId !== restaurant.id && 'sr-only focus:not-sr-only',
+                      openId !== restaurant.id && 'sr-only',
                     )}
                     type="button"
                     onFocus={() => setOpenId(restaurant.id)}

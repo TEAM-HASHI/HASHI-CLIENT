@@ -15,7 +15,7 @@ const MYPAGE_EVENT_BANNERS: MypageEventBannerItem[] = [
   {
     id: 'friend-invite',
     text: '친구 초대하고',
-    highlight: '400 포인트 받기',
+    highlight: '4000 포인트 받기',
     path: ROUTES.friendInvite,
   },
 ]
@@ -32,15 +32,15 @@ export const MypageEventBanner = ({ onNavigate }: MypageEventBannerProps) => {
           {MYPAGE_EVENT_BANNERS.map((banner) => (
             <Carousel.Item key={banner.id}>
               <button
-                className="bg-primary-100 hover:bg-warm-gray-50 flex h-15.75 w-full items-center justify-between rounded-[5px] pr-5.25 pl-3.75 text-left"
+                className="bg-primary-100 hover:bg-warm-gray-50 flex min-h-15.75 w-full items-center justify-between gap-3 rounded-[5px] px-4 py-3 text-left"
                 onClick={() => onNavigate(banner.path)}
                 type="button"
               >
                 <span className="flex min-w-0 flex-col gap-1">
-                  <span className="typo-caption-1 text-cool-gray-600 font-medium">
+                  <span className="typo-caption-1 text-cool-gray-500">
                     [EVENT]
                   </span>
-                  <span className="typo-body-3 text-cool-gray-900 truncate">
+                  <span className="typo-body-4 text-cool-gray-900">
                     {banner.text}{' '}
                     <span className="text-primary-400 font-semibold">
                       {banner.highlight}
