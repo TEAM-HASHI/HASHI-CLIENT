@@ -1,8 +1,6 @@
-import { CheckIcon } from '@hashi/hds-icons'
+import { CheckIcon, NoteIcon } from '@hashi/hds-icons'
 import { DEFAULT_TOAST_TIMEOUT } from '@hashi/hds-ui'
 import { useEffect } from 'react'
-
-import warningIcon from '@/shared/assets/icons/map-toast-warning.svg'
 
 export type NotificationPermissionResult = 'granted' | 'denied' | 'dismissed'
 
@@ -41,11 +39,9 @@ export const NotificationConsentResult = ({
             className="text-success size-6.5 shrink-0"
           />
         ) : (
-          <img
-            alt=""
+          <NoteIcon
             aria-hidden="true"
-            className="size-6.5 shrink-0"
-            src={warningIcon}
+            className="text-primary-100 size-6.5 shrink-0"
           />
         )}
         <p className="typo-long-body-1 min-w-0">
