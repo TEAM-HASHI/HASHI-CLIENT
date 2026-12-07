@@ -4,6 +4,51 @@
  */
 
 export interface paths {
+    "/api/v1/notification-devices/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 기기 등록·갱신 — 앱 실행·로그인·푸시 토큰 변경 때 호출한다.
+         * @description 기기 등록·갱신 — 앱 실행·로그인·푸시 토큰 변경 때 호출한다. 처음 등록하면 전체 알림 ON, 광고성 동의 OFF이고
+         *      로그인 상태면 기기를 현재 사용자에 연결한다. 연결은 로그아웃 요청에 같은 헤더를 보내면 끊긴다.
+         */
+        put: operations["register"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-devices/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 이 기기의 알림 설정 조회.
+         * @description 이 기기의 알림 설정 조회.
+         */
+        get: operations["getSettings"];
+        /**
+         * 이 기기의 알림 설정 변경 — 전체 알림과 광고성 수신 동의를 요청 값으로 맞춘다.
+         * @description 이 기기의 알림 설정 변경 — 전체 알림과 광고성 수신 동의를 요청 값으로 맞춘다.
+         */
+        put: operations["updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/onboarding": {
         parameters: {
             query?: never;
@@ -18,6 +63,80 @@ export interface paths {
          * @description 온보딩(가입 완료) — 로그인 시 받은 signup_token 쿠키(또는 온보딩 토큰)로 인증. 성공 시 정식 JWT가 응답에 실려 즉시 로그인 상태가 된다.
          */
         post: operations["completeOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/onboarding/phone/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/onboarding/phone/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/onboarding/invite-code/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 온보딩 중 입력한 코드의 사용 가능 여부.
+         * @description 온보딩 중 입력한 코드의 사용 가능 여부. 초대한 회원의 정보는 공개하지 않는다.
+         */
+        post: operations["validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/recent-restaurants/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 비회원 최근 본 맛집 병합
+         * @description 로그인한 회원에게 최신순으로 최대 50건을 병합합니다. 시각은 ISO-8601이며 기기 시계가 최대 5분 빠른 경우 원래 시각을 유지합니다.
+         *     1970년 이전이거나 허용 오차를 넘는 시각은 기록 시각이 없는 것으로 처리합니다.
+         *     시각이 없는 이전 버전 기록은 기존 이력 뒤에 입력 순서로 추가합니다. 삭제되거나 없는 식당은 생략합니다.
+         */
+        post: operations["merge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -105,6 +224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservations/{reservationId}/rebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 선택한 대안 시간과 포인트로 새 예약을 접수한다.
+         * @description 선택한 대안 시간과 포인트로 새 예약을 접수한다. 같은 조건을 재전송하면 이미 만든 예약을 반환한다.
+         */
+        post: operations["rebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservations/{reservationId}/cancel": {
         parameters: {
             query?: never;
@@ -139,6 +278,27 @@ export interface paths {
          * @description 어디든 예약 생성 — 미등록 식당의 식당명·주소를 직접 입력. amount 규칙은 일반 예약과 동일.
          */
         post: operations["createAnywhere"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 소식 알림 읽음 처리 — 알림함에서 알림을 선택하거나 푸시를 눌러 연결된 화면으로 이동할 때 호출한다.
+         * @description 소식 알림 읽음 처리 — 알림함에서 알림을 선택하거나 푸시를 눌러 연결된 화면으로 이동할 때 호출한다.
+         *      이미 읽은 알림에 다시 호출해도 성공한다.
+         */
+        post: operations["read"];
         delete?: never;
         options?: never;
         head?: never;
@@ -303,6 +463,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/webview/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 코드와 verifier를 검증하고 WebView의 refresh 쿠키만 설정한다.
+         * @description 코드와 verifier를 검증하고 WebView의 refresh 쿠키만 설정한다. access는 기존 /auth/reissue에서 받는다.
+         */
+        post: operations["exchange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/webview/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 앱 access 토큰으로 60초 일회용 코드를 발급한다.
+         * @description 앱 access 토큰으로 60초 일회용 코드를 발급한다. codeChallenge는 verifier의 SHA-256 Base64url 값이다.
+         */
+        post: operations["code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/reissue": {
         parameters: {
             query?: never;
@@ -335,6 +535,7 @@ export interface paths {
         /**
          * 로그아웃 — 리프레시 토큰을 폐기(Redis 삭제)하고 쿠키를 만료시킨다.
          * @description 로그아웃 — 리프레시 토큰을 폐기(Redis 삭제)하고 쿠키를 만료시킨다.
+         *      <code>X-Installation-Id</code> 헤더를 보내면 그 기기로 가던 이 회원의 알림 연결도 끊는다.
          */
         post: operations["logout"];
         delete?: never;
@@ -377,6 +578,67 @@ export interface paths {
          * @description 역할별 테스트 토큰 발급 — 응답의 accessToken을 우상단 Authorize에 붙여 쓴다.
          */
         post: operations["issueToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 앱 리프레시 토큰을 회전한다.
+         * @description 앱 리프레시 토큰을 회전한다. 웹 쿠키는 읽거나 변경하지 않는다.
+         */
+        post: operations["reissue_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 이 앱 세션과 연결된 WebView 세션을 폐기한다.
+         * @description 이 앱 세션과 연결된 WebView 세션을 폐기한다. 별도 브라우저 및 다른 앱 세션은 유지한다.
+         *      <code>X-Installation-Id</code> 헤더를 보내면 그 기기로 가던 이 회원의 알림 연결도 끊는다.
+         */
+        post: operations["logout_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/kakao/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 카카오 SDK accessToken 확인 후 앱 세션을 발급한다.
+         * @description 카카오 SDK accessToken 확인 후 앱 세션을 발급한다. 미가입자는 registered=false이며 가입은 웹에서 진행한다.
+         */
+        post: operations["login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -519,6 +781,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/recent-restaurants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 최근 본 맛집 조회
+         * @description 검색은 첫 10곳을 사용합니다. 마이는 nextCursor로 10곳씩 이어서 조회합니다.
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/profile-summary": {
         parameters: {
             query?: never;
@@ -539,6 +821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 친구 초대 코드와 공유 링크.
+         * @description 내 친구 초대 코드와 공유 링크. 기존 회원도 처음 조회할 때 발급한다.
+         */
+        get: operations["getMine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terms": {
         parameters: {
             query?: never;
@@ -546,7 +848,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -801,9 +1103,11 @@ export interface paths {
          *     커서는 식당·필터에 종속되며 변경한 조건에 재사용하거나 형식이 잘못되면 400입니다.
          *     마지막 정렬 키 이후부터 조회합니다. 삭제로 앞 페이지가 줄어도 건너뛰지 않습니다.
          *     사진 순서 수정·동일 원본의 출처 변경 중에는 목록이 달라질 수 있습니다. 서버가 캐시하지 않으며 매 요청 현재 삭제 상태를 반영합니다.
-         *     asset 이미지는 원본 비율의 PHOTO_DETAIL 파생본을 사용합니다. 처리 중·실패·구규격 미지원이면
+         *     대표·메뉴 asset은 PHOTO_DETAIL, 리뷰 asset은 REVIEW_DETAIL 파생본을 사용합니다. 처리 중·실패·구규격 미지원이면
          *     image.status(PROCESSING/FAILED/UNAVAILABLE)와 imageUrl=null을 보고 기본 이미지를 표시합니다.
          *     UNAVAILABLE은 재처리 전까지 사용할 파생본이 없다는 뜻이며 자동으로 준비 중이라는 뜻은 아닙니다.
+         *     리뷰는 이미지 조회 결과가 없어도 슬롯을 개수와 cursor에 포함하며 image와 imageUrl이 모두 null입니다.
+         *     이 경우 기본 이미지를 표시합니다. 대표·메뉴는 이미지 조회 결과가 없는 항목을 개수와 목록에서 제외합니다.
          *     legacy 사진은 image=null이고 imageUrl을 사용합니다. 상세보기는 같은 필터의 목록과 다음 페이지를 재사용합니다.
          *     하단 저장 수는 GET /api/v1/restaurants/save-counts, 내 저장 여부는 GET /api/v1/users/me/restaurant-saves를 사용합니다.
          */
@@ -1042,6 +1346,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservations/{reservationId}/alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 실패한 내 예약 정보와 관리자가 확인한 시간·식당 목록을 조회한다.
+         * @description 실패한 내 예약 정보와 관리자가 확인한 시간·식당 목록을 조회한다.
+         */
+        get: operations["getAlternatives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservations/me": {
         parameters: {
             query?: never;
@@ -1082,6 +1406,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 소식 알림 목록 조회 — 최신순 커서 페이지네이션(기본 10개).
+         * @description 소식 알림 목록 조회 — 최신순 커서 페이지네이션(기본 10개). 목록을 조회해도 읽음 처리하지 않는다.
+         */
+        get: operations["getNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 읽지 않은 소식 알림 존재 여부 조회 — 홈 알림 아이콘의 빨간 점 표시에 쓴다.
+         * @description 읽지 않은 소식 알림 존재 여부 조회 — 홈 알림 아이콘의 빨간 점 표시에 쓴다.
+         */
+        get: operations["getUnreadStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notices": {
         parameters: {
             query?: never;
@@ -1089,7 +1453,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1265,6 +1629,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 기기 등록·갱신 요청. 앱 실행·로그인·푸시 토큰 변경 때마다 같은 요청을 다시 보내도 된다. */
+        RegisterNotificationDeviceRequest: {
+            /**
+             * @description 기기 OS
+             * @enum {string}
+             */
+            platform: "IOS" | "ANDROID";
+            /** @description 푸시 토큰. 알림 권한이 없어 토큰을 받지 못했으면 생략한다(생략 시 기존 값 유지) */
+            pushToken?: string;
+            /**
+             * @description 광고성 정보 수신 동의. 최초 안내에서 "받을게요"를 고른 경우에만 체크 상태를 보내고,
+             *                              그 외에는 생략한다(생략 시 기존 값 유지)
+             */
+            marketingConsent?: boolean;
+        };
+        /** @description 기기의 알림 수신 설정 응답. 휴대폰 OS의 알림 권한은 서버가 알 수 없어 포함하지 않는다(클라이언트가 직접 확인). */
+        NotificationSettingsResponse: {
+            /** @description 앱 내 전체 알림 */
+            pushEnabled?: boolean;
+            /** @description 광고성 정보 수신 동의 */
+            marketingConsent?: boolean;
+            /**
+             * Format: date-time
+             * @description 광고성 수신 동의·철회가 마지막으로 바뀐 시각. 한 번도 바꾸지 않았으면 null
+             */
+            marketingConsentChangedAt?: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseNotificationSettingsResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["NotificationSettingsResponse"];
+        };
+        /**
+         * @description 알림 설정 변경 요청. 설정 화면의 현재 상태를 통째로 보낸다 — 두 값은 서로 독립적이라 전체 알림이 꺼져 있어도
+         *      광고성 수신 동의를 켜 둘 수 있다.
+         */
+        UpdateNotificationSettingsRequest: {
+            /** @description 앱 내 전체 알림 */
+            pushEnabled: boolean;
+            /** @description 광고성 정보 수신 동의 */
+            marketingConsent: boolean;
+        };
         /** @description 온보딩(가입) 요청 — 영문 이름·프로필 사진은 선택. profileImageKey는 업로드 완료된 S3 object key. */
         CompleteOnboardingRequest: {
             /**
@@ -1284,7 +1692,7 @@ export interface components {
              */
             birthDate: string;
             /**
-             * @description 연락처 — 하이픈 없이 숫자 10~11자리
+             * @description 연락처 — 인증 활성 시 인증한 010 번호 11자리. 비활성 시 하이픈 없이 숫자 10~11자리
              * @example 01078757856
              */
             phone: string;
@@ -1305,6 +1713,8 @@ export interface components {
              * @example a3af06f1-4ef2-46f8-a489-2347fb840447
              */
             profileImageAssetId?: string;
+            /** @description 초대받은 친구의 코드(선택) */
+            inviteCode?: string;
             profileImageSourceValid?: boolean;
         };
         OnboardingResponse: {
@@ -1317,6 +1727,71 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["OnboardingResponse"];
+        };
+        Confirm: {
+            phone: string;
+            /** Format: uuid */
+            challengeId: string;
+        };
+        Result: {
+            verified?: boolean;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseResult: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["Result"];
+        };
+        Issue: {
+            phone: string;
+        };
+        Challenge: {
+            /** Format: uuid */
+            challengeId?: string;
+            recipient?: string;
+            text?: string;
+            /** Format: int32 */
+            expiresInSeconds?: number;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseChallenge: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["Challenge"];
+        };
+        Code: {
+            inviteCode: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseValidation: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["Validation"];
+        };
+        Validation: {
+            valid?: boolean;
+        };
+        RecentRestaurantRequest: {
+            visits: components["schemas"]["Visit"][];
+        };
+        Visit: {
+            /** Format: int64 */
+            restaurantId: number;
+            /**
+             * Format: date-time
+             * @description 기기 조회 시각. 시각이 없는 기록은 최신순으로 전송합니다. 1970년 이전이거나 서버보다 5분 넘게 빠른 시각은 시각이 없는 기록으로 처리합니다.
+             */
+            viewedAt?: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseVoid: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: unknown;
         };
         /**
          * @description 닉네임·연락처·이메일 사용 가능 여부 확인 요청 — 모두 선택이며 전달된 필드만 검사한다(최소 1개).
@@ -1443,6 +1918,8 @@ export interface components {
              *     ]
              */
             imageFileKeys?: string[];
+            /** @description 리뷰 asset ID 목록(최대 10개). imageFileKeys와 함께 보낼 수 없습니다 */
+            imageAssetIds?: string[];
         };
         CreateReviewResponse: {
             /** Format: int64 */
@@ -1556,9 +2033,16 @@ export interface components {
             childCount?: number;
             requestNote?: string;
             /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "CONFIRMED" | "VISITED" | "CANCELED";
+            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
             /** Format: int64 */
             confirmDDay?: number;
+            /** Format: date-time */
+            paymentWaitStartedAt?: string;
+            /**
+             * Format: date-time
+             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             */
+            paymentDeadline?: string;
         };
         Source: {
             url?: string;
@@ -1578,6 +2062,12 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["ReservationResponse"];
+        };
+        RebookReservationRequest: {
+            /** Format: date-time */
+            reservedAt: string;
+            /** Format: int64 */
+            usedPoint: number;
         };
         /** @description 어디든 예약(미등록 식당) 생성 요청 — 식당명·주소를 직접 입력한다. 인원 합계는 최소 1명이어야 한다. */
         CreateAnywhereReservationRequest: {
@@ -1731,7 +2221,7 @@ export interface components {
             /** @enum {string} */
             reservationType?: "STANDARD" | "ANYWHERE";
             /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "CONFIRMED" | "VISITED" | "CANCELED";
+            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
             reviewState?: string;
             /** Format: int64 */
             reviewId?: number;
@@ -1750,7 +2240,7 @@ export interface components {
             data?: components["schemas"]["DummyScenarioResponse"];
         };
         /**
-         * @description 컬렉션 생성 요청(SAVED-006). 컬렉션명·색상·공개 범위는 필수, 설명은 선택(100자).
+         * @description 컬렉션 생성 요청(SAVED-006). 컬렉션명·색상·공개 범위는 필수, 설명은 선택(공백 포함 30자, 줄바꿈 불가).
          *      color는 "red"·"orange"·"yellow"·"green"·"blue"·"purple", visibility는 "public"·"private"다.
          *      공개 범위는 프라이버시와 직결돼 서버가 기본값을 채우지 않고 클라이언트가 선택값을 명시한다(시안 기본 선택은 공개).
          *      컬렉션명의 공백 판정은 수정 요청과 같이 유니코드 공백(전각 공백 등)까지 보고, 줄바꿈이 섞여 있어도 판정한다.
@@ -1849,12 +2339,24 @@ export interface components {
             message?: string;
             data?: components["schemas"]["MoveSavedRestaurantsResponse"];
         };
+        WebviewExchangeRequest: {
+            code: string;
+            codeVerifier: string;
+        };
+        WebviewCodeRequest: {
+            codeChallenge: string;
+        };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
-        SuccessResponseVoid: {
+        SuccessResponseWebviewCodeResponse: {
             success?: boolean;
             code?: string;
             message?: string;
-            data?: unknown;
+            data?: components["schemas"]["WebviewCodeResponse"];
+        };
+        WebviewCodeResponse: {
+            code?: string;
+            /** Format: int64 */
+            expiresIn?: number;
         };
         /** @description 카카오 로그인 요청. */
         KakaoLoginRequest: {
@@ -1910,6 +2412,38 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["DevTokenResponse"];
+        };
+        AppRefreshRequest: {
+            refreshToken: string;
+        };
+        AppTokenResponse: {
+            accessToken?: string;
+            refreshToken?: string;
+            /** Format: int64 */
+            accessExpiresIn?: number;
+            /** Format: int64 */
+            refreshExpiresIn?: number;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseAppTokenResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["AppTokenResponse"];
+        };
+        AppLoginRequest: {
+            kakaoAccessToken: string;
+        };
+        AppLoginResponse: {
+            registered?: boolean;
+            tokens?: components["schemas"]["AppTokenResponse"];
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseAppLoginResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["AppLoginResponse"];
         };
         /**
          * @description 내 정보 부분 수정(PATCH) 요청 — null 필드는 변경하지 않는다(식당·매거진·컬렉션과 동일 정책).
@@ -1973,6 +2507,12 @@ export interface components {
             message?: string;
             data?: components["schemas"]["MyInfoResponse"];
         };
+        Image: {
+            /** Format: int64 */
+            reviewImageId?: number;
+            /** Format: uuid */
+            imageAssetId?: string;
+        };
         /** @description 리뷰 수정 요청. 수정 가능한 필드의 최종 상태를 모두 전달한다. */
         UpdateReviewRequest: {
             /**
@@ -1995,16 +2535,18 @@ export interface components {
              */
             content: string;
             /**
-             * @description 수정 후 남길 리뷰 이미지 S3 key 전체 목록(최대 10개, 중복 불가, 빈 배열은 전체 삭제)
+             * @description asset 연결이 없는 리뷰의 최종 S3 key 목록(최대 10개, 중복 불가, 빈 배열은 전체 삭제)
              * @example [
              *       "uploads/reviews/a1b2c3-1.jpg"
              *     ]
              */
-            imageFileKeys: string[];
+            imageFileKeys?: string[];
+            /** @description 최종 이미지 순서. 기존 reviewImageId 또는 새 imageAssetId 중 하나. imageFileKeys와 배타적 */
+            images?: components["schemas"]["Image"][];
         };
         /**
          * @description 컬렉션 부분 수정(PATCH) 요청(SAVED-007) — null 필드는 변경하지 않는다.
-         *      이름·설명은 앞뒤 공백을 제거하고, 설명은 빈 문자열이나 공백만 보내면 지운다.
+         *      이름·설명은 앞뒤 공백을 제거하고, 설명은 빈 문자열이나 공백만 보내면 지운다. 설명은 공백 포함 30자, 줄바꿈 불가.
          *      공유 전 "공개 후 공유"도 visibility 변경으로 처리한다.
          */
         UpdateRestaurantCollectionRequest: {
@@ -2070,6 +2612,48 @@ export interface components {
             message?: string;
             data?: components["schemas"]["MyRestaurantSavesResponse"];
         };
+        Card: {
+            /** Format: int64 */
+            restaurantId?: number;
+            name?: string;
+            rating?: number;
+            area?: string;
+            foodCategory?: string;
+            todayBusinessHour?: components["schemas"]["TodayBusinessHourInfo"];
+            priceRange?: components["schemas"]["PriceRangeInfo"];
+            imageUrls?: string[];
+            /** Format: int64 */
+            saveCount?: number;
+            saved?: boolean;
+        };
+        /** @description 예상 가격대 — 통화 코드(ISO 4217)와 정수 금액. */
+        PriceRangeInfo: {
+            currency?: string;
+            /** Format: int64 */
+            minPrice?: number;
+            /** Format: int64 */
+            maxPrice?: number;
+        };
+        RecentRestaurantPage: {
+            content?: components["schemas"]["Card"][];
+            nextCursor?: string;
+            hasNext?: boolean;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseRecentRestaurantPage: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["RecentRestaurantPage"];
+        };
+        /** @description 오늘 영업시간 — 시각은 <code>HH:mm</code> 문자열, 휴무일이면 시각이 null이고 <code>closed</code>가 true다. */
+        TodayBusinessHourInfo: {
+            date?: string;
+            dayOfWeek?: string;
+            openTime?: string;
+            closeTime?: string;
+            closed?: boolean;
+        };
         /**
          * @description 프로필 요약 응답(헤더·마이페이지 노출용) — 닉네임과 프로필 사진만.
          *      profileImageUrl은 READY 파생본 URL 또는 asset이 없는 기존 사진 URL이다.
@@ -2086,6 +2670,17 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["ProfileSummaryResponse"];
+        };
+        FriendInviteResponse: {
+            inviteCode?: string;
+            inviteLink?: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseFriendInviteResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["FriendInviteResponse"];
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseListTermsSummaryResponse: {
@@ -2227,8 +2822,18 @@ export interface components {
             content?: string;
             keywords?: string[];
             imageUrls?: string[];
+            images?: components["schemas"]["ReviewImageResponse"][];
             /** Format: date-time */
             createdAt?: string;
+        };
+        /** @description 슬롯은 상태와 무관하게 유지하며, legacyUrl은 asset이 없는 사진에만 제공한다. */
+        ReviewImageResponse: {
+            /** Format: int64 */
+            reviewImageId?: number;
+            /** Format: int32 */
+            displayOrder?: number;
+            image?: components["schemas"]["MediaImage"];
+            legacyUrl?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseMyReviewDetailResponse: {
@@ -2237,7 +2842,7 @@ export interface components {
             message?: string;
             data?: components["schemas"]["MyReviewDetailResponse"];
         };
-        /** @description 리뷰 수정 화면 초기값. 저장에 필요한 keyword code와 이미지 fileKey를 함께 반환한다. */
+        /** @description 리뷰 수정 초기값. asset 사진은 reviewImageId로 유지하고 fileKey는 legacy 사진에만 반환한다. */
         ReviewEditContextResponse: {
             /** Format: int64 */
             reviewId?: number;
@@ -2268,6 +2873,11 @@ export interface components {
             imageUrl?: string;
             /** Format: int32 */
             displayOrder?: number;
+            /** Format: int64 */
+            reviewImageId?: number;
+            /** Format: uuid */
+            imageAssetId?: string;
+            image?: components["schemas"]["MediaImage"];
         };
         ReviewKeywordOption: {
             code?: string;
@@ -2455,6 +3065,7 @@ export interface components {
             content?: string;
             keywords?: string[];
             previewImageUrls?: string[];
+            previewImages?: components["schemas"]["ReviewImageResponse"][];
             /** Format: int32 */
             imageCount?: number;
             /** Format: date-time */
@@ -2485,9 +3096,9 @@ export interface components {
             photoId?: string;
             /** @enum {string} */
             type?: "ALL" | "REPRESENTATIVE" | "MENU" | "REVIEW";
-            /** @description 표시 URL. 처리 중·실패한 asset은 null이며 기본 이미지를 표시합니다 */
+            /** @description 표시 URL. 처리 중·실패·조회 결과가 없는 asset은 null이며 기본 이미지를 표시합니다 */
             imageUrl?: string;
-            /** @description asset 이미지의 상태·파생 이미지 크기·반응형 후보. legacy 사진은 null */
+            /** @description asset의 상태·반응형 후보. legacy 또는 이미지 조회 결과가 없으면 null */
             image?: components["schemas"]["MediaImage"];
         };
         RestaurantPhotosResponse: {
@@ -2499,7 +3110,7 @@ export interface components {
             counts?: components["schemas"]["Counts"];
             /**
              * Format: int64
-             * @description 현재 선택한 필터의 전체 사진 수
+             * @description 현재 필터의 전체 사진 슬롯 수. 리뷰는 이미지 조회 결과가 없어도 포함합니다
              */
             totalCount?: number;
             photos?: components["schemas"]["Photo"][];
@@ -2513,6 +3124,14 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["RestaurantPhotosResponse"];
+        };
+        MenuWonEstimate: {
+            amount?: number;
+            /** Format: date */
+            appliedDate?: string;
+            /** Format: date */
+            quotedDate?: string;
+            krwPer100Jpy?: number;
         };
         RestaurantMenuListResponse: {
             content?: components["schemas"]["RestaurantMenuResponse"][];
@@ -2531,6 +3150,7 @@ export interface components {
             /** Format: int64 */
             price?: number;
             main?: boolean;
+            wonEstimate?: components["schemas"]["MenuWonEstimate"];
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRestaurantMenuListResponse: {
@@ -2552,6 +3172,7 @@ export interface components {
             main?: boolean;
             /** Format: int64 */
             otherMenuCount?: number;
+            wonEstimate?: components["schemas"]["MenuWonEstimate"];
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRestaurantMenuDetailResponse: {
@@ -2923,7 +3544,7 @@ export interface components {
             reservationType?: "STANDARD" | "ANYWHERE";
             reserverName?: string;
             /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "CONFIRMED" | "VISITED" | "CANCELED";
+            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
             /** Format: int64 */
             restaurantId?: number;
             restaurantName?: string;
@@ -2948,6 +3569,13 @@ export interface components {
             usedPoint?: number;
             /** Format: int64 */
             amount?: number;
+            /** Format: date-time */
+            paymentWaitStartedAt?: string;
+            /**
+             * Format: date-time
+             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             */
+            paymentDeadline?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReservationDetailResponse: {
@@ -2955,6 +3583,33 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["ReservationDetailResponse"];
+        };
+        /** @description 확인한 대안 시간(일본 현지 시각), 대안 식당(등록 순서), 이미 접수한 재예약 ID. */
+        ReservationAlternativesInfo: {
+            times?: string[];
+            restaurants?: components["schemas"]["Restaurant"][];
+            /** Format: int64 */
+            rebookedReservationId?: number;
+        };
+        ReservationAlternativesResponse: {
+            reservation?: components["schemas"]["ReservationDetailResponse"];
+            alternatives?: components["schemas"]["ReservationAlternativesInfo"];
+        };
+        Restaurant: {
+            /** Format: int64 */
+            restaurantId?: number;
+            name?: string;
+            area?: string;
+            foodCategory?: string;
+            rating?: number;
+            imageUrls?: string[];
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseReservationAlternativesResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["ReservationAlternativesResponse"];
         };
         /**
          * @description 내 예약 목록 응답(커서 페이지네이션). nextCursor는 다음 페이지 요청에 그대로 전달하며,
@@ -2990,6 +3645,60 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["PointBalanceResponse"];
+        };
+        /**
+         * @description 소식 알림 목록(최신순 커서 페이지네이션). nextCursor는 다음 페이지 요청에 그대로 넘기고,
+         *      hasNext가 false면 마지막 페이지라 nextCursor는 null이다.
+         */
+        NotificationListResponse: {
+            notifications?: components["schemas"]["NotificationResponse"][];
+            /** Format: int64 */
+            nextCursor?: number;
+            hasNext?: boolean;
+        };
+        /** @description 소식 알림 한 건. */
+        NotificationResponse: {
+            /** Format: int64 */
+            notificationId?: number;
+            /**
+             * @description 알림 유형 — 이동할 화면은 유형과 대상의 현재 상태로 클라이언트가 정한다
+             * @enum {string}
+             */
+            type?: "RESERVATION_REQUESTED" | "RESERVATION_REREQUESTED" | "RESERVATION_CONTACTING" | "PAYMENT_REQUESTED" | "PAYMENT_DEADLINE_REMINDER" | "REFUND_COMPLETED" | "RESERVATION_CONFIRMED" | "RESERVATION_UNAVAILABLE" | "ALTERNATIVE_RESERVATION_FAILED" | "VISIT_REMINDER" | "RESERVATION_CANCELED_BY_USER" | "RESERVATION_CANCELED_BY_RESTAURANT" | "RESERVATION_PAYMENT_EXPIRED" | "REVIEW_REQUESTED" | "POINT_REWARDED";
+            /** @description 발송 당시의 제목 */
+            title?: string;
+            /** @description 발송 당시의 본문 */
+            body?: string;
+            /**
+             * Format: int64
+             * @description 알림이 가리키는 대상의 ID(예약 알림이면 예약 ID). 대상이 없는 유형이면 null
+             */
+            targetId?: number;
+            /** @description 읽음 여부 */
+            read?: boolean;
+            /**
+             * Format: date-time
+             * @description 알림 생성 시각 — 경과 시간 표시("3분 전")는 클라이언트가 만든다
+             */
+            createdAt?: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseNotificationListResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["NotificationListResponse"];
+        };
+        /** @description 읽지 않은 소식 알림 존재 여부 — 홈 알림 아이콘의 빨간 점 표시에 쓴다. */
+        NotificationUnreadResponse: {
+            hasUnread?: boolean;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseNotificationUnreadResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["NotificationUnreadResponse"];
         };
         Item: {
             /** Format: int64 */
@@ -3184,6 +3893,8 @@ export interface components {
          * @description 컬렉션 저장 식당 목록 응답(SAVED-008) — 커서 페이지네이션. nextCursor는 다음 페이지 요청에 그대로 전달하며,
          *      hasNext가 false면 nextCursor는 null이다. 정렬·분류 필터가 바뀌면 커서를 버리고 처음부터 조회한다.
          *      삭제된 식당은 목록에서 제외된다.
+         *      totalCount는 선택한 음식점 분류(전체·음식점·카페·주점)에 해당하는 저장 식당의 전체 수로, 상세 상단 "총 N곳" 표시용이다.
+         *      페이지와 무관하게 모든 페이지에서 같고 삭제된 식당은 세지 않으며, 분류 필터가 없으면 컬렉션 상세의 savedCount와 같다.
          */
         SavedRestaurantListResponse: {
             content?: components["schemas"]["SavedRestaurantResponse"][];
@@ -3338,6 +4049,128 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    register: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Installation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterNotificationDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseNotificationSettingsResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Installation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseNotificationSettingsResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    updateSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Installation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseNotificationSettingsResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     completeOnboarding: {
         parameters: {
             query?: never;
@@ -3399,6 +4232,205 @@ export interface operations {
             };
             /** @description 에러 응답 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseResult"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Issue"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseChallenge"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Code"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseValidation"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecentRestaurantRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3616,6 +4648,60 @@ export interface operations {
             };
         };
     };
+    rebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RebookReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청 형식, 선택한 대안 시간 또는 보유 포인트가 유효하지 않습니다. 잔액 부족 시 POINT-001을 반환합니다. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseReservationResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -3700,6 +4786,47 @@ export interface operations {
             };
             /** @description 에러 응답 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4393,6 +5520,87 @@ export interface operations {
             };
         };
     };
+    exchange: {
+        parameters: {
+            query?: never;
+            header?: {
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebviewExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description 토큰이 재발급되었습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    code: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebviewCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description WebView 인증 코드가 발급되었습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseWebviewCodeResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     reissue: {
         parameters: {
             query?: never;
@@ -4439,6 +5647,7 @@ export interface operations {
             query?: never;
             header?: {
                 Origin?: string;
+                "X-Installation-Id"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4552,6 +5761,137 @@ export interface operations {
             };
             /** @description 에러 응답 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    reissue_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description 토큰이 재발급되었습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseAppTokenResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    logout_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Installation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description 로그아웃에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 로그인에 성공했습니다 / 회원가입이 필요합니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseAppLoginResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5096,6 +6436,47 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseRecentRestaurantPage"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     getMyProfileSummary: {
         parameters: {
             query?: never;
@@ -5144,7 +6525,46 @@ export interface operations {
             };
         };
     };
-    list: {
+    getMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseFriendInviteResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6121,6 +7541,56 @@ export interface operations {
             };
         };
     };
+    getAlternatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseReservationAlternativesResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     getMyReservations: {
         parameters: {
             query?: {
@@ -6185,7 +7655,52 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    getNotifications: {
+        parameters: {
+            query?: {
+                cursor?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseNotificationListResponse"];
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    getUnreadStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseNotificationUnreadResponse"];
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_2: {
         parameters: {
             query?: {
                 cursor?: string;

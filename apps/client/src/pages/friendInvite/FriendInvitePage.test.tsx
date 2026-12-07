@@ -7,11 +7,17 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import AsyncBoundary from '@/app/providers/AsyncBoundary'
+import { getMyInvite } from '@/features/friendInvite'
 import { FriendInvitePage } from '@/pages/friendInvite/FriendInvitePage'
 import { copyTextToClipboard } from '@/shared/utils'
 
+vi.mock('@/features/friendInvite/api/getMyInvite', () => ({
+  getMyInvite: vi.fn(),
+}))
 vi.mock('@/shared/utils', async () => ({
   ...(await vi.importActual<typeof import('@/shared/utils')>('@/shared/utils')),
   copyTextToClipboard: vi.fn().mockResolvedValue(true),
@@ -34,6 +40,29 @@ const setShare = (share: Navigator['share'] | undefined) => {
   })
 }
 
+const INVITE = {
+  inviteCode: 'HASHI7A2',
+  inviteLink: 'https://hashi.kr/invite/HASHI7A2',
+}
+
+const renderPage = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AsyncBoundary>
+        <FriendInvitePage />
+      </AsyncBoundary>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.mocked(getMyInvite).mockResolvedValue(INVITE)
+})
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -42,9 +71,9 @@ afterEach(() => {
 
 describe('FriendInvitePage', () => {
   it('복사 버튼을 누르면 초대코드를 복사하고 토스트를 보여준다', async () => {
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '복사' }))
+    fireEvent.click(await screen.findByRole('button', { name: '복사' }))
 
     await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1))
     expect(copyTextToClipboard).toHaveBeenCalledWith('HASHI7A2')
@@ -52,9 +81,9 @@ describe('FriendInvitePage', () => {
 
   it('코드 복사에 실패하면 다시 시도 안내 토스트를 보여준다', async () => {
     vi.mocked(copyTextToClipboard).mockResolvedValueOnce(false)
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '복사' }))
+    fireEvent.click(await screen.findByRole('button', { name: '복사' }))
 
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith({
@@ -65,9 +94,11 @@ describe('FriendInvitePage', () => {
 
   it('공유 미지원으로 링크 복사에 실패해도 다시 시도 안내 토스트를 보여준다', async () => {
     vi.mocked(copyTextToClipboard).mockResolvedValueOnce(false)
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '초대 링크 공유' }),
+    )
 
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith({
@@ -79,12 +110,14 @@ describe('FriendInvitePage', () => {
   it('공유를 지원하면 초대 링크를 공유 시트로 보낸다', async () => {
     const share = vi.fn().mockResolvedValue(undefined)
     setShare(share)
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '초대 링크 공유' }),
+    )
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
-    expect(share.mock.calls[0][0].url).toContain('inviteCode=HASHI7A2')
+    expect(share.mock.calls[0][0].url).toBe(INVITE.inviteLink)
     expect(copyTextToClipboard).not.toHaveBeenCalled()
   })
 
@@ -93,22 +126,52 @@ describe('FriendInvitePage', () => {
       .fn()
       .mockRejectedValue(new DOMException('canceled', 'AbortError'))
     setShare(share)
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '초대 링크 공유' }),
+    )
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     expect(copyTextToClipboard).not.toHaveBeenCalled()
   })
 
   it('공유를 지원하지 않으면 초대 링크를 복사하고 토스트를 보여준다', async () => {
-    render(<FriendInvitePage />)
+    renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '초대 링크 공유' }),
+    )
 
     await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1))
-    expect(copyTextToClipboard).toHaveBeenCalledWith(
-      expect.stringContaining('inviteCode=HASHI7A2'),
-    )
+    expect(copyTextToClipboard).toHaveBeenCalledWith(INVITE.inviteLink)
+  })
+
+  it('조회 중에는 로딩 화면을 보여준다', () => {
+    vi.mocked(getMyInvite).mockReturnValue(new Promise(() => {}))
+    renderPage()
+
+    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.queryByRole('button', { name: '복사' })).toBeNull()
+  })
+
+  it('서버의 초대코드를 보여준다', async () => {
+    renderPage()
+
+    expect(await screen.findByText('HASHI7A2')).toBeInTheDocument()
+  })
+
+  it('조회에 실패하면 공유·복사 없이 오류 안내를 보여주고 다시 시도하면 재조회한다', async () => {
+    vi.mocked(getMyInvite).mockRejectedValueOnce(new Error('fail'))
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '복사' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '초대 링크 공유' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('HASHI7A2')).toBeInTheDocument()
+    expect(getMyInvite).toHaveBeenCalledTimes(2)
   })
 })
