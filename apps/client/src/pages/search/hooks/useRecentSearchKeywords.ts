@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import {
   MAX_RECENT_SEARCH_KEYWORD_COUNT,
@@ -58,41 +58,50 @@ export const useRecentSearchKeywords = () => {
   const [recentSearchKeywords, setRecentSearchKeywords] = useState<string[]>(
     () => getStoredRecentSearchKeywords(),
   )
-
-  const saveRecentSearchKeyword = useCallback((keyword: string) => {
-    const normalizedKeyword = keyword.trim()
-
-    if (!normalizedKeyword) {
-      return
-    }
-
-    setRecentSearchKeywords((currentKeywords) => {
-      const nextKeywords = [
-        normalizedKeyword,
-        ...currentKeywords.filter((value) => value !== normalizedKeyword),
-      ].slice(0, MAX_RECENT_SEARCH_KEYWORD_COUNT)
-
+  const keywordsRef = useRef(recentSearchKeywords)
+  const updateRecentSearchKeywords = useCallback(
+    (update: (keywords: string[]) => string[]) => {
+      const nextKeywords = update(keywordsRef.current)
+      keywordsRef.current = nextKeywords
       setStoredRecentSearchKeywords(nextKeywords)
+      setRecentSearchKeywords(nextKeywords)
+    },
+    [],
+  )
 
-      return nextKeywords
-    })
-  }, [])
+  const saveRecentSearchKeyword = useCallback(
+    (keyword: string) => {
+      const normalizedKeyword = keyword.trim()
+
+      if (!normalizedKeyword) {
+        return
+      }
+
+      updateRecentSearchKeywords((currentKeywords) => {
+        const nextKeywords = [
+          normalizedKeyword,
+          ...currentKeywords.filter((value) => value !== normalizedKeyword),
+        ].slice(0, MAX_RECENT_SEARCH_KEYWORD_COUNT)
+
+        return nextKeywords
+      })
+    },
+    [updateRecentSearchKeywords],
+  )
 
   return {
     recentSearchKeywords,
     saveRecentSearchKeyword,
     removeRecentSearchKeyword: (keyword: string) => {
-      setRecentSearchKeywords((currentKeywords) => {
+      updateRecentSearchKeywords((currentKeywords) => {
         const nextKeywords = currentKeywords.filter(
           (value) => value !== keyword,
         )
-        setStoredRecentSearchKeywords(nextKeywords)
         return nextKeywords
       })
     },
     clearRecentSearchKeywords: () => {
-      setStoredRecentSearchKeywords([])
-      setRecentSearchKeywords([])
+      updateRecentSearchKeywords(() => [])
     },
   }
 }

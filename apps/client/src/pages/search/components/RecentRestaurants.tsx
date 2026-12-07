@@ -56,12 +56,12 @@ export const RecentRestaurants = () => {
         </button>
       </div>
       <div className="-mx-5 [scrollbar-width:none] overflow-x-auto px-5 [&::-webkit-scrollbar]:hidden">
-        <ul className="flex w-max gap-3.25">
+        <ul className="flex w-max gap-4">
           {visibleRestaurants.map(({ id, name }) => {
             const summary = summaries.find((item) => item?.restaurantId === id)
             return (
               <li
-                className="border-primary-100 border-r pr-3.25 last:border-r-0 last:pr-0"
+                className="border-primary-100 border-r pr-4 last:border-r-0 last:pr-0"
                 key={id}
               >
                 <div className="relative">
