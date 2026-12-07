@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AppSessionExpired, createAppAuthSession } from './appAuthSession'
+import { createAppAuthApi } from './appAuthApi'
+import {
+  AppSessionExpired,
+  createAppAuthSession,
+  type AppTokens,
+} from './appAuthSession'
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -30,7 +35,9 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
   const logout = vi.fn(async (token: string) => {
     events.push(`revoke:${token}`)
   })
-  const issueCode = vi.fn(async () => 'code')
+  const issueCode = vi.fn<
+    (accessToken: string, codeChallenge: string) => Promise<string>
+  >(async () => 'code')
   const readRefresh = vi.fn(async () => stored)
   const writeRefresh = vi.fn(async (token: string) => {
     stored = token
@@ -43,7 +50,9 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     logoutPending = pending
   })
   const readLogoutIntent = vi.fn(async () => logoutPending)
-  const restart = () =>
+  const restart = (
+    reissueSession: (refresh: string) => Promise<AppTokens> = reissue,
+  ) =>
     createAppAuthSession({
       readRefresh,
       writeRefresh,
@@ -52,7 +61,7 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
       writeLogoutIntent,
       getKakaoAccessToken,
       login,
-      reissue,
+      reissue: reissueSession,
       logout,
       issueCode,
       createProof: async () => ({
@@ -78,7 +87,10 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
   }
 }
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('app auth session', () => {
   it('reuses the saved app session when the WebView needs a new handoff', async () => {
@@ -113,6 +125,84 @@ describe('app auth session', () => {
     await expect(session.login()).rejects.toThrow('offline')
     expect(login).not.toHaveBeenCalled()
     expect(read()).toBe('refresh-old')
+  })
+
+  it.each([400, 403, 404])(
+    'allows explicit Kakao login after the saved refresh is rejected with %i',
+    async (status) => {
+      const auth = setup()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(null, { status })),
+      )
+      const session = auth.restart(
+        createAppAuthApi('https://api.example.com').reissue,
+      )
+
+      await expect(session.restore()).rejects.toThrow()
+      expect(auth.read()).toBe('refresh-old')
+      expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+
+      await expect(session.login()).resolves.toMatchObject({
+        status: 'exchange',
+      })
+      expect(auth.events).toEqual(['clear'])
+      expect(auth.getKakaoAccessToken).toHaveBeenCalledOnce()
+      expect(auth.read()).toBe('login-refresh')
+    },
+  )
+
+  it.each([429, 503])(
+    'preserves the saved session and does not open Kakao on reissue HTTP %i',
+    async (status) => {
+      const auth = setup()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(null, { status })),
+      )
+      const session = auth.restart(
+        createAppAuthApi('https://api.example.com').reissue,
+      )
+
+      await expect(session.login()).rejects.toThrow()
+      expect(auth.clearRefresh).not.toHaveBeenCalled()
+      expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+      expect(auth.read()).toBe('refresh-old')
+    },
+  )
+
+  it('tries Kakao once when a restored session cannot issue a WebView code', async () => {
+    const auth = setup()
+    auth.issueCode.mockRejectedValue(new AppSessionExpired())
+
+    await expect(auth.session.login()).rejects.toBeInstanceOf(AppSessionExpired)
+    expect(auth.getKakaoAccessToken).toHaveBeenCalledOnce()
+    expect(auth.issueCode.mock.calls.map(([access]) => access)).toEqual([
+      'app-access',
+      'kakao-app-access',
+    ])
+    expect(auth.read()).toBe('login-refresh')
+  })
+
+  it('completes explicit login if only the restored session is rejected', async () => {
+    const auth = setup()
+    auth.issueCode.mockRejectedValueOnce(new AppSessionExpired())
+
+    await expect(auth.session.login()).resolves.toMatchObject({
+      status: 'exchange',
+    })
+    expect(auth.getKakaoAccessToken).toHaveBeenCalledOnce()
+    expect(auth.read()).toBe('login-refresh')
+  })
+
+  it('keeps the rotated session on a transient WebView code failure', async () => {
+    const auth = setup()
+    auth.issueCode.mockRejectedValueOnce(new Error('offline'))
+
+    await expect(auth.session.login()).rejects.toThrow('offline')
+    expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+    expect(auth.clearRefresh).not.toHaveBeenCalled()
+    expect(auth.read()).toBe('refresh-new')
   })
 
   it('keeps the rotated refresh when issuing the WebView code returns 401', async () => {

@@ -1,5 +1,9 @@
 import { getHttpsUrl } from '../../shared/getHttpsUrl'
-import { AppSessionExpired, type AppTokens } from './appAuthSession'
+import {
+  AppSessionExpired,
+  AppSessionRestoreRejected,
+  type AppTokens,
+} from './appAuthSession'
 
 const tokenValue = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0
@@ -40,8 +44,12 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
       if (response.status === 401 && path !== 'app/kakao/login') {
         throw new AppSessionExpired()
       }
+      if (path === 'app/reissue' && [400, 403, 404].includes(response.status)) {
+        throw new AppSessionRestoreRejected('Saved app session was rejected')
+      }
+      if (!response.ok) throw new Error('App auth request failed')
       const result = record(await response.json())
-      if (!response.ok || result.success !== true) {
+      if (result.success !== true) {
         throw new Error('App auth request failed')
       }
       return result.data

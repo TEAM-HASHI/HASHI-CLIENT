@@ -11,6 +11,7 @@ export type AppAuthResult =
     }
 
 export class AppSessionExpired extends Error {}
+export class AppSessionRestoreRejected extends Error {}
 
 const KAKAO_LOGIN_TIMEOUT_MS = 120_000
 const MAX_REFRESH_LENGTH = 4096
@@ -83,19 +84,17 @@ export const createAppAuthSession = (deps: Dependencies) => {
       : { status: 'signed-out' }
   }
 
-  const saveAndExchange = async (tokens: AppTokens, version: number) => {
+  const saveTokens = async (tokens: AppTokens, version: number) => {
     // Rotation invalidates the persisted token even if SecureStore cannot save its replacement.
     refreshForLogout = tokens.refreshToken
     unknownRevocation = false
-    if (version !== generation) {
-      return { status: 'signed-out' } as const
-    }
+    if (version !== generation) return false
     await deps.writeRefresh(tokens.refreshToken)
-    if (version !== generation) return { status: 'signed-out' } as const
+    if (version !== generation) return false
     // Only explicit login reaches this point while restore is blocked.
     if (!restoreAllowed) await deps.writeLogoutIntent(false)
     if (version === generation) restoreAllowed = true
-    return exchange(tokens.accessToken, version)
+    return version === generation
   }
 
   const restoreSavedSession = async (
@@ -128,10 +127,23 @@ export const createAppAuthSession = (deps: Dependencies) => {
       try {
         tokens = await deps.reissue(refresh)
       } catch (error) {
-        if (!(error instanceof AppSessionExpired)) throw error
+        if (
+          !(error instanceof AppSessionExpired) &&
+          !(mode === 'explicit' && error instanceof AppSessionRestoreRejected)
+        ) {
+          throw error
+        }
       }
     }
-    if (tokens) return saveAndExchange(tokens, version)
+    if (tokens) {
+      if (!(await saveTokens(tokens, version))) return { status: 'signed-out' }
+      try {
+        return await exchange(tokens.accessToken, version)
+      } catch (error) {
+        if (mode !== 'explicit' || !(error instanceof AppSessionExpired))
+          throw error
+      }
+    }
 
     if (version !== generation) return { status: 'signed-out' }
     refreshForLogout = undefined
@@ -164,7 +176,9 @@ export const createAppAuthSession = (deps: Dependencies) => {
               return {
                 status: version === generation ? 'unregistered' : 'signed-out',
               }
-            return saveAndExchange(login.tokens, version)
+            if (!(await saveTokens(login.tokens, version)))
+              return { status: 'signed-out' }
+            return exchange(login.tokens.accessToken, version)
           })
         })
         .finally(() => {
