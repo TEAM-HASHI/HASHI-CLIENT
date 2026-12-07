@@ -1,26 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  getNavigationTarget,
-  getWebUrl,
-  openWebViewLink,
-} from './webviewNavigation'
+import { getNavigationTarget, openWebViewLink } from './webviewNavigation'
 
 describe('WebView navigation boundaries', () => {
-  it('rejects invalid, credential-bearing and non-HTTPS entry URLs', () => {
-    expect(getWebUrl(' https://qa.hashi.kr ')).toBe('https://qa.hashi.kr/')
-    for (const value of [
-      undefined,
-      '',
-      'not a URL',
-      'javascript:alert(1)',
-      'http://example.com',
-      'https://user:password@example.com',
-    ]) {
-      expect(getWebUrl(value)).toBeNull()
-    }
-  })
-
   it('keeps only same-origin HTTPS navigation inside the WebView', () => {
     const origin = 'https://qa.hashi.kr'
     expect(

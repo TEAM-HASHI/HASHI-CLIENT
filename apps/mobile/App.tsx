@@ -9,13 +9,15 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 
-import { AppSplash } from './src/AppSplash'
-import { useAppWebView } from './src/useAppWebView'
-import { getWebUrl } from './src/webviewNavigation'
+import { AppSplash } from './src/app/AppSplash'
+import { getHttpsUrl } from './src/shared/getHttpsUrl'
+import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
+import { useAppWebView } from './src/webview/useAppWebView'
 
-const WEB_URL = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL)
+const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 
 export const App = () => {
+  const authBridge = useAppAuthBridge(WEB_URL)
   const { request, isLoading, hasError, retry, handlers } =
     useAppWebView(WEB_URL)
 
@@ -34,6 +36,8 @@ export const App = () => {
         ) : (
           <View style={styles.content}>
             <WebView<unknown>
+              {...authBridge}
+              applicationNameForUserAgent="HASHIApp/1"
               key={request.attempt}
               style={styles.content}
               source={{ uri: request.uri }}

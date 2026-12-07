@@ -6,17 +6,6 @@ const HASHI_CHANNEL_CHAT_URL = `kakaoplus://plusfriend/chat/${HASHI_CHANNEL_ID}`
 const isHashiChannelLink = (url: string) =>
   url === HASHI_CHANNEL_URL || url === LEGACY_HASHI_CHANNEL_URL
 
-export const getWebUrl = (value: string | undefined): string | null => {
-  try {
-    const url = new URL(value?.trim() ?? '')
-    return url.protocol === 'https:' && !url.username && !url.password
-      ? url.href
-      : null
-  } catch {
-    return null
-  }
-}
-
 export const getNavigationTarget = (
   value: string,
   origin: string,

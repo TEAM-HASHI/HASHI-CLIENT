@@ -1,6 +1,7 @@
 import type { Options } from 'ky'
 
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAccessToken,
@@ -95,7 +96,9 @@ const parseResponseBody = async (httpResponse: Response): Promise<unknown> => {
 const isAuthPath = (path: string) => path.startsWith('api/v1/auth/')
 
 const shouldTryTokenReissue = (path: string, cause: unknown) =>
-  checkIsAuthRequiredError(cause) && !isAuthPath(path)
+  checkIsAuthRequiredError(cause) &&
+  !isAuthPath(path) &&
+  (!isHashiApp() || Boolean(getAccessToken()))
 
 const reissueAccessToken = async () => {
   const sessionVersion = getAuthSessionVersion()
