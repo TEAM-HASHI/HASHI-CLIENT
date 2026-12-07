@@ -201,6 +201,66 @@ const renderRoute = async (
 }
 
 describe('appRoutes', () => {
+  it.each(['menu', 'direct'] as const)(
+    '최근 본 식당은 %s 진입 후 목록 헤더의 뒤로가기로 마이페이지에 복귀한다',
+    async (entry) => {
+      setAccessToken('test-session')
+      const queryClient = createQueryClient()
+      queryClient.setQueryData(MY_PROFILE_SUMMARY_QUERY_KEY, {
+        nickname: '하시',
+      })
+      queryClient.setQueryData(myPointBalanceQueryOptions.queryKey, {
+        availablePoint: 0,
+      })
+      queryClient.setQueryData(myReviewQueryKeys.count(), { myReviewCount: 0 })
+      const router = createMemoryRouter(appRoutes, {
+        initialEntries: [
+          entry === 'menu' ? '/mypage' : '/mypage/recent-restaurants',
+        ],
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      )
+      const user = userEvent.setup()
+      if (entry === 'menu')
+        await user.click(
+          await screen.findByRole('button', { name: '최근 본 식당' }),
+        )
+      expect(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/mypage/recent-restaurants')
+      expect(screen.getByRole('banner')).toHaveTextContent('최근 본 식당')
+      expect(
+        screen.getByRole('heading', { name: '서비스를 준비하고 있어요.' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByText('아직 둘러본 맛집이 없어요'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: '전체 삭제' }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+      expect(
+        await screen.findByRole('button', { name: '최근 본 식당' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/mypage')
+    },
+  )
+
+  it('비회원의 최근 본 식당 직접 접근은 기존 로그인 안내 경로로 보낸다', async () => {
+    const { router } = await renderRoute('/mypage/recent-restaurants')
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/login-required'),
+    )
+    expect(router.state.location.state.from.pathname).toBe(
+      '/mypage/recent-restaurants',
+    )
+  })
+
   it('closes a restored save dialog via app back without leaving Saved', async () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
       'HASHINavigation/1',

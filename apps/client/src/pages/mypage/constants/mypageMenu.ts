@@ -12,7 +12,8 @@ export const createMypagePrimaryMenuItems = ({
     label: '최근 본 식당',
     highlighted: true,
     action: {
-      type: 'comingSoon',
+      type: 'navigate',
+      path: ROUTES.recentRestaurants,
     },
   },
   {

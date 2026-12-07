@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -21,7 +20,6 @@ export const useMypagePage = () => {
       state: { skipAuthGate: true },
     })
   })
-  const [isComingSoonOpen, setIsComingSoonOpen] = useState(false)
   const myReviewCountQuery = useMyReviewCountQuery()
   const pointBalanceQuery = useMyPointBalanceQuery()
   const profileSummaryQuery = useMyProfileSummaryQuery()
@@ -60,10 +58,6 @@ export const useMypagePage = () => {
       }
       return
     }
-    if (action.type === 'comingSoon') {
-      setIsComingSoonOpen(true)
-      return
-    }
 
     if (action.type === 'navigate') {
       navigate(action.path)
@@ -73,11 +67,9 @@ export const useMypagePage = () => {
 
   return {
     isLoggingOut: logoutMutation.isPending,
-    isComingSoonOpen,
     isLoading,
     menuSections: mypageMenuSections,
     primaryMenuItems,
-    setIsComingSoonOpen,
     summary,
     handleProfileEdit,
     handleMenuAction,

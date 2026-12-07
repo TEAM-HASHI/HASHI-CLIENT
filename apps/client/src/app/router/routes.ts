@@ -118,6 +118,10 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.reviewNew(),
           },
           {
+            path: ROUTES.recentRestaurants,
+            element: lazyPages.recentRestaurants(),
+          },
+          {
             path: ROUTES.myReviews,
             element: lazyPages.myReviews(),
           },

@@ -10,9 +10,6 @@ export type MypageMenuAction =
       type: 'logout'
     }
   | {
-      type: 'comingSoon'
-    }
-  | {
       type: 'navigate'
       path: string
     }

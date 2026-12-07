@@ -59,14 +59,14 @@ describe('MypagePage', () => {
     expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
   })
 
-  it('최근 본 식당 메뉴는 서버 연결 전까지 준비중 안내를 표시한다', async () => {
+  it('최근 본 식당 메뉴는 전용 목록 화면으로 이동한다', async () => {
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
     await user.click(
       await screen.findByRole('button', { name: '최근 본 식당' }),
     )
-    expect(mockNavigate).not.toHaveBeenCalled()
-    expect(screen.queryByText('서비스를 준비하고 있어요.')).toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/mypage/recent-restaurants')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
       mockRequest.mock.calls.some(
         ([path]) => path === '/api/v1/users/me/saved-restaurants/count',

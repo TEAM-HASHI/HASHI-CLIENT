@@ -29,46 +29,50 @@ export interface RecentRestaurant {
   saveCount?: number
 }
 
-type RecentRestaurantsState =
+export type RecentRestaurantsState =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void }
   | { status: 'success'; restaurants: RecentRestaurant[] }
 
-interface RecentRestaurantsScreenProps {
-  state: RecentRestaurantsState
-  onBack: () => void
+export interface RecentRestaurantActions {
   onRestaurantClick: (restaurantId: number) => void
   onSave: (restaurantId: number) => void
   onDelete: (restaurantId: number) => void
   onDeleteAll: () => void
 }
 
-export const RecentRestaurantsScreen = ({
-  state,
-  onBack,
-  onRestaurantClick,
-  onSave,
-  onDelete,
-  onDeleteAll,
-}: RecentRestaurantsScreenProps) => {
+type RecentRestaurantsScreenProps = { onBack: () => void } & (
+  | { state: { status: 'unavailable' } }
+  | ({ state: RecentRestaurantsState } & RecentRestaurantActions)
+)
+
+export const RecentRestaurantsScreen = (
+  props: RecentRestaurantsScreenProps,
+) => {
+  const { state, onBack } = props
+  const actions = 'onDelete' in props ? props : undefined
   const [openId, setOpenId] = useState<number | null>(null)
   const gesture = useRef<{ pointerId: number; x: number; y: number } | null>(
     null,
   )
   const swiped = useRef(false)
+  const hasRestaurants =
+    state.status === 'success' && state.restaurants.length > 0
 
   return (
     <section className="flex min-h-dvh flex-col bg-white pt-[var(--safe-area-top,0px)]">
       <Header
         title="최근 본 식당"
+        elevated={!hasRestaurants}
+        className="[&_button:not([aria-label])]:text-cool-gray-500 shrink-0 [&_button:not([aria-label])]:px-2.5"
         rightAction={
-          state.status === 'success' && state.restaurants.length > 0
+          hasRestaurants
             ? {
                 type: 'text',
                 label: '전체 삭제',
                 onClick: () => {
                   setOpenId(null)
-                  onDeleteAll()
+                  actions?.onDeleteAll()
                 },
               }
             : undefined
@@ -84,41 +88,62 @@ export const RecentRestaurantsScreen = ({
       )}
       {state.status === 'error' && (
         <div
-          className="flex flex-1 flex-col items-center justify-center gap-4 px-5 pb-10 text-center"
+          className="flex flex-col items-center gap-3.75 px-5 pt-65 pb-5 text-center"
           role="alert"
         >
-          <LoadErrorIcon
-            aria-hidden="true"
-            className="text-warm-gray-300 h-auto w-12"
-          />
-          <p className="typo-caption-3 text-warm-gray-300">
-            정보를 불러오는 중 문제가 발생했어요.
-          </p>
-          <Button variant="neutral" size="md" onClick={state.onRetry}>
+          <div className="flex flex-col items-center gap-2.5">
+            <div className="flex h-11.5 items-center justify-center">
+              <LoadErrorIcon
+                aria-hidden="true"
+                className="text-warm-gray-300 h-auto w-12"
+              />
+            </div>
+            <p className="typo-caption-1 text-warm-gray-300 font-medium">
+              정보를 불러오는 중 문제가 발생했어요.
+            </p>
+          </div>
+          <Button
+            variant="neutral"
+            size="md"
+            className="px-2.5"
+            onClick={state.onRetry}
+          >
             다시 시도하기
           </Button>
         </div>
       )}
-      {state.status === 'success' &&
-        (state.restaurants.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-20 text-center">
+      {(state.status === 'unavailable' || state.status === 'success') &&
+        (state.status === 'unavailable' || state.restaurants.length === 0 ? (
+          <div className="flex flex-col items-center gap-6 px-5 pt-60 pb-5 text-center">
             <img alt="" src={recentEmpty} />
             <div>
               <h1 className="typo-sub-header-1 text-cool-gray-900">
-                아직 둘러본 맛집이 없어요
+                {state.status === 'unavailable'
+                  ? '서비스를 준비하고 있어요.'
+                  : '아직 둘러본 맛집이 없어요'}
               </h1>
               <p className="typo-body-8 text-cool-gray-500 mt-2">
-                마음에 드는 일본 맛집을 찾아보세요
+                {state.status === 'unavailable' ? (
+                  <>
+                    더 편한 Hashi 이용을 위해
+                    <br />
+                    현재 기능을 준비하고 있어요.
+                  </>
+                ) : (
+                  '마음에 드는 일본 맛집을 찾아보세요'
+                )}
               </p>
             </div>
           </div>
         ) : (
-          <div className="overflow-hidden px-5 pb-5">
-            <p className="typo-body-7 text-cool-gray-500 pt-6 pb-3">최신순</p>
+          <div className="overflow-hidden px-5 pt-4.5 pb-5">
+            <p className="typo-body-6 text-cool-gray-600 py-1 leading-[1.36]">
+              최신순
+            </p>
             <ul>
               {state.restaurants.map((restaurant) => (
                 <li
-                  className="border-warm-gray-50 relative border-b last:border-b-0"
+                  className="border-warm-gray-50 relative border-b last:border-b-0 first:[&>div]:pt-5"
                   key={restaurant.id}
                   onKeyDown={(event) => {
                     if (event.key === 'Escape') {
@@ -187,13 +212,13 @@ export const RecentRestaurantsScreen = ({
                       aria-label={`${restaurant.name} 상세 보기`}
                       className="flex w-full flex-col gap-2 text-left"
                       type="button"
-                      onClick={() => onRestaurantClick(restaurant.id)}
+                      onClick={() => actions?.onRestaurantClick(restaurant.id)}
                     >
-                      <span className="text-primary-200 block touch-pan-y pr-12">
-                        <span className="typo-sub-header-2 block truncate">
+                      <span className="text-primary-200 block touch-pan-y pr-10">
+                        <span className="typo-sub-header-1 block truncate">
                           {restaurant.name}
                         </span>
-                        <span className="mt-0.5 flex min-h-6 flex-wrap items-center gap-x-1">
+                        <span className="mt-1 flex min-h-6 flex-wrap items-center gap-x-1">
                           <span className="typo-body-3 flex items-center">
                             <StarFillIcon
                               aria-hidden="true"
@@ -205,7 +230,7 @@ export const RecentRestaurantsScreen = ({
                             {restaurant.region} · {restaurant.category}
                           </span>
                         </span>
-                        <span className="typo-body-7 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="typo-body-7 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="flex items-center gap-1">
                             <ClockSmallIcon
                               aria-hidden="true"
@@ -238,7 +263,7 @@ export const RecentRestaurantsScreen = ({
                         aria-pressed={restaurant.saved}
                         size="sm"
                         onPointerDown={(event) => event.stopPropagation()}
-                        onClick={() => onSave(restaurant.id)}
+                        onClick={() => actions?.onSave(restaurant.id)}
                       >
                         {restaurant.saved ? (
                           <SaveIcon className="text-primary-200 size-9" />
@@ -266,7 +291,7 @@ export const RecentRestaurantsScreen = ({
                     onFocus={() => setOpenId(restaurant.id)}
                     onClick={() => {
                       setOpenId(null)
-                      onDelete(restaurant.id)
+                      actions?.onDelete(restaurant.id)
                     }}
                   >
                     삭제
