@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 
 import type { RestaurantMenuListData } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import type { RestaurantReviewListData } from '@/features/restaurantDetail/api/getRestaurantReviews'
@@ -18,6 +18,7 @@ interface UseRestaurantDetailListQueriesParams {
   activeTab: RestaurantDetailTab
   enabled: boolean
   menuPageSize: number
+  menuReturnPageCount?: number
   reviewPageSize?: number
   restaurantId: number
   selectedReviewSort: ReviewSortValue
@@ -27,6 +28,7 @@ export const useRestaurantDetailListQueries = ({
   activeTab,
   enabled,
   menuPageSize,
+  menuReturnPageCount = 0,
   reviewPageSize = REVIEW_PAGE_SIZE,
   restaurantId,
   selectedReviewSort,
@@ -56,6 +58,22 @@ export const useRestaurantDetailListQueries = ({
     !reviewsQuery.isError
   const { fetchNextPage: fetchNextMenuPage } = menusQuery
   const { fetchNextPage: fetchNextReviewPage } = reviewsQuery
+  const menuPageCount = menusQuery.data?.pages.length ?? 0
+  const isRestoringMenuPages =
+    enabled &&
+    activeTab === 'menu' &&
+    menuPageCount < menuReturnPageCount &&
+    menusQuery.hasNextPage &&
+    !menusQuery.isError
+  useEffect(() => {
+    if (isRestoringMenuPages && canFetchNextMenuPage)
+      void fetchNextMenuPage({ cancelRefetch: false })
+  }, [
+    canFetchNextMenuPage,
+    fetchNextMenuPage,
+    isRestoringMenuPages,
+    menuPageCount,
+  ])
 
   const handleIntersectMenu = useCallback(() => {
     if (canFetchNextMenuPage) {
@@ -70,7 +88,8 @@ export const useRestaurantDetailListQueries = ({
   }, [canFetchNextReviewPage, fetchNextReviewPage])
 
   const menuLoadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
-    enabled: activeTab === 'menu' && canFetchNextMenuPage,
+    enabled:
+      activeTab === 'menu' && canFetchNextMenuPage && !isRestoringMenuPages,
     isLoading: menusQuery.isFetchingNextPage,
     onIntersect: handleIntersectMenu,
   })
@@ -100,6 +119,8 @@ export const useRestaurantDetailListQueries = ({
   return {
     firstReviewPage: reviewPages[0],
     hasMoreMenus: menusQuery.hasNextPage,
+    isRestoringMenuPages,
+    menuPageCount,
     hasMoreReviews: reviewsQuery.hasNextPage,
     isMenuListError: menusQuery.isError && menuPages.length === 0,
     isMenuListPending: activeTab === 'menu' && menusQuery.isPending,

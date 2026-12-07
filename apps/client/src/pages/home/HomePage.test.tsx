@@ -1,8 +1,20 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getMagazineDetailPath } from '@/app/router/routePaths'
@@ -131,9 +143,55 @@ describe('HomePage', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     vi.clearAllMocks()
     window.sessionStorage.clear()
     document.body.style.overflow = ''
+  })
+
+  it('restores the app home scroller after coming back from restaurant detail', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    window.sessionStorage.setItem('hashi:home-auth-gate-shown', 'true')
+    const Detail = () => {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate(-1)}>Return from detail</button>
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/', key: 'app-home-return' }]}
+        >
+          <main data-page-scroll="">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/restaurants/:id" element={<Detail />} />
+            </Routes>
+          </main>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scroller = screen.getByRole('main')
+    scroller.scrollTo = vi.fn((options: ScrollToOptions) => {
+      scroller.scrollTop = options.top ?? 0
+    }) as typeof scroller.scrollTo
+    const link = await screen.findByRole('link', {
+      name: /숯불 규카츠 미야비 긴자 본점/,
+    })
+    await waitFor(() => expect(scroller.scrollTo).toHaveBeenCalled())
+    scroller.scrollTop = 300
+    fireEvent.scroll(scroller)
+    fireEvent.click(link)
+    scroller.scrollTop = 0
+    fireEvent.click(screen.getByRole('button', { name: 'Return from detail' }))
+
+    expect(
+      await screen.findByRole('link', { name: /숯불 규카츠 미야비 긴자 본점/ }),
+    ).toBeVisible()
+    await waitFor(() => expect(scroller.scrollTop).toBe(300))
   })
 
   it('renders the home landing content and primary navigation links', async () => {

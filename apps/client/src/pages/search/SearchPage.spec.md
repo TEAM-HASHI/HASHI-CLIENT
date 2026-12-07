@@ -594,6 +594,7 @@ SearchPage
 
 - 검색 결과 목록에서 상세 화면으로 이동했다가 POP으로 돌아오면 동일 history entry와 검색 조건의 로드된 페이지 수 및 세로 스크롤 위치를 복원합니다.
 - sessionStorage의 `search-list:{location.key}:{location.search}`에 목록 snapshot을 저장합니다. 캐시가 없으면 저장된 페이지 수까지 cursor를 순차 조회한 뒤 스크롤을 복원합니다. 복원 중에는 일반 무한 스크롤 observer를 중지해 중복 요청을 막습니다.
+- 최근 본 맛집은 동일한 검색 이력으로 돌아올 때 본문 세로 위치와 최근 본 맛집 목록의 가로 위치를 복원합니다.
 - 새 검색·필터 변경은 최상단부터 시작하며 idle/map 화면에는 목록 복원을 적용하지 않습니다. 잘못된 저장값이나 저장소 접근 실패는 검색을 막지 않습니다.
 - 결과 화면 복귀 시 검색창을 자동 focus하지 않습니다. 검색 전 idle 화면만 `preventScroll`로 focus합니다.
 - `RootLayout`은 `/search` POP에서 전역 최상단 이동을 생략하고 페이지의 목록 복원을 따릅니다.

@@ -78,19 +78,30 @@ const ReservationDetailBack = () => {
   )
 }
 
+let nextEntryKey = 0
+
 const renderMyReservationsPage = (
   initialEntry: string = ROUTES.myReservations,
   queryClient = createQueryClient(),
 ) => {
+  const { pathname, search, hash } = new URL(
+    initialEntry,
+    window.location.origin,
+  )
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname, search, hash, key: `reservations-${++nextEntryKey}` },
+        ]}
+      >
         <Routes>
           <Route
             element={
               <>
                 <MyReservationsPage />
                 <LocationPath />
+                <ListHistoryControls />
               </>
             }
             path={ROUTES.myReservations}
@@ -99,9 +110,27 @@ const renderMyReservationsPage = (
             element={<ReservationDetailBack />}
             path={ROUTES.reservationDetail}
           />
+          <Route
+            element={<ReservationDetailBack />}
+            path={ROUTES.reviewDetail}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
+  )
+}
+
+const ListHistoryControls = () => {
+  const navigate = useNavigate()
+  return (
+    <>
+      <button type="button" onClick={() => navigate(-1)}>
+        이전 필터로
+      </button>
+      <button type="button" onClick={() => navigate(1)}>
+        앞으로
+      </button>
+    </>
   )
 }
 
@@ -179,11 +208,42 @@ describe('MyReservationsPage', () => {
     expect(list.scrollTop).toBe(0)
   })
 
-  it.each([false, true])(
-    'restores loaded pages and list position after detail even when cache is cleared: %s',
-    async (clearCache) => {
+  it('restores the latest visited list offset after a review and a separate chip navigation', async () => {
+    const queryClient = createQueryClient()
+    renderMyReservationsPage(
+      `${ROUTES.myReservations}?status=VISITED`,
+      queryClient,
+    )
+    const getList = () => screen.getByRole('region', { name: '예약 목록' })
+    await screen.findByText('방문한 스시')
+    getList().scrollTop = 280
+    fireEvent.click(screen.getByRole('button', { name: /리뷰 작성 완료!/ }))
+    queryClient.clear()
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+    expect(await screen.findByText('방문한 스시')).toBeVisible()
+    expect(getList().scrollTop).toBe(280)
+
+    getList().scrollTop = 530
+    fireEvent.scroll(getList())
+    fireEvent.click(screen.getByRole('button', { name: '진행 중' }))
+    await screen.findByText('스시 하시')
+    expect(getList().scrollTop).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: '이전 필터로' }))
+    expect(await screen.findByText('방문한 스시')).toBeVisible()
+    expect(getList().scrollTop).toBe(530)
+  })
+
+  it.each([
+    ['UPCOMING', false],
+    ['UPCOMING', true],
+    ['IN_PROGRESS', true],
+  ] as const)(
+    'restores %s pages and list position after detail (cache cleared: %s)',
+    async (status, clearCache) => {
       const { triggerIntersect } = mockIntersectionObserver()
       const queryClient = createQueryClient()
+      const reservationStatus =
+        status === 'UPCOMING' ? 'CONFIRMED' : 'REQUESTED'
 
       mockedGetMyReservations.mockImplementation(async ({ cursor }) =>
         cursor === null
@@ -195,7 +255,7 @@ describe('MyReservationsPage', () => {
                   restaurantName: '스시 하시',
                   reservedAt: '2026-07-20T18:30:00',
                   adultCount: 2,
-                  reservationStatus: 'CONFIRMED',
+                  reservationStatus,
                 },
               ],
               nextCursor: 20,
@@ -210,7 +270,7 @@ describe('MyReservationsPage', () => {
                   restaurantName: '라멘 하시',
                   reservedAt: '2026-07-21T12:00:00',
                   adultCount: 1,
-                  reservationStatus: 'CONFIRMED',
+                  reservationStatus,
                 },
               ],
               hasNext: false,
@@ -219,7 +279,7 @@ describe('MyReservationsPage', () => {
       )
 
       renderMyReservationsPage(
-        `${ROUTES.myReservations}?status=UPCOMING`,
+        `${ROUTES.myReservations}?status=${status}`,
         queryClient,
       )
 
@@ -229,22 +289,69 @@ describe('MyReservationsPage', () => {
 
       const list = screen.getByRole('region', { name: '예약 목록' })
       list.scrollTop = 280
-      fireEvent.click(screen.getByRole('button', { name: /스시 하시/ }))
+      fireEvent.click(
+        status === 'UPCOMING'
+          ? screen.getByRole('button', { name: /스시 하시/ })
+          : screen.getAllByRole('button', { name: '상세보기' })[0],
+      )
       if (clearCache) {
         queryClient.removeQueries({
-          queryKey: myReservationsQueryKeys.infiniteList('UPCOMING'),
+          queryKey: myReservationsQueryKeys.infiniteList(status),
         })
       }
       fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
 
       expect(await screen.findByText('라멘 하시')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '방문 예정' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      expect(
+        screen.getByRole('button', {
+          name: status === 'UPCOMING' ? '방문 예정' : '진행 중',
+        }),
+      ).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('region', { name: '예약 목록' }).scrollTop).toBe(
         280,
       )
+
+      if (status === 'UPCOMING' && clearCache) {
+        const returnedList = screen.getByRole('region', { name: '예약 목록' })
+        returnedList.scrollTop = 620
+        fireEvent.scroll(returnedList)
+        fireEvent.click(screen.getByRole('button', { name: '앞으로' }))
+        queryClient.removeQueries({
+          queryKey: myReservationsQueryKeys.infiniteList(status),
+        })
+        fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+
+        expect(await screen.findByText('라멘 하시')).toBeVisible()
+        expect(
+          screen.getByRole('region', { name: '예약 목록' }).scrollTop,
+        ).toBe(620)
+
+        fireEvent.click(screen.getByRole('button', { name: '앞으로' }))
+        const queryKey = myReservationsQueryKeys.infiniteList(status)
+        const cached = queryClient.getQueryData<{
+          pages: Awaited<ReturnType<typeof getMyReservations>>[]
+          pageParams: (number | null)[]
+        }>(queryKey)!
+        queryClient.setQueryData(queryKey, {
+          pages: cached.pages.slice(0, 1),
+          pageParams: cached.pageParams.slice(0, 1),
+        })
+        mockedGetMyReservations.mockClear()
+        fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+
+        expect(
+          screen.getByRole('region', { name: '예약 목록' }).scrollTop,
+        ).toBe(0)
+        expect(await screen.findByText('라멘 하시')).toBeVisible()
+        expect(
+          screen.getByRole('region', { name: '예약 목록' }).scrollTop,
+        ).toBe(620)
+        expect(
+          mockedGetMyReservations.mock.calls.filter(
+            ([params]) => params.cursor === 20,
+          ),
+        ).toHaveLength(1)
+      }
     },
   )
 

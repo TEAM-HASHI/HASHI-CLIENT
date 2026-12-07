@@ -17,6 +17,7 @@ export const MyReviewsPage = () => {
     isError,
     isFetchingNextPage,
     isPending,
+    isRestoringPages,
     isWritableTab,
     loadMoreRef,
     openedMenuReviewId,
@@ -40,7 +41,10 @@ export const MyReviewsPage = () => {
   const isEmpty = currentReviews.length === 0
 
   return (
-    <section className="min-h-dvh min-w-0 overflow-x-hidden bg-white">
+    <section
+      className="min-h-dvh min-w-0 overflow-x-hidden bg-white"
+      data-back-preview-loading={isRestoringPages ? '' : undefined}
+    >
       <Header
         leftAction={
           <IconButton aria-label="뒤로가기" onClick={handleBack} size="xs">

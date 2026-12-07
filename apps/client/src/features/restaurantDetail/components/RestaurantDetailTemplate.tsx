@@ -38,8 +38,8 @@ interface RestaurantDetailTemplateProps {
   }
   actions: ReturnType<typeof useRestaurantDetailActions>
   shareUrl?: string
-  initialMenuScrollY?: number
   shouldScrollToInitialTab?: boolean
+  menuReturnScrollTop?: number
   title: string
   variant: RestaurantDetailVariant
   onPressBack: () => void
@@ -50,8 +50,8 @@ export const RestaurantDetailTemplate = ({
   content,
   actions,
   shareUrl,
-  initialMenuScrollY,
   shouldScrollToInitialTab = false,
+  menuReturnScrollTop,
   title,
   variant,
   onPressBack,
@@ -99,6 +99,7 @@ export const RestaurantDetailTemplate = ({
   }, [markerRef])
 
   const handleTabChange = (tab: RestaurantDetailTab) => {
+    hasScrolledToInitialTabRef.current = true
     onTabChange(tab)
 
     if (tab === 'info') {
@@ -110,6 +111,19 @@ export const RestaurantDetailTemplate = ({
   }
 
   useEffect(() => {
+    if (menuReturnScrollTop !== undefined && activeTab === 'menu') {
+      if (
+        hasScrolledToInitialTabRef.current ||
+        content.isMenuListLoading ||
+        content.isRestoringMenuPages
+      )
+        return
+      const frame = requestAnimationFrame(() => {
+        hasScrolledToInitialTabRef.current = true
+        scrollPageTo({ top: menuReturnScrollTop, behavior: 'instant' })
+      })
+      return () => cancelAnimationFrame(frame)
+    }
     if (
       hasScrolledToInitialTabRef.current ||
       !shouldScrollToInitialTab ||
@@ -121,17 +135,14 @@ export const RestaurantDetailTemplate = ({
 
     const frame = requestAnimationFrame(() => {
       hasScrolledToInitialTabRef.current = true
-      if (activeTab === 'menu' && initialMenuScrollY !== undefined) {
-        scrollPageTo({ top: initialMenuScrollY, behavior: 'auto' })
-      } else {
-        scrollToTabBarTop()
-      }
+      scrollToTabBarTop()
     })
     return () => cancelAnimationFrame(frame)
   }, [
     activeTab,
     content.isMenuListLoading,
-    initialMenuScrollY,
+    content.isRestoringMenuPages,
+    menuReturnScrollTop,
     scrollToTabBarTop,
     shouldScrollToInitialTab,
   ])
@@ -154,6 +165,11 @@ export const RestaurantDetailTemplate = ({
 
   return (
     <main className="app-mobile-bottom-action-compact-content min-h-dvh bg-white">
+      {menuReturnScrollTop !== undefined &&
+        activeTab === 'menu' &&
+        (content.isMenuListLoading || content.isRestoringMenuPages) && (
+          <span hidden data-back-preview-loading />
+        )}
       <h1 className="sr-only">{title}</h1>
       <PageFixedArea>
         <div

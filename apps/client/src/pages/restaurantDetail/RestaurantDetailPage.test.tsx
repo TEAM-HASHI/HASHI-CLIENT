@@ -23,6 +23,10 @@ import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestauran
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
+import {
+  getRestaurantMenuReturn,
+  saveRestaurantMenuReturn,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { RestaurantDetailPage } from '@/pages/restaurantDetail/RestaurantDetailPage'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
@@ -36,7 +40,10 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
     state: undefined as
-      | { activeTab?: string; menuScrollY?: number }
+      | {
+          activeTab?: string
+          menuReturnKey?: string
+        }
       | undefined,
   },
 }))
@@ -542,7 +549,14 @@ describe('RestaurantDetailPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: /시오라멘/ }))
       expect(mockNavigate).toHaveBeenCalledWith('/restaurants/default', {
         replace: true,
-        state: { activeTab: 'menu', menuScrollY: 840 },
+        state: { menuReturnKey: expect.any(String) },
+      })
+      const key = mockNavigate.mock.calls.find(
+        ([path]) => path === '/restaurants/default',
+      )?.[1]?.state?.menuReturnKey
+      expect(getRestaurantMenuReturn(key)).toEqual({
+        menuReturnScrollTop: 840,
+        menuReturnPageCount: 1,
       })
     } finally {
       scroll.mockRestore()
@@ -577,16 +591,90 @@ describe('RestaurantDetailPage', () => {
       ...restaurantMenusInfiniteQueryOptions(10, 10),
       pages: 2,
     })
-    mockLocationStore.state = { activeTab: 'menu', menuScrollY: 840 }
+    mockLocationStore.state = {
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 840,
+        menuReturnPageCount: 2,
+      }),
+    }
     renderPage(queryClient)
     await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
     expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
     await waitFor(() =>
       expect(mockScrollTo).toHaveBeenCalledWith({
         top: 840,
-        behavior: 'auto',
+        behavior: 'instant',
       }),
     )
+  })
+
+  it('reloads missing menu pages before returning to the saved offset', async () => {
+    mockLocationStore.state = {
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 460,
+        menuReturnPageCount: 2,
+      }),
+    }
+    let completeNextPage: ((value: typeof restaurantMenus) => void) | undefined
+    mockedGetRestaurantMenus
+      .mockResolvedValueOnce({
+        ...restaurantMenus,
+        hasNext: true,
+        nextCursor: 100,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            completeNextPage = resolve
+          }),
+      )
+    renderPage()
+
+    await screen.findByRole('button', { name: /시오라멘/ })
+    expect(screen.getByRole('tab', { name: '메뉴' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await waitFor(() =>
+      expect(mockedGetRestaurantMenus).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: 100 }),
+      ),
+    )
+    expect(mockScrollTo).not.toHaveBeenCalledWith({
+      top: 460,
+      behavior: 'instant',
+    })
+    completeNextPage?.({
+      ...restaurantMenus,
+      menus: [{ ...restaurantMenus.menus[0], menuId: 101, name: '미소라멘' }],
+    })
+    await screen.findByRole('button', { name: /미소라멘/ })
+    expect(mockScrollTo).toHaveBeenCalledWith({ top: 460, behavior: 'instant' })
+  })
+
+  it('consumes menu return state without discarding the saved tab or other history state', async () => {
+    mockLocationStore.state = {
+      activeTab: 'review',
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 460,
+        menuReturnPageCount: 1,
+      }),
+    }
+    renderPage()
+
+    expect(
+      await screen.findByRole('button', { name: /시오라멘/ }),
+    ).toBeVisible()
+    cleanup()
+    mockScrollTo.mockClear()
+    renderPage()
+    expect(
+      await screen.findByRole('tab', { name: /리뷰/, selected: true }),
+    ).toBeVisible()
+    expect(mockScrollTo).not.toHaveBeenCalledWith({
+      top: 460,
+      behavior: 'instant',
+    })
   })
 
   it('uses route state to select the initial active tab', async () => {

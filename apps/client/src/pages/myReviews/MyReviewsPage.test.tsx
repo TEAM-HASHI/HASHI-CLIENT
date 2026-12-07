@@ -256,7 +256,9 @@ describe('MyReviewsPage', () => {
       (await screen.findAllByRole('button', { name: /리뷰 상세 보기/ }))[0],
     )
 
-    expect(mockNavigate).toHaveBeenCalledWith('/reviews/31')
+    expect(mockNavigate).toHaveBeenCalledWith('/reviews/31', {
+      state: { fromReviewList: true },
+    })
   })
 
   it('navigates to the review edit page from the written review menu', async () => {

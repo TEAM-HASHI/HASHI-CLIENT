@@ -85,10 +85,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   navigateMock.mockClear()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
 })
 
 describe('ReviewDetailPage', () => {
+  it('goes back to the existing review list entry when opened from that list', async () => {
+    locationState.current = { fromReviewList: true }
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+    renderPage()
+
+    await screen.findByText('아키토리 라멘')
+    fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
+
+    expect(navigateMock).toHaveBeenCalledWith(-1)
+  })
   it('renders the API review detail', async () => {
     renderPage()
 

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTerms, getTermsDetail } from '@/features/terms/api/getTerms'
 import { TermsPage } from '@/pages/terms/TermsPage'
@@ -40,7 +41,9 @@ const mount = (page: React.ReactNode) => {
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
   return render(
-    <QueryClientProvider client={client}>{page}</QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>{page}</QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 afterEach(() => {
@@ -61,7 +64,9 @@ describe('TermsPage API integration', () => {
         name: '[서버 최신 약관] 2026.10.17',
       }),
     )
-    expect(mockNavigate).toHaveBeenCalledWith('/terms/42')
+    expect(mockNavigate).toHaveBeenCalledWith('/terms/42', {
+      state: { fromTermsList: true },
+    })
     expect(screen.queryByText('[Hashi 이용약관]')).not.toBeInTheDocument()
   })
   it('shows an empty result without static fallback', async () => {

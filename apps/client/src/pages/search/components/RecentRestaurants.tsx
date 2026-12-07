@@ -1,8 +1,8 @@
 import { CancelIcon } from '@hashi/hds-icons'
 import { IconButton, Thumbnail } from '@hashi/hds-ui'
 import { useQueries } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
@@ -11,8 +11,17 @@ import {
   useRecentRestaurants,
 } from '@/features/recentRestaurants/recentRestaurants'
 import { checkIsNotFoundError } from '@/shared/api'
+import { createListReturnStore, useListReturnRestoration } from '@/shared/hooks'
 
-export const RecentRestaurants = () => {
+const recentRestaurantsReturnStore = createListReturnStore()
+
+export const RecentRestaurants = ({
+  pageReady = true,
+}: {
+  pageReady?: boolean
+}) => {
+  const { key: locationKey } = useLocation()
+  const scroller = useRef<HTMLDivElement>(null)
   const restaurants = useRecentRestaurants()
   const { missingIds, summaries } = useQueries({
     queries: restaurants.map(({ id }) => ({
@@ -33,6 +42,14 @@ export const RecentRestaurants = () => {
   const visibleRestaurants = restaurants.filter(
     ({ id }) => !missingIds.includes(id),
   )
+  const hasRestaurants = visibleRestaurants.length > 0
+  const { capture } = useListReturnRestoration({
+    locationKey,
+    ready: pageReady && hasRestaurants,
+    store: recentRestaurantsReturnStore,
+    target: 'page',
+    horizontalRef: scroller,
+  })
   if (visibleRestaurants.length === 0) return null
 
   return (
@@ -55,7 +72,10 @@ export const RecentRestaurants = () => {
           전체 삭제
         </button>
       </div>
-      <div className="-mx-5 [scrollbar-width:none] overflow-x-auto px-5 [&::-webkit-scrollbar]:hidden">
+      <div
+        ref={scroller}
+        className="-mx-5 [scrollbar-width:none] overflow-x-auto px-5 [&::-webkit-scrollbar]:hidden"
+      >
         <ul className="flex w-max gap-4">
           {visibleRestaurants.map(({ id, name }) => {
             const summary = summaries.find((item) => item?.restaurantId === id)
@@ -69,6 +89,18 @@ export const RecentRestaurants = () => {
                     aria-label={name}
                     className="flex w-26.5 flex-col gap-3.25 text-left focus-visible:outline-2"
                     to={getRestaurantDetailPath(String(id))}
+                    onClick={(event) => {
+                      if (
+                        !event.defaultPrevented &&
+                        event.button === 0 &&
+                        !event.altKey &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.shiftKey
+                      ) {
+                        capture()
+                      }
+                    }}
                   >
                     <Thumbnail
                       alt=""

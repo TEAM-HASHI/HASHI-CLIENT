@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { getPageScrollY } from '@/shared/utils/pageScroll'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
@@ -9,15 +8,20 @@ import {
   getRestaurantMenuDetailPath,
   getRestaurantReservationNewPath,
 } from '@/app/router/routePaths'
-import type { RestaurantMenuDetailSource } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import {
+  saveRestaurantMenuReturn,
+  type RestaurantMenuDetailSource,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useAuthStatus } from '@/shared/hooks'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
+import { getPageScrollY } from '@/shared/utils/pageScroll'
 
 interface UseRestaurantDetailActionsParams {
   menuDetailSource: RestaurantMenuDetailSource
   restaurantId: string
   activeTab: RestaurantDetailTab
+  menuPageCount?: number
   onReviewUnavailable: () => void
   onAuthRequired?: () => void
   onSave?: () => void
@@ -27,6 +31,7 @@ export const useRestaurantDetailActions = ({
   menuDetailSource,
   restaurantId,
   activeTab,
+  menuPageCount,
   onReviewUnavailable,
   onAuthRequired,
   onSave,
@@ -86,15 +91,17 @@ export const useRestaurantDetailActions = ({
   }
 
   const handlePressMenuItem = (menuId: string) => {
-    if (menuDetailSource !== 'map') {
+    if (menuDetailSource !== 'map' && activeTab === 'menu') {
       navigate(getPathFromLocation(location), {
         replace: true,
         state: {
           ...location.state,
-          activeTab: 'menu',
-          menuScrollY: getPageScrollY(),
           ...(menuDetailSource === 'today' && {
             restaurantId: Number(restaurantId),
+          }),
+          menuReturnKey: saveRestaurantMenuReturn({
+            menuReturnScrollTop: Math.max(0, getPageScrollY()),
+            menuReturnPageCount: menuPageCount,
           }),
         },
       })
