@@ -46,6 +46,7 @@ export const NewsNotificationIcon = ({
       case 'visitReminder':
         return <ClockLineIcon className="size-6" />
       case 'canceledByUser':
+      case 'alternativeReservationUnavailable':
       case 'canceledByRestaurant':
       case 'paymentExpired':
         return <CalendarCancelIcon className="size-6" />

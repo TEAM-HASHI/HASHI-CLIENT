@@ -336,12 +336,12 @@ describe('통합 소식 알림', () => {
     fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
     observer.triggerAllIntersects()
     await waitFor(() =>
-      expect(within(list()).getAllByRole('listitem')).toHaveLength(14),
+      expect(within(list()).getAllByRole('listitem')).toHaveLength(15),
     )
     fireEvent.click(screen.getByRole('tab', { name: '서비스 공지' }))
     expect(firstNotice()).toBeVisible()
     fireEvent.click(screen.getByRole('tab', { name: '소식 알림' }))
-    expect(within(list()).getAllByRole('listitem')).toHaveLength(14)
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(15)
     expect(
       screen.getByRole('button', { name: '읽음: 예약 요청이 접수되었어요' }),
     ).toBeEnabled()
@@ -350,6 +350,43 @@ describe('통합 소식 알림', () => {
     renderPage('/notifications?previewNews=error&previewUser=member')
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
     expect(screen.getByRole('list', { name: '소식 알림 목록' })).toBeVisible()
+  })
+
+  it('일반 예약 실패는 추천 유무에 공통인 문구를 표시하고 대안 화면으로 이동한다', () => {
+    renderPage('/notifications?previewNews=list&previewUser=member')
+    expect(
+      screen.getByText(
+        '다른 시간으로 다시 요청하거나 추천 식당을 확인해 보세요.',
+      ),
+    ).toBeVisible()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '안 읽음: 요청하신 예약은 진행이 어려워요',
+      }),
+    )
+    expect(screen.getByRole('heading', { name: '/coming-soon' })).toBeVisible()
+  })
+
+  it('대안 식당 예약 실패를 추가 조회하고 예약 상세에서 돌아오면 읽음을 유지한다', async () => {
+    const observer = mockIntersectionObserver()
+    renderPage('/notifications?previewNews=list&previewUser=member')
+    observer.triggerAllIntersects()
+    const notification = await screen.findByRole('button', {
+      name: '안 읽음: 예약에 실패했어요',
+    })
+    expect(
+      within(notification).getByText(
+        '[이치키누 하카다 부가다] 요청하신 식당에 예약을 시도했지만, 예약이 어려워요',
+      ),
+    ).toBeVisible()
+    fireEvent.click(notification)
+    expect(
+      screen.getByRole('heading', { name: '/reservations/preview-15' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
+    expect(
+      screen.getByRole('button', { name: '읽음: 예약에 실패했어요' }),
+    ).toBeEnabled()
   })
 
   it('환불 완료 알림은 예약 상세로 이동하고 복귀하면 읽음 상태를 유지한다', () => {
@@ -382,7 +419,7 @@ describe('통합 소식 알림', () => {
         within(
           screen.getByRole('list', { name: '소식 알림 목록' }),
         ).getAllByRole('listitem'),
-      ).toHaveLength(14),
+      ).toHaveLength(15),
     )
     fireEvent.click(
       screen.getByRole('button', {
@@ -394,7 +431,7 @@ describe('통합 소식 알림', () => {
       within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(14)
+    ).toHaveLength(15)
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 610, behavior: 'auto' })
   })
 
@@ -441,7 +478,7 @@ describe('통합 소식 알림', () => {
       within(screen.getByRole('list', { name: '소식 알림 목록' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(14)
+    ).toHaveLength(15)
     expect(
       screen.getByRole('button', { name: '읽음: 예약 요청이 접수되었어요' }),
     ).toBeVisible()
