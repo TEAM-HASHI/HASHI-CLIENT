@@ -46,7 +46,7 @@ Jira: HASHI-83, HASHI-114, HASHI-196
 - [x] 더보기 메뉴는 `수정하기`, `삭제하기` 액션을 보여준다.
 - [x] 더보기 메뉴는 한 번에 하나만 열리며, 메뉴 바깥 영역을 누르면 닫힌다.
 - [x] 더보기 메뉴는 탭 전환 또는 `Escape` 입력 시 닫힌다.
-- [x] 더보기 아이콘은 18px을 유지하고 실제 클릭 영역은 44×44px로 확장한다. 아이콘과 메뉴의 기존 시각적 위치는 유지한다.
+- [x] 더보기 버튼은 최소 44×44px의 클릭 영역을 제공한다.
 - [x] 더보기 메뉴를 열면 첫 항목으로 포커스를 이동하고 위/아래 방향키로 항목을 순환한다. Home/End는 첫/마지막 항목으로 이동한다.
 - [x] Escape로 닫으면 더보기 버튼으로 포커스를 복귀한다. Tab이나 외부 클릭으로 메뉴를 벗어날 때는 닫되 이동한 포커스를 빼앗지 않는다.
 - [x] `수정하기`를 누르면 해당 리뷰의 수정 페이지로 이동한다.
@@ -187,22 +187,10 @@ MyReviewsPage
 - auth redirect:
   - unauthenticated users redirect to `ROUTES.loginRequired` through `AuthOnlyRoute`
 
-## Styling
+## 디자인 기준
 
-- Tailwind layout:
-  - mobile-first, `RootLayout` mobile frame 기준
-  - 리스트 본문 좌우 20px padding
-  - 리뷰 카드 프레임은 92px 썸네일을 포함하고 상하 12px 여백을 적용해 총 116px 높이로 표시한다.
-  - `리뷰 쓰기`, `작성한 리뷰` 카드 리스트 간격은 12px(`gap-3`)로 표시한다.
-  - 작성한 리뷰의 긴 식당 이름은 두 줄까지만 표시한다.
-  - empty state의 `일본 맛집 추천받기` CTA 배경은 `bg-cool-gray-800` 토큰을 사용한다.
-  - Header 바로 아래에 tab underline이 붙어 있어 `elevated={false}`로 Header의 기본 shadow를 제거한다.
-- responsive:
-  - app mobile frame width를 따른다.
-- fixed area:
-  - none
-- empty layout:
-  - 상단 Header/Tabs 아래 영역 중앙에 일러스트와 CTA를 표시한다.
+- 목록 좌우 여백은 20px, 카드 간격은 12px이다. 카드 높이는 116px이며 92px 썸네일과 상하 12px 여백을 포함한다.
+- 긴 식당 이름은 두 줄까지 표시한다. 더보기 아이콘은 18px, 클릭 영역은 44×44px이다.
 
 ## Verification
 

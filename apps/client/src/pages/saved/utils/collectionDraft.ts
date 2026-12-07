@@ -51,11 +51,7 @@ export const isDuplicateCollectionName = (
   )
 }
 
-export const validateCollection = (
-  draft: CollectionDraft,
-  collections: readonly CollectionNameEntry[],
-  editingId?: string,
-) => {
+export const validateCollectionFields = (draft: CollectionDraft) => {
   if (!stripCollectionBoundaryWhitespace(draft.name)) return 'name'
   if (draft.name.length > COLLECTION_NAME_LIMIT) return 'nameLength'
   if (
@@ -64,7 +60,5 @@ export const validateCollection = (
   )
     return 'descriptionLength'
   if (!draft.color) return 'color'
-  if (isDuplicateCollectionName(draft, collections, editingId))
-    return 'duplicate'
   return null
 }

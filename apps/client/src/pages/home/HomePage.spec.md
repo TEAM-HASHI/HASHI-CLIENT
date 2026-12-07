@@ -442,7 +442,7 @@ BottomNavigationLayout
   - 홈은 public입니다.
   - 어디든 예약, 저장, 내 예약, 마이 등 authOnly route 진입 시 라우터 guard 정책을 따릅니다.
 
-## Styling
+## 스크롤
 
 - 공통 `RootLayout`의 모바일 레이아웃을 사용합니다.
 - responsive:
@@ -460,6 +460,11 @@ BottomNavigationLayout
   - 메인 배너 API loading/error/empty는 `HomeCurationSection`에서 섹션 단위로 처리합니다.
   - SNS 맛집 API loading은 `HotSnsRestaurantSection`에서 섹션 단위 skeleton으로 처리합니다.
   - SNS 맛집 API 응답이 비어 있거나 사용할 수 있는 항목이 없으면 `HotSnsRestaurantSection`을 렌더링하지 않습니다.
+
+## 디자인 기준
+
+- 브랜드 로고는 73×23px이며, 검색바 아래 20px 여백까지 고정 상단 영역에 포함한다.
+- 메인 배너는 353:160 비율, 모서리 5px을 적용한다. 인디케이터는 오른쪽 20px, 아래 23px에 둔다.
 
 ## Accessibility
 

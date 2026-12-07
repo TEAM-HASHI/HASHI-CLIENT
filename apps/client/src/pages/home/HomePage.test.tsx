@@ -194,7 +194,7 @@ describe('HomePage', () => {
     await waitFor(() => expect(scroller.scrollTop).toBe(300))
   })
 
-  it('renders the home landing content and primary navigation links', async () => {
+  it('links the home banner and primary entries to their routes', async () => {
     renderHomePage()
 
     expect(screen.getByRole('img', { name: 'Hashi' })).toBeInTheDocument()

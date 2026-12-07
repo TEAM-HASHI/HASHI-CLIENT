@@ -20,7 +20,7 @@ import {
   isDuplicateCollectionName,
   normalizeCollectionDraft,
   normalizeCollectionDescription,
-  validateCollection,
+  validateCollectionFields,
   type CollectionDraft,
   type CollectionNameEntry,
 } from '@/pages/saved/utils/collectionDraft'
@@ -106,7 +106,7 @@ export const CollectionForm = ({
   const changed = (['name', 'description', 'color', 'isPublic'] as const).some(
     (key) => normalizedDraft[key] !== normalizedInitial[key],
   )
-  const error = validateCollection(draft, collections, collection?.id)
+  const fieldError = validateCollectionFields(draft)
   const hasDuplicateName =
     !isSubmitted &&
     (hasServerDuplicateName ||
@@ -117,7 +117,7 @@ export const CollectionForm = ({
     !isComposing &&
     !overLimit.name &&
     !overLimit.description &&
-    !error &&
+    !fieldError &&
     !hasDuplicateName &&
     (!collection || changed)
   const needsConfirmation = Boolean(collection && changed)

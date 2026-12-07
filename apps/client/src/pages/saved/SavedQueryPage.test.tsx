@@ -154,6 +154,23 @@ describe('컬렉션 서버 조회 화면', () => {
     ).toHaveLength(0)
   })
 
+  it('잘못된 컬렉션 ID는 상세를 조회하지 않고 저장 목록으로 이력을 교체한다', async () => {
+    vi.mocked(getCollections).mockResolvedValue({
+      collections: [],
+      totalCount: 0,
+      hasNext: false,
+    })
+    const { router } = setup('/saved/collections/not-an-id')
+
+    expect(
+      await screen.findByRole('list', { name: '저장 컬렉션' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/saved')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(getCollection).not.toHaveBeenCalled()
+    expect(getSavedRestaurants).not.toHaveBeenCalled()
+  })
+
   it('상세 직접 진입 중 목록으로 보내지 않고 서버 ID·정렬·분류를 사용한다', async () => {
     let finish!: (value: Awaited<ReturnType<typeof getCollection>>) => void
     vi.mocked(getCollection).mockReturnValue(
