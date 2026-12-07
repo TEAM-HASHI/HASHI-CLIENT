@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import {
   HomeIcon,
   MapIcon,
@@ -23,6 +31,21 @@ const tabIcons = {
 }
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const logo = require('../../assets/navigation/hashi-logo.png')
+
+const SavedHeaderTitle = () => {
+  const { fontScale } = useWindowDimensions()
+
+  return (
+    <Text
+      accessibilityRole="header"
+      // Keep the web baseline on iOS without disabling larger accessibility text.
+      allowFontScaling={Platform.OS !== 'ios' || fontScale >= 1}
+      style={styles.savedTitle}
+    >
+      저장 컬렉션
+    </Text>
+  )
+}
 
 export const NativeChrome = ({
   offer,
@@ -138,9 +161,7 @@ export const NativeChrome = ({
 
   return model.kind === 'saved' ? (
     <View pointerEvents="none" style={[styles.frame, bounds, styles.saved]}>
-      <Text accessibilityRole="header" style={styles.savedTitle}>
-        저장 컬렉션
-      </Text>
+      <SavedHeaderTitle />
     </View>
   ) : (
     <View
