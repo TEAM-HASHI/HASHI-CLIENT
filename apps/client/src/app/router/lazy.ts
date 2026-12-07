@@ -50,6 +50,7 @@ const MypagePage = lazyRoute(() => import('@/pages/mypage'))
 const ProfileNewPage = lazyRoute(() => import('@/pages/profileNew'))
 const ProfileEditPage = lazyRoute(() => import('@/pages/profileEdit'))
 const WithdrawalPage = lazyRoute(() => import('@/pages/withdrawal'))
+const FriendInvitePage = lazyRoute(() => import('@/pages/friendInvite'))
 const NoticesPage = lazyRoute(() => import('@/pages/notices'))
 const NotificationsPage = lazyRoute(() => import('@/pages/notifications'))
 const NoticeDetailPage = lazyRoute(() => import('@/pages/noticeDetail'))
@@ -107,6 +108,7 @@ export const lazyPages = {
   profileNew: () => lazyPage(ProfileNewPage),
   profileEdit: () => lazyPage(ProfileEditPage),
   withdrawal: () => lazyPage(WithdrawalPage),
+  friendInvite: () => lazyPage(FriendInvitePage),
   notices: () => lazyPage(NoticesPage),
   notifications: () => lazyPage(NotificationsPage),
   noticeDetail: () => lazyPage(NoticeDetailPage),

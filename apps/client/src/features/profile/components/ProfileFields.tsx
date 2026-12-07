@@ -22,6 +22,7 @@ interface ProfileFieldsProps {
     phoneNumber: ProfileFieldState
     englishName: Omit<ProfileFieldState, 'onBlur'>
     email: ProfileFieldState
+    // 온보딩(프로필 생성)에서만 전달한다.
     inviteCode?: ProfileFieldState & { successMessage?: string }
   }
 }
