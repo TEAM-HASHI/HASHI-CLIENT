@@ -1,3 +1,4 @@
+import { NoteIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -13,7 +14,6 @@ import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNot
 import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
 import { SERVICE_NOTICE_FIXTURES } from '@/pages/notifications/data/serviceNoticeFixtures'
 import type { ServiceNotice } from '@/pages/notifications/types'
-import warningIcon from '@/shared/assets/icons/map-toast-warning.svg'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
@@ -56,12 +56,7 @@ export const NotificationsPage = () => {
     showToast({
       children: '확인할 수 없는 공지예요',
       icon: (
-        <img
-          alt=""
-          aria-hidden="true"
-          className="size-full"
-          src={warningIcon}
-        />
+        <NoteIcon aria-hidden="true" className="text-primary-100 size-full" />
       ),
     })
 
