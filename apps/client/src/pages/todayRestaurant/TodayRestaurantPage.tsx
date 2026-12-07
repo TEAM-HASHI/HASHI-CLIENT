@@ -49,6 +49,7 @@ export const TodayRestaurantPage = () => {
   const detailContent = useRestaurantDetailContent({
     enabled: hasRestaurantId,
     initialTab: initialTab ?? undefined,
+    preserveInitialMenuPages: restoredState.menuScrollY !== undefined,
     menuPageSize: TODAY_RESTAURANT_MENU_PAGE_SIZE,
     restaurantId,
     summary,

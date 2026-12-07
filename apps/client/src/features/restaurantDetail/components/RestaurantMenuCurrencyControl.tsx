@@ -1,10 +1,8 @@
-import { CancelIcon } from '@hashi/hds-icons'
+import { CancelIcon, InformationIcon } from '@hashi/hds-icons'
 import { Button, IconButton } from '@hashi/hds-ui'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { cn } from '@/shared/utils'
-
-import informationIcon from '@/shared/assets/images/menu-exchange-information.svg'
 
 export const RestaurantMenuCurrencyControl = ({
   informationAbove = false,
@@ -13,12 +11,20 @@ export const RestaurantMenuCurrencyControl = ({
 }) => {
   const [isInformationOpen, setIsInformationOpen] = useState(false)
   const informationId = useId()
+  const informationTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const closeInformation = () => {
+    setIsInformationOpen(false)
+    informationTriggerRef.current?.focus()
+  }
 
   return (
     <div
       className="relative flex shrink-0 items-center"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') setIsInformationOpen(false)
+        if (event.key !== 'Escape' || !isInformationOpen) return
+        event.preventDefault()
+        event.stopPropagation()
+        closeInformation()
       }}
     >
       <div className="flex gap-2" role="group" aria-label="가격 표시 통화">
@@ -45,9 +51,15 @@ export const RestaurantMenuCurrencyControl = ({
         aria-label="환율 안내"
         aria-expanded={isInformationOpen}
         aria-controls={informationId}
-        onClick={() => setIsInformationOpen((open) => !open)}
+        onClick={(event) => {
+          informationTriggerRef.current = event.currentTarget
+          setIsInformationOpen((open) => !open)
+        }}
       >
-        <img src={informationIcon} alt="" className="size-5" />
+        <InformationIcon
+          aria-hidden="true"
+          className="text-warm-gray-300 size-5"
+        />
       </IconButton>
       {isInformationOpen && (
         <div
@@ -64,7 +76,7 @@ export const RestaurantMenuCurrencyControl = ({
             size="xs"
             aria-label="환율 안내 닫기"
             className="size-4"
-            onClick={() => setIsInformationOpen(false)}
+            onClick={closeInformation}
           >
             <CancelIcon className="size-4" />
           </IconButton>

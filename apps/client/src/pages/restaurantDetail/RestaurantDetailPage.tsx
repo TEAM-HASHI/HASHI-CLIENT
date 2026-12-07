@@ -48,6 +48,7 @@ const RestaurantDetailContent = ({
   }, [restaurantId, summaryQuery.error])
   const detailContent = useRestaurantDetailContent({
     initialTab: initialTab ?? undefined,
+    preserveInitialMenuPages: restoredState.menuScrollY !== undefined,
     menuPageSize: RESTAURANT_DETAIL_MENU_PAGE_SIZE,
     restaurantId,
     summary: summaryQuery.data,

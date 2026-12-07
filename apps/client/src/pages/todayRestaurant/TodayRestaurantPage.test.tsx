@@ -16,6 +16,7 @@ vi.mock('@/features/restaurantDetail/api/restaurantPhotoSource', () => ({
   getRestaurantPhotoDataSource: mockPhotoDataSource,
 }))
 
+import { restaurantMenusInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
@@ -233,14 +234,14 @@ const restaurantReviews = {
   hasNext: false,
 }
 
-const renderTodayRestaurantPage = () => {
-  const queryClient = new QueryClient({
+const renderTodayRestaurantPage = (
+  queryClient = new QueryClient({
     defaultOptions: {
       mutations: { retry: false },
       queries: { retry: false },
     },
-  })
-
+  }),
+) => {
   return render(
     <QueryClientProvider client={queryClient}>
       <TodayRestaurantPage />
@@ -353,14 +354,42 @@ describe('TodayRestaurantPage', () => {
   })
 
   it('restores the current restaurant menu scroll when returning from menu detail', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const firstPage = {
+      ...restaurantMenus,
+      menus: [restaurantMenus.menus[0]],
+      hasNext: true,
+      nextCursor: 100,
+    }
+    const secondPage = {
+      ...restaurantMenus,
+      menus: [
+        {
+          ...restaurantMenus.menus[0],
+          menuId: 999,
+          name: '두 번째 페이지 메뉴',
+        },
+      ],
+      hasNext: false,
+    }
+    mockedGetRestaurantMenus.mockImplementation(async ({ cursor }) =>
+      cursor === 100 ? secondPage : firstPage,
+    )
+    await queryClient.fetchInfiniteQuery({
+      ...restaurantMenusInfiniteQueryOptions(10, 10),
+      pages: 2,
+    })
     vi.mocked(getRestaurantSummary).mockResolvedValue(todayRestaurantSummary)
     mockLocationStore.state = {
       restaurantId: 10,
       activeTab: 'menu',
       menuScrollY: 920,
     }
-    renderTodayRestaurantPage()
-    await screen.findByRole('button', { name: /시오라멘/ })
+    renderTodayRestaurantPage(queryClient)
+    await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
+    expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
     await waitFor(() =>
       expect(mockScrollTo).toHaveBeenCalledWith({ top: 920, behavior: 'auto' }),
     )
