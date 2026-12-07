@@ -294,4 +294,4 @@ PopularRestaurantsPage
 - 빌드와 browser runtime 모두 최초 페이지의 유효한 맛집 최대 10개만 `ItemList` 구조화 데이터로 제공합니다.
 - 무한스크롤 추가 페이지는 화면 목록만 갱신하고 SEO head는 다시 만들지 않습니다.
 - 첫 조회 loading 또는 error 중에는 빌드에서 검증한 정적 head를 빈 목록 model로 덮어쓰지 않습니다.
-- 상세 설계는 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`를 따릅니다.
+- 상세 설계는 `docs/architecture/seo.md`를 따릅니다.

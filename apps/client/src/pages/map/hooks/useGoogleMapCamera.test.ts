@@ -281,3 +281,26 @@ it('finishes the overview before applying a restaurant selected while the SDK lo
   expect(sdk.map.setOptions).toHaveBeenCalledWith({ minZoom: 11.75 })
   expect(sdk.map.setZoom).toHaveBeenCalledWith(15)
 })
+
+it('명시적으로 초기화하면 최초 지역 범위로 카메라를 다시 맞춘다', () => {
+  const { rerender } = renderHook(
+    ({ resetVersion }) =>
+      useGoogleMapCamera(
+        areas,
+        undefined,
+        undefined,
+        resetVersion,
+        null,
+        null,
+        initialBounds,
+      ),
+    { initialProps: { resetVersion: 0 } },
+  )
+  act(() => sdk.idle())
+  sdk.map.fitBounds.mockClear()
+  rerender({ resetVersion: 1 })
+  expect(sdk.map.fitBounds).toHaveBeenCalledExactlyOnceWith(
+    initialBounds,
+    expect.any(Object),
+  )
+})

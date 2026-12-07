@@ -40,6 +40,8 @@
 
 ## Public Routes
 
+알림 `/notifications`는 RootLayout 아래 BottomNavigationLayout 그룹의 public 경로이며 하단 내비게이션은 비회원 소식 패널에만 표시한다. 서비스 공지와 상세는 하단 내비게이션을 표시하지 않는다. 홈 종 아이콘으로 진입하고 기존 `/notices`와 별도로 유지한다.
+
 | Page                  | Path                                       | Notes                                                                                |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | 홈 페이지             | `/`                                        | 첫 진입 페이지입니다.                                                                |
@@ -175,3 +177,7 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 `/terms/:policyId`의 parameter는 공개 목록 API가 제공하는 양의 정수 `termsId`를 사용한다. 정적 약관 slug가 아니라 서버 ID로 상세를 조회하며 잘못된 ID와 미게시/없는 약관의 404는 NotFound로 처리한다.
 
 서비스워커의 `navigateFallback`은 비활성화하여 navigation 요청이 Vercel의 정적 HTML과 실제 HTTP 404를 그대로 받게 합니다. SEO 공개 여부는 기존 auth restore non-blocking 정책과 독립적입니다.
+
+### 알림 설정 — HASHI-279
+
+`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. 이번 범위는 페이지 내 로컬 토글의 퍼블리싱으로, 기기 권한·설정 저장 API는 후속 연동한다. 홈 최초 동의 모달은 명시적인 개발 검수 URL에서만 표시하며 일반 홈/production에 자동 노출하지 않는다.

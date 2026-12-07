@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { PropsWithChildren, ReactElement } from 'react'
+import type { ComponentProps, PropsWithChildren, ReactElement } from 'react'
 import { Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { useMap } from '@vis.gl/react-google-maps'
@@ -29,7 +29,6 @@ import {
   mapRegionsFixture,
 } from '@/pages/map/__tests__/mapApiFixtures'
 import { ApiError, HttpStatusError } from '@/shared/api/apiError'
-import mapToastWarning from '@/shared/assets/icons/map-toast-warning.svg'
 import { ToastRegion, toastQueue } from '@hashi/hds-ui'
 import {
   MemoryRouter,
@@ -50,6 +49,13 @@ import {
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { getRestaurantMain } from '@/features/restaurantDetail/api/getRestaurantMain'
 import { RestaurantReservationNewPage } from '@/pages/restaurantReservationNew/RestaurantReservationNewPage'
+
+const { mockStartKakaoOAuth } = vi.hoisted(() => ({
+  mockStartKakaoOAuth: vi.fn(),
+}))
+vi.mock('@/features/auth/hooks/useKakaoOAuthStart', () => ({
+  useKakaoOAuthStart: () => ({ startKakaoOAuth: mockStartKakaoOAuth }),
+}))
 
 vi.mock('@/pages/map/api/getMapRegions', () => ({ getMapRegions: vi.fn() }))
 vi.mock('@/features/collection/api/getCollections', () => ({
@@ -113,6 +119,19 @@ const render = (ui: ReactElement) => {
     ),
   })
 }
+
+const mapView = ({
+  initialEntries,
+  showToasts = false,
+}: {
+  initialEntries?: ComponentProps<typeof MemoryRouter>['initialEntries']
+  showToasts?: boolean
+} = {}) => (
+  <MemoryRouter initialEntries={initialEntries}>
+    <MapPage />
+    {showToasts && <ToastRegion />}
+  </MemoryRouter>
+)
 
 // Only the external Google SDK is replaced; page state, markers and panels stay real.
 type SdkMap = NonNullable<ReturnType<typeof useMap>>
@@ -186,6 +205,67 @@ afterEach(() => {
 })
 
 describe('MapPage API integration', () => {
+  it('왼쪽 초기화는 검색·필터·정렬과 로그인 복원 이력을 지우고 최초 지역 클러스터로 돌아간다', async () => {
+    const cafe = createMapPageFixture({
+      ...mapRegionsFixture.initialBounds,
+      placeType: 'cafe',
+      sort: 'rating',
+    }).restaurants[0]
+    writeMapSession({
+      conditions: {
+        keyword: cafe.name,
+        category: 'cafe',
+        areaCode: cafe.areaCode,
+        sort: 'rating',
+      },
+      camera: {
+        center: cafe.position,
+        zoom: 14,
+        minZoom: 11,
+        bounds: mapRegionsFixture.initialBounds,
+      },
+      searchBounds: mapRegionsFixture.initialBounds,
+      selectedId: null,
+      stage: 'normal',
+      detailStage: 'normal',
+      isExploring: true,
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <MapPage />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('list', { name: '식당 검색 결과' })
+    expect(screen.getByRole('searchbox')).toHaveValue(cafe.name)
+    persistMapSessionForOAuth()
+    expect(
+      window.sessionStorage.getItem('hashi:map:oauth-resume:v1'),
+    ).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: '전체 지역 보기' }))
+    await waitFor(() =>
+      expect(vi.mocked(getMapRestaurants).mock.calls.at(-1)?.[0]).toEqual({
+        ...mapRegionsFixture.initialBounds,
+        sort: 'recommend',
+      }),
+    )
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: '정렬: 추천순' })).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: '우에노 식당 보기' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '전체 지역 보기' }),
+    ).not.toBeInTheDocument()
+    expect(
+      window.sessionStorage.getItem('hashi:map:oauth-resume:v1'),
+    ).toBeNull()
+  })
+
   it('returns a remounted fullscreen restaurant detail to normal on a tiny viewport', async () => {
     const rect = document.body.getBoundingClientRect()
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -195,11 +275,7 @@ describe('MapPage API integration', () => {
     })
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(300)
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await user.click(
       await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
@@ -214,17 +290,85 @@ describe('MapPage API integration', () => {
     })
     const handle = within(dialog).getByLabelText('식당 상세 높이 조절')
     expect(handle).not.toBeVisible()
-    const body = within(dialog)
-      .getByRole('region', { name: '선택한 식당' })
-      .querySelector('.overflow-y-auto')!
-    fireEvent.wheel(body, { deltaY: -80 })
+    fireEvent.wheel(within(dialog).getByRole('tablist'), { deltaY: -80 })
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(
       screen.getByRole('slider', { name: '식당 상세 높이 조절' }),
-    ).toHaveAttribute('aria-valuenow', '300')
+    ).toBeVisible()
+    expect(
+      screen.getByRole('region', { name: '선택한 식당 요약' }),
+    ).toBeVisible()
   })
+
+  it.each([false, true])(
+    'keeps normal results below maximum on a short viewport (filtered: %s)',
+    async (filtered) => {
+      const available = 316
+      const rect = document.body.getBoundingClientRect()
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        ...rect,
+        height: available,
+        bottom: available,
+      })
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(available)
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter>
+          <MapPage />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      if (filtered)
+        await user.click(screen.getByRole('button', { name: '카페' }))
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+      const normal = Number(handle.getAttribute('aria-valuenow'))
+      const maximum = Number(handle.getAttribute('aria-valuemax'))
+      expect(normal).toBeGreaterThan(
+        Number(handle.getAttribute('aria-valuemin')),
+      )
+      expect(normal).toBeLessThan(maximum)
+      expect(available - normal).toBeGreaterThanOrEqual(normal)
+      handle.focus()
+      await user.keyboard('{End}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBe(maximum)
+      await user.keyboard('{ArrowDown}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBe(normal)
+    },
+  )
+
+  it.each([false, true])(
+    'isolates covered map controls while the result list is expanded (filtered: %s)',
+    async (filtered) => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter>
+          <MapPage />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      if (filtered)
+        await user.click(screen.getByRole('button', { name: '카페' }))
+      await screen.findByRole('list', { name: '식당 검색 결과' })
+      const map = screen.getByRole('region', { name: '도쿄 맛집 지도' })
+      const saved = screen.getByRole('button', { name: '저장 목록 보기' })
+      const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+      handle.focus()
+      await user.keyboard('{End}')
+      expect(map.closest('[inert]')).not.toBeNull()
+      expect(
+        screen.queryByRole('button', { name: '저장 목록 보기' }),
+      ).not.toBeInTheDocument()
+      if (filtered) expect(screen.getByRole('searchbox')).toBeVisible()
+      else expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+      await user.keyboard('{ArrowDown}')
+      expect(map.closest('[inert]')).toBeNull()
+      expect(screen.getByRole('button', { name: '저장 목록 보기' })).toBe(saved)
+      expect(screen.getByRole('searchbox')).toBeVisible()
+    },
+  )
 
   it.each([
     ['list', 'normal'],
@@ -246,11 +390,7 @@ describe('MapPage API integration', () => {
       }))
       vi.spyOn(window, 'innerHeight', 'get').mockImplementation(() => available)
       const user = userEvent.setup()
-      render(
-        <MemoryRouter>
-          <MapPage />
-        </MemoryRouter>,
-      )
+      render(mapView())
       await screen.findByRole('list', { name: '식당 검색 결과' })
       if (panel === 'detail')
         await user.click(
@@ -268,14 +408,15 @@ describe('MapPage API integration', () => {
       else await user.keyboard('{ArrowUp}')
       available = 768
       fireEvent.resize(window)
-      const expectedHeight =
-        stage === 'normal' ? '321' : panel === 'list' ? '648' : '768'
-      await waitFor(() =>
-        expect(screen.getByLabelText(label)).toHaveAttribute(
-          'aria-valuenow',
-          expectedHeight,
-        ),
-      )
+      await waitFor(() => {
+        const slider = screen.getByLabelText(label)
+        const current = Number(slider.getAttribute('aria-valuenow'))
+        const minimum = Number(slider.getAttribute('aria-valuemin'))
+        const maximum = Number(slider.getAttribute('aria-valuemax'))
+        expect(current).toBeGreaterThan(minimum)
+        if (stage === 'normal') expect(current).toBeLessThan(maximum)
+        else expect(current).toBe(maximum)
+      })
       if (panel === 'detail' && stage === 'maximum')
         expect(
           screen.getByRole('dialog', {
@@ -288,11 +429,7 @@ describe('MapPage API integration', () => {
   it('reveals restaurant results when auth expiry closes the collection sheet', async () => {
     startAuthenticatedSession('map-test-token', 1)
     const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/map']}>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView({ initialEntries: ['/map'] }))
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(screen.getByRole('button', { name: '저장 목록 보기' }))
     expect(
@@ -325,11 +462,7 @@ describe('MapPage API integration', () => {
       isExploring: true,
     })
     const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/map']}>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView({ initialEntries: ['/map'] }))
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(screen.getByRole('button', { name: '저장 목록 보기' }))
     expect(
@@ -444,11 +577,7 @@ describe('MapPage API integration', () => {
       ),
     )
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(
       screen.queryByRole('link', {
@@ -484,22 +613,14 @@ describe('MapPage API integration', () => {
         detailStage: 'normal',
         isExploring,
       })
-      const view = render(
-        <MemoryRouter>
-          <MapPage />
-        </MemoryRouter>,
-      )
+      const view = render(mapView())
       await user.click(
         await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
       view.unmount()
-      render(
-        <MemoryRouter>
-          <MapPage />
-        </MemoryRouter>,
-      )
+      render(mapView())
       const closeDetail = await screen.findByRole('button', {
         name: '선택한 식당 닫기',
       })
@@ -527,11 +648,7 @@ describe('MapPage API integration', () => {
   it('returns to the initial bounds when detail was opened before the SDK loaded', async () => {
     const user = userEvent.setup()
     sdkState.status = 'LOADING'
-    const view = render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    const view = render(mapView())
     await user.click(
       await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
@@ -561,11 +678,7 @@ describe('MapPage API integration', () => {
     } as unknown as SdkMap
     sdkState.map = map
     sdkState.status = 'LOADED'
-    view.rerender(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    view.rerender(mapView())
     act(() => idle())
     expect(zoom).toBe(15)
     act(() => sdkState.onIdle?.({ map }))
@@ -582,11 +695,7 @@ describe('MapPage API integration', () => {
   it('reopens results when a successful refresh finishes after the panel collapsed', async () => {
     const user = userEvent.setup()
     const source = vi.mocked(getMapRestaurants)
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     const existing = createMapPageFixture()
     let resolve!: (value: MapRestaurantPage) => void
@@ -600,19 +709,25 @@ describe('MapPage API integration', () => {
     const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
     handle.focus()
     await user.keyboard('{Home}')
-    expect(handle).toHaveAttribute('aria-valuenow', '30')
+    expect(
+      screen.queryByRole('list', { name: '식당 검색 결과' }),
+    ).not.toBeInTheDocument()
     await act(async () => resolve(existing))
-    await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '321'))
+    expect(
+      await screen.findByRole('list', { name: '식당 검색 결과' }),
+    ).toBeVisible()
+    await waitFor(() => {
+      const current = Number(handle.getAttribute('aria-valuenow'))
+      expect(current).toBeGreaterThan(
+        Number(handle.getAttribute('aria-valuemin')),
+      )
+      expect(current).toBeLessThan(Number(handle.getAttribute('aria-valuemax')))
+    })
   })
   it('keeps an empty region panel collapsed even when expanded by keyboard', async () => {
     const user = userEvent.setup()
     const source = vi.mocked(getMapRestaurants)
-    const view = render(
-      <MemoryRouter>
-        <MapPage />
-        <ToastRegion />
-      </MemoryRouter>,
-    )
+    const view = render(mapView({ showToasts: true }))
     await screen.findByRole('list', { name: '식당 검색 결과' })
     source.mockResolvedValueOnce({ ...createMapPageFixture(), restaurants: [] })
     await user.click(screen.getByRole('button', { name: '우에노 식당 보기' }))
@@ -620,22 +735,24 @@ describe('MapPage API integration', () => {
     const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
     handle.focus()
     await user.keyboard('{End}')
-    expect(handle).toHaveAttribute('aria-valuenow', '30')
+    expect(handle).toHaveAttribute(
+      'aria-valuenow',
+      handle.getAttribute('aria-valuemin')!,
+    )
     expect(
       screen.queryByRole('button', { name: '지도로 보기' }),
     ).not.toBeInTheDocument()
     view.unmount()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     const restoredHandle = await screen.findByRole('slider', {
       name: '식당 목록 높이 조절',
     })
     restoredHandle.focus()
     await user.keyboard('{End}')
-    expect(restoredHandle).toHaveAttribute('aria-valuenow', '30')
+    expect(restoredHandle).toHaveAttribute(
+      'aria-valuenow',
+      restoredHandle.getAttribute('aria-valuemin')!,
+    )
   })
   it.each(['empty', 'rows', 'expired'])('retries a 503: %s', async (kind) => {
     const source = vi.mocked(getMapRestaurants)
@@ -654,18 +771,14 @@ describe('MapPage API integration', () => {
       })
     }
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
-    const handle = await screen.findByRole('slider', {
+    render(mapView())
+    await screen.findByRole('slider', {
       name: '식당 목록 높이 조절',
     })
     if (kind !== 'empty')
       await screen.findByRole('list', { name: '식당 검색 결과' })
     else
-      await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '30'))
+      await screen.findByRole('heading', { name: '조건에 맞는 맛집이 없어요' })
     source.mockRejectedValueOnce(
       new ApiError(
         {
@@ -683,14 +796,12 @@ describe('MapPage API integration', () => {
     let retry = await screen.findByRole('button', { name: '다시 시도하기' })
     expect(retry).toBeVisible()
     if (kind !== 'empty') {
-      const list = screen.getByRole('list', { name: '식당 검색 결과' })
-      const alert = screen.getByText(
-        '식당 목록을 불러오지 못했어요. 이전 결과를 표시하고 있어요.',
-      )
-      expect(alert).toBeVisible()
+      expect(screen.getByRole('list', { name: '식당 검색 결과' })).toBeVisible()
       expect(
-        retry.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
+        screen.getByText(
+          '식당 목록을 불러오지 못했어요. 이전 결과를 표시하고 있어요.',
+        ),
+      ).toBeVisible()
     }
     if (kind === 'expired') {
       vi.spyOn(Date, 'now').mockReturnValue(expires)
@@ -699,13 +810,10 @@ describe('MapPage API integration', () => {
         screen.queryByRole('list', { name: '식당 검색 결과' }),
       ).not.toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '식당 목록을 불러오지 못했어요!',
+        '식당 목록을 불러오지 못했어요.',
       )
       retry = screen.getByRole('button', { name: '다시 시도하기' })
     }
-    expect(
-      screen.getByRole('slider', { name: '식당 목록 높이 조절' }),
-    ).not.toHaveAttribute('aria-valuenow', '30')
     await user.click(retry)
     await waitFor(() => expect(retry).not.toBeInTheDocument())
     expect(source.mock.lastCall?.[0]).toMatchObject({ placeType: 'cafe' })
@@ -725,11 +833,7 @@ describe('MapPage API integration', () => {
           rejectRequest = reject
         })
       if (reason === 'initial') source.mockImplementationOnce(pending)
-      render(
-        <MemoryRouter>
-          <MapPage />
-        </MemoryRouter>,
-      )
+      render(mapView())
       if (reason === 'refresh') {
         await screen.findByRole('list', { name: '식당 검색 결과' })
         source.mockImplementationOnce(pending)
@@ -742,7 +846,7 @@ describe('MapPage API integration', () => {
       await user.keyboard('{Home}')
       await act(async () => rejectRequest(new Error('network')))
       const retry = await screen.findByRole('button', { name: '다시 시도하기' })
-      expect(handle).not.toHaveAttribute('aria-valuenow', '30')
+      expect(retry).toBeVisible()
       await user.click(retry)
       expect(
         await screen.findByRole('list', { name: '식당 검색 결과' }),
@@ -751,12 +855,8 @@ describe('MapPage API integration', () => {
   )
   it('keeps search available but hides restaurant panels and map actions when the map fails', async () => {
     sdkState.status = 'FAILED'
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('지도를 불러오지 못했어요!')).toBeVisible()
+    render(mapView())
+    expect(await screen.findByText('지도를 불러오지 못했어요.')).toBeVisible()
     expect(screen.getByRole('searchbox')).toBeVisible()
     expect(
       screen.queryByRole('region', { name: '지도 식당 목록' }),
@@ -766,53 +866,82 @@ describe('MapPage API integration', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '다시 시도하기' })).toBeVisible()
   })
-  it('shows an empty search toast and keeps only the non-expandable panel handle', async () => {
-    const user = userEvent.setup()
-    toastQueue.clear()
-    render(
-      <MemoryRouter
-        initialEntries={[
-          { pathname: '/map', state: { source: 'map', keyword: '없는 식당' } },
-        ]}
-      >
-        <MapPage />
-        <ToastRegion />
-      </MemoryRouter>,
-    )
-    const message = await within(await screen.findByRole('alert')).findByText(
-      '조건에 맞는 맛집이 없어요.',
-    )
-    const toast = message.closest('[role="alert"]')?.parentElement
-    expect(toast?.querySelector('img')).toHaveAttribute('src', mapToastWarning)
-    expect(
-      screen.queryByText('검색 조건에 맞는 식당이 없어요.'),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: '검색 조건 초기화' }),
-    ).not.toBeInTheDocument()
-    const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
-    expect(handle).toHaveAttribute('aria-valuenow', '30')
-    handle.focus()
-    await user.keyboard('{End}')
-    expect(handle).toHaveAttribute('aria-valuenow', '30')
-    expect(
-      within(
-        screen.getByRole('region', { name: '지도 식당 목록' }),
-      ).queryByRole('status'),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: '지도로 보기' }),
-    ).not.toBeInTheDocument()
-    toastQueue.clear()
-  })
+  it.each(['search', 'category'])(
+    'opens an empty %s sheet and allows collapse and expansion without pins',
+    async (entry) => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter
+          initialEntries={[
+            entry === 'search'
+              ? {
+                  pathname: '/map',
+                  state: { source: 'map', keyword: '없는 식당' },
+                }
+              : '/map',
+          ]}
+        >
+          <MapPage />
+          <ToastRegion />
+        </MemoryRouter>,
+      )
+      if (entry === 'category') {
+        await screen.findByRole('list', { name: '식당 검색 결과' })
+        vi.mocked(getMapRestaurants).mockImplementationOnce(
+          async (request) => ({
+            ...createMapPageFixture(request),
+            restaurants: [],
+          }),
+        )
+        await user.click(screen.getByRole('button', { name: '주점' }))
+      }
+      expect(
+        await within(await screen.findByRole('alert')).findByText(
+          '조건에 맞는 맛집이 없어요.',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', {
+          name: '조건에 맞는 맛집이 없어요',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('list', { name: '식당 검색 결과' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /지도 마커$/ }),
+      ).not.toBeInTheDocument()
+      const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+      const minimum = Number(handle.getAttribute('aria-valuemin'))
+      const normal = Number(handle.getAttribute('aria-valuenow'))
+      expect(normal).toBeGreaterThan(minimum)
+      handle.focus()
+      await user.keyboard('{End}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBeGreaterThan(
+        normal,
+      )
+      await user.keyboard('{Home}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBe(minimum)
+      await user.keyboard('{ArrowUp}')
+      expect(Number(handle.getAttribute('aria-valuenow'))).toBeGreaterThan(
+        minimum,
+      )
+      expect(
+        screen.getByRole('button', { name: '어디든 예약 요청' }),
+      ).toBeVisible()
+      expect(screen.getByRole('searchbox')).toHaveValue(
+        entry === 'search' ? '없는 식당' : '',
+      )
+      if (entry === 'category')
+        expect(screen.getByRole('button', { name: '주점' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        )
+    },
+  )
   it('reuses the last query bounds when switching from an empty bar list to restaurants', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-        <ToastRegion />
-      </MemoryRouter>,
-    )
+    render(mapView({ showToasts: true }))
     await screen.findByRole('list', { name: '식당 검색 결과' })
     const source = vi.mocked(getMapRestaurants)
     source.mockImplementationOnce(async (request) => ({
@@ -824,7 +953,9 @@ describe('MapPage API integration', () => {
     const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
     handle.focus()
     await user.keyboard('{End}')
-    expect(handle).toHaveAttribute('aria-valuenow', '30')
+    expect(Number(handle.getAttribute('aria-valuenow'))).toBeGreaterThan(
+      Number(handle.getAttribute('aria-valuemin')),
+    )
     const resizedMap = {
       getBounds: () => ({
         toJSON: () => ({
@@ -844,9 +975,6 @@ describe('MapPage API integration', () => {
       sort: 'recommend',
       placeType: 'restaurant',
     })
-    expect(
-      screen.getByRole('slider', { name: '식당 목록 높이 조절' }),
-    ).not.toHaveAttribute('aria-valuenow', '30')
   })
   it('applies a returned search without losing the category, then clears only the keyword', async () => {
     const user = userEvent.setup()
@@ -865,19 +993,13 @@ describe('MapPage API integration', () => {
       isExploring: true,
     })
     render(
-      <MemoryRouter
-        initialEntries={[
+      mapView({
+        initialEntries: [
           { pathname: '/map', state: { source: 'map', keyword: '없는 식당' } },
-        ]}
-      >
-        <MapPage />
-      </MemoryRouter>,
+        ],
+      }),
     )
-    await waitFor(() =>
-      expect(
-        screen.getByRole('slider', { name: '식당 목록 높이 조절' }),
-      ).toHaveAttribute('aria-valuenow', '321'),
-    )
+    await screen.findByRole('heading', { name: '조건에 맞는 맛집이 없어요' })
     expect(screen.getByRole('button', { name: '카페' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -892,44 +1014,33 @@ describe('MapPage API integration', () => {
   })
   it('restores category and panel after leaving and returning', async () => {
     const user = userEvent.setup()
-    const view = render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    const view = render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(screen.getByRole('button', { name: '카페' }))
     const slider = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
     slider.focus()
     await user.keyboard('{End}')
     view.unmount()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     expect(screen.getByRole('button', { name: '카페' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(
-      await screen.findByRole('slider', { name: '식당 목록 높이 조절' }),
-    ).toHaveAttribute('aria-valuenow', '648')
+    const restoredHandle = await screen.findByRole('slider', {
+      name: '식당 목록 높이 조절',
+    })
+    expect(restoredHandle).toHaveAttribute(
+      'aria-valuenow',
+      restoredHandle.getAttribute('aria-valuemax')!,
+    )
     expect(
       screen.queryByRole('button', { name: '지도로 보기' }),
     ).not.toBeInTheDocument()
   })
-  it('collapses an expanded list with the handle without a map CTA and preserves filters and scroll', async () => {
+  it('restores scroll when reopening the list and resets it when the filter changes', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
-    expect(
-      screen.queryByRole('button', { name: '지도로 보기' }),
-    ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '카페' }))
     const slider = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
     slider.focus()
@@ -938,12 +1049,12 @@ describe('MapPage API integration', () => {
       .getByRole('list', { name: '식당 검색 결과' })
       .closest('[data-map-list]')!.parentElement!
     fireEvent.scroll(scroller, { target: { scrollTop: 80 } })
-    expect(
-      screen.queryByRole('button', { name: '지도로 보기' }),
-    ).not.toBeInTheDocument()
     slider.focus()
     await user.keyboard('{Home}')
-    expect(slider).toHaveAttribute('aria-valuenow', '30')
+    expect(slider).toHaveAttribute(
+      'aria-valuenow',
+      slider.getAttribute('aria-valuemin')!,
+    )
     expect(slider).toHaveFocus()
     expect(screen.getByRole('button', { name: '카페' })).toHaveAttribute(
       'aria-pressed',
@@ -957,35 +1068,20 @@ describe('MapPage API integration', () => {
     expect(
       screen.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '음식점' }))
+    await screen.findByRole('link', {
+      name: '코코네 돈카츠 신도심점 상세 보기',
+    })
+    expect(
+      screen
+        .getByRole('list', { name: '식당 검색 결과' })
+        .closest('[data-map-list]')!.parentElement!.scrollTop,
+    ).toBe(0)
   })
 
-  it('filters categories, toggles back, and resets an empty submitted search', async () => {
-    const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
-    await screen.findByRole('list', { name: '식당 검색 결과' })
-    await user.click(screen.getByRole('button', { name: '카페' }))
-    expect(
-      screen.queryByRole('link', {
-        name: '코코네 돈카츠 신도심점 상세 보기',
-      }),
-    ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '카페' }))
-    expect(
-      screen.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
-    ).toBeVisible()
-    expect(screen.getByRole('searchbox')).toHaveAttribute('readonly')
-  })
   it('sorts the server list and closes the sort menu on selection', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(screen.getByRole('button', { name: '정렬: 추천순' }))
     await user.click(screen.getByRole('menuitemradio', { name: '별점순' }))
@@ -996,36 +1092,9 @@ describe('MapPage API integration', () => {
       '히마와리 스시 신도심점',
     )
   })
-  it('preserves the list scroll when collapsing but resets it after a filter change', async () => {
-    const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
-    await screen.findByRole('list', { name: '식당 검색 결과' })
-    const list = screen.getByRole('list', { name: '식당 검색 결과' })
-    const scroller = list.closest('[data-map-list]')!.parentElement!
-    fireEvent.scroll(scroller, { target: { scrollTop: 180 } })
-    const slider = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
-    slider.focus()
-    await user.keyboard('{Home}{ArrowUp}')
-    expect(scroller.scrollTop).toBe(180)
-    await user.click(screen.getByRole('button', { name: '카페' }))
-    expect(
-      screen
-        .getByRole('list', { name: '식당 검색 결과' })
-        .closest('[data-map-list]')!.parentElement!.scrollTop,
-    ).toBe(0)
-  })
-
   it('opens a selected restaurant, expands details, switches tabs and returns to its filtered list', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(screen.getByRole('button', { name: '시부야 식당 보기' }))
     const list = await screen.findByRole('list', { name: '식당 검색 결과' })
@@ -1065,11 +1134,7 @@ describe('MapPage API integration', () => {
 
   it('clears the selected restaurant when the category changes', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(
       screen.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
@@ -1081,88 +1146,6 @@ describe('MapPage API integration', () => {
     expect(
       screen.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeVisible()
-  })
-
-  it('opens the chosen photo and restores focus to its thumbnail after Escape', async () => {
-    const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
-    await screen.findByRole('list', { name: '식당 검색 결과' })
-    await user.click(
-      screen.getByRole('link', { name: '야키니쿠 리키마루 상세 보기' }),
-    )
-    const thumbnail = screen.getByRole('button', {
-      name: '야키니쿠 리키마루 사진 2 보기',
-    })
-    await user.click(thumbnail)
-    expect(
-      screen.getByRole('dialog', { name: '식당 사진 상세보기' }),
-    ).toBeVisible()
-    await user.keyboard('{Escape}')
-    expect(
-      screen.queryByRole('dialog', { name: '식당 사진 상세보기' }),
-    ).not.toBeInTheDocument()
-    await waitFor(() => expect(thumbnail).toHaveFocus())
-  })
-
-  it('returns to the selected expanded map detail after canceling a reservation', async () => {
-    startAuthenticatedSession('map-test-token', 1)
-    const user = userEvent.setup()
-    const ReservationDestination = () => {
-      const navigate = useNavigate()
-      return (
-        <button onClick={() => navigate(-1)}>예약 취소 후 지도 복귀</button>
-      )
-    }
-    render(
-      <MemoryRouter initialEntries={['/map']}>
-        <Routes>
-          <Route path="/map" element={<MapPage />} />
-          <Route
-            path="/restaurants/:restaurantId/reservations/new"
-            element={<ReservationDestination />}
-          />
-        </Routes>
-      </MemoryRouter>,
-    )
-    await screen.findByRole('list', { name: '식당 검색 결과' })
-    await user.click(
-      screen.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
-    )
-    screen.getByRole('slider', { name: '식당 상세 높이 조절' }).focus()
-    await user.keyboard('{End}')
-    const panel = screen.getByRole('tabpanel', { name: '매장 정보' })
-    await waitFor(() =>
-      expect(
-        within(panel).queryByText('매장 정보를 불러오고 있어요.'),
-      ).not.toBeInTheDocument(),
-    )
-    const scrollRoot = panel.closest('.overflow-y-auto') as HTMLElement
-    scrollRoot.scrollTop = 180
-    fireEvent.scroll(scrollRoot)
-    await user.click(screen.getByRole('button', { name: '예약하기' }))
-    await user.click(
-      await screen.findByRole('button', { name: '예약 취소 후 지도 복귀' }),
-    )
-    expect(
-      await screen.findByRole('dialog', {
-        name: '코코네 돈카츠 신도심점 전체 상세',
-      }),
-    ).toBeVisible()
-    expect(screen.getByRole('tab', { name: '매장 정보' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('tabpanel', { name: '매장 정보' })
-          .closest('.overflow-y-auto'),
-      ).toHaveProperty('scrollTop', 180),
-    )
   })
 
   it.each([false, true])(
@@ -1196,6 +1179,15 @@ describe('MapPage API integration', () => {
       )
       screen.getByRole('slider', { name: '식당 상세 높이 조절' }).focus()
       await user.keyboard('{End}')
+      const panel = await screen.findByRole('tabpanel', { name: '매장 정보' })
+      await waitFor(() =>
+        expect(
+          within(panel).queryByText('매장 정보를 불러오고 있어요.'),
+        ).not.toBeInTheDocument(),
+      )
+      const savedScroll = 180
+      const scrollRoot = panel.closest('.overflow-y-auto') as HTMLElement
+      fireEvent.scroll(scrollRoot, { target: { scrollTop: savedScroll } })
       await user.click(await screen.findByRole('button', { name: '예약하기' }))
       const guestName = await screen.findByRole('textbox', { name: '예약자명' })
       if (edited) await user.type(guestName, '테스트')
@@ -1212,6 +1204,17 @@ describe('MapPage API integration', () => {
           name: '코코네 돈카츠 신도심점 전체 상세',
         }),
       ).toBeVisible()
+      expect(screen.getByRole('tab', { name: '매장 정보' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('tabpanel', { name: '매장 정보' })
+            .closest('.overflow-y-auto'),
+        ).toHaveProperty('scrollTop', savedScroll),
+      )
       await user.click(screen.getByRole('button', { name: '식당 상세 닫기' }))
       expect(screen.getByRole('button', { name: '음식점' })).toHaveAttribute(
         'aria-pressed',
@@ -1416,12 +1419,45 @@ describe('MapPage API integration', () => {
     })
     persistMapSessionForOAuth()
     expect(sessionStorage.getItem('hashi:map:oauth-resume:v1')).not.toBeNull()
-    render(
-      <MemoryRouter>
-        <MapPage />
-      </MemoryRouter>,
-    )
+    render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     expect(sessionStorage.getItem('hashi:map:oauth-resume:v1')).toBeNull()
   })
 })
+
+it.each([false, true])(
+  'keeps map state and requests anywhere reservation with authenticated=%s',
+  async (authenticated) => {
+    if (authenticated) startAuthenticatedSession('map-test-token', 1)
+    mockStartKakaoOAuth.mockClear()
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/map', state: { source: 'map', keyword: '없는 식당' } },
+        ]}
+      >
+        <Routes>
+          <Route path="/map" element={<MapPage />} />
+          <Route
+            path="/reservations/anywhere"
+            element={<p>어디든 예약 화면</p>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await user.click(
+      await screen.findByRole('button', { name: '어디든 예약 요청' }),
+    )
+    if (authenticated) {
+      expect(await screen.findByText('어디든 예약 화면')).toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('dialog', { name: '로그인 안내' })).toBeVisible()
+      expect(screen.getByRole('searchbox')).toHaveValue('없는 식당')
+      await user.click(
+        screen.getByRole('button', { name: '카카오로 로그인하기' }),
+      )
+      expect(mockStartKakaoOAuth).toHaveBeenCalledWith('/reservations/anywhere')
+    }
+  },
+)

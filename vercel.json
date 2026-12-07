@@ -9,6 +9,14 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/notifications",
+      "destination": "/private-noindex-shell.html"
+    },
+    {
+      "source": "/notification-settings",
+      "destination": "/private-noindex-shell.html"
+    },
+    {
       "source": "/saved/collections/new",
       "destination": "/private-noindex-shell.html"
     },

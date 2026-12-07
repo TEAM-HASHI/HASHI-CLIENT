@@ -1,6 +1,6 @@
 # SEO Architecture
 
-이 문서는 HASHI Client의 SEO 전체 설계 방향과 운영 기준을 정의하는 현재 기준 문서입니다. 구현 과정의 결정 기록은 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`, 실행 이력은 대응 plan 문서에 남기되, 앞으로 SEO 동작을 변경할 때는 이 문서를 먼저 갱신합니다.
+이 문서는 HASHI Client의 SEO 전체 설계 방향과 운영 기준을 정의하는 현재 기준 문서입니다. SEO 동작을 변경할 때는 이 문서를 먼저 갱신하며, 실행별 작업 계획이나 검수 로그는 저장소에 포함하지 않습니다.
 
 ## 목표
 
@@ -49,7 +49,7 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 | --------------------- | ---------------------------------------------------------------------------------------- | ------------------- | --------- |
 | 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                             | `noindex, follow`   | 허용      |
 | 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms` | `noindex, follow`   | 허용      |
-| 인증·사용자 전용 화면 | `/mypage`, `/saved`, 예약·리뷰·OAuth 경로                                                | `noindex, nofollow` | 비권장    |
+| 인증·사용자 전용 화면 | `/mypage`, `/saved`, `/notifications`, `/notification-settings`, 예약·리뷰·OAuth 경로    | `noindex, nofollow` | 비권장    |
 | 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                     | `noindex, nofollow` | 비권장    |
 
 `noindex`는 검색결과 제외 요청이고, `follow`는 문서 안의 링크를 검색로봇이 탐색할 수 있게 하는 지시입니다. 민감정보 보호는 이 지시가 아니라 인증과 권한 검사로 처리합니다.
@@ -280,6 +280,12 @@ production build 후에는 다음 산출물 계약도 확인합니다.
 - 존재하지 않는 URL이 production에서 HTTP 404를 반환합니다.
 
 ## 변경 가이드
+
+### 새 라우트 추가 시 필수 등록
+
+포괄 SPA rewrite를 사용하지 않으므로, 새 라우트는 `ROUTES`와 화면 등록만으로 배포할 수 없습니다. `vercel.json`의 rewrite와 `apps/client/src/shared/seo/routePolicy.ts`의 정책을 함께 등록하고 페이지 명세에 색인 여부를 기록합니다. 비색인 사용자 화면은 private noindex shell로 연결합니다.
+
+`pnpm --filter @hashi/client test seo/vercelRouting.test.ts src/shared/seo/routePolicy.test.ts`로 현재 ROUTES 전체의 서버 진입 경로와 SPA metadata를 검증합니다. 새 라우트가 실제 서버 404 또는 404 metadata로 빠지지 않아야 합니다. 이후 `/friend-invite` 같은 라우트를 추가하는 PR에도 같은 기준을 적용합니다.
 
 ### 새 색인 페이지 추가
 

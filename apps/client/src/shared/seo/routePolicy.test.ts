@@ -33,13 +33,19 @@ describe('getRouteSeoFallback', () => {
 
   it.each([
     '/saved',
+    '/notifications',
+    '/notification-settings',
     '/mypage',
     '/profile/new',
     '/restaurants/10/reservations/new',
     '/reviews/20/edit',
     '/oauth/callback/kakao',
   ])('uses noindex, nofollow for private route %s', (pathname) => {
-    expect(getRouteSeoFallback(pathname).robots).toBe('noindex, nofollow')
+    expect(getRouteSeoFallback(pathname)).toMatchObject({
+      title: 'HASHI',
+      canonical: `https://www.hashi.kr${pathname}`,
+      robots: 'noindex, nofollow',
+    })
   })
 
   it('uses not-found metadata for unknown paths and non-positive IDs', () => {

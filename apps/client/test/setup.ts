@@ -5,6 +5,16 @@ import { vi } from 'vitest'
 
 vi.stubEnv('VITE_API_BASE_URL', 'https://api.hashi.test')
 
+// jsdom cannot initialize Lottie's browser renderer.
+vi.mock('lottie-web/build/player/lottie_light', () => ({
+  default: {
+    loadAnimation: vi.fn(() => ({
+      addEventListener: vi.fn(),
+      destroy: vi.fn(),
+    })),
+  },
+}))
+
 const installLocalStorageMock = () => {
   if (typeof window === 'undefined') {
     return

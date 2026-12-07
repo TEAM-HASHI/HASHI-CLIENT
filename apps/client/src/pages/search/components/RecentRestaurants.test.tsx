@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import {
@@ -26,7 +26,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-it('removes only confirmed missing restaurants and clears restaurant history independently of search keywords', async () => {
+it('removes only confirmed missing restaurants and preserves temporary failures', async () => {
   saveRecentRestaurant({ id: 1, name: '삭제된 식당' })
   saveRecentRestaurant({ id: 2, name: '일시 오류 식당' })
   localStorage.setItem('hashi:search:recent-keywords', JSON.stringify(['라멘']))
@@ -47,8 +47,90 @@ it('removes only confirmed missing restaurants and clears restaurant history ind
     expect(getRecentRestaurants().map(({ id }) => id)).toEqual([2]),
   )
   expect(
-    screen.getByRole('button', { name: '일시 오류 식당' }),
+    screen.getByRole('link', { name: '일시 오류 식당' }),
   ).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: '최근 본 맛집 전체 삭제' }),
+  ).toBeInTheDocument()
+  expect(localStorage.getItem('hashi:search:recent-keywords')).toBe(
+    JSON.stringify(['라멘']),
+  )
+})
+
+it('shows summary image and category and opens the selected restaurant', async () => {
+  saveRecentRestaurant({ id: 3, name: '스시 하루' })
+  vi.mocked(getRestaurantSummary).mockResolvedValue({
+    restaurantId: 3,
+    name: '스시 하루',
+    address: '일본 도쿄도 주오구',
+    foodCategory: '스시',
+    thumbnailUrl: 'https://example.com/sushi.jpg',
+    imageUrls: [],
+    reservationFee: 0,
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<RecentRestaurants />} />
+          <Route path="/restaurants/3" element={<p>식당 상세 화면</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('스시')).toBeInTheDocument()
+  expect(screen.getByText('일본 도쿄도 주오구')).toBeInTheDocument()
+  const card = screen.getByRole('link', { name: '스시 하루' })
+  expect(card).toHaveAttribute('href', '/restaurants/3')
+  expect(card.querySelector('img')).toHaveAttribute(
+    'src',
+    'https://example.com/sushi.jpg',
+  )
+  fireEvent.click(card)
+  expect(screen.getByText('식당 상세 화면')).toBeInTheDocument()
+  client.clear()
+})
+
+it('deletes one restaurant without navigation, persists it and clears only restaurant history', async () => {
+  saveRecentRestaurant({ id: 1, name: '라멘집' })
+  saveRecentRestaurant({ id: 2, name: '스시집' })
+  localStorage.setItem('hashi:search:recent-keywords', JSON.stringify(['라멘']))
+  vi.mocked(getRestaurantSummary).mockImplementation(async (restaurantId) => ({
+    restaurantId,
+    name: '식당',
+    address: '',
+    foodCategory: '',
+    imageUrls: [],
+    reservationFee: 0,
+  }))
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const show = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<RecentRestaurants />} />
+            <Route path="/restaurants/:id" element={<p>식당 상세 화면</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const view = show()
+  fireEvent.click(
+    screen.getByRole('button', { name: '스시집 최근 본 이력 삭제' }),
+  )
+  expect(screen.queryByText('식당 상세 화면')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: '스시집' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '라멘집' })).toBeInTheDocument()
+  expect(getRecentRestaurants().map(({ id }) => id)).toEqual([1])
+  view.unmount()
+  show()
+  expect(screen.queryByRole('link', { name: '스시집' })).not.toBeInTheDocument()
   fireEvent.click(
     screen.getByRole('button', { name: '최근 본 맛집 전체 삭제' }),
   )
@@ -59,4 +141,5 @@ it('removes only confirmed missing restaurants and clears restaurant history ind
   expect(localStorage.getItem('hashi:search:recent-keywords')).toBe(
     JSON.stringify(['라멘']),
   )
+  client.clear()
 })

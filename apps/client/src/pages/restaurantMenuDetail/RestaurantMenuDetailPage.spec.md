@@ -157,7 +157,7 @@
 - 메뉴 가격이 실제 숫자와 통화로 존재할 때만 `Offer`와 snapshot 가격 정보를 제공합니다. 표시용 빈 가격은 `0`으로 변환하지 않습니다.
 - 다른 메뉴 SEO 링크는 첫 조회 페이지로 고정하며 무한스크롤 추가 페이지가 head를 다시 만들지 않습니다.
 - 직접 진입한 정적 문서는 API loading 또는 일시적인 5xx 동안 `noindex, follow` 정책을 유지하고, API 성공 후 실제 메뉴 데이터로 교체합니다. 확인된 404는 `noindex, nofollow`로 전환합니다.
-- 상세 설계는 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`를 따릅니다.
+- 상세 설계는 `docs/architecture/seo.md`를 따릅니다.
 
 ## SEO 오류 구분 (HASHI-152, 2026-12-01)
 

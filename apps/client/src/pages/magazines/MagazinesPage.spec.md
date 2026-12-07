@@ -424,6 +424,6 @@ Hero banners and magazine cards render React Router `Link` elements using `getMa
 - 배너와 매거진 첫 조회 loading 또는 error 중에는 빌드에서 검증한 정적 head를 유지합니다.
 - SEO snapshot 링크는 현재 UI와 같은 `/magazines/{id}` 내부 상세 URL을 사용합니다.
 - 아직 상세 화면이 완성되지 않은 `/magazines/:magazineId`는 `noindex, follow`이며 sitemap과 내부 상세 링크에서 제외합니다.
-- 상세 설계는 `docs/superpowers/specs/2026-08-07-seo-static-prerendering-design.md`를 따릅니다.
+- 상세 설계는 `docs/architecture/seo.md`를 따릅니다.
 
 - 2026-12-01 HASHI-152: 최신 develop의 내부 매거진 상세 이동과 화면 상태를 유지하고, 필수 데이터 성공 후 최초 조회 범위의 PageSeo를 등록합니다. 로딩·일시 오류에서 기존 정적 head를 빈 데이터로 덮지 않습니다.

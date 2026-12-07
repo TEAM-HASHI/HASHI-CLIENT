@@ -15,15 +15,15 @@ const props = {
   onSelect: vi.fn(),
   onSave: vi.fn(),
 }
-it('shows restaurant card skeletons instead of a spinner during a fresh query', () => {
+it('announces a fresh query without exposing restaurant actions', () => {
   render(<MapRestaurantList {...props} status="loading" />)
-  const loading = screen.getByRole('status', { name: '식당 목록 로딩 중' })
-  expect(loading.querySelectorAll('article')).toHaveLength(3)
-  expect(loading.querySelector('img')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '식당 목록을 불러오고 있어요.',
+  )
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
-it('keeps loaded cards and adds a skeleton while the next page is pending', () => {
+it('keeps loaded cards and announces loading while the next page is pending', () => {
   render(
     <MapRestaurantList
       {...props}
@@ -37,8 +37,8 @@ it('keeps loaded cards and adds a skeleton while the next page is pending', () =
       name: `${mapFixtureRestaurants[0].name} 상세 보기`,
     }),
   ).toBeVisible()
-  const loading = screen.getByRole('status', { name: '식당 목록 로딩 중' })
-  expect(loading.querySelectorAll('article')).toHaveLength(1)
+  const loading = screen.getByRole('status')
+  expect(loading).toHaveTextContent('식당 목록을 불러오고 있어요.')
   expect(within(loading).queryByRole('button')).not.toBeInTheDocument()
 })
 it('loads the next page at the visible list bottom, but stops on failure or exhaustion', () => {
@@ -66,7 +66,7 @@ it('loads the next page at the visible list bottom, but stops on failure or exha
   observer.triggerAllIntersects()
   expect(load).toHaveBeenCalledOnce()
 })
-it('shows the full error illustration and retries a failed next page', async () => {
+it('shows an error and retries a failed next page', async () => {
   const retry = vi.fn()
   render(
     <MapRestaurantList
@@ -77,9 +77,8 @@ it('shows the full error illustration and retries a failed next page', async () 
     />,
   )
   expect(screen.getByRole('alert')).toHaveTextContent(
-    '식당 목록을 불러오지 못했어요!',
+    '식당 목록을 불러오지 못했어요.',
   )
-  expect(screen.getByRole('alert').querySelector('img')).not.toBeNull()
   await userEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
   expect(retry).toHaveBeenCalledOnce()
 })
@@ -137,10 +136,30 @@ it('shows the error message and retries a failed initial request', async () => {
   const retry = vi.fn()
   render(<MapRestaurantList {...props} status="error" onRetry={retry} />)
   expect(screen.getByRole('alert')).toHaveTextContent(
-    '식당 목록을 불러오지 못했어요!',
+    '식당 목록을 불러오지 못했어요.',
   )
-  expect(screen.getByRole('alert').querySelector('img')).not.toBeNull()
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
   expect(retry).toHaveBeenCalledOnce()
+})
+
+it('offers the reservation action only for the requested empty state', async () => {
+  const requestReservation = vi.fn()
+  const onSelect = vi.fn()
+  render(
+    <MapRestaurantList
+      {...props}
+      onSelect={onSelect}
+      showEmptyState
+      onRequestReservation={requestReservation}
+    />,
+  )
+  expect(
+    screen.getByRole('heading', { name: '조건에 맞는 맛집이 없어요' }),
+  ).toBeVisible()
+  await userEvent.click(
+    screen.getByRole('button', { name: '어디든 예약 요청' }),
+  )
+  expect(requestReservation).toHaveBeenCalledOnce()
+  expect(onSelect).not.toHaveBeenCalled()
 })
