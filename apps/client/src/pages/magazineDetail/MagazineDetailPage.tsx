@@ -28,6 +28,7 @@ import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
 import {
+  goBackOr,
   hasInAppBackEntry,
   useNativeBack,
 } from '@/shared/navigation/nativeNavigation'
@@ -97,18 +98,8 @@ const MagazineDetailContent = ({
     like.toggle()
   }
 
-  const handleBackClick = () => {
-    if (location.key !== 'default') {
-      navigate(-1)
-      return
-    }
-
-    navigate(ROUTES.magazines)
-  }
-  useNativeBack(() => {
-    void navigate(ROUTES.magazines, { replace: true })
-    return 'navigating'
-  }, !hasInAppBackEntry())
+  const handleBackClick = () => goBackOr(navigate, ROUTES.magazines)
+  useNativeBack(handleBackClick, !hasInAppBackEntry())
 
   const notFound =
     !isValidId ||
