@@ -1,3 +1,5 @@
+import type { APPLE_LOGIN_ACTION } from '@hashi/mobile-webview-protocol/auth'
+
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestSuccessResponse } from '@/shared/api/request'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
@@ -6,7 +8,9 @@ import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
 let queue: Promise<unknown> = Promise.resolve()
 
-export const requestAppWebViewSession = (action: 'login' | 'restore') => {
+export const requestAppWebViewSession = (
+  action: 'login' | 'restore' | typeof APPLE_LOGIN_ACTION,
+) => {
   const version = getAuthSessionVersion()
   const isCurrent = () => getAuthSessionVersion() === version
   const result = queue.then(async () => {

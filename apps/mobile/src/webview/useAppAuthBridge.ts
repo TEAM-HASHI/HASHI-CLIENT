@@ -1,17 +1,25 @@
 import { useRef } from 'react'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
+import {
+  APPLE_LOGIN_ACTION,
+  type AppAppleLoginFailure,
+} from '@hashi/mobile-webview-protocol/auth'
 
+import { AppAppleLoginError } from '../features/auth/appAuthApi'
 import type { AppAuthResult } from '../features/auth/appAuthSession'
-import { nativeAppAuth } from '../features/auth/nativeAppAuth'
+import {
+  appleLoginAvailable,
+  nativeAppAuth,
+} from '../features/auth/nativeAppAuth'
 import { getNavigationTarget } from './webviewNavigation'
 
 const CHANNEL = 'hashi-app-auth-v1'
 
 type AuthRequest = {
   id: string
-  action: keyof typeof nativeAppAuth
+  action: 'login' | 'restore' | 'logout' | typeof APPLE_LOGIN_ACTION
 }
-type AuthReply = AppAuthResult | { status: 'error' }
+type AuthReply = AppAuthResult | AppAppleLoginFailure | { status: 'error' }
 
 const parseRequest = (data: string): AuthRequest | undefined => {
   try {
@@ -26,6 +34,7 @@ const parseRequest = (data: string): AuthRequest | undefined => {
       /^[a-f0-9-]{36}$/.test(value.id) &&
       'action' in value &&
       (value.action === 'login' ||
+        value.action === APPLE_LOGIN_ACTION ||
         value.action === 'restore' ||
         value.action === 'logout')
     ) {
@@ -58,9 +67,26 @@ export const useAppAuthBridge = (webUrl: string | null) => {
       )
     }
 
-    void nativeAppAuth[request.action]()
+    if (request.action === APPLE_LOGIN_ACTION && !appleLoginAvailable) {
+      respond({ status: 'error' })
+      return
+    }
+    const action =
+      request.action === APPLE_LOGIN_ACTION
+        ? nativeAppAuth.loginWithApple
+        : nativeAppAuth[request.action]
+    void action()
       .then(respond)
-      .catch(() => respond({ status: 'error' }))
+      .catch((error: unknown) => {
+        if (
+          request.action === APPLE_LOGIN_ACTION &&
+          error instanceof AppAppleLoginError
+        ) {
+          respond({ status: 'apple-error', reason: error.reason })
+        } else {
+          respond({ status: 'error' })
+        }
+      })
   }
 
   return { ref, onMessage }
