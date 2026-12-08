@@ -339,3 +339,7 @@ page spec이 있는 경우 `Data Dependencies`와 `Verification` 섹션을 실�
 - `packages/hds-ui`는 API, query, mutation, route, tracking, product copy, domain data를 알면 안 됩니다.
 - `packages/hds-icons`는 데이터 레이어와 무관해야 합니다.
 - 여러 앱이나 패키지가 같은 API helper를 요구하게 되면 별도 shared package 도입을 검토합니다.
+
+## 최근 본 식당 계정 이력
+
+`features/recentRestaurants`가 검색·마이에서 공유하는 계정 이력 endpoint·세션별 Query·삭제 및 로그인 병합을 소유한다. 비회원 기기 이력 저장소는 기존 모듈을 유지하며, 인증 시 병합 성공 이후 전송한 기록만 제거한다. 저장·컬렉션 mutation은 최근 이력의 저장 상태·수를 함께 무효화한다.

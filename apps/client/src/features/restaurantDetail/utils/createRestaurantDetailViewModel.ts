@@ -97,7 +97,7 @@ const formatBusinessHoursSummary = (
   return `${dateLabel} ${todayHours.openTime} ~ ${todayHours.closeTime}`
 }
 
-const formatPriceRange = (
+export const formatPriceRange = (
   priceRange: RestaurantStoreInformation['priceRange'],
 ) => {
   if (!priceRange?.currency || priceRange.minPrice === undefined) {

@@ -1,3 +1,5 @@
+import { saveRecentRestaurant } from '@/features/recentRestaurants/recentRestaurants'
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { showToast } from '@hashi/hds-ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -38,9 +40,11 @@ export const useMapRestaurantDetail = ({
   const [activeTab, setActiveTab] = useState<RestaurantDetailTab>(initialTab)
   const restaurantId = Number(restaurant.id)
   const hasValidId = Number.isSafeInteger(restaurantId) && restaurantId > 0
+  const { isAuthenticated } = useAuthStatus()
   const summaryQuery = useQuery({
     ...restaurantSummaryQueryOptions(restaurantId),
     enabled: hasValidId,
+    refetchOnMount: isAuthenticated ? 'always' : true,
   })
   const isExpanded = stage === 'expanded'
   const photos = useRestaurantPhotos(
@@ -59,6 +63,18 @@ export const useMapRestaurantDetail = ({
   const [isSortPending, setIsSortPending] = useState(false)
   const sortRequest = useRef(0)
   const client = useQueryClient()
+  useEffect(() => {
+    if (!summaryQuery.isSuccess || summaryQuery.isFetching) return
+    if (!isAuthenticated && summaryQuery.data)
+      saveRecentRestaurant({ id: restaurantId, name: summaryQuery.data.name })
+  }, [
+    isAuthenticated,
+    restaurantId,
+    summaryQuery.data,
+    summaryQuery.dataUpdatedAt,
+    summaryQuery.isSuccess,
+    summaryQuery.isFetching,
+  ])
   const [isReviewEntryReady, setIsReviewEntryReady] = useState(
     initialTab !== 'review' || initialReviewSort !== undefined,
   )

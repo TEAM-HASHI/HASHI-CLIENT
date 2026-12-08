@@ -41,16 +41,17 @@ export interface RecentRestaurantActions {
   onDeleteAll: () => void
 }
 
-type RecentRestaurantsScreenProps = { onBack: () => void } & (
-  | { state: { status: 'unavailable' } }
-  | ({ state: RecentRestaurantsState } & RecentRestaurantActions)
-)
+type RecentRestaurantsScreenProps = {
+  state: RecentRestaurantsState
+  onBack: () => void
+  pending?: boolean
+} & RecentRestaurantActions
 
 export const RecentRestaurantsScreen = (
   props: RecentRestaurantsScreenProps,
 ) => {
-  const { state, onBack } = props
-  const actions = 'onDelete' in props ? props : undefined
+  const { state, onBack, pending } = props
+  const actions = props
   const [openId, setOpenId] = useState<number | null>(null)
   const gesture = useRef<{ pointerId: number; x: number; y: number } | null>(
     null,
@@ -70,9 +71,11 @@ export const RecentRestaurantsScreen = (
             ? {
                 type: 'text',
                 label: '전체 삭제',
+                disabled: pending,
                 onClick: () => {
+                  if (pending) return
                   setOpenId(null)
-                  actions?.onDeleteAll()
+                  actions.onDeleteAll()
                 },
               }
             : undefined
@@ -112,26 +115,16 @@ export const RecentRestaurantsScreen = (
           </Button>
         </div>
       )}
-      {(state.status === 'unavailable' || state.status === 'success') &&
-        (state.status === 'unavailable' || state.restaurants.length === 0 ? (
+      {state.status === 'success' &&
+        (state.restaurants.length === 0 ? (
           <div className="flex flex-col items-center gap-6 px-5 pt-60 pb-5 text-center">
             <img alt="" src={recentEmpty} />
             <div>
               <h1 className="typo-sub-header-1 text-cool-gray-900">
-                {state.status === 'unavailable'
-                  ? '서비스를 준비하고 있어요.'
-                  : '아직 둘러본 맛집이 없어요'}
+                아직 둘러본 맛집이 없어요
               </h1>
               <p className="typo-body-8 text-cool-gray-500 mt-2">
-                {state.status === 'unavailable' ? (
-                  <>
-                    더 편한 Hashi 이용을 위해
-                    <br />
-                    현재 기능을 준비하고 있어요.
-                  </>
-                ) : (
-                  '마음에 드는 일본 맛집을 찾아보세요'
-                )}
+                마음에 드는 일본 맛집을 찾아보세요
               </p>
             </div>
           </div>
@@ -261,6 +254,7 @@ export const RecentRestaurantsScreen = (
                       <IconButton
                         aria-label={`${restaurant.name} 저장`}
                         aria-pressed={restaurant.saved}
+                        disabled={pending}
                         size="sm"
                         onPointerDown={(event) => event.stopPropagation()}
                         onClick={() => actions?.onSave(restaurant.id)}
@@ -288,6 +282,7 @@ export const RecentRestaurantsScreen = (
                       openId !== restaurant.id && 'sr-only',
                     )}
                     type="button"
+                    disabled={pending}
                     onFocus={() => setOpenId(restaurant.id)}
                     onClick={() => {
                       setOpenId(null)

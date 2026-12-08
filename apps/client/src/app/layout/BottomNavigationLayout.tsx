@@ -119,9 +119,7 @@ export const BottomNavigationLayout = () => {
   const navigationPath = isNotifications
     ? ROUTES.home
     : collectionMap && collectionMap.origin !== 'map'
-      ? collectionMap.origin === 'mypage'
-        ? ROUTES.mypageSaved
-        : ROUTES.saved
+      ? ROUTES.saved
       : location.pathname
   const selected = getBottomNavigationValue(
     navigationPath,

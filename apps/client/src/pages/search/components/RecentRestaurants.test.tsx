@@ -1,3 +1,17 @@
+import {
+  startAuthenticatedSession,
+  clearAuthSession,
+} from '@/shared/auth/authSession'
+import {
+  getAccountRecentRestaurants,
+  deleteAccountRecentRestaurants,
+  mergeAccountRecentRestaurants,
+} from '@/features/recentRestaurants/api/recentRestaurantsApi'
+vi.mock('@/features/recentRestaurants/api/recentRestaurantsApi', () => ({
+  getAccountRecentRestaurants: vi.fn(),
+  deleteAccountRecentRestaurants: vi.fn(),
+  mergeAccountRecentRestaurants: vi.fn(),
+}))
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   cleanup,
@@ -22,6 +36,7 @@ vi.mock('@/features/restaurantDetail/api/getRestaurantSummary', () => ({
 
 afterEach(() => {
   cleanup()
+  clearAuthSession()
   localStorage.clear()
   vi.resetAllMocks()
 })
@@ -142,4 +157,79 @@ it('deletes one restaurant without navigation, persists it and clears only resta
     JSON.stringify(['라멘']),
   )
   client.clear()
+})
+
+it('uses account cards without detail reads and deletes the whole account history from search', async () => {
+  saveRecentRestaurant({ id: 99, name: '기기 이력' })
+  startAuthenticatedSession('account', 1)
+  const card = {
+    restaurantId: 1,
+    name: '계정 식당',
+    area: '도쿄',
+    foodCategory: '초밥',
+    imageUrls: [],
+    rating: 0,
+    saveCount: 0,
+    saved: false,
+  }
+  vi.mocked(mergeAccountRecentRestaurants).mockResolvedValue(null)
+  vi.mocked(getAccountRecentRestaurants).mockResolvedValue({
+    content: [card],
+    hasNext: false,
+  })
+  vi.mocked(deleteAccountRecentRestaurants).mockImplementation(async () => {
+    vi.mocked(getAccountRecentRestaurants).mockResolvedValue({
+      content: [],
+      hasNext: false,
+    })
+    return null
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <RecentRestaurants />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole('link', { name: '계정 식당' })).toBeVisible()
+  expect(
+    screen.queryByRole('link', { name: '기기 이력' }),
+  ).not.toBeInTheDocument()
+  expect(getRestaurantSummary).not.toHaveBeenCalled()
+  fireEvent.click(
+    screen.getByRole('button', { name: '최근 본 맛집 전체 삭제' }),
+  )
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: '계정 식당' }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(deleteAccountRecentRestaurants).toHaveBeenCalledWith(undefined)
+})
+it('does not fall back to device history when the account request fails', async () => {
+  saveRecentRestaurant({ id: 99, name: '기기 이력' })
+  startAuthenticatedSession('account', 1)
+  vi.mocked(mergeAccountRecentRestaurants).mockRejectedValue(
+    new Error('offline'),
+  )
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <RecentRestaurants />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(
+    await screen.findByRole('button', { name: '다시 시도하기' }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('link', { name: '기기 이력' }),
+  ).not.toBeInTheDocument()
+  expect(getRecentRestaurants()).toHaveLength(1)
 })

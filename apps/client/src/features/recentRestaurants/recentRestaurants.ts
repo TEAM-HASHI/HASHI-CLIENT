@@ -7,6 +7,7 @@ const MAX_COUNT = 10
 export interface RecentRestaurant {
   id: number
   name: string
+  viewedAt?: string
 }
 
 const getSnapshot = () => {
@@ -37,6 +38,12 @@ const parseRestaurants = (stored: string): RecentRestaurant[] => {
         return true
       })
       .slice(0, MAX_COUNT)
+      .map(({ id, name, viewedAt }) => ({
+        id,
+        name,
+        ...(typeof viewedAt === 'string' &&
+          Number.isFinite(Date.parse(viewedAt)) && { viewedAt }),
+      }))
   } catch {
     return []
   }
@@ -62,7 +69,11 @@ export const saveRecentRestaurant = (restaurant: RecentRestaurant) => {
     return
   writeRestaurants(
     [
-      { id: restaurant.id, name: restaurant.name.trim() },
+      {
+        id: restaurant.id,
+        name: restaurant.name.trim(),
+        viewedAt: new Date().toISOString(),
+      },
       ...getRecentRestaurants().filter(({ id }) => id !== restaurant.id),
     ].slice(0, MAX_COUNT),
   )
@@ -89,4 +100,18 @@ const subscribe = (onChange: () => void) => {
 export const useRecentRestaurants = () => {
   const stored = useSyncExternalStore(subscribe, getSnapshot, () => '[]')
   return useMemo(() => parseRestaurants(stored), [stored])
+}
+
+export const removeMergedRecentRestaurants = (merged: RecentRestaurant[]) => {
+  const current = getRecentRestaurants()
+  const next = current.filter(
+    (item) =>
+      !merged.some(
+        (sent) =>
+          sent.id === item.id &&
+          sent.name === item.name &&
+          sent.viewedAt === item.viewedAt,
+      ),
+  )
+  if (next.length !== current.length) writeRestaurants(next)
 }
