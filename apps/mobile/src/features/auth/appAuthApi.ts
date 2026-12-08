@@ -1,3 +1,5 @@
+import type { AppAppleLoginFailureReason } from '@hashi/mobile-webview-protocol/auth'
+
 import { getHttpsUrl } from '../../shared/getHttpsUrl'
 import {
   AppSessionExpired,
@@ -23,6 +25,24 @@ const tokens = (value: unknown): AppTokens => {
   return { accessToken, refreshToken }
 }
 
+const APPLE_LOGIN_PATH = 'app/apple/login'
+const appleFailureByCode = new Map<string, AppAppleLoginFailureReason>([
+  ['COMMON-400', 'invalid-code'],
+  ['AUTH-013', 'apple-rejected'],
+  ['AUTH-001', 'app-session-rejected'],
+  ['COMMON-404', 'route-unavailable'],
+  ['AUTH-011', 'device-limit'],
+  ['AUTH-014', 'apple-server-error'],
+  ['AUTH-012', 'service-unavailable'],
+  ['AUTH-015', 'service-unavailable'],
+])
+
+export class AppAppleLoginError extends Error {
+  constructor(readonly reason: AppAppleLoginFailureReason) {
+    super('Apple app login failed')
+  }
+}
+
 export const createAppAuthApi = (apiUrl: string | undefined) => {
   const base = getHttpsUrl(apiUrl)
 
@@ -41,11 +61,23 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         signal: controller.signal,
         credentials: 'omit',
       })
-      if (response.status === 401 && path !== 'app/kakao/login') {
+      if (response.status === 401 && !path.endsWith('/login')) {
         throw new AppSessionExpired()
       }
       if (path === 'app/reissue' && [400, 403, 404].includes(response.status)) {
         throw new AppSessionRestoreRejected('Saved app session was rejected')
+      }
+      if (path === APPLE_LOGIN_PATH && !response.ok) {
+        const body: unknown = await response.json().catch(() => null)
+        const code =
+          body && typeof body === 'object' && 'code' in body
+            ? body.code
+            : undefined
+        const reason =
+          typeof code === 'string' ? appleFailureByCode.get(code) : undefined
+        if (reason) throw new AppAppleLoginError(reason)
+        if (response.status === 404)
+          throw new AppAppleLoginError('route-unavailable')
       }
       if (!response.ok) throw new Error('App auth request failed')
       const result = record(await response.json())
@@ -53,17 +85,31 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         throw new Error('App auth request failed')
       }
       return result.data
+    } catch (error) {
+      if (path === APPLE_LOGIN_PATH && controller.signal.aborted) {
+        throw new AppAppleLoginError('timeout')
+      }
+      throw error
     } finally {
       clearTimeout(timeout)
     }
   }
 
+  const login = async (path: string, credentials: object) => {
+    const result = record(await post(path, credentials))
+    if (result.registered === false) return { registered: false } as const
+    if (result.registered !== true) throw new Error('Invalid login result')
+    return { registered: true, tokens: tokens(result.tokens) } as const
+  }
+
   return {
-    async login(kakaoAccessToken: string) {
-      const result = record(await post('app/kakao/login', { kakaoAccessToken }))
-      if (result.registered === false) return { registered: false } as const
-      if (result.registered !== true) throw new Error('Invalid login result')
-      return { registered: true, tokens: tokens(result.tokens) } as const
+    login: (kakaoAccessToken: string) =>
+      login('app/kakao/login', { kakaoAccessToken }),
+    async loginWithApple(authorizationCode: string) {
+      if (!authorizationCode.trim() || authorizationCode.length > 4096) {
+        throw new AppAppleLoginError('invalid-code')
+      }
+      return login(APPLE_LOGIN_PATH, { authorizationCode })
     },
     async reissue(refreshToken: string) {
       return tokens(await post('app/reissue', { refreshToken }))
