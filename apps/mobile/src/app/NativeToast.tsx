@@ -10,6 +10,7 @@ import {
   CheckIcon,
   CopyIcon,
   LinkIcon,
+  WarningTriangleDarkIcon,
   WarningTriangleLegacyIcon,
   WarningTriangleLightIcon,
 } from '@hashi/hds-icons/native'
@@ -22,6 +23,7 @@ const toastIcons = {
   note: <WarningTriangleLegacyIcon />,
   'map-toast-warning': <WarningTriangleLightIcon />,
   'search-toast-warning': <WarningTriangleLightIcon />,
+  'warning-triangle-dark': <WarningTriangleDarkIcon />,
 }
 
 export const NativeToast = ({ toast }: { toast: ActiveToast }) => {

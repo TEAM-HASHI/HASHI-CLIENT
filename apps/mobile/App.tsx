@@ -18,6 +18,7 @@ import {
 } from '@hashi/mobile-webview-protocol/chrome'
 import {
   TOAST_ARTWORK_USER_AGENT,
+  TOAST_DARK_WARNING_USER_AGENT,
   TOAST_USER_AGENT,
 } from '@hashi/mobile-webview-protocol/toast'
 
@@ -92,7 +93,7 @@ export const App = () => {
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
                     onNavigationMessage(event)
