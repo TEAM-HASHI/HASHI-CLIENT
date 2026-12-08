@@ -1,4 +1,4 @@
-import { CheckIcon, NoteIcon } from '@hashi/hds-icons'
+import { CheckIcon, WarningTriangleLightIcon } from '@hashi/hds-icons'
 import { DEFAULT_TOAST_TIMEOUT } from '@hashi/hds-ui'
 import { useEffect } from 'react'
 
@@ -39,9 +39,9 @@ export const NotificationConsentResult = ({
             className="text-success size-6.5 shrink-0"
           />
         ) : (
-          <NoteIcon
+          <WarningTriangleLightIcon
             aria-hidden="true"
-            className="text-primary-100 size-6.5 shrink-0"
+            className="size-6.5 shrink-0"
           />
         )}
         <p className="typo-long-body-1 min-w-0">
