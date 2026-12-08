@@ -1,8 +1,16 @@
+import {
+  APPLE_AUTH_USER_AGENT,
+  APPLE_LOGIN_ACTION,
+  isAppAppleLoginFailureReason,
+  type AppAppleLoginFailure,
+} from '@hashi/mobile-webview-protocol/auth'
+
 const CHANNEL = 'hashi-app-auth-v1'
 
-type Action = 'login' | 'restore' | 'logout'
+type Action = 'login' | 'restore' | 'logout' | typeof APPLE_LOGIN_ACTION
 type Reply =
   | { status: 'exchange'; code: string; codeVerifier: string }
+  | AppAppleLoginFailure
   | {
       status: 'signed-out' | 'unregistered' | 'cancelled' | 'logout-unconfirmed'
     }
@@ -22,12 +30,24 @@ const getBridge = () => {
   return typeof bridge?.postMessage === 'function' ? bridge : undefined
 }
 
-const parseReply = (value: unknown): Reply => {
+export const supportsAppAppleLogin = () =>
+  Boolean(getBridge()) &&
+  window.navigator.userAgent.split(/\s+/).includes(APPLE_AUTH_USER_AGENT)
+
+const parseReply = (value: unknown, action: Action): Reply => {
   if (!value || typeof value !== 'object' || !('status' in value)) {
     throw new Error('Invalid app auth reply')
   }
 
   const { status } = value
+  if (
+    action === APPLE_LOGIN_ACTION &&
+    status === 'apple-error' &&
+    'reason' in value &&
+    isAppAppleLoginFailureReason(value.reason)
+  ) {
+    return { status, reason: value.reason }
+  }
   if (
     status === 'exchange' &&
     'code' in value &&
@@ -52,6 +72,9 @@ const parseReply = (value: unknown): Reply => {
 const pending = new Map<Action, Promise<Reply>>()
 
 export const requestAppAuth = (action: Action) => {
+  if (action === APPLE_LOGIN_ACTION && !supportsAppAppleLogin()) {
+    return Promise.reject(new Error('Apple app auth bridge unavailable'))
+  }
   const existing = pending.get(action)
   if (existing) return existing
   const promise = new Promise<Reply>((resolve, reject) => {
@@ -70,7 +93,7 @@ export const requestAppAuth = (action: Action) => {
       if (detail?.id !== id) return
       cleanup()
       try {
-        resolve(parseReply(detail))
+        resolve(parseReply(detail, action))
       } catch (error) {
         reject(error)
       }
@@ -80,7 +103,7 @@ export const requestAppAuth = (action: Action) => {
         cleanup()
         reject(new Error('App auth timed out'))
       },
-      action === 'login' ? 180_000 : 65_000,
+      action === 'login' || action === APPLE_LOGIN_ACTION ? 180_000 : 65_000,
     )
     window.addEventListener(CHANNEL, receive)
     try {

@@ -11,6 +11,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
+import { APPLE_AUTH_USER_AGENT } from '@hashi/mobile-webview-protocol/auth'
 import {
   ATOMIC_TABS_USER_AGENT,
   CHROME_USER_AGENT,
@@ -23,6 +24,7 @@ import {
 
 import { AppSplash } from './src/app/AppSplash'
 import { NativeToast } from './src/app/NativeToast'
+import { appleLoginAvailable } from './src/features/auth/nativeAppAuth'
 import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
 import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
 import { NativeChrome } from './src/navigation/NativeChrome'
@@ -36,6 +38,9 @@ const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
 const insetsUserAgent =
   Platform.OS === 'android' ? ` ${ANDROID_NATIVE_INSETS_USER_AGENT}` : ''
+const appleAuthUserAgent = appleLoginAvailable
+  ? ` ${APPLE_AUTH_USER_AGENT}`
+  : ''
 
 export const App = () => {
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
@@ -92,7 +97,7 @@ export const App = () => {
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
                     onNavigationMessage(event)
