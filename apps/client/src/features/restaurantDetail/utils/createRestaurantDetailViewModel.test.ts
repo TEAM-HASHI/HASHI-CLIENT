@@ -320,3 +320,45 @@ describe('restaurant menu image mapping', () => {
     },
   )
 })
+
+describe('menu won estimate mapping', () => {
+  it.each([11407, 0])(
+    'keeps the server rounded amount %s for list and detail',
+    (amount) => {
+      const menu = {
+        menuId: 1,
+        name: 'Menu',
+        currency: 'JPY',
+        price: 1200,
+        wonEstimate: { amount, krwPer100Jpy: 1 },
+      }
+      for (const result of [
+        createRestaurantMenusViewModel([menu])[0],
+        createRestaurantMenuViewModel(menu),
+      ]) {
+        expect(result).toEqual(
+          expect.objectContaining({
+            price: '1,200',
+            wonPrice: amount.toLocaleString('ko-KR'),
+          }),
+        )
+      }
+    },
+  )
+  it.each([undefined, null, {}, { amount: -1 }, { amount: Number.NaN }])(
+    'does not invent a conversion for an unavailable estimate %#',
+    (wonEstimate) => {
+      expect(
+        createRestaurantMenuViewModel({
+          menuId: 1,
+          name: 'Menu',
+          currency: 'JPY',
+          price: 1200,
+          wonEstimate,
+        } as Parameters<typeof createRestaurantMenuViewModel>[0]),
+      ).toEqual(
+        expect.objectContaining({ price: '1,200', wonPrice: undefined }),
+      )
+    },
+  )
+})

@@ -49,6 +49,13 @@
 
 ## Data Dependencies
 
+### HASHI-288 원화 예상 가격 연결
+
+- 서버 계약: `HASHI-SERVER/docs/contracts/menu-exchange-rate.md`. 일반 식당과 오늘의 식당은 같은 공개 메뉴 API를 사용한다.
+- 목록은 `GET /api/v1/restaurants/{restaurantId}/menus`와 기존 `restaurantDetailQueryKeys.menus(...)` 무한 조회를, 상세는 `GET /api/v1/restaurants/{restaurantId}/menus/{menuId}`와 `restaurantDetailQueryKeys.menu(...)`를 재사용한다.
+- 기존 `currency`·`price`는 원본 가격, `wonEstimate.amount`는 서버가 반올림한 원화 예상 가격이다. 프론트는 환율을 별도로 조회하거나 금액을 재계산·반올림하지 않는다.
+- 통화 선택은 추가 API 요청 없이 화면 상태만 변경한다. 기존 query key와 최초·추가 조회의 로딩·빈 상태·오류·재시도 계약을 유지한다.
+
 - 사진 개수는 기존 `useRestaurantPhotos(restaurantId, false)`의 counts query를 재사용합니다. 메뉴 상세에서는 사진 목록 infinite query를 실행하지 않습니다.
 - 공개 `GET /api/v1/restaurants/{restaurantId}/photos`의 counts를 공유 사진 query로 사용합니다. 오류·미확인 개수를 목데이터 또는 0으로 대체하지 않습니다.
 
@@ -71,7 +78,7 @@
   - path: `restaurantId`
   - path: `menuId`
 - response usage:
-  - 선택 메뉴 이미지, 이름, 가격, 설명
+  - 선택 메뉴 이미지, 이름, 원본 가격과 `wonEstimate.amount`, 설명
   - 다른 메뉴 총 개수 `otherMenuCount`
 - loading state: 식당 헤더·탭·하단 액션은 유지하고 메뉴 영역에서 로딩을 표시
 - error state: 404는 메뉴 없음 안내. 네트워크·타임아웃·5xx는 공통 정책으로 최대 한 번 자동 재시도하고, 실패 시 메뉴 영역의 `다시 시도`로 동일 메뉴를 재조회한다. 페이지 오류 경계로 전파하지 않는다.
@@ -86,7 +93,7 @@
   - query: `size=10`
   - query: 다음 페이지 `cursor`
 - response usage:
-  - 다른 메뉴 목록
+  - 다른 메뉴 목록과 각 항목의 `wonEstimate.amount`
 - loading state: 최초 조회와 최초 실패 후 재시도는 다른 메뉴 영역에만 스켈레톤을 표시하며, 선택 메뉴와 페이지 액션은 유지합니다.
 - error state: 최초 실패는 다른 메뉴 영역 재시도; 추가 조회 실패는 기존 목록 유지 및 실패한 cursor 재시도. 이 목록 오류는 page critical error에 포함하지 않음
 
@@ -98,7 +105,8 @@
 
 ## State
 
-- local state: none
+- local state:
+  - 선택 통화 (엔화/원화), 상세와 다른 메뉴가 공유
   - auth gate bottom sheet open/closed
 - URL state:
   - `restaurantId`
@@ -140,9 +148,11 @@
 
 ## HASHI-284 메뉴 리디자인
 
-- 기준: HASHI-PLAN main `8cda2b1`의 `RESTAURANT_MENU`, `RES_TODAY_RESTAURANT_MENU`와 [Figma 초록색 메뉴 영역](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-76931).
-- 메뉴 목록·상세·다른 메뉴는 기존 조회, 이미지 fallback, 선택·이동·저장·예약 로직을 재사용한다. 새 API나 임의 환율은 추가하지 않는다.
-- 사용자 결정으로 통화 선택 UI와 환율 안내를 먼저 제공한다. 원화 전환은 환율 API 연동 전까지 비활성화하고, 가격은 서버 통화·금액을 유지한다. 안내는 사용자가 열고 닫으며 닫은 뒤 자동으로 다시 열리지 않는다.
+- 기준: HASHI-PLAN main `0a9873f`의 `RESTAURANT_MENU`, `RES_TODAY_RESTAURANT_MENU`와 [Figma 초록색 메뉴 영역](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-76931).
+- 메뉴 목록·상세·다른 메뉴는 기존 조회, 이미지 fallback, 선택·이동·저장·예약 로직을 재사용한다.
+- 일반 식당·오늘의 식당의 메뉴 목록, 선택 메뉴 상세와 다른 메뉴는 엔화·원화 선택을 제공한다. 상세와 다른 메뉴는 같은 선택을 공유하며, 추가 조회한 메뉴도 현재 선택을 따른다. 최초 선택은 엔화다.
+- 환산값이 null이거나 누락됐거나 유효하지 않은 메뉴는 원본 통화·가격을 유지한다. 표시 중인 메뉴 전체에 유효한 환산값이 없으면 원화 버튼을 비활성화하고 엔화를 표시한다. 유효한 0원은 누락으로 취급하지 않는다.
+- 환율 안내는 사용자가 열고 닫으며 닫은 뒤 자동으로 다시 열리지 않는다.
 - 환율 안내가 열렸을 때 Escape는 안내만 닫고 바깥 상세 화면은 유지한다. Escape나 닫기 버튼으로 안내를 닫으면 환율 안내 버튼으로 포커스를 돌려준다.
 - 대표 메뉴에는 목록·선택 메뉴 상세 모두 대표 배지를 표시한다. 선택 메뉴 상세의 배지가 Figma에 없더라도 기획 계약을 유지한다.
 - 빈 화면은 공통 빈 상태를 재사용한다. Figma에 안내 문구가 없지만 명세에 따라 일반 메뉴는 `아직 등록된 메뉴가 없어요.`, 오늘의 식당은 `메뉴 리스트를 준비중이에요.`를 유지한다.

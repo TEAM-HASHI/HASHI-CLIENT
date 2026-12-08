@@ -1,10 +1,14 @@
 import type { Ref } from 'react'
 
 import { RestaurantMenuListSection } from '@/features/restaurantDetail/components/RestaurantMenuListSection'
-import type { RestaurantMenu } from '@/features/restaurantDetail/types/restaurantDetail'
+import type {
+  RestaurantMenu,
+  RestaurantMenuCurrency,
+} from '@/features/restaurantDetail/types/restaurantDetail'
 
 interface RestaurantOtherMenuSectionProps {
   menus: RestaurantMenu[]
+  currency: RestaurantMenuCurrency
   hasMoreMenus: boolean
   isError?: boolean
   isLoading?: boolean
@@ -17,6 +21,7 @@ interface RestaurantOtherMenuSectionProps {
 
 export const RestaurantOtherMenuSection = ({
   menus,
+  currency,
   hasMoreMenus,
   isError,
   isLoading,
@@ -38,6 +43,7 @@ export const RestaurantOtherMenuSection = ({
       <div className="mt-2">
         <RestaurantMenuListSection
           showCurrencyControl={false}
+          currency={currency}
           hasMoreMenus={hasMoreMenus}
           isMenuListError={isError}
           isLoading={isLoading}

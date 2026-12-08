@@ -1,7 +1,7 @@
 import { Dialog } from '@hashi/hds-ui'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { RestaurantMenuCurrencyControl } from '@/features/restaurantDetail/components/RestaurantMenuCurrencyControl'
 
@@ -12,7 +12,11 @@ it('closes the currency information with Escape without closing its parent dialo
   render(
     <Dialog.Root defaultOpen>
       <Dialog.Content aria-label="식당 상세">
-        <RestaurantMenuCurrencyControl />
+        <RestaurantMenuCurrencyControl
+          currency="JPY"
+          canDisplayWon={false}
+          onCurrencyChange={vi.fn()}
+        />
       </Dialog.Content>
     </Dialog.Root>,
   )
@@ -33,7 +37,13 @@ it('closes the currency information with Escape without closing its parent dialo
 
 it('returns focus to the information trigger after keyboard dismissal', async () => {
   const user = userEvent.setup()
-  render(<RestaurantMenuCurrencyControl />)
+  render(
+    <RestaurantMenuCurrencyControl
+      currency="JPY"
+      canDisplayWon={false}
+      onCurrencyChange={vi.fn()}
+    />,
+  )
   const trigger = screen.getByRole('button', { name: '환율 안내' })
   await user.click(trigger)
   await user.tab()

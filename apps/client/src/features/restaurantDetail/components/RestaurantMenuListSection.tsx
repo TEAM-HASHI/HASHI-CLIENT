@@ -1,13 +1,18 @@
 import { Badge, Button } from '@hashi/hds-ui'
-import type { Ref } from 'react'
+import { useState, type Ref } from 'react'
 
 import { RestaurantMenuCurrencyControl } from '@/features/restaurantDetail/components/RestaurantMenuCurrencyControl'
 import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
-import type { RestaurantMenu } from '@/features/restaurantDetail/types/restaurantDetail'
+import { getRestaurantMenuPrice } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
+import type {
+  RestaurantMenu,
+  RestaurantMenuCurrency,
+} from '@/features/restaurantDetail/types/restaurantDetail'
 import { ListEmptyState } from '@/shared/components/listEmptyState'
 
 interface RestaurantMenuListSectionProps {
   menus: RestaurantMenu[]
+  currency?: RestaurantMenuCurrency
   showCurrencyControl?: boolean
   emptyDescription?: string
   hasMoreMenus?: boolean
@@ -21,6 +26,7 @@ interface RestaurantMenuListSectionProps {
 
 export const RestaurantMenuListSection = ({
   menus,
+  currency,
   showCurrencyControl = true,
   emptyDescription = '메뉴 리스트를 준비중이에요.',
   hasMoreMenus = false,
@@ -31,6 +37,11 @@ export const RestaurantMenuListSection = ({
   onPressMenuItem,
   onRetryMenuList,
 }: RestaurantMenuListSectionProps) => {
+  const [selectedCurrency, setSelectedCurrency] =
+    useState<RestaurantMenuCurrency>('JPY')
+  const canDisplayWon = menus.some((menu) => menu.wonPrice !== undefined)
+  const displayCurrency = currency ?? (canDisplayWon ? selectedCurrency : 'JPY')
+
   if (isLoading)
     return (
       <section aria-label="메뉴 목록 로딩 중" role="status" className="px-5">
@@ -89,41 +100,48 @@ export const RestaurantMenuListSection = ({
     <section aria-label="메뉴 목록" className="px-5">
       {showCurrencyControl && (
         <div className="mt-3 -mr-3 flex justify-end">
-          <RestaurantMenuCurrencyControl />
+          <RestaurantMenuCurrencyControl
+            currency={displayCurrency}
+            onCurrencyChange={setSelectedCurrency}
+            canDisplayWon={canDisplayWon}
+          />
         </div>
       )}
-      {menus.map((menu) => (
-        <button
-          className="border-warm-gray-50 flex h-35 w-full items-center border-b pt-4 pb-3 text-left last:border-b-0"
-          key={menu.id}
-          onClick={() => onPressMenuItem(menu.id)}
-          type="button"
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-1.5 pr-5">
-            {menu.isRepresentative ? (
-              <Badge
-                className="typo-caption-5 border-primary-400 text-primary-400 h-auto w-fit rounded-full px-1 py-0.5 leading-[1.38]"
-                label="대표"
-              />
-            ) : null}
-            <span className="typo-sub-header-2 text-primary-200 truncate">
-              {menu.name}
+      {menus.map((menu) => {
+        const price = getRestaurantMenuPrice(menu, displayCurrency)
+        return (
+          <button
+            className="border-warm-gray-50 flex h-35 w-full items-center border-b pt-4 pb-3 text-left last:border-b-0"
+            key={menu.id}
+            onClick={() => onPressMenuItem(menu.id)}
+            type="button"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5 pr-5">
+              {menu.isRepresentative ? (
+                <Badge
+                  className="typo-caption-5 border-primary-400 text-primary-400 h-auto w-fit rounded-full px-1 py-0.5 leading-[1.38]"
+                  label="대표"
+                />
+              ) : null}
+              <span className="typo-sub-header-2 text-primary-200 truncate">
+                {menu.name}
+              </span>
+              <span className="typo-body-7 text-cool-gray-600 line-clamp-2 break-keep">
+                {menu.description}
+              </span>
+              <span className="typo-body-3 text-primary-200 flex gap-0.5">
+                <span className="font-medium">{price.currency}</span>
+                <span className="font-semibold">{price.amount}</span>
+              </span>
             </span>
-            <span className="typo-body-7 text-cool-gray-600 line-clamp-2 break-keep">
-              {menu.description}
-            </span>
-            <span className="typo-body-3 text-primary-200 flex gap-0.5">
-              <span className="font-medium">{menu.priceCurrency}</span>
-              <span className="font-semibold">{menu.price}</span>
-            </span>
-          </span>
-          <RestaurantImage
-            className="size-25 shrink-0 rounded-[5px] object-cover"
-            markSize="sm"
-            src={menu.imageUrl}
-          />
-        </button>
-      ))}
+            <RestaurantImage
+              className="size-25 shrink-0 rounded-[5px] object-cover"
+              markSize="sm"
+              src={menu.imageUrl}
+            />
+          </button>
+        )
+      })}
       {isNextPageError ? (
         <div className="flex flex-col items-center gap-3 py-5">
           <p role="alert">메뉴를 더 불러오지 못했어요.</p>
