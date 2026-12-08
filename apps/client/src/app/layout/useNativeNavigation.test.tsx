@@ -138,6 +138,15 @@ it.each([ROUTES.home, ROUTES.search])(
   },
 )
 
+it.each([ROUTES.home, ROUTES.myReviews])(
+  'returns from today restaurant to the actual entry %s',
+  (entry) => {
+    renderNavigation([entry, ROUTES.todayRestaurant])
+    requestBack()
+    expect(screen.getByRole('status').textContent).toBe(entry)
+  },
+)
+
 it.each([ROUTES.reservationRequest, ROUTES.collectionNew])(
   'does not bypass a protected route before its handler mounts at %s',
   (route) => {
@@ -246,14 +255,17 @@ it('does not offer an animation on a protected route even with preview state', (
   })
 })
 
-it('keeps the direct-entry fallback when there is no previous screen', () => {
-  const postMessage = renderNavigation(['/magazines/1'], true, { id: 'unused' })
-  expect(JSON.parse(postMessage.mock.lastCall?.[0]).previewId).toBeNull()
+it.each(['/magazines/1', ROUTES.todayRestaurant])(
+  'keeps the direct-entry fallback when there is no previous screen (%s)',
+  (route) => {
+    const postMessage = renderNavigation([route], true, { id: 'unused' })
+    expect(JSON.parse(postMessage.mock.lastCall?.[0]).previewId).toBeNull()
 
-  requestBack()
+    requestBack()
 
-  expect(screen.getByRole('status')).toHaveTextContent(ROUTES.home)
-})
+    expect(screen.getByRole('status').textContent).toBe(ROUTES.home)
+  },
+)
 
 it('waits for route loading to finish before reporting the painted screen and fixed bar', () => {
   vi.useFakeTimers()

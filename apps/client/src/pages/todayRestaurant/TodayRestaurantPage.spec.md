@@ -58,7 +58,7 @@
 - [ ] 리뷰 작성 CTA 클릭 시 비방문자 안내 모달을 열 수 있습니다.
 - [ ] 리뷰 이미지 클릭 시 선택한 리뷰 이미지 목록과 선택 index를 이미지 뷰어에 전달합니다.
 - [ ] route state `activeTab`이 있으면 해당 탭을 초기 선택 상태로 표시합니다.
-- [ ] 뒤로가기는 이전 방문 이력과 관계없이 `ROUTES.home`으로 replace 이동합니다.
+- [ ] 웹 헤더와 앱 뒤로가기는 홈·내 리뷰 등 실제 진입 화면으로 돌아갑니다. 앱 내 이전 이력이 없는 직접 진입에서는 `ROUTES.home`으로 replace 이동합니다.
 - [ ] 메뉴 목록과 리뷰 목록은 커서 기반 무한스크롤로 조회하고, 리스트 하단 sentinel 감지는 공통 `useInfiniteScrollTrigger` 훅을 사용합니다.
 - [ ] 모바일 폭에서 horizontal overflow가 없어야 합니다.
 
@@ -281,7 +281,7 @@ TodayRestaurantPage
 - search params:
   - none
 - back behavior:
-  - always replaces to `ROUTES.home`
+  - return to the previous in-app history entry, or replace with `ROUTES.home` on direct entry
 - auth redirect:
   - none
 

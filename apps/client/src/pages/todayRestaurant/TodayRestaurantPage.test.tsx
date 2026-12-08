@@ -535,17 +535,24 @@ describe('TodayRestaurantPage', () => {
     expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
-  it('returns home even when browser history has a previous page', async () => {
-    const previousState = window.history.state
-    window.history.replaceState({ idx: 3 }, '')
-    try {
-      renderTodayRestaurantPage()
-      fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
-      expect(mockNavigate).toHaveBeenLastCalledWith('/', { replace: true })
-    } finally {
-      window.history.replaceState(previousState, '')
-    }
-  })
+  it.each([
+    { index: 3, destination: [-1] },
+    { index: 0, destination: ['/', { replace: true }] },
+    { index: undefined, destination: ['/', { replace: true }] },
+  ])(
+    'uses history index $index to choose the header back destination',
+    async ({ index, destination }) => {
+      const previousState = window.history.state
+      window.history.replaceState({ idx: index }, '')
+      try {
+        renderTodayRestaurantPage()
+        fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+        expect(mockNavigate).toHaveBeenLastCalledWith(...destination)
+      } finally {
+        window.history.replaceState(previousState, '')
+      }
+    },
+  )
 
   it('preserves the restaurant and menu tab when recommending again fails', async () => {
     mockedGetRandomRestaurantRecommendation
