@@ -3,13 +3,13 @@ import {
   CopyIcon,
   LinkIcon,
   SearchIcon,
-  WarningTriangleDarkIcon,
   WarningTriangleLightIcon,
 } from '@hashi/hds-icons'
 import { DEFAULT_TOAST_TIMEOUT, showToast, toastQueue } from '@hashi/hds-ui'
 import {
   TOAST_ARTWORK_USER_AGENT,
   TOAST_CHANNEL,
+  TOAST_DARK_WARNING_USER_AGENT,
   TOAST_USER_AGENT,
 } from '@hashi/mobile-webview-protocol/toast'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -87,6 +87,11 @@ it.each([
     TOAST_ARTWORK_USER_AGENT,
   ],
   ['copy on an older app', <CopyIcon />, ''],
+  [
+    'reservation warning on an app without dark artwork support',
+    <WarningToastBridgeIcon bridgeId="warning-triangle-dark" />,
+    TOAST_ARTWORK_USER_AGENT,
+  ],
 ])('keeps the web toast for %s', (_, icon, capability) => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
     `HASHINavigation/1 ${TOAST_USER_AGENT} ${capability}`,
@@ -112,11 +117,15 @@ it.each([
     <WarningToastBridgeIcon bridgeId="search-toast-warning" />,
     'search-toast-warning',
   ],
+  [
+    <WarningToastBridgeIcon bridgeId="warning-triangle-dark" />,
+    'warning-triangle-dark',
+  ],
 ])(
   'relays supported artwork or iconless text to current apps (%#)',
   (icon, id) => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-      `HASHINavigation/1 ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}`,
+      `HASHINavigation/1 ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}`,
     )
     const postMessage = vi.fn()
     vi.stubGlobal('ReactNativeWebView', { postMessage })
@@ -134,19 +143,25 @@ it.each([
 )
 
 it.each([
-  [WarningTriangleLightIcon, '#F6F6F6'],
-  [WarningTriangleDarkIcon, '#273033'],
-])('keeps the warning artwork in the web toast (%#)', (Icon, outline) => {
-  render(<AppToastRegion />)
-  act(() => {
-    showToast({ children: '토스트 메시지', icon: <Icon aria-hidden="true" /> })
-  })
-  const icon = screen.getByRole('alert').querySelector('svg')
-  expect(icon).toHaveAttribute('width', '26')
-  expect(icon).toHaveAttribute('height', '26')
-  expect(
-    Array.from(icon?.querySelectorAll('path') ?? [], (path) =>
-      path.getAttribute('fill'),
-    ),
-  ).toEqual(['#FF5D5D', outline])
-})
+  ['map-toast-warning', '#F6F6F6'],
+  ['warning-triangle-dark', '#273033'],
+] as const)(
+  'keeps the warning artwork in the web toast (%s)',
+  (bridgeId, outline) => {
+    render(<AppToastRegion />)
+    act(() => {
+      showToast({
+        children: '토스트 메시지',
+        icon: <WarningToastBridgeIcon bridgeId={bridgeId} />,
+      })
+    })
+    const icon = screen.getByRole('alert').querySelector('svg')
+    expect(icon).toHaveAttribute('width', '26')
+    expect(icon).toHaveAttribute('height', '26')
+    expect(
+      Array.from(icon?.querySelectorAll('path') ?? [], (path) =>
+        path.getAttribute('fill'),
+      ),
+    ).toEqual(['#FF5D5D', outline])
+  },
+)
