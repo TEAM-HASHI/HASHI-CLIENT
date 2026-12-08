@@ -1,3 +1,7 @@
+import { Button } from '@hashi/hds-ui'
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
+import { useAccountRecentRestaurants } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
+import { useDeleteRecentRestaurant } from '@/features/recentRestaurants/hooks/useRecentRestaurantActions'
 import { CancelIcon } from '@hashi/hds-icons'
 import { IconButton, Thumbnail } from '@hashi/hds-ui'
 import { useQueries } from '@tanstack/react-query'
@@ -22,22 +26,35 @@ export const RecentRestaurants = ({
 }) => {
   const { key: locationKey } = useLocation()
   const scroller = useRef<HTMLDivElement>(null)
-  const restaurants = useRecentRestaurants()
+  const { isAuthenticated } = useAuthStatus()
+  const account = useAccountRecentRestaurants()
+  const deletion = useDeleteRecentRestaurant()
+  const deviceRestaurants = useRecentRestaurants()
+  const accountCards = account.data?.pages[0]?.content ?? []
+  const restaurants = isAuthenticated
+    ? accountCards.map((item) => ({ id: item.restaurantId, name: item.name }))
+    : deviceRestaurants
+  const remove = (ids?: number[]) => {
+    if (isAuthenticated) deletion.remove(ids?.[0])
+    else removeRecentRestaurants(ids ?? restaurants.map(({ id }) => id))
+  }
   const { missingIds, summaries } = useQueries({
-    queries: restaurants.map(({ id }) => ({
+    queries: (isAuthenticated ? [] : restaurants).map(({ id }) => ({
       ...restaurantSummaryQueryOptions(id),
       throwOnError: false,
     })),
     combine: (queries) => ({
       summaries: queries.map((query) => query.data),
-      missingIds: restaurants.flatMap(({ id }, index) =>
-        checkIsNotFoundError(queries[index].error) ? [id] : [],
+      missingIds: (isAuthenticated ? [] : restaurants).flatMap(
+        ({ id }, index) =>
+          checkIsNotFoundError(queries[index].error) ? [id] : [],
       ),
     }),
   })
   useEffect(() => {
-    if (missingIds.length > 0) removeRecentRestaurants(missingIds)
-  }, [missingIds])
+    if (!isAuthenticated && missingIds.length > 0)
+      removeRecentRestaurants(missingIds)
+  }, [isAuthenticated, missingIds])
 
   const visibleRestaurants = restaurants.filter(
     ({ id }) => !missingIds.includes(id),
@@ -50,6 +67,23 @@ export const RecentRestaurants = ({
     target: 'page',
     horizontalRef: scroller,
   })
+  if (isAuthenticated && !account.data && account.isPending)
+    return <p role="status">최근 본 맛집을 불러오고 있어요.</p>
+  if (isAuthenticated && !account.data && account.isError)
+    return (
+      <section aria-label="최근 본 맛집">
+        <p role="alert">정보를 불러오는 중 문제가 발생했어요.</p>
+        <Button
+          variant="neutral"
+          size="sm"
+          onClick={() => {
+            void account.refetch()
+          }}
+        >
+          다시 시도하기
+        </Button>
+      </section>
+    )
   if (visibleRestaurants.length === 0) return null
 
   return (
@@ -65,9 +99,8 @@ export const RecentRestaurants = ({
           type="button"
           aria-label="최근 본 맛집 전체 삭제"
           className="typo-body-7 text-cool-gray-500"
-          onClick={() =>
-            removeRecentRestaurants(restaurants.map(({ id }) => id))
-          }
+          disabled={isAuthenticated && deletion.isPending}
+          onClick={() => remove()}
         >
           전체 삭제
         </button>
@@ -78,7 +111,15 @@ export const RecentRestaurants = ({
       >
         <ul className="flex w-max gap-4">
           {visibleRestaurants.map(({ id, name }) => {
-            const summary = summaries.find((item) => item?.restaurantId === id)
+            const card = accountCards.find((item) => item.restaurantId === id)
+            const summary = isAuthenticated
+              ? card && {
+                  address: card.area,
+                  foodCategory: card.foodCategory,
+                  thumbnailUrl: card.imageUrls?.[0],
+                  imageUrls: card.imageUrls ?? [],
+                }
+              : summaries.find((item) => item?.restaurantId === id)
             return (
               <li
                 className="border-primary-100 border-r pr-4 last:border-r-0 last:pr-0"
@@ -139,7 +180,8 @@ export const RecentRestaurants = ({
                     aria-label={`${name} 최근 본 이력 삭제`}
                     className="absolute top-1 right-1 size-4 text-white"
                     size="xs"
-                    onClick={() => removeRecentRestaurants([id])}
+                    disabled={isAuthenticated && deletion.isPending}
+                    onClick={() => remove([id])}
                   >
                     <CancelIcon className="size-4" />
                   </IconButton>

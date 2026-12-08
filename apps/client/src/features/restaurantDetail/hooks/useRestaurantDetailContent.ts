@@ -1,3 +1,4 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { showToast } from '@hashi/hds-ui'
@@ -104,9 +105,10 @@ export const useRestaurantDetailContent = ({
   })
 
   const storeInformation = storeInformationQuery.data
+  const { isAuthenticated } = useAuthStatus()
   const recordedId = useRef<number | null>(null)
   useEffect(() => {
-    if (checkIsNotFoundError(storeInformationQuery.error)) {
+    if (!isAuthenticated && checkIsNotFoundError(storeInformationQuery.error)) {
       removeRecentRestaurants([restaurantId])
       return
     }
@@ -118,11 +120,13 @@ export const useRestaurantDetailContent = ({
       !infiniteLists.isMenuListPending &&
       recordedId.current !== restaurantId
     ) {
-      saveRecentRestaurant({ id: restaurantId, name: summary.name })
+      if (!isAuthenticated)
+        saveRecentRestaurant({ id: restaurantId, name: summary.name })
       recordedId.current = restaurantId
     }
   }, [
     enabled,
+    isAuthenticated,
     summary,
     storeInformation,
     storeInformationQuery.error,

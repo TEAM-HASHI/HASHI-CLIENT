@@ -38,13 +38,6 @@ export const consumeCollectionMapFilters = (entryKey: string) => {
   if (pending.session === getAuthSessionVersion()) return pending.filters
 }
 
-export const getMypageSavedBackSteps = (state: unknown) => {
-  const steps = isRecord(state) ? state.mypageSavedBackSteps : undefined
-  return typeof steps === 'number' && Number.isSafeInteger(steps) && steps > 0
-    ? steps
-    : null
-}
-
 let createdSaveTarget: { key: string; id: string; session: number } | undefined
 
 export const rememberCreatedCollectionSaveTarget = (

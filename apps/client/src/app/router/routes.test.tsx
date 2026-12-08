@@ -1,3 +1,11 @@
+vi.mock('@/features/recentRestaurants/api/recentRestaurantsApi', () => ({
+  getAccountRecentRestaurants: vi.fn(async () => ({
+    content: [],
+    hasNext: false,
+  })),
+  deleteAccountRecentRestaurants: vi.fn(),
+  mergeAccountRecentRestaurants: vi.fn(),
+}))
 import { showToast } from '@hashi/hds-ui'
 import { copyUrlToClipboard } from '@/shared/utils/clipboard'
 import '@testing-library/jest-dom/vitest'
@@ -234,11 +242,10 @@ describe('appRoutes', () => {
       expect(router.state.location.pathname).toBe('/mypage/recent-restaurants')
       expect(screen.getByRole('banner')).toHaveTextContent('최근 본 식당')
       expect(
-        screen.getByRole('heading', { name: '서비스를 준비하고 있어요.' }),
+        await screen.findByRole('heading', {
+          name: '아직 둘러본 맛집이 없어요',
+        }),
       ).toBeVisible()
-      expect(
-        screen.queryByText('아직 둘러본 맛집이 없어요'),
-      ).not.toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: '전체 삭제' }),
@@ -1241,57 +1248,15 @@ describe('appRoutes', () => {
     expect(deleteCollection).toHaveBeenLastCalledWith(42)
   })
 
-  it('keeps collections opened from My Page outside the active tabs and returns to My Page', async () => {
+  it('does not register the retired My Page saved route', async () => {
     setAccessToken('test-session')
-    const { router } = await renderRoute('/mypage/saved')
-    const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
-    )
-    const backToCollections = await screen.findByRole('button', {
-      name: '컬렉션 목록으로 돌아가기',
-    })
-    expect(
-      screen.queryByRole('button', { current: 'page' }),
-    ).not.toBeInTheDocument()
-    await user.click(backToCollections)
-    const backToMypage = await screen.findByRole('button', {
-      name: '마이로 돌아가기',
-    })
-    expect(
-      screen.queryByRole('button', { current: 'page' }),
-    ).not.toBeInTheDocument()
-    await user.click(backToMypage)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/mypage'))
-    await user.click(screen.getByRole('button', { name: '저장' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/saved'))
-    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await renderRoute('/mypage/saved')
     expect(
       screen.queryByRole('button', { name: '마이로 돌아가기' }),
     ).not.toBeInTheDocument()
-  })
-
-  it('does not reopen a closed My Page collection when navigating back', async () => {
-    setAccessToken('test-session')
-    const { router } = await renderRoute('/', '/mypage', {
-      pathname: '/mypage/saved',
-      state: { mypageSavedBackSteps: 1 },
-    })
-    const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '마이로 돌아가기' }),
-    )
-    await act(async () => router.navigate(-1))
-    expect(router.state.location.pathname).toBe('/')
+    expect(
+      screen.queryByRole('button', { name: 'API 여행 컬렉션 열기' }),
+    ).not.toBeInTheDocument()
   })
 
   it.each([
