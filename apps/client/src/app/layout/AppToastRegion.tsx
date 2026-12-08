@@ -10,6 +10,7 @@ import {
   isToastMessage,
   TOAST_ARTWORK_USER_AGENT,
   TOAST_CHANNEL,
+  TOAST_DARK_WARNING_USER_AGENT,
   TOAST_USER_AGENT,
   type ToastIcon,
   type ToastMessage,
@@ -33,16 +34,21 @@ const WebToastRegion = ({ compact }: { compact: boolean }) => (
 
 const getToastIcon = (
   icon: ReactNode,
-  supportsArtwork: boolean,
+  capabilities: string[],
 ): ToastIcon | undefined => {
   if (!isValidElement<{ bridgeId?: unknown }>(icon)) return
   if (icon.type === LinkIcon) return 'link'
   if (icon.type === CheckIcon) return 'check'
-  if (!supportsArtwork) return
+  if (!capabilities.includes(TOAST_ARTWORK_USER_AGENT)) return
   if (icon.type === CopyIcon) return 'copy'
   if (icon.type === WarningToastBridgeIcon) {
     const { bridgeId } = icon.props
     if (bridgeId === 'map-toast-warning' || bridgeId === 'search-toast-warning')
+      return bridgeId
+    if (
+      bridgeId === 'warning-triangle-dark' &&
+      capabilities.includes(TOAST_DARK_WARNING_USER_AGENT)
+    )
       return bridgeId
   }
 }
@@ -62,10 +68,7 @@ const NativeToastRelay = ({
   compact: boolean
 }) => {
   const toast = useSyncExternalStore(subscribe, getToast)
-  const icon = getToastIcon(
-    toast?.content.icon,
-    navigator.userAgent.split(' ').includes(TOAST_ARTWORK_USER_AGENT),
-  )
+  const icon = getToastIcon(toast?.content.icon, navigator.userAgent.split(' '))
   const message =
     toast &&
     typeof toast.content.children === 'string' &&
