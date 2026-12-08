@@ -59,7 +59,7 @@ P1은 merge를 막는 blocking issue입니다. P2부터 P5는 우선순위만으
 
 ## Automation Scope
 
-`.github/workflows/auto-assign-author.yml`은 PR 작성자를 assignee로 등록하고, `.github/workflows/auto-assign-reviewers.yml`은 draft가 아닌 PR에 리뷰어 1명을 자동 요청합니다.
+`.github/workflows/auto-assign-author.yml`은 같은 저장소에서 올라온 PR에 담당자가 없을 때 작성자를 assignee로 등록합니다. PR을 열거나 다시 열 때, 검토 준비 상태로 전환할 때, 새 커밋을 푸시할 때 실행합니다. 기존 담당자는 유지하며 포크 PR은 수동으로 지정합니다. `.github/workflows/auto-assign-reviewers.yml`은 draft가 아닌 PR에 리뷰어 1명을 자동 요청합니다.
 
 - reviewer 자동 요청은 PR이 `opened`, `ready_for_review`, `reopened` 상태가 될 때 실행합니다.
 - 연속 배정 회피, 개인 일정, 변경 영역별 전문성은 자동으로 판단하지 않습니다.
