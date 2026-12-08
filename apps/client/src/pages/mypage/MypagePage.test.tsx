@@ -107,7 +107,9 @@ describe('MypagePage', () => {
 
     renderMypagePage()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(
       screen.queryByRole('heading', { name: '테스트유저님' }),
     ).not.toBeInTheDocument()

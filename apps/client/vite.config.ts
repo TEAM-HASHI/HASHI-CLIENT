@@ -82,7 +82,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,gif,woff,woff2}'],
-        globIgnores: ['icons/pwa-*.png'],
+        globIgnores: ['icons/pwa-*.png', '**/loading-animation-*.js'],
       },
     }),
     ...(process.env.SENTRY_AUTH_TOKEN

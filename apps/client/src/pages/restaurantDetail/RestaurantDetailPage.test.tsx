@@ -527,7 +527,9 @@ describe('RestaurantDetailPage', () => {
     expect(
       screen.getByRole('status', { name: '리뷰 목록 로딩 중' }),
     ).toBeTruthy()
-    expect(screen.queryByText('로딩 중이에요')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('맛있는 예약을 준비하고 있어요.'),
+    ).not.toBeInTheDocument()
   })
 
   it('navigates to menu detail when a menu item is pressed', async () => {
