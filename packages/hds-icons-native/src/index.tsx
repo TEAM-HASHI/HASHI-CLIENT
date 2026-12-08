@@ -42,6 +42,9 @@ export const WarningTriangleLegacyIcon = fixed(
 export const WarningTriangleLightIcon = fixed(
   nativeIconXml['warning-triangle-light'],
 )
+export const WarningTriangleDarkIcon = fixed(
+  nativeIconXml['warning-triangle-dark'],
+)
 
 export const MyReservationIcon = ({
   size = 24,
