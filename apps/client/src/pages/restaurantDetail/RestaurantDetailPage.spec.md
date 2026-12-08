@@ -302,7 +302,7 @@ RestaurantDetailPage
 
 ## HASHI-284 메뉴 리디자인
 
-- 메뉴 UI와 원화 비활성화·환율 안내·대표 배지의 공통 계약은 [메뉴 상세 명세](../restaurantMenuDetail/RestaurantMenuDetailPage.spec.md#hashi-284-메뉴-리디자인)를 따른다. 기존 조회·권한·저장·예약·탭별 상태 계약은 유지한다.
+- 메뉴 UI와 서버 원화 환산·환율 안내·대표 배지의 공통 계약은 [메뉴 상세 명세](../restaurantMenuDetail/RestaurantMenuDetailPage.spec.md#hashi-284-메뉴-리디자인)를 따른다. 기존 조회·권한·저장·예약·탭별 상태 계약은 유지한다.
 - 메뉴·리뷰 목록의 최초 로딩은 스켈레톤으로 표시하고, 추가 조회 중에는 기존 목록을 유지한다.
 
 ## Verification

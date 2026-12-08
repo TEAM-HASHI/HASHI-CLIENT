@@ -1,5 +1,7 @@
 import { BackIcon, ShareIcon } from '@hashi/hds-icons'
 import { Button, Header, IconButton } from '@hashi/hds-ui'
+import { useState } from 'react'
+import type { RestaurantMenuCurrency } from '@/features/restaurantDetail/types/restaurantDetail'
 
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
@@ -52,6 +54,11 @@ export const RestaurantMenuDetailPage = () => {
     onTabChange,
   } = useRestaurantMenuDetailPage()
   const handleShare = useShareLink(shareUrl)
+  const [currency, setCurrency] = useState<RestaurantMenuCurrency>('JPY')
+  const canDisplayWon =
+    selectedMenu?.wonPrice !== undefined ||
+    otherMenus.some((menu) => menu.wonPrice !== undefined)
+  const displayCurrency = canDisplayWon ? currency : 'JPY'
 
   if (isNotFound) {
     return <NotFoundPage />
@@ -149,9 +156,15 @@ export const RestaurantMenuDetailPage = () => {
             src={selectedMenu.imageUrl}
           />
 
-          <RestaurantSelectedMenuSection menu={selectedMenu} />
+          <RestaurantSelectedMenuSection
+            menu={selectedMenu}
+            currency={displayCurrency}
+            onCurrencyChange={setCurrency}
+            canDisplayWon={canDisplayWon}
+          />
 
           <RestaurantOtherMenuSection
+            currency={displayCurrency}
             hasMoreMenus={hasMoreOtherMenus}
             isError={isOtherMenusError}
             isLoading={isOtherMenusLoading}

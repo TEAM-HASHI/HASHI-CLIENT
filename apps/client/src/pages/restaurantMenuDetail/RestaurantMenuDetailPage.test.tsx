@@ -301,6 +301,45 @@ describe('RestaurantMenuDetailPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
+  it.each(['detail', 'today'] as const)(
+    'switches selected and other menu prices together from %s',
+    async (source) => {
+      mockLocationStore.state = { source }
+      mockedGetRestaurantMenu.mockResolvedValue({
+        ...selectedMenu,
+        wonEstimate: { amount: 8429 },
+      })
+      mockedGetRestaurantMenus.mockResolvedValue({
+        ...restaurantMenus,
+        menus: [
+          { ...restaurantMenus.menus[0], wonEstimate: { amount: 9272 } },
+          restaurantMenus.menus[1],
+        ],
+      })
+      renderPage()
+      await screen.findByRole('heading', { name: '시오라멘' })
+      await screen.findByRole('button', { name: /쇼유라멘/ })
+      fireEvent.click(screen.getByRole('button', { name: '원화 ₩' }))
+      expect(screen.getByRole('button', { name: '원화 ₩' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByText('8,429')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /쇼유라멘/ }),
+      ).toHaveTextContent('KRW9,272')
+      expect(
+        screen.getByRole('button', { name: /미소라멘/ }),
+      ).toHaveTextContent('JPY1,200')
+      fireEvent.click(screen.getByRole('button', { name: '엔화 ¥' }))
+      expect(screen.getByText('1,000')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /쇼유라멘/ }),
+      ).toHaveTextContent('JPY1,100')
+      expect(mockedGetRestaurantMenu).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('requests other menus excluding selected menu', async () => {
     renderPage()
 

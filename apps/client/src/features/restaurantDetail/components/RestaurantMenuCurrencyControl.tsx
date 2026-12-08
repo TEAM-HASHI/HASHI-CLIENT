@@ -2,12 +2,20 @@ import { CancelIcon, InformationIcon } from '@hashi/hds-icons'
 import { Button, IconButton } from '@hashi/hds-ui'
 import { useId, useRef, useState } from 'react'
 
+import type { RestaurantMenuCurrency } from '@/features/restaurantDetail/types/restaurantDetail'
+
 import { cn } from '@/shared/utils'
 
 export const RestaurantMenuCurrencyControl = ({
   informationAbove = false,
+  currency,
+  onCurrencyChange,
+  canDisplayWon,
 }: {
   informationAbove?: boolean
+  currency: RestaurantMenuCurrency
+  onCurrencyChange: (currency: RestaurantMenuCurrency) => void
+  canDisplayWon: boolean
 }) => {
   const [isInformationOpen, setIsInformationOpen] = useState(false)
   const informationId = useId()
@@ -28,22 +36,24 @@ export const RestaurantMenuCurrencyControl = ({
       }}
     >
       <div className="flex gap-2" role="group" aria-label="가격 표시 통화">
-        <Button
-          size="sm"
-          aria-pressed
-          className="bg-cool-gray-900 typo-body-6 h-6.75 w-16.25 rounded-full px-2"
-        >
-          엔화 ¥
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-pressed={false}
-          disabled
-          className="border-warm-gray-300 typo-body-6 h-6.75 w-16.25 rounded-full border px-2"
-        >
-          원화 ₩
-        </Button>
+        {(['JPY', 'KRW'] as const).map((value) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={currency === value ? 'primary' : 'ghost'}
+            aria-pressed={currency === value}
+            disabled={value === 'KRW' && !canDisplayWon}
+            onClick={() => onCurrencyChange(value)}
+            className={cn(
+              'typo-body-6 h-6.75 w-16.25 rounded-full px-2',
+              currency === value
+                ? 'bg-cool-gray-900 text-primary-100'
+                : 'border-warm-gray-300 text-warm-gray-300 border',
+            )}
+          >
+            {value === 'JPY' ? '엔화 ¥' : '원화 ₩'}
+          </Button>
+        ))}
       </div>
       <IconButton
         size="md"
