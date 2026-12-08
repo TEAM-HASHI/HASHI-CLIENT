@@ -151,7 +151,9 @@ describe('FriendInvitePage', () => {
     vi.mocked(getMyInvite).mockReturnValue(new Promise(() => {}))
     renderPage()
 
-    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(screen.queryByRole('button', { name: '복사' })).toBeNull()
   })
 
