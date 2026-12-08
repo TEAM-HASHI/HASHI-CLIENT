@@ -1,6 +1,6 @@
 ---
 name: hds-component-creator
-description: Create or update HASHI Design System components and icons in `packages/hds-ui` and `packages/hds-icons`. Use when adding, modifying, reviewing, or scaffolding HDS UI primitives, HDS icon components, component specs, public exports, Storybook coverage, or design-system package verification.
+description: Create or update HASHI Design System UI components in `packages/hds-ui`. Use when adding, modifying, reviewing, or scaffolding HDS UI primitives, component specs, public exports, Storybook coverage, or HDS UI package verification.
 ---
 
 # HDS Component Creator
@@ -9,6 +9,7 @@ description: Create or update HASHI Design System components and icons in `packa
 
 Use this skill to keep HDS work aligned with repo docs, package boundaries, generator output, public exports, and verification commands.
 Do not duplicate design-system rules in this skill; treat `docs/` as the source of truth.
+For icon artwork, naming, placement, generation, and web or RN exports, follow [`hds-icon`](../hds-icon/SKILL.md), including when an HDS UI component needs a new or changed icon.
 
 ## Read First
 
@@ -24,13 +25,6 @@ For HDS UI component work:
 - `docs/architecture/styling-and-design-tokens.md`
 - `.agents/recipes/hds-component.md`
 
-For HDS icon work:
-
-- `packages/AGENTS.md`
-- `docs/rules/design-system-instructions.md`
-- `docs/architecture/design-system.md`
-- `docs/architecture/design-system-icons.md`
-
 For component specs:
 
 - `docs/workflows/spec-writing.md`
@@ -38,10 +32,9 @@ For component specs:
 
 ## Workflow
 
-1. Check whether an existing HDS component or icon already solves the request.
+1. Check whether an existing HDS component already solves the request.
 2. Decide placement before editing:
    - `packages/hds-ui` for product-agnostic UI primitives.
-   - `packages/hds-icons` for reusable product-agnostic icons.
    - `apps/client` for product-specific copy, routing, API, query, mutation, tracking, or domain data.
 3. For new HDS UI components, prefer `corepack pnpm gen:ds-component` unless the change is a small edit to an existing component. The scaffold creates the component, nearby spec, Storybook story, local index, and public exports.
 4. Keep public APIs explicit: named component exports, exported props types only when useful, no internal helper exports.
@@ -83,14 +76,6 @@ corepack pnpm --filter @hashi/hds-ui build
 corepack pnpm --filter @hashi/hds-ui test
 ```
 
-HDS icon code:
-
-```bash
-corepack pnpm --filter @hashi/hds-icons lint
-corepack pnpm --filter @hashi/hds-icons typecheck
-corepack pnpm --filter @hashi/hds-icons build
-```
-
 If Storybook files or package Storybook config changed, also run the Storybook command documented for the current package.
 
 ## Report
@@ -98,7 +83,7 @@ If Storybook files or package Storybook config changed, also run the Storybook c
 In the final summary, include:
 
 - Jira key.
-- Components or icons added or changed.
+- Components added or changed.
 - Public export and spec/story impact.
 - Docs impact.
 - Verification commands and results.

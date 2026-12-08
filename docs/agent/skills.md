@@ -15,7 +15,8 @@ Repo-scoped Codex skills live in `.agents/skills`.
 | -------------------------- | ------------------------------------------------------------------------------------------------------- | ------ |
 | `page-creator`             | Guides spec-first client page scaffolding, page/component boundaries, and page verification.            | Active |
 | `hds-storybook-creator`    | Guides HDS Storybook story authoring, story states, args, controls, and Storybook verification.         | Active |
-| `hds-component-creator`    | Guides HDS component and icon creation through package boundaries, docs, exports, and checks.           | Active |
+| `hds-component-creator`    | Guides HDS UI component creation through package boundaries, docs, exports, and checks.                 | Active |
+| `hds-icon`                 | Guides SVG reuse and migration, web and RN exports, and visual parity checks.                           | Active |
 | `api-spec-intake`          | Maps Swagger/OpenAPI/API specs to page or feature API Integration Maps before implementation.           | Active |
 | `openapi-typescript-setup` | Guides OpenAPI type generation, schema URL handling, generated type usage, and verification.            | Active |
 | `api-integrator`           | Guides HASHI client API query, mutation, query key, cache synchronization, and UI state implementation. | Active |
@@ -43,6 +44,7 @@ Repo-scoped Codex skills live in `.agents/skills`.
 - `page-creator`는 client page scaffold, page spec 작성, page-local/shared/HDS component 경계 판단, 페이지 검증 선택 기준을 담당합니다.
 - `hds-storybook-creator`는 HDS Storybook story 작성, story 상태, controls, interaction 예시, Storybook 검증 기준을 담당합니다.
 - `hds-component-creator`는 HDS package boundary, generator scaffold flow, public exports, HDS 검증 선택 기준을 담당합니다.
+- `hds-icon`은 기존 SVG 검색·이관과 색상·크기·내부 SVG 참조 보존을 담당합니다.
 - `api-spec-intake`는 Swagger/OpenAPI/API 스펙을 구현 가능한 Integration Map으로 정리하는 일을 담당합니다.
 - `openapi-typescript-setup`은 OpenAPI 타입 생성 script, schema URL 보안, generated type 사용법, 관련 검증을 담당합니다.
 - `api-integrator`는 Integration Map을 기준으로 endpoint, query key factory, query/mutation hook, cache synchronization, UI state 연결을 담당합니다.
@@ -57,22 +59,22 @@ When a verify skill is added, update:
 
 ## Harness Files
 
-| Path                                               | Purpose                                  |
-| -------------------------------------------------- | ---------------------------------------- |
-| `.agents/README.md`                                | Agent harness entry map                  |
-| `.agents/checklists/pre-work.md`                   | Pre-work routing and scope checklist     |
-| `.agents/checklists/verification.md`               | Verification command selection           |
-| `.agents/checklists/final-report.md`               | Final summary checklist                  |
-| `.agents/recipes/*`                                | Repeatable frontend workflow recipes     |
-| `.agents/skills/page-creator/SKILL.md`             | Client page creation workflow            |
-| `.agents/skills/hds-storybook-creator/SKILL.md`    | HDS Storybook story workflow             |
-| `.agents/skills/hds-component-creator/SKILL.md`    | HDS component and icon creation workflow |
-| `.agents/skills/api-spec-intake/SKILL.md`          | Swagger/API spec intake workflow         |
-| `.agents/skills/openapi-typescript-setup/SKILL.md` | OpenAPI type generation setup workflow   |
-| `.agents/skills/api-integrator/SKILL.md`           | Client API implementation workflow       |
-| `.agents/skills/verify-api-integration/SKILL.md`   | API integration verification workflow    |
-| `.agents/scripts/check-harness.sh`                 | Lightweight harness path check           |
-| `.agents/scripts/summarize-openapi.mjs`            | OpenAPI JSON/YAML endpoint summary       |
+| Path                                               | Purpose                                |
+| -------------------------------------------------- | -------------------------------------- |
+| `.agents/README.md`                                | Agent harness entry map                |
+| `.agents/checklists/pre-work.md`                   | Pre-work routing and scope checklist   |
+| `.agents/checklists/verification.md`               | Verification command selection         |
+| `.agents/checklists/final-report.md`               | Final summary checklist                |
+| `.agents/recipes/*`                                | Repeatable frontend workflow recipes   |
+| `.agents/skills/page-creator/SKILL.md`             | Client page creation workflow          |
+| `.agents/skills/hds-storybook-creator/SKILL.md`    | HDS Storybook story workflow           |
+| `.agents/skills/hds-component-creator/SKILL.md`    | HDS UI component creation workflow     |
+| `.agents/skills/api-spec-intake/SKILL.md`          | Swagger/API spec intake workflow       |
+| `.agents/skills/openapi-typescript-setup/SKILL.md` | OpenAPI type generation setup workflow |
+| `.agents/skills/api-integrator/SKILL.md`           | Client API implementation workflow     |
+| `.agents/skills/verify-api-integration/SKILL.md`   | API integration verification workflow  |
+| `.agents/scripts/check-harness.sh`                 | Lightweight harness path check         |
+| `.agents/scripts/summarize-openapi.mjs`            | OpenAPI JSON/YAML endpoint summary     |
 
 ## Notes
 
