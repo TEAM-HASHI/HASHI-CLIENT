@@ -42,11 +42,13 @@ export const useHomePage = ({ suppressAuthGate = false } = {}) => {
   const { isAuthenticated } = useAuthStatus()
   const { startKakaoOAuth } = useKakaoOAuthStart()
   const hotSnsRestaurantsQuery = useHotSnsRestaurantsQuery()
-  const [isAuthGateOpen, setIsAuthGateOpen] = useState(() =>
-    getShouldOpenAuthGate(isAuthenticated),
+  const location = useLocation()
+  const [isAuthGateOpen, setIsAuthGateOpen] = useState(
+    () =>
+      location.state?.skipAuthGate !== true &&
+      getShouldOpenAuthGate(isAuthenticated),
   )
   const navigate = useNavigate()
-  const location = useLocation()
   const magazineBannersQuery = useMagazineBannersQuery()
 
   const homeBanners = useMemo<HomeBanner[]>(() => {

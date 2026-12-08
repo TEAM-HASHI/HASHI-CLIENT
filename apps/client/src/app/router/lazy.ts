@@ -48,6 +48,9 @@ const ReviewDetailPage = lazyRoute(() => import('@/pages/reviewDetail'))
 const ReviewEditPage = lazyRoute(() => import('@/pages/reviewEdit'))
 const ReviewReportPage = lazyRoute(() => import('@/pages/reviewReport'))
 const MypagePage = lazyRoute(() => import('@/pages/mypage'))
+const RecentRestaurantsPage = lazyRoute(
+  () => import('@/pages/recentRestaurants'),
+)
 const ProfileNewPage = lazyRoute(() => import('@/pages/profileNew'))
 const ProfileEditPage = lazyRoute(() => import('@/pages/profileEdit'))
 const WithdrawalPage = lazyRoute(() => import('@/pages/withdrawal'))
@@ -107,6 +110,7 @@ export const lazyPages = {
   reviewEdit: () => lazyPage(ReviewEditPage),
   reviewReport: () => lazyPage(ReviewReportPage),
   mypage: () => lazyPage(MypagePage),
+  recentRestaurants: () => lazyPage(RecentRestaurantsPage),
   profileNew: () => lazyPage(ProfileNewPage),
   profileEdit: () => lazyPage(ProfileEditPage),
   withdrawal: () => lazyPage(WithdrawalPage),

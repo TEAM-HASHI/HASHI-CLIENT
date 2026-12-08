@@ -76,6 +76,7 @@
 | 컬렉션 수정           | `/saved/collections/:collectionId/edit`             | 독립 폼 페이지이며 변경이 있는 뒤로가기에 폐기 확인을 표시합니다.                                                                                         |
 | 컬렉션 식당 편집      | `/saved/collections/:collectionId/restaurants/edit` | 소유자만 사용하는 독립 API 편집 페이지이며 하단 내비게이션 없이 개별 선택·이동·삭제를 제공합니다. 잘못된 형식의 ID는 `/saved`로 복귀합니다.               |
 | 마이 페이지           | `/mypage`                                           |                                                                                                                                                           |
+| 최근 본 식당          | `/mypage/recent-restaurants`                        | 하단 내비게이션 없이 표시하며 헤더 뒤로가기는 마이페이지로 복귀합니다. 계정 이력 API 연결 전에는 준비중 안내를 표시합니다.                                |
 | 프로필 생성 페이지    | `/profile/new`                                      | 신규 회원 onboarding session만 접근하며, 인증 완료 회원은 홈으로 이동합니다.                                                                              |
 | 탈퇴 페이지           | `/withdrawal`                                       | 유지 여부 논의 중입니다.                                                                                                                                  |
 | 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 초대코드 API 연동 전입니다.                                                                                          |

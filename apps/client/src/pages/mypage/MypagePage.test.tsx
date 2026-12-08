@@ -1,14 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MypagePage } from '@/pages/mypage/MypagePage'
-import {
-  clearAuthSession,
-  startAuthenticatedSession,
-} from '@/shared/auth/authSession'
+import { clearAuthSession } from '@/shared/auth/authSession'
 
 const { mockRequest, mockNavigate } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
@@ -56,20 +53,25 @@ describe('MypagePage', () => {
       await screen.findByRole('button', { name: /친구 초대하고/ }),
     )
     expect(mockNavigate).toHaveBeenCalledWith('/friend-invite')
+    expect(
+      screen.getAllByRole('button', { name: /친구 초대하고 4000 포인트 받기/ }),
+    ).toHaveLength(1)
+    expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
   })
 
-  it('내가 찜한 식당에서 실제 컬렉션 목록을 연다', async () => {
+  it('최근 본 식당 메뉴는 전용 목록 화면으로 이동한다', async () => {
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
     await user.click(
-      await screen.findByRole('button', { name: /내가 찜한 식당/ }),
+      await screen.findByRole('button', { name: '최근 본 식당' }),
     )
-    expect(mockNavigate).toHaveBeenCalledWith('/mypage/saved', {
-      state: { mypageSavedBackSteps: 1 },
-    })
+    expect(mockNavigate).toHaveBeenCalledWith('/mypage/recent-restaurants')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('서비스를 준비하고 있어요.'),
-    ).not.toBeInTheDocument()
+      mockRequest.mock.calls.some(
+        ([path]) => path === '/api/v1/users/me/saved-restaurants/count',
+      ),
+    ).toBe(false)
   })
   beforeEach(() => {
     mockRequest.mockImplementation((path: string) => {
@@ -82,10 +84,6 @@ describe('MypagePage', () => {
 
       if (path === '/api/v1/points/me') {
         return Promise.resolve({ balance: 7000 })
-      }
-
-      if (path === '/api/v1/users/me/saved-restaurants/count') {
-        return Promise.resolve({ savedRestaurantCount: 12 })
       }
 
       return Promise.resolve({ reviewCount: 8 })
@@ -102,7 +100,7 @@ describe('MypagePage', () => {
   it('shows loading screen before required API responses settle', async () => {
     const defaultRequest = mockRequest.getMockImplementation()!
     mockRequest.mockImplementation((path: string, ...args: unknown[]) =>
-      path === '/api/v1/users/me/saved-restaurants/count'
+      path === '/api/v1/users/me/profile-summary'
         ? new Promise(() => {})
         : defaultRequest(path, ...args),
     )
@@ -131,13 +129,13 @@ describe('MypagePage', () => {
     expect(screen.queryByText('0 P')).not.toBeInTheDocument()
   })
 
-  it.each([null, { savedRestaurantCount: -1 }])(
-    'does not show a fabricated zero when the saved count response is invalid: %j',
+  it.each([null, {}])(
+    'does not show a fabricated zero when the review count response is invalid: %j',
     async (response) => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const defaultRequest = mockRequest.getMockImplementation()!
       mockRequest.mockImplementation((path: string, ...args: unknown[]) =>
-        path === '/api/v1/users/me/saved-restaurants/count'
+        path === '/api/v1/reviews/me/count'
           ? Promise.resolve(response)
           : defaultRequest(path, ...args),
       )
@@ -148,40 +146,24 @@ describe('MypagePage', () => {
         'boundary error',
       )
       expect(
-        screen.queryByRole('button', { name: /내가 찜한 식당/ }),
+        screen.queryByRole('button', { name: /마이 리뷰/ }),
       ).not.toBeInTheDocument()
     },
   )
 
-  it('ignores a previous session count that arrives after switching accounts', async () => {
-    let resolvePrevious!: (value: { savedRestaurantCount: number }) => void
-    let countRequests = 0
-    const defaultRequest = mockRequest.getMockImplementation()!
-    mockRequest.mockImplementation((path: string, ...args: unknown[]) => {
-      if (path !== '/api/v1/users/me/saved-restaurants/count') {
-        return defaultRequest(path, ...args)
-      }
-      countRequests += 1
-      return countRequests === 1
-        ? new Promise((resolve) => {
-            resolvePrevious = resolve
-          })
-        : Promise.resolve({ savedRestaurantCount: 3 })
-    })
+  it('서비스 알림 메뉴의 기존 이동을 유지한다', async () => {
     renderMypagePage()
+    const user = (await import('@testing-library/user-event')).default.setup()
+    await user.click(await screen.findByRole('button', { name: '서비스 알림' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/notification-settings')
+  })
 
-    await act(async () => {
-      startAuthenticatedSession('another-account')
-    })
-    expect(
-      await screen.findByRole('button', { name: '내가 찜한 식당 3' }),
-    ).toBeInTheDocument()
-
-    await act(async () => {
-      resolvePrevious({ savedRestaurantCount: 12 })
-    })
-    expect(
-      screen.getByRole('button', { name: '내가 찜한 식당 3' }),
-    ).toBeInTheDocument()
+  it('기존 프로필 수정과 마이 리뷰 이동을 유지한다', async () => {
+    renderMypagePage()
+    const user = (await import('@testing-library/user-event')).default.setup()
+    await user.click(await screen.findByRole('button', { name: '수정' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/profile/edit')
+    await user.click(screen.getByRole('button', { name: '마이 리뷰 8' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/my-reviews')
   })
 })

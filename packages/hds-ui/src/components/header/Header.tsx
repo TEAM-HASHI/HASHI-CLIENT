@@ -101,6 +101,7 @@ export const Header = ({
   ...props
 }: HeaderProps) => {
   const isLargeTitle = variant === 'largeTitle'
+  const hasTextAction = rightAction?.type === 'text'
   const hasSubtitle = !isLargeTitle && hasRenderableContent(subtitle)
   const shouldElevate = elevated && !hasSubtitle
 
@@ -122,7 +123,7 @@ export const Header = ({
           className={cn(
             'text-cool-gray-900 absolute flex items-center',
             rightAction.type === 'text'
-              ? 'top-[26px] right-3 h-[39px] w-[45px] justify-end'
+              ? 'top-[26px] right-3 h-[39px] min-w-[45px] justify-end'
               : 'top-[33px] right-5 size-6 justify-center',
           )}
         >
@@ -137,7 +138,7 @@ export const Header = ({
             </IconButton>
           ) : (
             <button
-              className="typo-body-6 text-primary-200 inline-flex h-[35px] w-[45px] items-center justify-center truncate whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+              className="typo-body-6 text-primary-200 inline-flex h-[35px] min-w-[45px] items-center justify-center whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={rightAction.disabled}
               onClick={rightAction.onClick}
               type="button"
@@ -149,14 +150,16 @@ export const Header = ({
       ) : null}
       <div
         className={cn(
-          isLargeTitle
-            ? 'absolute top-[33px] right-16 left-[57px] min-w-0 text-left'
-            : cn(
-                'absolute top-[34.5px] flex min-w-0 flex-col items-center text-center',
-                rightAction?.type === 'text'
-                  ? 'inset-x-[57px]'
-                  : 'inset-x-[45px]',
-              ),
+          hasTextAction
+            ? cn(
+                'pointer-events-none absolute inset-x-3 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto]',
+                isLargeTitle
+                  ? 'top-[33px] text-left'
+                  : 'top-[34.5px] text-center',
+              )
+            : isLargeTitle
+              ? 'absolute top-[33px] right-16 left-[57px] min-w-0 text-left'
+              : 'absolute inset-x-[45px] top-[34.5px] flex min-w-0 flex-col items-center text-center',
           contentClassName,
         )}
       >
@@ -165,15 +168,37 @@ export const Header = ({
             isLargeTitle
               ? 'typo-header-2 max-w-full truncate text-left whitespace-nowrap'
               : 'typo-sub-header-1 max-w-full truncate whitespace-nowrap',
+            hasTextAction && 'pointer-events-auto col-start-2 row-start-1',
           )}
         >
           {title}
         </div>
         {hasSubtitle ? (
-          <div className="typo-caption-2 mt-[1.5px] max-w-full truncate leading-[18px] whitespace-nowrap">
+          <div
+            className={cn(
+              'typo-caption-2 mt-[1.5px] max-w-full truncate leading-[18px] whitespace-nowrap',
+              hasTextAction && 'pointer-events-auto col-start-2 row-start-2',
+            )}
+          >
             {subtitle}
           </div>
         ) : null}
+        {hasTextAction && (
+          <>
+            <span
+              aria-hidden="true"
+              className="typo-body-6 invisible col-start-1 row-span-2 row-start-1 min-w-[45px] whitespace-nowrap"
+            >
+              {isLargeTitle ? null : rightAction.label}
+            </span>
+            <span
+              aria-hidden="true"
+              className="typo-body-6 invisible col-start-3 row-span-2 row-start-1 min-w-[45px] whitespace-nowrap"
+            >
+              {rightAction.label}
+            </span>
+          </>
+        )}
       </div>
     </header>
   )
