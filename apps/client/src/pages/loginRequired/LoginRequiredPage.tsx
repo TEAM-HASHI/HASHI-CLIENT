@@ -1,8 +1,12 @@
+import { APPLE_LOGIN_ACTION } from '@hashi/mobile-webview-protocol/auth'
+import { Button } from '@hashi/hds-ui'
 import { useLocation } from 'react-router-dom'
 
+import { useAppLogin } from '@/features/auth/hooks/useAppLogin'
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { getRedirectToFromLocationState } from '@/features/auth/utils/authRedirect'
 import emptyImage from '@/shared/assets/images/empty.webp'
+import { supportsAppAppleLogin } from '@/shared/auth/appAuthChannel'
 import { KakaoStartButton } from '@/shared/components/kakaoStartButton'
 import { ROUTES } from '@/app/router/path'
 import {
@@ -13,7 +17,12 @@ import {
 export const LoginRequiredPage = () => {
   const location = useLocation()
   const { startKakaoOAuth } = useKakaoOAuthStart()
+  const startAppLogin = useAppLogin()
   const redirectTo = getRedirectToFromLocationState(location.state)
+  const prepareLogin = () => {
+    if (redirectTo === ROUTES.map) persistMapSessionForOAuth()
+    else discardMapOAuthResume()
+  }
 
   return (
     <section className="app-mobile-bottom-nav-content flex flex-col items-center justify-center px-5 text-center">
@@ -34,13 +43,23 @@ export const LoginRequiredPage = () => {
         </p>
         <KakaoStartButton
           onPress={() => {
-            if (redirectTo === ROUTES.map) persistMapSessionForOAuth()
-            else discardMapOAuthResume()
+            prepareLogin()
             startKakaoOAuth(redirectTo)
           }}
         >
           카카오로 로그인하기
         </KakaoStartButton>
+        {supportsAppAppleLogin() && (
+          <Button
+            className="typo-sub-header-2 mt-2 h-[42px] w-[268px] max-w-full rounded-full bg-black text-white enabled:hover:bg-black enabled:active:bg-black"
+            onClick={() => {
+              prepareLogin()
+              startAppLogin(APPLE_LOGIN_ACTION, redirectTo)
+            }}
+          >
+            Apple로 로그인
+          </Button>
+        )}
       </div>
     </section>
   )
