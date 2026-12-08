@@ -247,8 +247,8 @@ export const useDeviceNavigation = (
   const requestBack = useCallback(
     (previewKey?: string, onTimeout?: () => void) => {
       const instance = view.current
-      if (!instance || hasError) return
       const from = navigation.current
+      if (!instance || hasError || !from) return
       const request = backRequest.start(() => {
         handoff.cancel()
         onTimeout?.()
@@ -263,8 +263,8 @@ export const useDeviceNavigation = (
         type: 'back',
         ...request,
         previewKey,
-        documentId: from?.documentId,
-        sourceKey: from?.key,
+        documentId: from.documentId,
+        sourceKey: from.key,
       })
       return true
     },
@@ -326,6 +326,7 @@ export const useDeviceNavigation = (
     if (
       Platform.OS === 'ios' &&
       !hasError &&
+      navigation.current &&
       !handoff.isActive() &&
       touches.length === 1 &&
       viewport.canStart(pageY) &&
