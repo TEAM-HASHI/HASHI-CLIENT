@@ -17,7 +17,7 @@
 
 ## Assignment Rule
 
-`.github/workflows/auto-assign-reviewers.yml`은 다음 순서로 리뷰어를 배정합니다.
+`.github/workflows/auto-assign-reviewers.yml`은 같은 저장소에서 열린 draft가 아닌 PR에만 `pull_request` 이벤트로 실행됩니다. PR의 base 커밋에 있는 스크립트를 사용하며, 포크 PR에는 리뷰어를 수동으로 요청합니다. 자동 배정은 다음 순서로 진행합니다.
 
 1. PR 작성자와 `enabled`가 `false`인 reviewer를 후보에서 제외합니다.
 2. 최근 30일 동안 GitHub API가 반환한 reviewer 요청과 제출 review를 집계합니다.
