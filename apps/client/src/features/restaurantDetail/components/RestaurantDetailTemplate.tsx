@@ -188,7 +188,6 @@ export const RestaurantDetailTemplate = ({
               ariaLabel: '공유하기',
               onClick: handleShare,
             }}
-            variant="largeTitle"
             title={headerTitle}
           />
         </div>
