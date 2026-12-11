@@ -31,9 +31,9 @@ vi.mock('@/features/collection/api/getSavedRestaurants', () => ({
   getSavedRestaurants: vi.fn(),
 }))
 
-const createWrapper = () => {
+const createWrapper = (staleTime = 0) => {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime } },
   })
   const Wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -71,6 +71,29 @@ describe('collection read hooks', () => {
   afterEach(() => {
     cleanup()
     clearAuthSession()
+  })
+
+  it('shows older restored restaurant rows immediately and revalidates them on mount', async () => {
+    vi.mocked(getSavedRestaurants).mockResolvedValue({
+      content: [{ restaurantId: 6 }],
+      hasNext: false,
+    })
+    const { wrapper } = createWrapper(30_000)
+    const { result } = renderHook(
+      () =>
+        useSavedRestaurantsInfiniteQuery(8, {}, false, {
+          initialData: {
+            pages: [{ content: [{ restaurantId: 5 }], hasNext: false }],
+            pageParams: [null],
+          },
+          initialDataUpdatedAt: Date.now() - 60_000,
+        }),
+      { wrapper },
+    )
+    expect(result.current.data?.pages[0].content?.[0].restaurantId).toBe(5)
+    await waitFor(() =>
+      expect(result.current.data?.pages[0].content?.[0].restaurantId).toBe(6),
+    )
   })
 
   it('switches account caches immediately and ignores the previous account response', async () => {

@@ -10,20 +10,15 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
+import { useMyInviteQuery } from '@/features/friendInvite'
 import {
   InviteCodeIcon,
   InviteLinkIcon,
   InvitePointCoinsIcon,
 } from '@/pages/friendInvite/components/InviteGuideIcons'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { copyTextToClipboard } from '@/shared/utils'
-
-// TODO: 내 초대코드 조회 API가 나오면 교체한다. 지금은 Figma 예시 값이다.
-const MOCK_INVITE_CODE = 'HASHI7A2'
-
-// TODO: 초대 링크 형식이 기획에서 확정되면 교체한다.
-const getInviteUrl = (inviteCode: string) =>
-  `${window.location.origin}/?inviteCode=${encodeURIComponent(inviteCode)}`
 
 const COPY_FAILED_MESSAGE = '복사하지 못했어요. 다시 시도해주세요.'
 
@@ -66,7 +61,13 @@ const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
 
 export const FriendInvitePage = () => {
   const navigate = useNavigate()
-  const inviteCode = MOCK_INVITE_CODE
+  const inviteQuery = useMyInviteQuery()
+
+  // 조회 실패는 공통 AsyncBoundary 오류 화면(다시 시도)으로 넘긴다.
+  if (inviteQuery.error) throw inviteQuery.error
+  if (!inviteQuery.data) return <LoadingScreen />
+
+  const { inviteCode, inviteLink } = inviteQuery.data
 
   const handleCopyCode = () =>
     copyWithToast(
@@ -76,14 +77,12 @@ export const FriendInvitePage = () => {
     )
 
   const handleShareLink = async () => {
-    const url = getInviteUrl(inviteCode)
-
     if (navigator.share) {
       try {
         await navigator.share({
           title: 'HASHI 친구 초대',
           text: '친구도 나도 각각 4,000P',
-          url,
+          url: inviteLink,
         })
         return
       } catch (error) {
@@ -93,7 +92,7 @@ export const FriendInvitePage = () => {
     }
 
     await copyWithToast(
-      url,
+      inviteLink,
       <LinkIcon className="size-6" />,
       '초대 링크가 복사되었어요.',
     )

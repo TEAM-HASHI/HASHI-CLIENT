@@ -70,7 +70,8 @@ vi.mock('@/shared/lib/analytics', () => ({
   trackPageView: mockTrackPageView,
 }))
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   Outlet: () => <div data-testid="route-outlet" />,
   useLocation: () => mockLocationStore,
   useNavigate: () => vi.fn(),
@@ -143,6 +144,27 @@ describe('RootLayout', () => {
     })
     expect(mockWindowScrollTo).not.toHaveBeenCalled()
   })
+
+  it.each([true, false])(
+    'only delegates home POP scroll restoration to the app (app: %s)',
+    (isApp) => {
+      if (isApp) {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'HASHINavigation/1',
+        )
+        vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+      }
+      mockLocationStore.pathname = '/restaurants/restaurant-1'
+      const { rerender } = render(<RootLayout />)
+      mockScrollTo.mockClear()
+
+      mockLocationStore.pathname = '/'
+      mockNavigationType.value = 'POP'
+      rerender(<RootLayout />)
+
+      expect(mockScrollTo).toHaveBeenCalledTimes(isApp ? 0 : 1)
+    },
+  )
 
   it('updates content bounds for resized and removed fixed bars without resetting scroll', async () => {
     const observe = vi.fn()

@@ -7,6 +7,13 @@ import {
 } from '@hashi/hds-icons'
 import { BottomNavigation, type BottomNavigationItem } from '@hashi/hds-ui'
 import {
+  isTabId,
+  TAB_IDS,
+  TAB_LABELS,
+  type TabId,
+} from '@hashi/mobile-webview-protocol/chrome'
+import { useMemo } from 'react'
+import {
   matchPath,
   Outlet,
   useLocation,
@@ -19,18 +26,22 @@ import { isCollectionMapState } from '@/features/collection/utils/collectionMapS
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { cn } from '@/shared/utils'
+import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
 
-const bottomNavigationItems = [
-  { value: 'home', label: '홈', icon: <HomeIcon /> },
-  { value: 'save', label: '저장', icon: <SaveIcon /> },
-  { value: 'map', label: '지도', icon: <MapIcon /> },
-  {
-    value: 'myReservations',
-    label: '내 예약',
-    icon: <MyReservationIcon />,
-  },
-  { value: 'mypage', label: '마이', icon: <MyIcon /> },
-] satisfies BottomNavigationItem[]
+const tabIcons = {
+  home: <HomeIcon />,
+  save: <SaveIcon />,
+  map: <MapIcon />,
+  myReservations: <MyReservationIcon />,
+  mypage: <MyIcon />,
+}
+const bottomNavigationItems = TAB_IDS.map(
+  (value): BottomNavigationItem => ({
+    value,
+    label: TAB_LABELS[value],
+    icon: tabIcons[value],
+  }),
+)
 
 const bottomNavigationPath = {
   home: ROUTES.home,
@@ -39,8 +50,6 @@ const bottomNavigationPath = {
   myReservations: ROUTES.myReservations,
   mypage: ROUTES.mypage,
 } as const
-
-type BottomNavigationValue = (typeof bottomNavigationItems)[number]['value']
 
 type LoginRequiredLocationState = {
   from?: {
@@ -51,7 +60,7 @@ type LoginRequiredLocationState = {
 const getBottomNavigationValue = (
   pathname: string,
   fallbackPathname?: string,
-): BottomNavigationValue | undefined => {
+): TabId | undefined => {
   const targetPathname =
     pathname === ROUTES.loginRequired && fallbackPathname
       ? fallbackPathname
@@ -114,6 +123,25 @@ export const BottomNavigationLayout = () => {
         ? ROUTES.mypageSaved
         : ROUTES.saved
       : location.pathname
+  const selected = getBottomNavigationValue(
+    navigationPath,
+    loginRequiredState?.from?.pathname,
+  )
+  const selectTab = (value: string) => {
+    if (!isTabId(value)) return
+    if (value !== selected || isNotifications)
+      navigate(bottomNavigationPath[value])
+    else if (location.pathname === ROUTES.map)
+      navigate(ROUTES.map, { replace: true, state: { resetMap: true } })
+  }
+  const tabs = useMemo(
+    () => ({ kind: 'tabs' as const, selected: selected ?? null }),
+    [selected],
+  )
+  const { ref: tabsRef, replaced } = useNativeChromeSlot<HTMLElement>(
+    showNavigation ? tabs : null,
+    selectTab,
+  )
 
   return (
     <>
@@ -125,17 +153,16 @@ export const BottomNavigationLayout = () => {
       {showNavigation ? (
         <PageFixedArea>
           <BottomNavigation
+            ref={tabsRef}
+            data-back-preview-bar=""
+            style={replaced ? { visibility: 'hidden' } : undefined}
             onClick={(event) => {
               if (
+                selected &&
                 event.target instanceof Element &&
                 event.target.closest('button[aria-current="page"]')
               ) {
-                if (isNotifications) navigate(ROUTES.home)
-                else if (location.pathname === ROUTES.map)
-                  navigate(ROUTES.map, {
-                    replace: true,
-                    state: { resetMap: true },
-                  })
+                selectTab(selected)
               }
             }}
             className={cn(
@@ -143,19 +170,8 @@ export const BottomNavigationLayout = () => {
               isNotifications && 'h-21 pb-2.5',
             )}
             items={bottomNavigationItems}
-            onValueChange={(value) => {
-              if (value in bottomNavigationPath) {
-                navigate(
-                  bottomNavigationPath[
-                    value as keyof typeof bottomNavigationPath
-                  ],
-                )
-              }
-            }}
-            value={getBottomNavigationValue(
-              navigationPath,
-              loginRequiredState?.from?.pathname,
-            )}
+            onValueChange={selectTab}
+            value={selected}
           />
         </PageFixedArea>
       ) : null}

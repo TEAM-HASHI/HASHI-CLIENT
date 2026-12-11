@@ -193,6 +193,7 @@ const SavedApiScreen = ({
         ),
       },
     )
+    return 'navigating' as const
   }
   return (
     <>
@@ -221,7 +222,6 @@ const SavedApiScreen = ({
         )}
         renderDetailActions={(collection) => (
           <CollectionActionMenu
-            shareInMenu={!embedded}
             label="컬렉션 더보기"
             onShare={() => share(collection)}
             onManage={() =>

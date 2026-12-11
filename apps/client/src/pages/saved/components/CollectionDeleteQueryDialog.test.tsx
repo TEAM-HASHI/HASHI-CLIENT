@@ -17,6 +17,7 @@ import { deleteCollection } from '@/features/collection/api/deleteCollection'
 import { removeSavedRestaurants } from '@/features/collection/api/removeSavedRestaurants'
 import { CollectionDeleteQueryDialog } from '@/pages/saved/components/CollectionDeleteQueryDialog'
 import { collectionQueryKeys } from '@/features/collection/queries/collectionQueryKeys'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import {
   clearAuthSession,
   setAccessToken,
@@ -106,12 +107,18 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   clients.splice(0).forEach((client) => client.clear())
   clearAuthSession()
 })
 
 describe('컬렉션 서버 삭제 확인', () => {
   it('식당 해제 대기 중 중복·닫기를 막고 실패 시 선택·데이터를 유지한 뒤 성공 시에만 정리한다', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
     let reject!: (reason: Error) => void
     vi.mocked(removeSavedRestaurants)
       .mockImplementationOnce(
@@ -122,6 +129,9 @@ describe('컬렉션 서버 삭제 확인', () => {
       )
       .mockResolvedValueOnce({ ...detail, savedCount: 1 })
     const { user, client, onRemoved, onClose, onError } = setup('restaurants')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      /컬렉션에서 삭제한 장소는\s*다시 되돌릴 수 없어요\./,
+    )
     const confirm = screen.getByRole('button', { name: '삭제하기' })
     await waitFor(() => expect(confirm).toBeEnabled())
     fireEvent.click(confirm)
@@ -134,6 +144,12 @@ describe('컬렉션 서버 삭제 확인', () => {
     )
     expect(screen.getByRole('button', { name: '취소하기' })).toBeDisabled()
     await user.keyboard('{Escape}')
+    act(() => {
+      expect(dispatchNativeBack()).toEqual({
+        intercepted: true,
+        navigating: false,
+      })
+    })
     expect(onClose).not.toHaveBeenCalled()
     await act(async () => reject(new Error('offline')))
     expect(await screen.findByRole('alert')).toBeVisible()
@@ -159,6 +175,9 @@ describe('컬렉션 서버 삭제 확인', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(undefined)
     const { user, client, onDeleted, onClose } = setup('collection')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      '삭제한 컬렉션은 다시 되돌릴 수 없어요.',
+    )
     expect(screen.getByRole('button', { name: '삭제하기' })).toBeDisabled()
     await act(async () => finish(detail))
     await user.click(screen.getByRole('button', { name: '삭제하기' }))

@@ -1,7 +1,6 @@
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 
-import { BackIcon } from '@hashi/hds-icons'
-import { Button, Checkbox, Header, IconButton } from '@hashi/hds-ui'
+import { Button, Checkbox } from '@hashi/hds-ui'
 import { useEffect, useState } from 'react'
 import {
   Navigate,
@@ -17,6 +16,7 @@ import { isValidCollectionId } from '@/features/collection/api/collectionReadCon
 import { CollectionDeleteQueryDialog } from '@/pages/saved/components/CollectionDeleteQueryDialog'
 import { CollectionTargetQueryDialog } from '@/features/collection/components/CollectionTargetQueryDialog'
 import { SavedRestaurantRow } from '@/pages/saved/components/SavedRestaurantRow'
+import { CollectionEditorHeader } from '@/pages/saved/components/CollectionPanelHeader'
 import { useCollectionQuery } from '@/features/collection/queries/useCollectionQuery'
 import { useSavedRestaurantsInfiniteQuery } from '@/features/collection/queries/useSavedRestaurantsInfiniteQuery'
 import {
@@ -34,6 +34,7 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { BottomActionBar } from '@/shared/components/bottomActionBar/BottomActionBar'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const SELECTION_CLASS =
   'shrink-0 [&>span:first-of-type]:size-6 [&>span:first-of-type]:rounded-full [&>span:first-of-type]:border [&>span:first-of-type]:border-warm-gray-100 [&>span:first-of-type]:bg-white [&>span:first-of-type]:text-warm-gray-100 [&>span:first-of-type>svg]:size-5 [&>input:checked+span]:bg-cool-gray-900 [&>input:checked+span]:border-cool-gray-900 [&>input:checked+span]:text-white'
@@ -157,6 +158,7 @@ const CollectionEditorQuery = ({
         ),
       },
     )
+    return 'navigating' as const
   }
   const clearCompleted = (ids: readonly number[]) => {
     setSelected((current) => current.filter((id) => !ids.includes(Number(id))))
@@ -178,7 +180,9 @@ const CollectionEditorQuery = ({
         },
         { replace: true },
       )
+    return 'navigating' as const
   }
+  useNativeBack(close)
   if (!isAuthenticated) return null
   return (
     <>
@@ -186,16 +190,9 @@ const CollectionEditorQuery = ({
         aria-label="컬렉션 편집"
         className="app-mobile-bottom-action-content flex h-[calc(100dvh-var(--app-content-bottom,0px))] flex-col overflow-hidden bg-white pt-[var(--safe-area-top,0px)]"
       >
-        <Header
-          className="shrink-0"
+        <CollectionEditorHeader
           title={detailQuery.data?.name}
-          subtitle="편집하기"
-          contentClassName="[&>div:first-child]:typo-sub-header-2"
-          leftAction={
-            <IconButton size="xs" aria-label="편집 종료" onClick={close}>
-              <BackIcon className="size-6" />
-            </IconButton>
-          }
+          onClose={close}
         />
         {owned && (
           <div className="border-warm-gray-50 flex h-11.5 w-full shrink-0 items-center border-b px-5">

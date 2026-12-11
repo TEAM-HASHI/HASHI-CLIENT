@@ -1,8 +1,16 @@
 import { useMemo, useState } from 'react'
-import { generatePath, useNavigate, useSearchParams } from 'react-router-dom'
+import type { InfiniteData } from '@tanstack/react-query'
+import {
+  generatePath,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantReviewNewPath } from '@/app/router/routePaths'
+import type { MyReviewsData } from '@/features/review/api/getMyReviews'
+import type { VisitedReservationListData } from '@/features/review/api/getVisitedReservations'
 import { useDeleteReviewMutation } from '@/features/review/mutations/useDeleteReviewMutation'
 import { useMyReviewCountQuery } from '@/features/review/queries/useMyReviewCountQuery'
 import { useVisitedReservationsInfiniteQuery } from '@/features/review/queries/visitedReservations'
@@ -15,10 +23,24 @@ import {
   toWritableReview,
   toWrittenReview,
 } from '@/pages/myReviews/utils/myReviewViewModel'
-import { useInfiniteScrollTrigger } from '@/shared/hooks'
+import {
+  createListReturnStore,
+  getSessionListReturnKey,
+  useInfiniteScrollTrigger,
+  useListReturnRestoration,
+} from '@/shared/hooks'
+
+const writableReturnStore =
+  createListReturnStore<
+    InfiniteData<VisitedReservationListData, number | undefined>
+  >()
+const writtenReturnStore =
+  createListReturnStore<InfiniteData<MyReviewsData, number | undefined>>()
 
 export const useMyReviewsPage = () => {
   const navigate = useNavigate()
+  const { key } = useLocation()
+  const locationKey = getSessionListReturnKey(key)
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab: MyReviewTabTypes =
     searchParams.get('tab') === MY_REVIEW_TAB_ITEMS.written.value
@@ -31,8 +53,26 @@ export const useMyReviewsPage = () => {
   const writableQuery = useVisitedReservationsInfiniteQuery(
     { reviewStatus: 'unreviewed', size: 20 },
     isWritableTab,
+    isWritableTab ? writableReturnStore.querySeed(locationKey) : undefined,
   )
-  const writtenQuery = useMyReviewsInfiniteQuery(!isWritableTab)
+  const writtenQuery = useMyReviewsInfiniteQuery(
+    !isWritableTab,
+    isWritableTab ? undefined : writtenReturnStore.querySeed(locationKey),
+  )
+  const writableReturn = useListReturnRestoration({
+    locationKey,
+    ready: isWritableTab && !!writableQuery.data,
+    store: writableReturnStore,
+    query: writableQuery,
+    target: 'page',
+  })
+  const writtenReturn = useListReturnRestoration({
+    locationKey,
+    ready: !isWritableTab && !!writtenQuery.data,
+    store: writtenReturnStore,
+    query: writtenQuery,
+    target: 'page',
+  })
   const reviewCountQuery = useMyReviewCountQuery()
   const deleteReviewMutation = useDeleteReviewMutation()
 
@@ -68,12 +108,13 @@ export const useMyReviewsPage = () => {
   )
 
   const activeQuery = isWritableTab ? writableQuery : writtenQuery
+  const { isRestoringPages } = isWritableTab ? writableReturn : writtenReturn
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = activeQuery
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
-    enabled: hasNextPage && !isFetchingNextPage,
+    enabled: !isRestoringPages && hasNextPage && !isFetchingNextPage,
     isLoading: isFetchingNextPage,
     onIntersect: () => {
-      if (!hasNextPage || isFetchingNextPage) {
+      if (isRestoringPages || !hasNextPage || isFetchingNextPage) {
         return
       }
 
@@ -98,14 +139,19 @@ export const useMyReviewsPage = () => {
     restaurantId: string,
     reservationId: string,
   ) => {
+    writableReturn.capture()
     navigate(getRestaurantReviewNewPath(restaurantId, reservationId))
   }
 
   const handleNavigateToReviewDetail = (reviewId: string) => {
-    navigate(generatePath(ROUTES.reviewDetail, { reviewId }))
+    writtenReturn.capture()
+    navigate(generatePath(ROUTES.reviewDetail, { reviewId }), {
+      state: { fromReviewList: true },
+    })
   }
 
   const handleNavigateToReviewEdit = (reviewId: string) => {
+    writtenReturn.capture()
     navigate(generatePath(ROUTES.reviewEdit, { reviewId }))
   }
 
@@ -138,6 +184,7 @@ export const useMyReviewsPage = () => {
     isDeletePending: deleteReviewMutation.isPending,
     isError: activeQuery.isError,
     isFetchingNextPage,
+    isRestoringPages,
     isPending: activeQuery.isPending,
     isWritableTab,
     loadMoreRef,

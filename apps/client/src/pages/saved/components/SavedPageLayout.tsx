@@ -1,6 +1,32 @@
 import { BackIcon, PlusIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 import type { ReactNode, Ref } from 'react'
+import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
+
+const savedHeader = { kind: 'saved' } as const
+
+const SavedTitleArea = ({
+  native,
+  children,
+}: {
+  native: boolean
+  children: ReactNode
+}) => {
+  const { ref: headerRef, replaced } = useNativeChromeSlot<HTMLDivElement>(
+    native ? savedHeader : null,
+  )
+  return (
+    <div
+      ref={headerRef}
+      className="relative"
+      style={replaced ? { visibility: 'hidden' } : undefined}
+    >
+      {children}
+    </div>
+  )
+}
+
+import { cn } from '@/shared/utils'
 
 type SavedPageLayoutProps = {
   detail: boolean
@@ -50,7 +76,9 @@ export const SavedPageLayout = ({
       {panelHeader ?? (
         <>
           {(!embedded || detail) && (
-            <div className="relative">
+            <SavedTitleArea
+              native={!embedded && !detail && !backLabel && !headerActions}
+            >
               <Header
                 title={
                   <h1 className="max-w-full truncate" title={title}>
@@ -71,7 +99,10 @@ export const SavedPageLayout = ({
                 }
                 contentClassName={
                   detail
-                    ? '[&>div:first-child]:typo-sub-header-2 right-12 left-12'
+                    ? cn(
+                        '[&>div:first-child]:typo-sub-header-2',
+                        headerActions ? 'inset-x-22' : 'inset-x-12',
+                      )
                     : undefined
                 }
               />
@@ -80,12 +111,7 @@ export const SavedPageLayout = ({
                   {headerActions}
                 </div>
               )}
-            </div>
-          )}
-          {detail && description && (
-            <p className="typo-body-6 text-cool-gray-400 px-5 pt-2 leading-[1.36] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
-              {description}
-            </p>
+            </SavedTitleArea>
           )}
           <div
             className={
@@ -136,6 +162,11 @@ export const SavedPageLayout = ({
       tabIndex={0}
       className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
     >
+      {!panelHeader && detail && description && (
+        <p className="typo-body-6 text-cool-gray-400 px-5 pt-2 pb-2 leading-[1.36] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+          {description}
+        </p>
+      )}
       {children}
     </section>
   </div>

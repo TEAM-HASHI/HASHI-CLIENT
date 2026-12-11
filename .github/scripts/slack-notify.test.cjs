@@ -13,7 +13,7 @@ const pr = {
   requested_reviewers: [{ login: 'gyeongbibin' }],
   requested_teams: [],
 }
-const harness = (payload, eventName = 'pull_request_target') => {
+const harness = (payload, eventName = 'pull_request') => {
   const sent = [],
     warnings = []
   return {
@@ -207,6 +207,23 @@ test('manual review re-request identifies reviewer with prior review', async () 
   await notifySlack({ ...h.args, mode: 'pr' })
   assert.match(h.sent[0].text, /리뷰 재요청/)
   assert.match(h.sent[0].text, /<@U0BV51BH48Z>/)
+})
+
+test('closing a PR sends a merge notification only when it was merged', async () => {
+  for (const merged of [true, false]) {
+    const h = harness({
+      action: 'closed',
+      pull_request: { ...pr, merged, merged_by: { login: 'chungyo' } },
+    })
+    const delivered = await notifySlack({ ...h.args, mode: 'pr' })
+    assert.equal(delivered, merged)
+    assert.equal(h.sent.length, merged ? 1 : 0)
+    if (merged) {
+      assert.match(h.sent[0].text, /PR 병합/)
+      assert.match(h.sent[0].text, /병합한 사람: chungyo/)
+      assert.match(h.sent[0].text, /pull\/213/)
+    }
+  }
 })
 
 test('review decisions mention author but ordinary comments do not notify', async () => {

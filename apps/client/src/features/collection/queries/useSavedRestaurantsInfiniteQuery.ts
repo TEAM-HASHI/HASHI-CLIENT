@@ -1,14 +1,21 @@
+import type { ListReturnQuerySeed } from '@/shared/hooks/useListReturnRestoration'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { runWithCollectionSession } from '@/features/collection/utils/collectionSession'
 
-import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  useInfiniteQuery,
+} from '@tanstack/react-query'
 
 import { getSavedRestaurants } from '@/features/collection/api/getSavedRestaurants'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import { collectionQueryKeys } from '@/features/collection/queries/collectionQueryKeys'
 import type { SavedRestaurantQueryFiltersTypes } from '@/features/collection/types/collectionReadModels'
 import { getSavedRestaurantRequestParams } from '@/features/collection/utils/collectionReadAdapters'
+
+type SavedRestaurantsPage = Awaited<ReturnType<typeof getSavedRestaurants>>
 
 export const savedRestaurantsInfiniteQueryOptions = (
   collectionId: number | null,
@@ -18,7 +25,13 @@ export const savedRestaurantsInfiniteQueryOptions = (
 ) => {
   const params =
     filters === null ? null : getSavedRestaurantRequestParams(filters)
-  return infiniteQueryOptions({
+  return infiniteQueryOptions<
+    SavedRestaurantsPage,
+    Error,
+    InfiniteData<SavedRestaurantsPage, string | null>,
+    ReturnType<typeof collectionQueryKeys.restaurants>,
+    string | null
+  >({
     queryKey: collectionQueryKeys.restaurants(
       collectionId,
       params,
@@ -49,14 +62,16 @@ export const useSavedRestaurantsInfiniteQuery = (
   collectionId: number | null,
   filters: SavedRestaurantQueryFiltersTypes | null = {},
   publicView = false,
+  seed?: ListReturnQuerySeed<InfiniteData<SavedRestaurantsPage, string | null>>,
 ) => {
   const sessionVersion = useCollectionSessionVersion()
-  return useInfiniteQuery(
-    savedRestaurantsInfiniteQueryOptions(
+  return useInfiniteQuery({
+    ...savedRestaurantsInfiniteQueryOptions(
       collectionId,
       filters,
       publicView,
       sessionVersion,
     ),
-  )
+    ...seed,
+  })
 }

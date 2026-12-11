@@ -16,10 +16,11 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import type { NativeBackHandler } from '@/shared/navigation/nativeNavigation'
 
 type CollectionDeleteQueryDialogProps = {
   collectionId: number
-  onClose: () => void
+  onClose: NativeBackHandler
 } & (
   | { kind: 'collection'; onDeleted: () => void }
   | {

@@ -25,7 +25,7 @@ Figma: `Hashi.kr / Basic·complex / 빨간 테두리 컴포넌트 범위`
   - `Right=None`: `393px x 75px`, centered `18px SemiBold` title
   - `Right=Icon`: `393px x 75px`, left back icon and right share icon
   - `Subtitle=On`: `393px x 75px`, `18px` title and `12px/18px` subtitle
-  - `Right=Text`: `393px x 75px`, right `45px x 35px` Ghost action
+  - `Right=Text`: `393px x 75px`, right text Ghost action
   - `Restaurant name`: `393px x 77px`, `22px SemiBold` title with `272px` single-line area
 
 빨간 테두리 안에 함께 배치된 `Icon=Close`, Basic의 하단 `Navigation`, complex의 `Bottom bar`는 `Header` 범위에서 제외합니다. `Icon=Close`의 `344px x 24px` 구조는 이번 Header public API에 추가하지 않으며, 따라서 `size="sm"`도 추가하지 않습니다.
@@ -225,7 +225,7 @@ v1에서는 `largeTitle`과 `subtitle` 조합, loading, selected, invalid/error 
 3. `rightAction`이 있으면 `type`에 맞는 오른쪽 action을 렌더링합니다. `icon`은 `IconButton size="xs"`와 필수 `ariaLabel`을 사용하고, `text`는 Header가 정의한 Ghost button typography와 크기를 사용합니다.
 4. `variant="center"`에서 표시 가능한 `subtitle`이 있으면 `75px` 높이를 유지하고 title 아래 보조 텍스트로 렌더링합니다.
 5. `variant="center"`에서는 title이 가운데 정렬됩니다.
-6. `rightAction.type="text"`이면 Figma의 `45px x 35px` text action을 위한 `45px x 39px` 오른쪽 slot을 사용하고, 중앙 title 영역은 양쪽 `57px` inset으로 action과 겹치지 않게 합니다.
+6. `rightAction.type="text"`이면 액션 문구를 한 줄로 온전히 표시하도록 오른쪽 영역이 내용에 맞게 늘어납니다. 제목은 액션 너비를 제외한 영역에서 말줄임되며, 중앙 정렬과 전체 버튼 클릭 영역을 유지합니다. 배치용 텍스트는 접근성 트리에서 제외합니다.
 7. `variant="largeTitle"`에서는 title이 action 사이 content 영역에서 왼쪽 정렬되고 한 줄을 넘으면 말줄임 처리됩니다.
 8. `elevated={false}` 또는 표시 가능한 `subtitle`이 있으면 Header shadow를 제거합니다.
 9. `Header`는 action click handler를 직접 만들지 않고, `rightAction.onClick`을 해당 native button에 연결합니다. callback의 실제 side effect는 호출부가 소유합니다.
@@ -244,9 +244,8 @@ v1에서는 `largeTitle`과 `subtitle` 조합, loading, selected, invalid/error 
 - default padding: `pt-[33px]`, `pb-[18px]`, `pl-[13px]`, `pr-5`
 - large title padding: `pt-[33px]`, `pb-3`, `pl-[13px]`, `pr-5`
 - action visual size: `24px x 24px`, use `IconButton size="xs"`
-- text action button: `45px x 35px`, `typo-body-6`, `text-primary-200`
-- text action position: `top 26px`, `right 12px`, `45px x 39px` alignment area
-- center title inset with text action: `57px` on both sides
+- text action button: `typo-body-6`, `text-primary-200`, 문구를 자르지 않는 내용 기준 너비
+- text action position: 기존 오른쪽 정렬 유지
 - title color: `text-primary-200`
 - default title typography: `typo-sub-header-1`
 - large title typography: `typo-header-2`

@@ -10,6 +10,7 @@ import { ROUTES } from '@/app/router/path'
 import { useDeleteReviewMutation } from '@/features/review/mutations/useDeleteReviewMutation'
 import { useMyReviewDetailQuery } from '@/features/review/queries/useMyReviewDetailQuery'
 import { toReviewDetail } from '@/pages/reviewDetail/utils/reviewDetailViewModel'
+import { hasInAppBackEntry } from '@/shared/navigation/nativeNavigation'
 
 const parseReviewId = (value: string | undefined) => {
   if (!value || !/^[1-9]\d*$/.test(value)) {
@@ -56,6 +57,10 @@ export const useReviewDetailPage = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
   const handleBackClick = () => {
+    if (location.state?.fromReviewList === true && hasInAppBackEntry()) {
+      navigate(-1)
+      return
+    }
     navigate(returnTo ?? WRITTEN_REVIEWS_LOCATION)
   }
 

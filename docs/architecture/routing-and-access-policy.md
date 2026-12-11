@@ -79,6 +79,7 @@
 | 컬렉션 수정           | `/saved/collections/:collectionId/edit`             | 독립 폼 페이지이며 변경이 있는 뒤로가기에 폐기 확인을 표시합니다.                                                                                         |
 | 컬렉션 식당 편집      | `/saved/collections/:collectionId/restaurants/edit` | 소유자만 사용하는 독립 API 편집 페이지이며 하단 내비게이션 없이 개별 선택·이동·삭제를 제공합니다. 잘못된 형식의 ID는 `/saved`로 복귀합니다.               |
 | 마이 페이지           | `/mypage`                                           |                                                                                                                                                           |
+| 최근 본 식당          | `/mypage/recent-restaurants`                        | 하단 내비게이션 없이 표시하며 헤더 뒤로가기는 마이페이지로 복귀합니다. 계정 이력 API 연결 전에는 준비중 안내를 표시합니다.                                |
 | 프로필 생성 페이지    | `/profile/new`                                      | 신규 회원 onboarding session만 접근하며, 인증 완료 회원은 홈으로 이동합니다.                                                                              |
 | 탈퇴 페이지           | `/withdrawal`                                       | 유지 여부 논의 중입니다.                                                                                                                                  |
 | 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 초대코드 API 연동 전입니다.                                                                                          |
@@ -168,7 +169,7 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 
 저장 목록·컬렉션 상세는 API 기반 화면이며 BottomNavigationLayout을 사용합니다.
 제품 라우트는 `SavedApiPage`·`CollectionFormQueryPage`·`CollectionEditorQueryPage`로 lazy load합니다.
-목 데이터 Provider는 제품 RootLayout에서 사용하지 않으며 지도/퍼블리싱 fixture에서만 명시적으로 제공합니다.
+저장과 지도에서 사용하는 컬렉션 데이터는 `features/collection`의 공용 API에서 조회합니다.
 컬렉션 생성·수정·식당 편집은 하단 내비게이션 없는 독립 페이지입니다.
 지도(`/map`)는 공개 지역·식당 조회를 사용하는 지도·검색·필터·목록·상세 화면을 제공합니다.
 지도 SDK는 Google Maps를 사용합니다. 지역 설정 실패 시 샘플 데이터로 대체하지 않습니다. 요약·매장 정보·메뉴·사진·리뷰 및 저장 수/로그인 사용자 저장 여부는 조회 API로 연결하며, 저장/예약 mutation은 연결하지 않습니다. 사진 탭은 공통 상세 feature의 공개 사진 API, 필터와 커서 페이지네이션을 재사용하며 요약 이미지를 전체 사진 목록으로 간주하지 않습니다.

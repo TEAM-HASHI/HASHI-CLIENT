@@ -61,6 +61,7 @@ const privateNoindexRoutes = [
   '/my-reviews',
   '/saved',
   '/mypage',
+  '/mypage/recent-restaurants',
   '/my-reservations',
   '/profile/new',
   '/withdrawal',

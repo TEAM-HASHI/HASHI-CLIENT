@@ -45,12 +45,12 @@ HASHI는 React Router와 Vite를 사용하는 SPA입니다. 사용자 경험은 
 
 ### 비색인 대상
 
-| 분류                  | 대표 URL                                                                                                | robots              | 링크 탐색 |
-| --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------- | --------- |
-| 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                                            | `noindex, follow`   | 허용      |
-| 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms`                | `noindex, follow`   | 허용      |
-| 인증·사용자 전용 화면 | `/mypage`, `/saved`, `/notifications`, `/notification-settings`, `/friend-invite`, 예약·리뷰·OAuth 경로 | `noindex, nofollow` | 비권장    |
-| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                                    | `noindex, nofollow` | 비권장    |
+| 분류                  | 대표 URL                                                                                                                              | robots              | 링크 탐색 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------- |
+| 메뉴 상세             | `/restaurants/{restaurantId}/menus/{menuId}`                                                                                          | `noindex, follow`   | 허용      |
+| 검색·탐색·임시 화면   | `/search`, `/restaurants/today`, `/coming-soon`, `/magazines/{id}`, `/notices`, `/terms`                                              | `noindex, follow`   | 허용      |
+| 인증·사용자 전용 화면 | `/mypage`, `/mypage/recent-restaurants`, `/saved`, `/notifications`, `/notification-settings`, `/friend-invite`, 예약·리뷰·OAuth 경로 | `noindex, nofollow` | 비권장    |
+| 존재하지 않는 URL     | 임의 경로, build에 없는 식당·메뉴 ID                                                                                                  | `noindex, nofollow` | 비권장    |
 
 `noindex`는 검색결과 제외 요청이고, `follow`는 문서 안의 링크를 검색로봇이 탐색할 수 있게 하는 지시입니다. 민감정보 보호는 이 지시가 아니라 인증과 권한 검사로 처리합니다.
 

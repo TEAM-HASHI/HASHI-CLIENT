@@ -19,6 +19,7 @@ export const LoadingScreen = ({
   return (
     <div
       aria-busy="true"
+      data-back-preview-loading=""
       className={cn(
         'flex min-h-dvh flex-col items-center justify-center bg-white px-5 text-center',
         className,

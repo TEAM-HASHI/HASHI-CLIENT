@@ -14,8 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthSessionRestoreGate } from '@/app/providers/AuthSessionRestoreGate'
 import { ROUTES } from '@/app/router/path'
+import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
+import { isHashiApp, requestAppAuth } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAccessToken,
@@ -50,6 +52,11 @@ vi.mock('@/shared/api/requestTokenReissue', () => ({
   requestTokenReissue: vi.fn(),
 }))
 
+vi.mock('@/shared/auth/appAuthChannel', () => ({
+  isHashiApp: vi.fn(() => false),
+  requestAppAuth: vi.fn(),
+}))
+
 const mockedRequestTokenReissue = vi.mocked(requestTokenReissue)
 const mockedGetAuthMe = vi.mocked(getAuthMe)
 const mockedGetApiAccessToken = vi.mocked(getApiAccessToken)
@@ -69,10 +76,73 @@ describe('AuthSessionRestoreGate', () => {
     mockedRequestTokenReissue.mockReset()
     mockedGetAuthMe.mockReset()
     mockedGetApiAccessToken.mockReset()
+    vi.mocked(isHashiApp).mockReturnValue(false)
+    vi.mocked(requestAppAuth).mockReset()
     vi.mocked(getMyProfileSummary).mockReset()
     clearAuthSession()
     queryClient.clear()
     window.history.pushState({}, '', '/')
+  })
+
+  it('runs a login clicked during app session restore after that restore fails', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    let failRestore!: (error: Error) => void
+    const restoring = new Promise<Awaited<ReturnType<typeof requestAppAuth>>>(
+      (_, reject) => {
+        failRestore = reject
+      },
+    )
+    const bridge = vi.mocked(requestAppAuth)
+    bridge
+      .mockReturnValueOnce(restoring)
+      .mockResolvedValueOnce({ status: 'cancelled' })
+    const login = vi.fn(() => requestAppWebViewSession('login'))
+
+    render(
+      <AuthSessionRestoreGate pathname={ROUTES.hashiPickRestaurants}>
+        <button onClick={() => void login()}>앱 로그인</button>
+      </AuthSessionRestoreGate>,
+    )
+
+    await waitFor(() => expect(bridge).toHaveBeenCalledWith('restore'))
+    fireEvent.click(screen.getByRole('button', { name: '앱 로그인' }))
+    expect(bridge).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      failRestore(new Error('offline'))
+      await login.mock.results[0]?.value
+    })
+
+    expect(bridge.mock.calls).toEqual([['restore'], ['login']])
+    expect(getAuthSessionStatus()).toBe('unauthenticated')
+  })
+
+  it('shows app session loading on a blocked route, then opens it as a guest if restore fails', async () => {
+    vi.mocked(isHashiApp).mockReturnValue(true)
+    let failRestore!: (error: Error) => void
+    vi.mocked(requestAppAuth).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        failRestore = reject
+      }),
+    )
+
+    render(
+      <AuthSessionRestoreGate pathname={ROUTES.home}>
+        <div>홈 화면</div>
+      </AuthSessionRestoreGate>,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '로그인 상태를 확인하고 있어요',
+    )
+    expect(screen.queryByText('홈 화면')).not.toBeInTheDocument()
+
+    await act(async () => failRestore(new Error('App auth timed out')))
+
+    expect(screen.getByText('홈 화면')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(getAuthSessionStatus()).toBe('unauthenticated')
+    expect(mockedRequestTokenReissue).not.toHaveBeenCalled()
   })
 
   it('restores access token before rendering children', async () => {

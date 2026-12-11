@@ -47,6 +47,7 @@
   - 세션 복원 중에는 비로그인 상태를 확정하지 않고 `AuthGateBottomSheet`를 열거나 세션 노출 이력을 저장하지 않습니다.
   - 비로그인 사용자가 브라우저 세션에서 홈 페이지에 처음 진입하면 기존 `AuthGateBottomSheet`를 유지합니다.
   - 같은 브라우저 세션에서는 새로고침해도 로그인 유도 바텀시트를 반복 노출하지 않습니다.
+  - 로그아웃 완료로 홈에 진입한 경우에는 첫 방문이어도 로그인 유도 바텀시트를 표시하지 않습니다.
 
 ## Location
 
@@ -107,6 +108,7 @@
 - [x] 상단 상태바 영역 아래에 Hashi 로고를 노출합니다.
 - [x] 검색 진입 영역을 노출하고, 탭 또는 클릭 시 `ROUTES.search`로 이동합니다.
 - [x] Hashi 로고와 검색 진입 영역, 검색바 아래 여백은 홈 본문 스크롤과 무관하게 상단에 고정합니다.
+- [x] 앱에서 다른 화면을 열었다가 동일한 홈 이력으로 돌아오면 마지막 홈 스크롤 위치를 복원합니다.
 - [x] 메인 배너 섹션 타이틀 `맛집 큐레이션을 둘러보세요!`를 노출합니다.
 - [x] 메인 배너는 여러 장 carousel로 노출합니다.
 - [x] 이미지형 HDS `Banner`와 Track 밖에 하나만 렌더링하는 `Carousel.Indicator`를 조합합니다. 스와이프 중에도 indicator는 배너 영역에 고정됩니다.
@@ -443,7 +445,7 @@ BottomNavigationLayout
   - 홈은 public입니다.
   - 어디든 예약, 저장, 내 예약, 마이 등 authOnly route 진입 시 라우터 guard 정책을 따릅니다.
 
-## Styling
+## 스크롤
 
 - 공통 `RootLayout`의 모바일 레이아웃을 사용합니다.
 - responsive:
@@ -461,6 +463,11 @@ BottomNavigationLayout
   - 메인 배너 API loading/error/empty는 `HomeCurationSection`에서 섹션 단위로 처리합니다.
   - SNS 맛집 API loading은 `HotSnsRestaurantSection`에서 섹션 단위 skeleton으로 처리합니다.
   - SNS 맛집 API 응답이 비어 있거나 사용할 수 있는 항목이 없으면 `HotSnsRestaurantSection`을 렌더링하지 않습니다.
+
+## 디자인 기준
+
+- 브랜드 로고는 73×23px이며, 검색바 아래 20px 여백까지 고정 상단 영역에 포함한다.
+- 메인 배너는 353:160 비율, 모서리 5px을 적용한다. 인디케이터는 오른쪽 20px, 아래 23px에 둔다.
 
 ## Accessibility
 

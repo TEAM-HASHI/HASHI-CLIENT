@@ -24,6 +24,19 @@
     "plugins": [
       "./plugins/withAndroidLauncherInset.cjs",
       [
+        "expo-build-properties",
+        {
+          "ios": {
+            "networkInspector": false
+          },
+          "android": {
+            "extraMavenRepos": [
+              "https://devrepo.kakao.com/nexus/content/groups/public/"
+            ]
+          }
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": ["./assets/fonts/Pretendard-SemiBold.otf"]

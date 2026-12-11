@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CollectionEditorQueryPage } from '@/pages/saved/CollectionEditorQueryPage'
 import { CollectionFormQueryPage } from '@/pages/saved/CollectionFormQueryPage'
 import { createCollection } from '@/features/collection/api/createCollection'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { getCollection } from '@/features/collection/api/getCollection'
 import { getCollections } from '@/features/collection/api/getCollections'
 import { getSavedRestaurants } from '@/features/collection/api/getSavedRestaurants'
@@ -129,6 +130,57 @@ afterEach(() => {
   observers.clear()
   clearAuthSession()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('closes the removal dialog on app back without losing the selected restaurants', async () => {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHINavigation/1',
+  )
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+  vi.mocked(getSavedRestaurants).mockResolvedValue({
+    content: [{ restaurantId: 55, name: '커피' }],
+    hasNext: false,
+  })
+  const { user, router } = setup()
+  await user.click(await screen.findByRole('checkbox', { name: '커피 선택' }))
+  await user.click(screen.getByRole('button', { name: '삭제 1' }))
+  expect(screen.getByRole('alertdialog')).toBeVisible()
+
+  act(() => {
+    dispatchNativeBack()
+  })
+
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: '커피 선택' })).toBeChecked()
+  expect(router.state.location.pathname).toBe(
+    '/saved/collections/8/restaurants/edit',
+  )
+  expect(removeSavedRestaurants).not.toHaveBeenCalled()
+})
+
+it('편집 중 공유·더보기는 선택 상태와 이동·삭제에 영향을 주지 않고 종료할 수 있다', async () => {
+  vi.mocked(getSavedRestaurants).mockResolvedValue({
+    content: [{ restaurantId: 55, name: '커피' }],
+    hasNext: false,
+  })
+  const { user, router } = setup()
+  await user.click(await screen.findByRole('checkbox', { name: '커피 선택' }))
+  const share = screen.getByRole('button', { name: '컬렉션 공유' })
+  const more = screen.getByRole('button', { name: '컬렉션 더보기' })
+  expect(share).toBeDisabled()
+  expect(more).toBeDisabled()
+  await user.click(share)
+  await user.click(more)
+  expect(screen.getByRole('checkbox', { name: '커피 선택' })).toBeChecked()
+  expect(screen.getByRole('button', { name: '삭제 1' })).toBeEnabled()
+  expect(router.state.location.pathname).toBe(
+    '/saved/collections/8/restaurants/edit',
+  )
+  expect(moveSavedRestaurants).not.toHaveBeenCalled()
+  expect(removeSavedRestaurants).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '편집 종료' }))
+  expect(await screen.findByText('상세 복귀')).toBeVisible()
 })
 
 it('계정 변경 시 같은 식당 ID라도 이전 선택을 복원하지 않는다', async () => {

@@ -36,7 +36,8 @@ on:
 
 concurrency:
   group: vercel-preview-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Workflow cancellation would also interrupt the serialized alias update job.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -46,7 +47,7 @@ jobs:
   deploy-preview:
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
-    # All PRs share one QA alias. Serialize deployments, not Lighthouse runs.
+    # All PRs share the QA aliases. Serialize deployments, not Lighthouse runs.
     concurrency:
       group: client-preview-shared-alias
       cancel-in-progress: false
@@ -58,6 +59,7 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PREVIEW_HOST: hashi-client-qa-gyeongbinmins-projects.vercel.app
+      MOBILE_PREVIEW_HOST: mobile-qa.hashi.kr
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
@@ -92,11 +94,125 @@ jobs:
 
       - name: Deploy Preview
         id: deploy
+        shell: bash
         run: |
           url=$(pnpm exec vercel deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN")
-          pnpm exec vercel alias set "$url" "$PREVIEW_HOST" --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "preview_url=https://$PREVIEW_HOST" >> "$GITHUB_OUTPUT"
+
+          node - "$url" <<'NODE'
+            const { spawnSync } = require("node:child_process");
+            const { appendFileSync } = require("node:fs");
+            const { MOBILE_PREVIEW_HOST, PREVIEW_HOST, VERCEL_ORG_ID, VERCEL_TOKEN, GITHUB_OUTPUT } = process.env;
+            const hosts = [MOBILE_PREVIEW_HOST, PREVIEW_HOST];
+            const url = process.argv[2];
+            const deploymentId = /^dpl_[a-z0-9]+$/i;
+            if (!VERCEL_ORG_ID || !VERCEL_TOKEN) throw new Error("Missing Vercel scope or token");
+
+            function vercel(args) {
+              return spawnSync("pnpm", ["exec", "vercel", ...args,
+                `--scope=${VERCEL_ORG_ID}`, `--token=${VERCEL_TOKEN}`],
+                { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+            }
+
+            function read(args) {
+              const result = vercel([...args, "--format=json"]);
+              if (result.status !== 0) {
+                throw new Error(`Vercel ${args[0]} lookup failed (${result.error?.code ?? result.signal ?? result.status})`);
+              }
+              try {
+                return JSON.parse(result.stdout);
+              } catch {
+                throw new Error(`Invalid JSON from Vercel ${args[0]} lookup`);
+              }
+            }
+
+            function lookup(wanted) {
+              const targets = new Map();
+              let cursor;
+              while (true) {
+                const args = ["alias", "ls", "--limit=100"];
+                if (cursor !== undefined) args.push(`--next=${cursor}`);
+                const { aliases, pagination } = read(args);
+                const next = pagination?.next;
+                if (!Array.isArray(aliases) || aliases.some(a => typeof a?.alias !== "string") ||
+                    (next !== null && (!Number.isSafeInteger(next) || next <= 0 || (cursor !== undefined && next >= cursor)))) {
+                  throw new Error("Inconclusive QA alias lookup");
+                }
+                for (const alias of aliases) {
+                  if (!wanted.includes(alias.alias)) continue;
+                  if (typeof alias.deploymentId !== "string" || !deploymentId.test(alias.deploymentId) || targets.has(alias.alias)) {
+                    throw new Error(`Unexpected target for ${alias.alias}`);
+                  }
+                  targets.set(alias.alias, alias.deploymentId);
+                }
+                // Absence is trustworthy only after the final page.
+                if (targets.size === wanted.length || next === null) return targets;
+                cursor = next;
+              }
+            }
+
+            function inspect(ref) {
+              const d = read(["inspect", ref]);
+              if (d.name !== "hashi-client" || d.target !== "preview" || d.readyState !== "READY" ||
+                  typeof d.id !== "string" || !deploymentId.test(d.id) ||
+                  typeof d.url !== "string" || !/^[a-z0-9-]+\.vercel\.app$/i.test(d.url) ||
+                  (deploymentId.test(ref) ? d.id !== ref : `https://${d.url}` !== ref)) {
+                throw new Error(`Not a ready immutable client Preview: ${ref}`);
+              }
+              return d.id;
+            }
+
+            function write(args, host) {
+              const result = vercel(["alias", ...args]);
+              if (result.status !== 0) {
+                console.log(`::warning::Vercel alias ${args[0]} reported failure for ${host}; checking actual target`);
+              }
+            }
+
+            if (!/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(url) || hosts.includes(url.slice(8))) {
+              throw new Error("Deploy did not return an immutable Preview URL");
+            }
+            const previous = lookup(hosts);
+            const newId = inspect(url);
+            for (const id of new Set(previous.values())) {
+              if (id !== newId) inspect(id);
+            }
+
+            const attempted = [];
+            try {
+              let current = previous;
+              for (const host of hosts) {
+                if (current.get(host) !== previous.get(host)) throw new Error(`Target changed before updating ${host}`);
+                if (current.get(host) !== newId) {
+                  attempted.push(host);
+                  write(["set", newId, host], host);
+                }
+                current = lookup(hosts);
+                if (current.get(host) !== newId) throw new Error(`Could not confirm new target for ${host}`);
+              }
+              if (!hosts.every(host => current.get(host) === newId)) {
+                throw new Error("Both QA aliases must point to the new Preview");
+              }
+            } catch (error) {
+              console.log(`::error::QA alias promotion failed: ${error.message}`);
+              for (const host of attempted.reverse()) {
+                try {
+                  const before = previous.get(host);
+                  const current = lookup([host]).get(host);
+                  if (current === before) continue;
+                  // Never overwrite or remove an alias whose target has changed elsewhere.
+                  if (current !== newId) throw new Error("target changed after promotion");
+                  write(before ? ["set", before, host] : ["rm", host, "--yes"], host);
+                  if (lookup([host]).get(host) !== before) throw new Error("rollback target not confirmed");
+                } catch (error) {
+                  console.log(`::error::Could not restore ${host}: ${error.message}`);
+                }
+              }
+              process.exitCode = 1;
+            }
+            if (!process.exitCode) {
+              appendFileSync(GITHUB_OUTPUT, `url=${url}\npreview_url=https://${PREVIEW_HOST}\n`);
+            }
+          NODE
 
       - name: Comment Preview URL
         if: github.event_name == 'pull_request'

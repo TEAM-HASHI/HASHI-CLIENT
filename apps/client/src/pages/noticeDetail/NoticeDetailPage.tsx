@@ -15,6 +15,7 @@ import { NoticeImageViewer } from '@/features/notice/components/NoticeImageViewe
 import { checkIsNotFoundError } from '@/shared/api/apiError'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const parseNoticeId = (value: string | undefined) => {
   const noticeId = Number(value)
@@ -36,8 +37,15 @@ export const NoticeDetailPage = () => {
     queryFn: () => getNoticeDetail(noticeId as number),
     enabled: noticeId !== null,
   })
+  const returnToNotices = () => {
+    void navigate(ROUTES.notices, { replace: true })
+    return 'navigating' as const
+  }
+  const isNotFound =
+    noticeId === null || checkIsNotFoundError(noticeQuery.error)
+  useNativeBack(returnToNotices, !fromNoticeList && !isNotFound, 'page', true)
 
-  if (noticeId === null || checkIsNotFoundError(noticeQuery.error)) {
+  if (isNotFound) {
     return <NotFoundPage />
   }
 
@@ -65,9 +73,7 @@ export const NoticeDetailPage = () => {
             <IconButton
               aria-label="뒤로가기"
               onClick={() =>
-                fromNoticeList
-                  ? navigate(-1)
-                  : navigate(ROUTES.notices, { replace: true })
+                fromNoticeList ? navigate(-1) : returnToNotices()
               }
               size="xs"
             >

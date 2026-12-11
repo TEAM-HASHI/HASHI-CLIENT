@@ -8,7 +8,7 @@ const fadeMs = 300
 const useNativeSplash = !isRunningInExpoGo()
 // Metro uses a static require to register the bundled image.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const logo = require('../assets/app-logo.png')
+const logo = require('../../assets/app-logo.png')
 
 if (useNativeSplash) {
   void SplashScreen.preventAutoHideAsync().catch(console.warn)
@@ -79,7 +79,9 @@ const styles = StyleSheet.create({
   logo: { width: 132, height: 41.25 },
   tagline: {
     color: '#000000',
-    fontFamily: 'Pretendard-SemiBold',
+    ...(Platform.OS === 'ios'
+      ? { fontWeight: '600' }
+      : { fontFamily: 'Pretendard-SemiBold' }),
     fontSize: 18,
     includeFontPadding: false,
     textAlign: 'center',

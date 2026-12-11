@@ -22,6 +22,7 @@ import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaur
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
+import { saveRestaurantMenuReturn } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { TodayRestaurantPage } from '@/pages/todayRestaurant/TodayRestaurantPage'
 
@@ -34,7 +35,7 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
     state: undefined as
-      | { activeTab?: string; restaurantId?: number; menuScrollY?: number }
+      | { activeTab?: string; restaurantId?: number; menuReturnKey?: string }
       | undefined,
   },
 }))
@@ -384,14 +385,19 @@ describe('TodayRestaurantPage', () => {
     vi.mocked(getRestaurantSummary).mockResolvedValue(todayRestaurantSummary)
     mockLocationStore.state = {
       restaurantId: 10,
-      activeTab: 'menu',
-      menuScrollY: 920,
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 920,
+        menuReturnPageCount: 2,
+      }),
     }
     renderTodayRestaurantPage(queryClient)
     await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
     expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
     await waitFor(() =>
-      expect(mockScrollTo).toHaveBeenCalledWith({ top: 920, behavior: 'auto' }),
+      expect(mockScrollTo).toHaveBeenCalledWith({
+        top: 920,
+        behavior: 'instant',
+      }),
     )
     expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
@@ -414,7 +420,7 @@ describe('TodayRestaurantPage', () => {
     })
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/today', {
       replace: true,
-      state: { restaurantId: 10, activeTab: 'menu', menuScrollY: 0 },
+      state: { restaurantId: 10, menuReturnKey: expect.any(String) },
     })
   })
 

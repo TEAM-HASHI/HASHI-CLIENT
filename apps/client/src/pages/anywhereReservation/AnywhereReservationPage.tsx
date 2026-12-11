@@ -5,7 +5,6 @@ import {
 
 import { BackIcon } from '@hashi/hds-icons'
 import { Calendar, Header, IconButton } from '@hashi/hds-ui'
-import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -19,6 +18,7 @@ import {
   ReservationUnderlineTextField,
 } from '@/features/reservation/components'
 import { useAnywhereReservationForm } from '@/pages/anywhereReservation/hooks/useAnywhereReservationForm'
+import { useReservationExit } from '@/features/reservation/hooks/useReservationExit'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 const ANYWHERE_RESERVATION_FORM_ID = 'anywhere-reservation-form'
@@ -26,14 +26,10 @@ const ANYWHERE_RESERVATION_FORM_ID = 'anywhere-reservation-form'
 export const AnywhereReservationPage = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const [isExitOpen, setIsExitOpen] = useState(false)
   const { calendar, fields, guestCounters, submit, timeSelector, hasChanges } =
     useAnywhereReservationForm()
 
-  const handleBackClick = () => {
-    if (hasChanges) setIsExitOpen(true)
-    else navigate(-1)
-  }
+  const exit = useReservationExit(hasChanges, ROUTES.home)
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,11 +55,7 @@ export const AnywhereReservationPage = () => {
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
           leftAction={
-            <IconButton
-              aria-label="뒤로가기"
-              onClick={handleBackClick}
-              size="xs"
-            >
+            <IconButton aria-label="뒤로가기" onClick={exit.onBack} size="xs">
               <BackIcon className="size-6" />
             </IconButton>
           }
@@ -166,14 +158,7 @@ export const AnywhereReservationPage = () => {
         </form>
       </div>
 
-      <ReservationExitDialog
-        open={isExitOpen}
-        onOpenChange={setIsExitOpen}
-        onExit={() => {
-          navigate(location.pathname, { replace: true, state: null })
-          navigate(-1)
-        }}
-      />
+      <ReservationExitDialog {...exit.dialog} />
       <ReservationBottomBar
         disabled={!submit.canSubmit}
         formId={ANYWHERE_RESERVATION_FORM_ID}

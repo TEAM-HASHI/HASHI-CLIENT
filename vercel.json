@@ -117,6 +117,10 @@
       "destination": "/private-noindex-shell.html"
     },
     {
+      "source": "/mypage/recent-restaurants",
+      "destination": "/private-noindex-shell.html"
+    },
+    {
       "source": "/mypage",
       "destination": "/private-noindex-shell.html"
     },

@@ -29,6 +29,7 @@ const PRIVATE_NOINDEX_PATTERNS = [
   /^\/profile\/edit$/,
   /^\/reservations\/[^/]+\/complete$/,
   /^\/mypage$/,
+  /^\/mypage\/recent-restaurants$/,
   /^\/profile\/new$/,
   /^\/withdrawal$/,
   /^\/my-reviews$/,

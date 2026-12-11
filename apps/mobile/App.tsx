@@ -1,5 +1,7 @@
 import {
-  ActivityIndicator,
+  Animated,
+  Image,
+  Platform,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -8,16 +10,55 @@ import {
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
+import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
+import {
+  ATOMIC_TABS_USER_AGENT,
+  CHROME_USER_AGENT,
+  HOME_HEADER_PASSTHROUGH_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/chrome'
+import {
+  TOAST_ARTWORK_USER_AGENT,
+  TOAST_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/toast'
 
-import { AppSplash } from './src/AppSplash'
-import { useAppWebView } from './src/useAppWebView'
-import { getWebUrl } from './src/webviewNavigation'
+import { AppSplash } from './src/app/AppSplash'
+import { NativeToast } from './src/app/NativeToast'
+import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
+import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
+import { NativeChrome } from './src/navigation/NativeChrome'
+import { useNativeChrome } from './src/navigation/useNativeChrome'
+import { getHttpsUrl } from './src/shared/getHttpsUrl'
+import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
+import { useAppWebView } from './src/webview/useAppWebView'
+import { useWebViewToast } from './src/webview/useWebViewToast'
 
-const WEB_URL = getWebUrl(process.env.EXPO_PUBLIC_WEB_URL)
+const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
+const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
+const insetsUserAgent =
+  Platform.OS === 'android' ? ` ${ANDROID_NATIVE_INSETS_USER_AGENT}` : ''
 
 export const App = () => {
-  const { request, isLoading, hasError, retry, handlers } =
-    useAppWebView(WEB_URL)
+  const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
+  const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
+  const {
+    reset,
+    onMessage: onNavigationMessage,
+    getCurrentLocation,
+    clearPreviewHistory,
+    previewSurface,
+    previewScene,
+    previewHolding,
+    previewVisibility,
+    previewHeight,
+    previewOffset,
+    onPreviewImageLoad,
+    onPreviewLayout,
+    onChromeReady,
+    gestureHandlers,
+  } = useDeviceNavigation(WEB_URL, hasError, authView)
+  const chrome = useNativeChrome(WEB_URL, authView, getCurrentLocation)
+  const webViewToast = useWebViewToast(WEB_URL)
+  const onIosChromeReady = Platform.OS === 'ios' ? onChromeReady : undefined
 
   return (
     <SafeAreaProvider>
@@ -32,29 +73,97 @@ export const App = () => {
             </Text>
           </View>
         ) : (
-          <View style={styles.content}>
-            <WebView<unknown>
-              key={request.attempt}
-              style={styles.content}
-              source={{ uri: request.uri }}
-              originWhitelist={['*']}
-              contentInsetAdjustmentBehavior="never"
-              automaticallyAdjustContentInsets={false}
-              mixedContentMode="never"
-              {...handlers}
-              renderError={() => <View />}
-            />
-            {isLoading && !hasError && (
-              <View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, styles.loading]}
-              >
-                <ActivityIndicator
-                  size="large"
-                  color="#272f32"
-                  accessibilityLabel="불러오는 중"
+          <View
+            style={[styles.content, styles.viewport]}
+            onLayout={onPreviewLayout}
+          >
+            <View
+              ref={previewSurface}
+              collapsable={false}
+              style={[styles.content, styles.surface]}
+            >
+              <View style={styles.content} {...gestureHandlers}>
+                <WebView<unknown>
+                  ref={authView}
+                  key={request.attempt}
+                  style={styles.content}
+                  source={{ uri: request.uri }}
+                  originWhitelist={['*']}
+                  contentInsetAdjustmentBehavior="never"
+                  automaticallyAdjustContentInsets={false}
+                  mixedContentMode="never"
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  onMessage={(event) => {
+                    onAuthMessage(event, clearPreviewHistory)
+                    onNavigationMessage(event)
+                    chrome.onMessage(event)
+                    webViewToast.onMessage(event)
+                  }}
+                  allowsBackForwardNavigationGestures={false}
+                  {...handlers}
+                  onLoadStart={() => {
+                    chrome.reset()
+                    webViewToast.reset()
+                  }}
+                  renderError={() => <View />}
                 />
+                {chrome.slots.header && !hasError && (
+                  <NativeChrome
+                    key={chrome.slots.header.model.kind}
+                    offer={chrome.slots.header}
+                    send={chrome.send}
+                    onChromeReady={onIosChromeReady}
+                  />
+                )}
               </View>
+              {/* Capture the tabs, but keep them outside the gesture surface. */}
+              {chrome.slots.tabs && !hasError && (
+                <NativeChrome
+                  offer={chrome.slots.tabs}
+                  send={chrome.send}
+                  onChromeReady={onIosChromeReady}
+                />
+              )}
+            </View>
+            {previewScene && !hasError && (
+              <Animated.View
+                key={previewScene.id}
+                accessibilityElementsHidden
+                pointerEvents={previewHolding ? 'auto' : 'none'}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.viewport,
+                  {
+                    // Clip only the source bar so destination tabs stay in the preview until handoff.
+                    bottom: previewScene.barHeight,
+                    opacity: previewVisibility,
+                  },
+                ]}
+              >
+                <Image
+                  accessible={false}
+                  onLoad={() => onPreviewImageLoad(previewScene.id, 'before')}
+                  resizeMode="stretch"
+                  source={{ uri: previewScene.before }}
+                  style={[styles.backPreview, { height: previewHeight }]}
+                />
+                <Animated.Image
+                  accessible={false}
+                  onLoad={() => onPreviewImageLoad(previewScene.id, 'current')}
+                  resizeMode="stretch"
+                  source={{ uri: previewScene.current }}
+                  style={[
+                    styles.backPreview,
+                    {
+                      height: previewHeight,
+                      transform: [{ translateX: previewOffset }],
+                    },
+                  ]}
+                />
+              </Animated.View>
+            )}
+            {!hasError && webViewToast.toast && (
+              <NativeToast toast={webViewToast.toast} />
             )}
             {hasError && (
               <View style={[StyleSheet.absoluteFill, styles.message]}>
@@ -68,7 +177,12 @@ export const App = () => {
                     styles.retry,
                     pressed && styles.pressed,
                   ]}
-                  onPress={retry}
+                  onPress={() => {
+                    chrome.reset()
+                    reset()
+                    webViewToast.reset()
+                    retry()
+                  }}
                 >
                   <Text style={styles.retryLabel}>다시 시도</Text>
                 </Pressable>
@@ -85,7 +199,9 @@ export const App = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
   content: { flex: 1 },
-  loading: { alignItems: 'center', justifyContent: 'center' },
+  viewport: { overflow: 'hidden' },
+  surface: { backgroundColor: '#ffffff' },
+  backPreview: { position: 'absolute', top: 0, left: 0, width: '100%' },
   message: {
     flex: 1,
     alignItems: 'center',

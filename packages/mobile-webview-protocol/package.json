@@ -1,0 +1,10 @@
+{
+  "name": "@hashi/mobile-webview-protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/navigation.ts",
+    "./chrome": "./src/chrome.ts",
+    "./toast": "./src/toast.ts"
+  }
+}

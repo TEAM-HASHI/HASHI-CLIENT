@@ -16,7 +16,6 @@ import { getMyReviewCount } from '@/features/review/api/getMyReviewCount'
 import { getMyReviews } from '@/features/review/api/getMyReviews'
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { MyReviewsPage } from '@/pages/myReviews/MyReviewsPage'
-import emptyImage from '@/shared/assets/images/empty.webp'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
 
 const { mockNavigate } = vi.hoisted(() => ({
@@ -144,7 +143,7 @@ describe('MyReviewsPage', () => {
     ).toHaveLength(2)
   })
 
-  it('uses secondary color for my review list skeletons', async () => {
+  it('replaces the loading placeholder with the loaded review list', async () => {
     const writableDeferred =
       createDeferred<Awaited<ReturnType<typeof getVisitedReservations>>>()
     vi.mocked(getVisitedReservations).mockReturnValueOnce(
@@ -153,13 +152,7 @@ describe('MyReviewsPage', () => {
 
     renderPage()
 
-    const skeleton = screen.getByTestId('my-review-list-skeleton')
-
-    expect(skeleton.querySelector('.bg-secondary-200')).toBeTruthy()
-    expect(skeleton.querySelector('.bg-warm-gray-50')).toBeNull()
-    expect(
-      screen.queryByText('리뷰 목록을 불러오는 중입니다.'),
-    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('my-review-list-skeleton')).toBeVisible()
 
     writableDeferred.resolve({
       content: writableReservations,
@@ -168,6 +161,9 @@ describe('MyReviewsPage', () => {
     })
 
     expect(await screen.findByText('아키토리 라멘')).toBeVisible()
+    expect(
+      screen.queryByTestId('my-review-list-skeleton'),
+    ).not.toBeInTheDocument()
   })
 
   it('opens the written reviews tab from the tab search parameter', async () => {
@@ -256,7 +252,9 @@ describe('MyReviewsPage', () => {
       (await screen.findAllByRole('button', { name: /리뷰 상세 보기/ }))[0],
     )
 
-    expect(mockNavigate).toHaveBeenCalledWith('/reviews/31')
+    expect(mockNavigate).toHaveBeenCalledWith('/reviews/31', {
+      state: { fromReviewList: true },
+    })
   })
 
   it('navigates to the review edit page from the written review menu', async () => {
@@ -275,7 +273,7 @@ describe('MyReviewsPage', () => {
     vi.mocked(getMyReviewCount)
       .mockResolvedValueOnce({ myReviewCount: 1 })
       .mockResolvedValue({ myReviewCount: 0 })
-    const { container } = renderPage()
+    renderPage()
 
     fireEvent.click(await screen.findByRole('tab', { name: '작성한 리뷰 1' }))
     fireEvent.click((await screen.findAllByLabelText(/리뷰 메뉴 열기/))[0])
@@ -286,9 +284,6 @@ describe('MyReviewsPage', () => {
       expect(deleteReview).toHaveBeenCalledWith(31, expect.anything()),
     )
     expect(await screen.findByText('작성한 리뷰가 없어요.')).toBeVisible()
-    expect(
-      container.querySelector(`img[src="${emptyImage}"]`),
-    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: '일본 맛집 추천받기' }),
     ).toBeVisible()

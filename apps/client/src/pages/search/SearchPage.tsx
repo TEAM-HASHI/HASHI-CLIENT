@@ -1,6 +1,6 @@
-import { NoteIcon } from '@hashi/hds-icons'
-import { useEffect, useRef, useState } from 'react'
+import { SearchToastWarningIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -30,6 +30,7 @@ import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
 import { SearchEmptyState } from '@/pages/search/components/SearchEmptyState'
 import { cn } from '@/shared/utils'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const getOptionLabel = <TValue extends string>(
   options: readonly { label: string; value: TValue }[],
@@ -67,6 +68,7 @@ export const SearchPage = () => {
   const searchKeywordRecommendationsQuery =
     useSearchKeywordRecommendationsQuery({ enabled: searchParams === null })
   const {
+    isRestoring: isRestoringResults,
     loadMoreRef,
     query: searchRestaurantsQuery,
     restaurants,
@@ -121,12 +123,7 @@ export const SearchPage = () => {
     if (error) {
       showToast({
         children: error,
-        icon: (
-          <NoteIcon
-            aria-hidden="true"
-            className="text-cool-gray-900 size-6.5"
-          />
-        ),
+        icon: <SearchToastWarningIcon />,
       })
       return
     }
@@ -153,7 +150,7 @@ export const SearchPage = () => {
   const handleBackClick = () => {
     if (mapContext) {
       navigate(ROUTES.map, { replace: true })
-      return
+      return 'navigating' as const
     }
     if (window.history.state?.idx > 0) {
       navigate(-1)
@@ -162,6 +159,7 @@ export const SearchPage = () => {
 
     navigate(ROUTES.home)
   }
+  useNativeBack(handleBackClick, Boolean(mapContext), 'page', true)
 
   const handleKeywordClear = () => {
     setKeyword('')
@@ -202,6 +200,13 @@ export const SearchPage = () => {
         </div>
       </PageFixedArea>
       <div
+        data-back-preview-loading={
+          !isSearchIdle &&
+          (searchRestaurantsQuery.isLoading ||
+            (isRestoringResults && !searchRestaurantsQuery.isError))
+            ? ''
+            : undefined
+        }
         className={cn(
           'flex flex-1 flex-col',
           isSearchIdle ? 'pt-[79px]' : 'pt-[127px]',
@@ -211,6 +216,9 @@ export const SearchPage = () => {
           <SearchIdlePanel
             recentSearchKeywords={recentSearchKeywords}
             recommendedSearchKeywords={recommendedSearchKeywords}
+            recommendationsPending={
+              !mapContext && searchKeywordRecommendationsQuery.isPending
+            }
             onKeywordSelect={submitSearch}
             onRecentKeywordsClear={clearRecentSearchKeywords}
             onRecentKeywordRemove={removeRecentSearchKeyword}

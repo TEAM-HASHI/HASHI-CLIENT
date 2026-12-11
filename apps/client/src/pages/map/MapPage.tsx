@@ -1,6 +1,6 @@
 import { createMapSeoPage, PageSeo } from '@/shared/seo'
 
-import { NoteIcon } from '@hashi/hds-icons'
+import { MapToastWarningIcon, NoteIcon } from '@hashi/hds-icons'
 import { Button, DragPanel, DRAG_PANEL_HEIGHTS, showToast } from '@hashi/hds-ui'
 import {
   useEffect,
@@ -139,6 +139,16 @@ const MapMainPage = () => {
     if (!Number.isSafeInteger(id) || id <= 0) return
     setSavingRestaurantId(id)
   }
+  const closeRestaurantSave = () => {
+    setSavingRestaurantId(null)
+    if (getCollectionSaveRestaurantId(location.state)) {
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: getCollectionSaveState(location.state, null) },
+      )
+      return 'navigating' as const
+    }
+  }
   const openSavedCollections = () => {
     if (!isAuthenticated) {
       navigate(ROUTES.loginRequired, { state: { from: location } })
@@ -258,9 +268,7 @@ const MapMainPage = () => {
     const isRegion = state.emptyEvent.kind === 'region'
     setStage(isRegion ? 'collapsed' : 'normal')
     showToast({
-      icon: (
-        <NoteIcon aria-hidden="true" className="text-primary-100 size-6.5" />
-      ),
+      icon: <MapToastWarningIcon />,
       children: isRegion
         ? '이 지역에는 아직 등록된 맛집이 없어요.'
         : '조건에 맞는 맛집이 없어요.',
@@ -607,17 +615,7 @@ const MapMainPage = () => {
         <CollectionTargetQueryDialog
           mode="save"
           restaurantId={savingRestaurantId}
-          onClose={() => {
-            setSavingRestaurantId(null)
-            if (getCollectionSaveRestaurantId(location.state))
-              navigate(
-                { pathname: location.pathname, search: location.search },
-                {
-                  replace: true,
-                  state: getCollectionSaveState(location.state, null),
-                },
-              )
-          }}
+          onClose={closeRestaurantSave}
         />
       )}
       <MapSavedCollectionsSheet

@@ -37,6 +37,7 @@ describe('getRouteSeoFallback', () => {
     '/friend-invite',
     '/notification-settings',
     '/mypage',
+    '/mypage/recent-restaurants',
     '/profile/new',
     '/restaurants/10/reservations/new',
     '/reviews/20/edit',
