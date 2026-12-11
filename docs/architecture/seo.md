@@ -246,6 +246,12 @@ Sitemap: https://www.hashi.kr/sitemap.xml
 
 ## 배포와 콘텐츠 운영
 
+### QA 도메인 검색 제외
+
+- `hashi-client-qa-gyeongbinmins-projects.vercel.app`과 `mobile-qa.hashi.kr`의 모든 경로에는 Vercel host 조건으로 `X-Robots-Tag: noindex`를 적용한다. HTML·sitemap·robots.txt·정적 파일을 포함하며 운영 도메인에는 이 헤더를 추가하지 않는다.
+- QA에서도 운영용 title·canonical·robots 메타와 구조화 데이터를 검수할 수 있도록 HTML 생성과 runtime SEO 정책은 유지한다. 크롤러는 응답 헤더의 noindex를 함께 적용한다.
+- robots.txt는 크롤링을 허용해 크롤러가 noindex 응답 헤더를 확인할 수 있게 한다. QA 도메인 변경 시 host 조건과 `vercelQaNoindex.test.ts`를 함께 갱신하고 배포 후 실제 응답을 확인한다.
+
 SEO inventory는 production build 시점의 공개 API snapshot입니다. 새 식당이나 메뉴를 공개하는 운영 순서는 다음과 같습니다.
 
 1. 백엔드에 공개 데이터를 등록합니다.

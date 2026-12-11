@@ -184,5 +184,22 @@
       "source": "/restaurants/:restaurantId",
       "destination": "/restaurants/:restaurantId/index.html"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "^(hashi-client-qa-gyeongbinmins-projects\\.vercel\\.app|mobile-qa\\.hashi\\.kr)$"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
   ]
 }
