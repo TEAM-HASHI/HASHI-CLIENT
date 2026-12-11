@@ -1,3 +1,5 @@
+import { createMapSeoPage, PageSeo } from '@/shared/seo'
+
 import { MapToastWarningIcon, NoteIcon } from '@hashi/hds-icons'
 import { Button, DragPanel, DRAG_PANEL_HEIGHTS, showToast } from '@hashi/hds-ui'
 import {
@@ -53,15 +55,20 @@ import {
 export const MapPage = () => {
   const location = useLocation()
   const version = useCollectionSessionVersion()
-  return isCollectionMapState(location.state) ? (
-    <CollectionMapQueryPage
-      key={`${location.state.collectionId}:${version}`}
-      view={location.state}
-    />
-  ) : (
-    <MapMainPage
-      key={wasAuthSessionExpired(version - 1) ? version - 1 : version}
-    />
+  return (
+    <>
+      <PageSeo page={createMapSeoPage()} />
+      {isCollectionMapState(location.state) ? (
+        <CollectionMapQueryPage
+          key={`${location.state.collectionId}:${version}`}
+          view={location.state}
+        />
+      ) : (
+        <MapMainPage
+          key={wasAuthSessionExpired(version - 1) ? version - 1 : version}
+        />
+      )}
+    </>
   )
 }
 

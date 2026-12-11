@@ -303,6 +303,14 @@ export const useRestaurantListContent = ({
     loadMoreRef,
     selectedSort,
     visibleRestaurants,
+    seoRestaurants: restaurantsQuery.isSuccess
+      ? (restaurantsQuery.data.pages[0]?.restaurants ?? []).flatMap(
+          (restaurant) => {
+            const mapped = mapRestaurantSummaryToRestaurant(restaurant)
+            return mapped ? [mapped] : []
+          },
+        )
+      : undefined,
     handleApplyCategory,
     handleApplySort,
     handleBackClick,

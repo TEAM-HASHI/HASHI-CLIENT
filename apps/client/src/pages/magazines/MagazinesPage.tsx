@@ -1,3 +1,4 @@
+import { createMagazineListSeoPage, PageSeo } from '@/shared/seo'
 import { BackIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 
@@ -9,6 +10,7 @@ import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 export const MagazinesPage = () => {
   const {
     handleBackClick,
+    seoMagazines,
     hasNextMagazinePage,
     heroBanners,
     isFetchingNextMagazinePage,
@@ -25,6 +27,11 @@ export const MagazinesPage = () => {
 
   return (
     <div className="min-h-dvh bg-white">
+      {seoMagazines ? (
+        <PageSeo
+          page={createMagazineListSeoPage({ magazines: seoMagazines })}
+        />
+      ) : null}
       <PageFixedArea>
         <Header
           className="fixed top-0 right-0 left-0 z-20 mx-auto w-full max-w-[var(--app-mobile-max-width)] bg-white"

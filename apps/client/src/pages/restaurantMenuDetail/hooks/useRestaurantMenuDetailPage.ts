@@ -220,6 +220,8 @@ export const useRestaurantMenuDetailPage = () => {
   }
 
   return {
+    currentRestaurantId,
+    currentMenuId,
     error: requestError,
     isAuthGateOpen,
     isLoading,
