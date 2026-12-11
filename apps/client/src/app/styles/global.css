@@ -1,9 +1,28 @@
 @import 'tailwindcss';
 @import '@hashi/hds-tokens/styles.css';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @source '../../../../../packages/hds-ui/src';
+
+/* The upstream subsets omit some extended Latin glyphs and symbols. */
+@font-face {
+  font-family: 'Pretendard Variable Full';
+  src: url('pretendard/dist/web/variable/woff2/PretendardVariable.woff2')
+    format('woff2');
+  font-style: normal;
+  font-weight: 45 920;
+  font-display: swap;
+  unicode-range:
+    U+0000-05FF, U+0E00-0EFF, U+1D00-27FF, U+2900-2EFF, U+3000-30FF,
+    U+A600-A9FF, U+E000-E1FF, U+EE00-EEFF, U+F000-F0FF, U+F600-F6FF,
+    U+FE00-FFFF, U+1F100-1F1FF, U+1F800-1F8FF, U+F0000-F00FF;
+}
 
 @layer base {
   :root {
+    --font-sans:
+      'Pretendard Variable', 'Pretendard Variable Full', Pretendard,
+      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
     --app-mobile-max-width: 430px;
     --app-mobile-bottom-action-height: 106px;
     --app-mobile-bottom-action-compact-height: 82px;
