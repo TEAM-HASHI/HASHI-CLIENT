@@ -168,6 +168,7 @@ UI 변경:
   - `Client, HDS & Mobile Tests`는 client·mobile 코드, 공통 package/config, package/workspace/Turbo 설정 또는 CI workflow·범위 감지 스크립트 변경에서 `pnpm test`를 실행합니다. 이 범위에 영향을 주지 않는 문서나 admin-only 변경에서는 test를 생략합니다.
 - `vercel-preview.yml`: client 빌드 결과에 영향을 주는 경로가 변경된 경우에만 Preview 배포와 Preview 기반 Lighthouse 측정을 실행합니다.
   - `vercel deploy --prebuilt --archive=tgz`로 빌드 산출물을 압축해 업로드합니다. SEO HTML 등 개별 파일 수 증가에 따른 업로드 요청 한도 소모를 줄이며, 실제 배포 성공 여부는 원격 workflow에서 확인합니다.
+  - 두 QA 별칭은 `vercel.json`의 host 조건으로 모든 경로에 `X-Robots-Tag: noindex`를 반환한다. 운영 호스트에는 적용하지 않으며, QA 배포 후 실제 별칭에서 헤더와 기존 HTTP 404를 확인한다.
   - 모든 PR과 `develop` Preview가 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app`과 `https://mobile-qa.hashi.kr`을 공유합니다. 배포 job을 직렬화하고 두 별칭을 동일한 배포 URL에 연결합니다. PR별 화면을 동시에 유지하는 주소가 아닙니다. 새 실행은 대기 중인 workflow/job을 대체할 수 있지만 진행 중인 실행을 취소하지 않습니다.
   - 새 모바일 별칭의 Vercel 도메인과 DNS를 먼저 설정해야 합니다. 별칭 조회가 실패하거나 기존 별칭이 준비된 client Preview를 가리키지 않으면 두 별칭 모두 변경하지 않습니다. 별칭이 없다고 확인된 경우에는 처음 연결할 수 있습니다. 모바일 별칭을 먼저 바꾸고, CLI 종료 코드와 관계없이 두 QA 별칭이 새 배포 ID를 가리킨다고 확인한 뒤에만 배포 결과를 게시합니다. 확인에 실패하면 갱신을 시도한 별칭 중 새 배포를 가리키는 것으로 확인된 별칭만 이전 배포로 되돌리거나, 이전에 없었다면 제거합니다. 복구 결과를 다시 확인하고 실패를 워크플로우 오류로 표시합니다. PR 댓글의 고유 배포 링크는 해당 PR 빌드 확인용입니다. production/admin 별칭은 변경하지 않습니다.
   - 모바일 별칭 연결에 실패하면 같은 워크플로우의 웹 Preview와 Lighthouse도 통과하지 않습니다. Preview 담당자는 배포 로그에서 실패한 별칭과 복구 결과를 확인하고, 모바일 도메인의 Vercel 프로젝트 연결, DNS 및 인증서 상태를 점검한 뒤 다시 실행합니다.
