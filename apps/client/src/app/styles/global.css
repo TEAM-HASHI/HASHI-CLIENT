@@ -2,6 +2,7 @@
 @import '@hashi/hds-tokens/styles.css';
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @source '../../../../../packages/hds-ui/src';
+@custom-variant ios-large-text (:root[data-hashi-ios-large-text] &);
 
 /* The upstream subsets omit some extended Latin glyphs and symbols. */
 @font-face {
@@ -37,6 +38,10 @@
   :root[data-android-native-insets] {
     --safe-area-top: 0px;
     --safe-area-bottom: 0px;
+  }
+
+  :root[data-hashi-ios-large-text] body {
+    font-size: calc(1rem * var(--hashi-ios-webview-text-scale, 1));
   }
 
   *,

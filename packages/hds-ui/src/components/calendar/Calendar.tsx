@@ -101,7 +101,7 @@ export const Calendar = ({
     >
       <div
         className={cn(
-          'flex h-11 items-center justify-between',
+          'flex h-[calc(2.75rem*var(--hashi-ios-webview-text-scale,1))] items-center justify-between',
           showWeekdays ? 'mb-5' : 'mb-6.5',
         )}
       >
@@ -114,7 +114,7 @@ export const Calendar = ({
         >
           <BackIcon aria-hidden="true" />
         </button>
-        <h2 className="flex w-10 flex-col items-center justify-center gap-0.5 text-center">
+        <h2 className="flex w-[calc(2.5rem*var(--hashi-ios-webview-text-scale,1))] flex-col items-center justify-center gap-0.5 text-center">
           <span className="typo-body-3 text-cool-gray-900">
             {formatYearLabel(visibleMonth)}
           </span>
