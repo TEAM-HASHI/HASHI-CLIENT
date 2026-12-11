@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   Animated,
   Image,
@@ -6,6 +7,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
@@ -31,6 +33,7 @@ import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
 import { useWebViewToast } from './src/webview/useWebViewToast'
+import { getWebViewTextScaleScript } from './src/webview/webviewTextScale'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
@@ -39,6 +42,14 @@ const insetsUserAgent =
 
 export const App = () => {
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
+  const { fontScale } = useWindowDimensions()
+  const textScaleScript =
+    Platform.OS === 'ios' && WEB_URL
+      ? getWebViewTextScaleScript(WEB_URL, fontScale)
+      : undefined
+  useEffect(() => {
+    if (textScaleScript) authView.current?.injectJavaScript(textScaleScript)
+  }, [authView, textScaleScript])
   const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
   const {
     reset,
@@ -92,6 +103,7 @@ export const App = () => {
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
                   mixedContentMode="never"
+                  injectedJavaScriptBeforeContentLoaded={textScaleScript}
                   applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
@@ -101,6 +113,12 @@ export const App = () => {
                   }}
                   allowsBackForwardNavigationGestures={false}
                   {...handlers}
+                  onLoad={
+                    textScaleScript
+                      ? () =>
+                          authView.current?.injectJavaScript(textScaleScript)
+                      : undefined
+                  }
                   onLoadStart={() => {
                     chrome.reset()
                     webViewToast.reset()
