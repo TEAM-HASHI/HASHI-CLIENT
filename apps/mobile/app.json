@@ -39,7 +39,18 @@
       [
         "expo-font",
         {
-          "fonts": ["./assets/fonts/Pretendard-SemiBold.otf"]
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Pretendard Variable",
+                "path": "./assets/fonts/PretendardVariable.ttf",
+                "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": ["./assets/fonts/PretendardVariable.woff2"]
+          }
         }
       ],
       [

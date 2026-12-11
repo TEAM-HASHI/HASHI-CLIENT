@@ -101,140 +101,164 @@
 }
 
 @utility typo-header-1 {
-  font-size: var(--typo-header-1);
+  font-size: calc(
+    var(--typo-header-1) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-header-1--line-height);
   letter-spacing: var(--typo-header-1--letter-spacing);
   font-weight: var(--typo-header-1--font-weight);
 }
 
 @utility typo-header-2 {
-  font-size: var(--typo-header-2);
+  font-size: calc(
+    var(--typo-header-2) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-header-2--line-height);
   letter-spacing: var(--typo-header-2--letter-spacing);
   font-weight: var(--typo-header-2--font-weight);
 }
 
 @utility typo-header-3 {
-  font-size: var(--typo-header-3);
+  font-size: calc(
+    var(--typo-header-3) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-header-3--line-height);
   letter-spacing: var(--typo-header-3--letter-spacing);
   font-weight: var(--typo-header-3--font-weight);
 }
 
 @utility typo-sub-header-1 {
-  font-size: var(--typo-sub-header-1);
+  font-size: calc(
+    var(--typo-sub-header-1) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-sub-header-1--line-height);
   letter-spacing: var(--typo-sub-header-1--letter-spacing);
   font-weight: var(--typo-sub-header-1--font-weight);
 }
 
 @utility typo-sub-header-2 {
-  font-size: var(--typo-sub-header-2);
+  font-size: calc(
+    var(--typo-sub-header-2) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-sub-header-2--line-height);
   letter-spacing: var(--typo-sub-header-2--letter-spacing);
   font-weight: var(--typo-sub-header-2--font-weight);
 }
 
 @utility typo-sub-header-3 {
-  font-size: var(--typo-sub-header-3);
+  font-size: calc(
+    var(--typo-sub-header-3) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-sub-header-3--line-height);
   letter-spacing: var(--typo-sub-header-3--letter-spacing);
   font-weight: var(--typo-sub-header-3--font-weight);
 }
 
 @utility typo-body-1 {
-  font-size: var(--typo-body-1);
+  font-size: calc(var(--typo-body-1) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-1--line-height);
   letter-spacing: var(--typo-body-1--letter-spacing);
   font-weight: var(--typo-body-1--font-weight);
 }
 
 @utility typo-body-2 {
-  font-size: var(--typo-body-2);
+  font-size: calc(var(--typo-body-2) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-2--line-height);
   letter-spacing: var(--typo-body-2--letter-spacing);
   font-weight: var(--typo-body-2--font-weight);
 }
 
 @utility typo-body-3 {
-  font-size: var(--typo-body-3);
+  font-size: calc(var(--typo-body-3) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-3--line-height);
   letter-spacing: var(--typo-body-3--letter-spacing);
   font-weight: var(--typo-body-3--font-weight);
 }
 
 @utility typo-body-4 {
-  font-size: var(--typo-body-4);
+  font-size: calc(var(--typo-body-4) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-4--line-height);
   letter-spacing: var(--typo-body-4--letter-spacing);
   font-weight: var(--typo-body-4--font-weight);
 }
 
 @utility typo-body-5 {
-  font-size: var(--typo-body-5);
+  font-size: calc(var(--typo-body-5) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-5--line-height);
   letter-spacing: var(--typo-body-5--letter-spacing);
   font-weight: var(--typo-body-5--font-weight);
 }
 
 @utility typo-body-6 {
-  font-size: var(--typo-body-6);
+  font-size: calc(var(--typo-body-6) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-6--line-height);
   letter-spacing: var(--typo-body-6--letter-spacing);
   font-weight: var(--typo-body-6--font-weight);
 }
 
 @utility typo-body-7 {
-  font-size: var(--typo-body-7);
+  font-size: calc(var(--typo-body-7) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-7--line-height);
   letter-spacing: var(--typo-body-7--letter-spacing);
   font-weight: var(--typo-body-7--font-weight);
 }
 
 @utility typo-body-8 {
-  font-size: var(--typo-body-8);
+  font-size: calc(var(--typo-body-8) * var(--hashi-ios-webview-text-scale, 1));
   line-height: var(--typo-body-8--line-height);
   letter-spacing: var(--typo-body-8--letter-spacing);
   font-weight: var(--typo-body-8--font-weight);
 }
 
 @utility typo-caption-1 {
-  font-size: var(--typo-caption-1);
+  font-size: calc(
+    var(--typo-caption-1) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-caption-1--line-height);
   letter-spacing: var(--typo-caption-1--letter-spacing);
   font-weight: var(--typo-caption-1--font-weight);
 }
 
 @utility typo-caption-2 {
-  font-size: var(--typo-caption-2);
+  font-size: calc(
+    var(--typo-caption-2) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-caption-2--line-height);
   letter-spacing: var(--typo-caption-2--letter-spacing);
   font-weight: var(--typo-caption-2--font-weight);
 }
 
 @utility typo-caption-3 {
-  font-size: var(--typo-caption-3);
+  font-size: calc(
+    var(--typo-caption-3) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-caption-3--line-height);
   letter-spacing: var(--typo-caption-3--letter-spacing);
   font-weight: var(--typo-caption-3--font-weight);
 }
 
 @utility typo-caption-4 {
-  font-size: var(--typo-caption-4);
+  font-size: calc(
+    var(--typo-caption-4) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-caption-4--line-height);
   letter-spacing: var(--typo-caption-4--letter-spacing);
   font-weight: var(--typo-caption-4--font-weight);
 }
 
 @utility typo-caption-5 {
-  font-size: var(--typo-caption-5);
+  font-size: calc(
+    var(--typo-caption-5) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-caption-5--line-height);
   letter-spacing: var(--typo-caption-5--letter-spacing);
   font-weight: var(--typo-caption-5--font-weight);
 }
 
 @utility typo-long-body-1 {
-  font-size: var(--typo-long-body-1);
+  font-size: calc(
+    var(--typo-long-body-1) * var(--hashi-ios-webview-text-scale, 1)
+  );
   line-height: var(--typo-long-body-1--line-height);
   letter-spacing: var(--typo-long-body-1--letter-spacing);
   font-weight: var(--typo-long-body-1--font-weight);
