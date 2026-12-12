@@ -1,3 +1,4 @@
+import type { ReviewPhotoTarget } from '@/features/restaurantDetail/types/restaurantPhoto'
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
 
 export const restaurantDetailQueryKeys = {
@@ -37,5 +38,16 @@ export const restaurantDetailQueryKeys = {
       ...restaurantDetailQueryKeys.detail(restaurantId),
       'reviews',
       { size, sort },
+    ] as const,
+  reviewPhotos: (
+    restaurantId: number,
+    target: ReviewPhotoTarget | undefined,
+    sessionVersion: number,
+  ) =>
+    [
+      ...restaurantDetailQueryKeys.detail(restaurantId),
+      'reviewPhotos',
+      target,
+      sessionVersion,
     ] as const,
 }

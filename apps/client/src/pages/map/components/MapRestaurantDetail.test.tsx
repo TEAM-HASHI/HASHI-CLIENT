@@ -14,6 +14,7 @@ import { getMapRestaurantLocation } from '@/pages/map/api/getMapRestaurantLocati
 
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import { getRestaurantPhotos } from '@/features/restaurantDetail/api/getRestaurantPhotos'
+import { getReviewPhotos } from '@/features/restaurantDetail/api/getReviewPhotos'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import {
@@ -44,6 +45,9 @@ vi.mock('@/features/restaurantDetail/api/getRestaurantMenus', () => ({
 }))
 vi.mock('@/features/restaurantDetail/api/getRestaurantPhotos', () => ({
   getRestaurantPhotos: vi.fn(),
+}))
+vi.mock('@/features/restaurantDetail/api/getReviewPhotos', () => ({
+  getReviewPhotos: vi.fn(),
 }))
 vi.mock('@/features/restaurantDetail/api/getRestaurantReviews', () => ({
   getRestaurantReviews: vi.fn(),
@@ -641,11 +645,25 @@ it('limits fetched summary hero photos to ten and uses independent gallery count
 })
 
 it('opens review images above expanded detail and restores the review thumbnail without collapsing', async () => {
+  vi.mocked(getReviewPhotos).mockResolvedValueOnce({
+    restaurantId: 10,
+    reviewId: review.reviewId,
+    reviewerNickname: review.reviewerNickname,
+    selectedIndex: 0,
+    photos: [
+      { reviewImageId: 11, imageUrl: 'https://images.test/review-full.jpg' },
+    ],
+  })
   vi.mocked(getRestaurantReviews).mockResolvedValueOnce({
     averageRating: 5,
     reviewCount: 1,
     reviews: [
-      { ...review, previewImageUrls: ['https://images.test/review.jpg'] },
+      {
+        ...review,
+        previewImages: [
+          { reviewImageId: 11, legacyUrl: 'https://images.test/review.jpg' },
+        ],
+      },
     ],
     hasNext: false,
   })
@@ -656,10 +674,10 @@ it('opens review images above expanded detail and restores the review thumbnail 
   const photo = await screen.findByRole('button', { name: '리뷰 이미지 1' })
   await user.click(photo)
   expect(
-    screen
-      .getByRole('dialog', { name: '리뷰 이미지 상세보기' })
-      .querySelector('img'),
-  ).toHaveAttribute('src', 'https://images.test/review.jpg')
+    (
+      await screen.findByRole('dialog', { name: '리뷰 이미지 상세보기' })
+    ).querySelector('img'),
+  ).toHaveAttribute('src', 'https://images.test/review-full.jpg')
   await user.keyboard('{Escape}')
   await waitFor(() => expect(photo).toHaveFocus())
   expect(view.onStageChange).not.toHaveBeenCalled()

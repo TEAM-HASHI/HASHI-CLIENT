@@ -2,10 +2,16 @@
 export type RestaurantPhotoCategory = 'representative' | 'menu' | 'review'
 export type RestaurantPhotoFilter = 'all' | RestaurantPhotoCategory
 
+export interface ReviewPhotoTarget {
+  reviewId: number
+  reviewImageId: number
+}
+
 export interface RestaurantPhoto {
   id: string
   thumbnailUrl: string
   imageUrl: string
+  review?: Partial<ReviewPhotoTarget>
   width?: number
   height?: number
 }

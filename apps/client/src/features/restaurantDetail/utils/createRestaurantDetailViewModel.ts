@@ -181,28 +181,33 @@ export const createRestaurantMenuViewModel = (
   menu: RestaurantMenuDetailResponse | null,
 ) => createRestaurantMenusViewModel(menu ? [menu] : [])[0] ?? null
 
-const createReviews = (reviews: ReviewSummaryResponse[]) =>
-  reviews.flatMap((review) => {
-    const reviewerName = review.reviewerNickname ?? review.writerNickname
+export const createRestaurantReviewViewModel = (
+  review: ReviewSummaryResponse,
+) => {
+  const reviewerName = review.reviewerNickname ?? review.writerNickname
+  if (review.reviewId === undefined || !reviewerName) return null
 
-    if (review.reviewId === undefined || !reviewerName) {
-      return []
-    }
-
-    return {
-      id: String(review.reviewId),
-      reviewerName,
-      reviewerProfileImageUrl: getImageUrl(
-        review.reviewerProfileImage,
-        review.reviewerProfileImageUrl ?? review.profileImageUrl,
-      ),
-      rating: review.rating ?? 0,
-      date: formatReviewDate(review.createdAt),
-      content: review.content ?? '',
-      images: review.previewImageUrls ?? [],
-      keywords: review.keywords ?? [],
-    }
-  })
+  return {
+    id: String(review.reviewId),
+    reviewerName,
+    reviewerProfileImageUrl: getImageUrl(
+      review.reviewerProfileImage,
+      review.reviewerProfileImageUrl ?? review.profileImageUrl,
+    ),
+    rating: review.rating ?? 0,
+    date: formatReviewDate(review.createdAt),
+    content: review.content ?? '',
+    images: review.previewImages?.length
+      ? review.previewImages.map(
+          ({ image, legacyUrl }) => getImageUrl(image, legacyUrl) ?? '',
+        )
+      : (review.previewImageUrls ?? []),
+    previewImageIds: review.previewImages?.map(
+      ({ reviewImageId }) => reviewImageId,
+    ),
+    keywords: review.keywords ?? [],
+  }
+}
 
 interface CreateRestaurantDetailViewModelParams {
   summary: RestaurantSummary
@@ -265,6 +270,8 @@ export const createRestaurantDetailViewModel = ({
             .map((hero) => getImageUrl(hero?.image, hero?.legacyUrl))
         : [...summary.imageUrls],
     menus: createRestaurantMenusViewModel(menus),
-    reviews: createReviews(reviews),
+    reviews: reviews
+      .map(createRestaurantReviewViewModel)
+      .filter((review) => review !== null),
   }
 }

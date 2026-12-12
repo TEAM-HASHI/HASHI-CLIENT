@@ -10,11 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
-import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
-import type {
-  RestaurantDetailTab,
-  RestaurantReview,
-} from '@/features/restaurantDetail/types/restaurantDetail'
+import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
 import { MapPhotoViewer } from '@/pages/map/components/MapPhotoViewer'
 import { MapRestaurantImages } from '@/pages/map/components/MapRestaurantImages'
@@ -54,7 +50,6 @@ const SelectedRestaurantDetail = (props: MapRestaurantDetailProps) => {
   const [photoViewer, setPhotoViewer] = useState<{
     images: string[]
     index: number
-    review?: RestaurantReview
   } | null>(null)
   const model = useMapRestaurantDetail(props)
   const summaryRef = useRef<HTMLDivElement>(null)
@@ -82,30 +77,15 @@ const SelectedRestaurantDetail = (props: MapRestaurantDetailProps) => {
       onPhotoSelect={(index) =>
         setPhotoViewer({ images: model.displayRestaurant.images, index })
       }
-      onReviewPhotoSelect={(reviewId, index) => {
-        const review = model.detail?.reviews.find(({ id }) => id === reviewId)
-        if (review?.images.length)
-          setPhotoViewer({ images: review.images, index, review })
-      }}
     />
   )
-  const viewer =
-    photoViewer &&
-    (photoViewer.review ? (
-      <ReviewImageViewer
-        review={photoViewer.review}
-        imageUrls={photoViewer.images}
-        initialIndex={photoViewer.index}
-        open
-        onClose={() => setPhotoViewer(null)}
-      />
-    ) : (
-      <MapPhotoViewer
-        images={photoViewer.images}
-        initialIndex={photoViewer.index}
-        onClose={() => setPhotoViewer(null)}
-      />
-    ))
+  const viewer = photoViewer && (
+    <MapPhotoViewer
+      images={photoViewer.images}
+      initialIndex={photoViewer.index}
+      onClose={() => setPhotoViewer(null)}
+    />
+  )
 
   if (props.stage !== 'expanded')
     return (
@@ -155,7 +135,6 @@ const MapDetailPanel = ({
   onPressMenuItem,
   activeTab,
   onTabChange,
-  onReviewPhotoSelect,
   model,
   initialScrollTop = 0,
   onScrollTopChange,
@@ -163,7 +142,6 @@ const MapDetailPanel = ({
   activeTab: RestaurantDetailTab
   onTabChange: (tab: RestaurantDetailTab) => void
   onPhotoSelect: (index: number) => void
-  onReviewPhotoSelect: (reviewId: string, index: number) => void
   model: ReturnType<typeof useMapRestaurantDetail>
 }) => {
   const { containerRef, availableHeight } = useMapPanelLayout()
@@ -291,7 +269,6 @@ const MapDetailPanel = ({
                   content={{
                     ...model,
                     restaurant: model.detail,
-                    onPressReviewImage: onReviewPhotoSelect,
                     onTabChange: (tab) => {
                       if (tab === activeTab) return
                       onTabChange(tab)
