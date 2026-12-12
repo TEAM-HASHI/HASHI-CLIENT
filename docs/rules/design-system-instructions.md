@@ -42,7 +42,7 @@ Overlay, calendar, date/time input처럼 접근성 상호작용이 복잡한 HDS
 | 대상                         | 위치                            | 기준                                            |
 | ---------------------------- | ------------------------------- | ----------------------------------------------- |
 | HDS UI primitive             | `packages/hds-ui`               | 제품 의미가 없고 재사용 가능한 public component |
-| HDS icon                     | `packages/hds-icons`            | 제품 의미가 없고 재사용 가능한 icon component   |
+| UI icon                      | `packages/hds-icons`            | 사용처 수와 관계없이 UI 아이콘 그림을 관리      |
 | App shared component         | `apps/client` shared 영역       | 앱 전용이지만 여러 화면에서 반복되는 UI         |
 | Page or feature component    | page 또는 feature 내부          | 특정 화면이나 기능에만 묶인 UI                  |
 | Domain behavior and API flow | `apps/client`의 page/feature 층 | route, query, mutation, submit, tracking        |
@@ -82,9 +82,8 @@ Overlay, calendar, date/time input처럼 접근성 상호작용이 복잡한 HDS
 
 ## Icon And SVGR
 
-- 아이콘은 `@hashi/hds-icons`를 우선 사용합니다.
-- 새 아이콘은 재사용 가능하고 product-agnostic한 경우에만 `packages/hds-icons`에 추가합니다.
-- 특정 기능이나 도메인에만 쓰이는 아이콘은 app 내부에 둡니다.
+- UI 아이콘은 기존 HDS 아이콘을 먼저 확인하고, 없으면 `packages/hds-icons`에 추가합니다. 사용처가 하나여도 앱에 별도 아이콘 에셋이나 컴포넌트를 추가하지 않습니다.
+- 로고·파비콘·PWA 아이콘과 일러스트 등 화면 전용 그래픽은 앱에서 관리합니다.
 - SVG는 SVGR 기반 React component로 변환하는 것을 표준으로 합니다.
 - 아이콘 컴포넌트 이름은 `PascalCase`와 `Icon` 접미사를 사용합니다.
 - 누락된 아이콘을 임시 placeholder로 최종 구현하지 않습니다.

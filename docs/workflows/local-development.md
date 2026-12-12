@@ -101,11 +101,13 @@ pnpm build-storybook
 
 ## Icon Generation
 
-HDS icon은 SVGR 기반 generator를 사용합니다.
+웹 아이콘은 변경한 SVG 이름만 지정해 생성합니다. 옵션 없이 전체 생성하지 않습니다.
 
 ```bash
-pnpm --filter @hashi/hds-icons gen:icons
+pnpm --filter @hashi/hds-icons gen:icons --web-icons=trash,unlocked
 ```
+
+RN 아이콘에도 영향을 주는 변경이면 `pnpm --filter @hashi/hds-icons gen:icons --native-only`를 별도로 실행합니다. 자세한 내용은 [HDS 아이콘 생성 절차](../architecture/design-system-icons.md#generation-pipeline)를 참고하세요.
 
 ## Practical Rule
 

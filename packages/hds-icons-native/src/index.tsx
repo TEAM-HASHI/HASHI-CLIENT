@@ -36,10 +36,11 @@ export const SearchIcon = monochrome(nativeIconXml.search)
 export const LinkIcon = monochrome(nativeIconXml.link, '#fff')
 export const CopyIcon = monochrome(nativeIconXml.copy)
 export const CheckIcon = monochrome(nativeIconXml.check)
-export const NoteIcon = fixed(nativeIconXml.note)
-export const MapToastWarningIcon = fixed(nativeIconXml['map-toast-warning'])
-export const SearchToastWarningIcon = fixed(
-  nativeIconXml['search-toast-warning'],
+export const WarningTriangleLegacyIcon = fixed(
+  nativeIconXml['warning-triangle-legacy'],
+)
+export const WarningTriangleLightIcon = fixed(
+  nativeIconXml['warning-triangle-light'],
 )
 
 export const MyReservationIcon = ({

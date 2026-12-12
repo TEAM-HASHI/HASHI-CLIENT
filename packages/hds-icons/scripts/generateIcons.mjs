@@ -22,14 +22,22 @@ const NATIVE_ICONS = [
   'link',
   'copy',
   'check',
-  'note',
-  'map-toast-warning',
-  'search-toast-warning',
+  'warning-triangle-legacy',
+  'warning-triangle-light',
 ]
-const TOAST_WARNING_FILES = new Set([
-  'map-toast-warning.svg',
-  'search-toast-warning.svg',
+const WARNING_TRIANGLE_SOURCE = 'warning-triangle-26.svg'
+const LEGACY_WARNING_FILE = 'warning-triangle-legacy.svg'
+const WARNING_TRIANGLE_OUTLINES = new Map([
+  ['warning-triangle-light.svg', '#F6F6F6'],
+  ['warning-triangle-dark.svg', '#273033'],
 ])
+const WARNING_TRIANGLE_FILES = [...WARNING_TRIANGLE_OUTLINES.keys()]
+const FIXED_SIZE_ICON_FILES = new Set([
+  ...WARNING_TRIANGLE_FILES,
+  'trash.svg',
+  'unlocked.svg',
+])
+const SCOPED_ICON_FILES = new Set(['trash.svg'])
 
 const SVG_FILE_NAME_REGEX = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.svg$/
 const GENERATED_ICON_FILE_REGEX = /^[A-Z][A-Za-z0-9]*Icon\.tsx$/
@@ -83,15 +91,20 @@ const validateSvgFiles = (svgFiles) => {
   checkComponentNameDuplicated(svgFiles)
 }
 
+const readIconSvg = async (fileName) => {
+  const outline = WARNING_TRIANGLE_OUTLINES.get(fileName)
+  const source = outline ? WARNING_TRIANGLE_SOURCE : fileName
+  const svg = await fs.readFile(path.join(RAW_ICONS_DIR, source), 'utf-8')
+  return outline ? svg.replace('fill="currentColor"', `fill="${outline}"`) : svg
+}
+
 const generateNativeIcons = async () => {
   const entries = await Promise.all(
     NATIVE_ICONS.map(async (name) => {
-      const svg = await fs.readFile(
-        path.join(RAW_ICONS_DIR, `${name}.svg`),
-        'utf-8',
-      )
+      const file = `${name}.svg`
+      const svg = await readIconSvg(file)
       const xml = svg.trim().replace(/>\s+</g, '><')
-      if (name === 'note' || TOAST_WARNING_FILES.has(`${name}.svg`))
+      if (file === LEGACY_WARNING_FILE || WARNING_TRIANGLE_OUTLINES.has(file))
         return [name, xml]
       if (name === 'link')
         return [name, xml.replace(/stroke="white"/g, 'stroke="currentColor"')]
@@ -106,29 +119,70 @@ export const nativeIconXml = ${JSON.stringify(Object.fromEntries(entries))} as c
   await fs.writeFile(NATIVE_FILE, await formatCode(code, 'typescript'))
 }
 
-const generateIcons = async () => {
+const getScopedIdOptions = (svg) => {
+  const ids = new Set(
+    Array.from(svg.matchAll(/url\(#([\w-]+)\)/g), ([, id]) => id),
+  )
+  const replaceAttrValues = Object.fromEntries(
+    [...ids].flatMap((id) => [
+      [id, `{prefix + '-${id}'}`],
+      [`url(#${id})`, `{'url(#' + prefix + '-${id})'}`],
+    ]),
+  )
+  return {
+    replaceAttrValues,
+    template: ({ imports, componentName, props, jsx, exports }, { tpl }) => tpl`
+      import { useId } from 'react'
+      ${imports}
+      const ${componentName} = (${props}) => {
+        const prefix = useId()
+        return ${jsx}
+      }
+      ${exports}
+    `,
+  }
+}
+
+const generateIcons = async (selectedNames) => {
   const files = await fs.readdir(RAW_ICONS_DIR)
-  const svgFiles = files.filter((file) => file.endsWith('.svg')).sort()
+  const svgFiles = [
+    ...files.filter(
+      (file) =>
+        file.endsWith('.svg') &&
+        file !== WARNING_TRIANGLE_SOURCE &&
+        file !== LEGACY_WARNING_FILE,
+    ),
+    ...WARNING_TRIANGLE_FILES,
+  ].sort()
 
   validateSvgFiles(svgFiles)
+  const selectedFiles =
+    selectedNames?.flatMap((name) => {
+      const file = `${name}.svg`
+      return file === WARNING_TRIANGLE_SOURCE ? WARNING_TRIANGLE_FILES : [file]
+    }) ?? svgFiles
+  for (const file of selectedFiles) {
+    if (!svgFiles.includes(file))
+      throw new Error(`[hds-icons] Unknown SVG: ${file}`)
+  }
   await fs.mkdir(ICONS_DIR, { recursive: true })
 
-  for (const svgFile of svgFiles) {
+  for (const svgFile of selectedFiles) {
     const componentName = `${convertToPascalCase(svgFile)}Icon`
-    const svgPath = path.join(RAW_ICONS_DIR, svgFile)
     const outputPath = path.join(ICONS_DIR, `${componentName}.tsx`)
 
-    const svgCode = await fs.readFile(svgPath, 'utf-8')
+    const svgCode = await readIconSvg(svgFile)
 
     const componentCode = await transform(
       svgCode,
       {
-        icon: !TOAST_WARNING_FILES.has(svgFile),
+        icon: !FIXED_SIZE_ICON_FILES.has(svgFile),
         typescript: true,
         expandProps: 'end',
         jsxRuntime: 'automatic',
         prettier: false,
         plugins: ['@svgr/plugin-jsx'],
+        ...(SCOPED_ICON_FILES.has(svgFile) && getScopedIdOptions(svgCode)),
       },
       { componentName },
     )
@@ -153,5 +207,11 @@ const generateIcons = async () => {
   await fs.writeFile(BARREL_FILE, formattedBarrelCode)
 }
 
-if (!process.argv.includes('--native-only')) await generateIcons()
-await generateNativeIcons()
+const nativeOnly = process.argv.includes('--native-only')
+const webIcons = process.argv.find((arg) => arg.startsWith('--web-icons='))
+
+if (nativeOnly && webIcons)
+  throw new Error('[hds-icons] Select one generation mode')
+if (!nativeOnly)
+  await generateIcons(webIcons?.slice('--web-icons='.length).split(','))
+if (!webIcons) await generateNativeIcons()

@@ -26,7 +26,7 @@ NotificationConsentResult({result,now,onClose})는 granted/denied/dismissed 결�
 ## Preview / assets / boundaries
 
 홈의 `?previewNotificationConsent=granted|denied|dismissed`에서만 모달과 결과를 검수한다. 개발 조건이 없는 일반 홈과 production에서는 모달을 자동 표시하지 않는다. 검수 어댑터는 OS 권한 요청·동의 저장을 수행하지 않는다.
-Header/IconButton/BackIcon/Dialog/Button/Checkbox/HashiPickIcon/CheckIcon/NoteIcon를 재사용하며 새 이미지 자산은 추가하지 않는다. 모달은327px, 결과 토스트는68px이다. 기존 HDS Toast는60px 고정이므로 공용 토스트를 변경하지 않고 이 결과 안내의 제어형 표시만 feature가 소유한다.
+Header/IconButton/BackIcon/Dialog/Button/Checkbox/HashiPickIcon/CheckIcon을 재사용하며 새 이미지 자산은 추가하지 않는다. 모달은327px, 결과 토스트는68px이다. 기존 HDS Toast는60px 고정이므로 공용 토스트를 변경하지 않고 이 결과 안내의 제어형 표시만 feature가 소유한다.
 도메인 UI는 feature, 경로·개발 검수·로컬 조립은 page가 소유한다. HDS public API 변경 없음.
 
 ## Verification
@@ -39,4 +39,4 @@ Header/IconButton/BackIcon/Dialog/Button/Checkbox/HashiPickIcon/CheckIcon/NoteIc
 
 개발 동의 검수 중에는 기존 홈 로그인 안내를 함께 표시하지 않아 모달 중첩을 방지한다. 일반 홈의 기존 로그인 안내 흐름은 유지한다.
 
-- develop 자산 정리 후 삭제된 경고 SVG 대신 기존 HDS NoteIcon을 사용한다. 결과 안내와 홈 검수 테스트를 최신 develop 환경에서도 확인한다.
+- 알림 수신 거부 결과에는 HDS `WarningTriangleLightIcon`을 사용한다. 결과 안내와 홈 검수 테스트를 최신 develop 환경에서도 확인한다.

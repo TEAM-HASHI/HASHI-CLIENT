@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react'
-const SearchToastWarningIcon = (props: SVGProps<SVGSVGElement>) => (
+const WarningTriangleLightIcon = (props: SVGProps<SVGSVGElement>) => (
   <svg
     preserveAspectRatio="none"
     overflow="visible"
@@ -17,9 +17,9 @@ const SearchToastWarningIcon = (props: SVGProps<SVGSVGElement>) => (
       />
       <path
         d="M12.0947 3.5C12.4796 2.83333 13.4422 2.83333 13.8271 3.5L23.7861 20.75C24.171 21.4167 23.6897 22.25 22.9199 22.25V21.25L12.9609 4L3.00195 21.25V22.25L2.86035 22.2402C2.22072 22.1522 1.82951 21.4749 2.07324 20.877L2.13574 20.75L12.0947 3.5ZM22.9199 21.25V22.25H3.00195V21.25H22.9199Z"
-        fill="#273033"
+        fill="#F6F6F6"
       />
     </g>
   </svg>
 )
-export default SearchToastWarningIcon
+export default WarningTriangleLightIcon

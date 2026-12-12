@@ -1,4 +1,4 @@
-import { NoteIcon } from '@hashi/hds-icons'
+import { WarningTriangleDarkIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createElement } from 'react'
@@ -16,7 +16,7 @@ export const useCreateReservationMutation = () => {
     onError: (error) => {
       captureError(error)
       showToast({
-        icon: createElement(NoteIcon, {
+        icon: createElement(WarningTriangleDarkIcon, {
           'aria-hidden': true,
           className: 'size-6.5',
         }),
