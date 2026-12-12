@@ -73,3 +73,7 @@ Jira: 미발급 (2차 스프린트 "친구 초대" 범위)
 - app shared: `PageFixedArea`, `copyTextToClipboard`
 - feature: `features/friendInvite`(`useMyInviteQuery`)
 - icon: `BackIcon`, `LinkIcon`·`CopyIcon`(토스트), page-local `components/InviteGuideIcons.tsx`의 `InviteLinkIcon`·`InviteCodeIcon`·`InvitePointCoinsIcon` (안내 3단계, Figma SVG를 React 컴포넌트로 옮김)
+
+## SEO
+
+- 사용자 전용 페이지이므로 noindex/nofollow이며 private noindex shell rewrite로 직접 진입·새로고침을 지원한다. sitemap에는 포함하지 않는다.
