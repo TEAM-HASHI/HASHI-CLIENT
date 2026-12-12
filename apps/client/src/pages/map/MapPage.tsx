@@ -619,6 +619,7 @@ const MapMainPage = () => {
         onClose={() => setSavedCollectionsVisible(false)}
       />
       <AuthGateBottomSheet
+        appleRedirectTo={ROUTES.anywhereReservation}
         open={loginOpen}
         onOpenChange={setLoginOpen}
         onKakaoPress={() => startKakaoOAuth(ROUTES.anywhereReservation)}
