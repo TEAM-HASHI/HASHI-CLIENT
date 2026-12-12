@@ -1,3 +1,4 @@
+export { default as AppleIcon } from './AppleIcon'
 export { default as BackIcon } from './BackIcon'
 export { default as BarCategoryIcon } from './BarCategoryIcon'
 export { default as BellIcon } from './BellIcon'
