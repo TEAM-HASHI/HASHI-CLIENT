@@ -167,6 +167,7 @@ const MagazineDetailContent = ({
         />
       </div>
       <AuthGateBottomSheet
+        appleRedirectTo={location.pathname}
         open={isAuthGateOpen}
         onOpenChange={setIsAuthGateOpen}
         onKakaoPress={() => startKakaoOAuth(location.pathname)}

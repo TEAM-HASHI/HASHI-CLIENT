@@ -5,13 +5,42 @@ import {
   getRandomBytesAsync,
 } from 'expo-crypto'
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
+import { requireOptionalNativeModule } from 'expo'
+import { Platform } from 'react-native'
 
-import { createAppAuthApi } from './appAuthApi'
+import { isAppleLoginEnabled } from './appleLoginConfig'
+import { AppAppleLoginError, createAppAuthApi } from './appAuthApi'
 import { createAppAuthSession } from './appAuthSession'
 
 const REFRESH_KEY = 'hashi.app.refresh.v1'
 const LOGOUT_INTENT_KEY = 'hashi.app.logout-intent.v1'
 const api = createAppAuthApi(process.env.EXPO_PUBLIC_API_URL)
+
+export const appleLoginAvailable =
+  isAppleLoginEnabled(
+    Platform.OS,
+    process.env.EXPO_PUBLIC_APPLE_LOGIN_ENABLED,
+    process.env.EXPO_PUBLIC_API_URL,
+  ) && requireOptionalNativeModule('ExpoAppleAuthentication') !== null
+
+const getAppleAuthorizationCode = async (signal: AbortSignal) => {
+  const apple = await import('expo-apple-authentication')
+  if (signal.aborted) return null
+  try {
+    const { authorizationCode } = await apple.signInAsync()
+    if (!authorizationCode) throw new AppAppleLoginError('invalid-code')
+    return authorizationCode
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ERR_REQUEST_CANCELED'
+    )
+      return null
+    throw error
+  }
+}
 
 const isKakaoCancellation = (error: unknown) =>
   typeof error === 'object' &&
@@ -24,6 +53,12 @@ let initialized = false
 
 export const nativeAppAuth = createAppAuthSession({
   ...api,
+  apple: appleLoginAvailable
+    ? {
+        getAuthorizationCode: getAppleAuthorizationCode,
+        login: api.loginWithApple,
+      }
+    : undefined,
   readRefresh: () => getItemAsync(REFRESH_KEY),
   writeRefresh: (token) => setItemAsync(REFRESH_KEY, token),
   clearRefresh: () => deleteItemAsync(REFRESH_KEY),

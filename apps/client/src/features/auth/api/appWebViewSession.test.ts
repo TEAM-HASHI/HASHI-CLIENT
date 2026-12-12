@@ -29,27 +29,31 @@ describe('app WebView login', () => {
     vi.mocked(getAuthMe).mockResolvedValue({ role: 'USER', subjectId: 42 })
   })
 
-  it('exchanges the WebView code with credentials before requesting web reissue', async () => {
-    await expect(requestAppWebViewSession('login')).resolves.toEqual({
-      status: 'authenticated',
-      accessToken: 'web-access',
-      subjectId: 42,
-    })
-    expect(requestSuccessResponse).toHaveBeenCalledWith(
-      'api/v1/auth/webview/exchange',
-      {
-        method: 'post',
-        credentials: 'include',
-        json: { code: 'one-time-code', codeVerifier: 'verifier' },
-      },
-    )
-    expect(
-      vi.mocked(requestTokenReissue).mock.invocationCallOrder[0],
-    ).toBeGreaterThan(
-      vi.mocked(requestSuccessResponse).mock.invocationCallOrder[0],
-    )
-    expect(getAuthMe).toHaveBeenCalledWith('web-access')
-  })
+  it.each(['login', 'login-apple'] as const)(
+    'uses the same WebView exchange and reissue for %s',
+    async (action) => {
+      await expect(requestAppWebViewSession(action)).resolves.toEqual({
+        status: 'authenticated',
+        accessToken: 'web-access',
+        subjectId: 42,
+      })
+      expect(requestAppAuth).toHaveBeenCalledExactlyOnceWith(action)
+      expect(requestSuccessResponse).toHaveBeenCalledWith(
+        'api/v1/auth/webview/exchange',
+        {
+          method: 'post',
+          credentials: 'include',
+          json: { code: 'one-time-code', codeVerifier: 'verifier' },
+        },
+      )
+      expect(
+        vi.mocked(requestTokenReissue).mock.invocationCallOrder[0],
+      ).toBeGreaterThan(
+        vi.mocked(requestSuccessResponse).mock.invocationCallOrder[0],
+      )
+      expect(getAuthMe).toHaveBeenCalledWith('web-access')
+    },
+  )
 
   it('does not reissue if the local session ended during the exchange', async () => {
     vi.mocked(requestSuccessResponse).mockImplementation(async () => {
@@ -59,6 +63,20 @@ describe('app WebView login', () => {
     await expect(requestAppWebViewSession('restore')).resolves.toEqual({
       status: 'signed-out',
     })
+    expect(requestTokenReissue).not.toHaveBeenCalled()
+  })
+
+  it('keeps the user signed out when Apple rejects the login before exchange', async () => {
+    vi.mocked(requestAppAuth).mockResolvedValue({
+      status: 'apple-error',
+      reason: 'route-unavailable',
+    })
+
+    await expect(requestAppWebViewSession('login-apple')).resolves.toEqual({
+      status: 'apple-error',
+      reason: 'route-unavailable',
+    })
+    expect(requestSuccessResponse).not.toHaveBeenCalled()
     expect(requestTokenReissue).not.toHaveBeenCalled()
   })
 })

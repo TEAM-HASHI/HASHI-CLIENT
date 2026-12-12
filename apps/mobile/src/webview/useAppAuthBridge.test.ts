@@ -1,16 +1,21 @@
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppAppleLoginError } from '../features/auth/appAuthApi'
 import type { AppAuthResult } from '../features/auth/appAuthSession'
 import { nativeAppAuth } from '../features/auth/nativeAppAuth'
 import { useAppAuthBridge } from './useAppAuthBridge'
 
+const capabilities = vi.hoisted(() => ({ apple: false }))
 vi.mock('react', () => ({
   useRef: () => ({ current: null }),
 }))
 
 vi.mock('../features/auth/nativeAppAuth', () => ({
-  nativeAppAuth: { restore: vi.fn(), logout: vi.fn() },
+  get appleLoginAvailable() {
+    return capabilities.apple
+  },
+  nativeAppAuth: { restore: vi.fn(), logout: vi.fn(), loginWithApple: vi.fn() },
 }))
 
 const webUrl = 'https://mobile-qa.example.test/'
@@ -38,6 +43,45 @@ describe('WebView app auth bridge', () => {
 
   beforeEach(() => {
     restore.mockReset()
+    capabilities.apple = false
+    vi.mocked(nativeAppAuth.loginWithApple).mockReset()
+  })
+
+  it('requires both the Apple capability and the trusted WebView origin', async () => {
+    const bridge = useAppAuthBridge(webUrl)
+    bridge.ref.current = createView().view
+    const apple = vi.mocked(nativeAppAuth.loginWithApple)
+    bridge.onMessage(messageFrom(webUrl, 'login-apple'))
+    expect(apple).not.toHaveBeenCalled()
+    capabilities.apple = true
+    bridge.onMessage(messageFrom('https://other.example.test', 'login-apple'))
+    expect(apple).not.toHaveBeenCalled()
+    apple.mockResolvedValue({ status: 'cancelled' })
+    bridge.onMessage(messageFrom(webUrl, 'login-apple'))
+    expect(apple).toHaveBeenCalledOnce()
+  })
+
+  it('returns only a known Apple failure reason to the requesting WebView', async () => {
+    capabilities.apple = true
+    const bridge = useAppAuthBridge(webUrl)
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    const error = new AppAppleLoginError('device-limit')
+    error.message = 'private diagnostic'
+    vi.mocked(nativeAppAuth.loginWithApple).mockRejectedValue(error)
+
+    bridge.onMessage(messageFrom(webUrl, 'login-apple'))
+    await vi.waitFor(() => expect(injectJavaScript).toHaveBeenCalledOnce())
+
+    const script = injectJavaScript.mock.calls[0][0]
+    expect(script).toContain(
+      JSON.stringify({
+        id: requestId,
+        status: 'apple-error',
+        reason: 'device-limit',
+      }),
+    )
+    expect(script).not.toContain('private diagnostic')
   })
 
   it('only processes auth messages from the configured web origin', async () => {

@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/navigation.ts",
+    "./auth": "./src/auth.ts",
     "./chrome": "./src/chrome.ts",
     "./toast": "./src/toast.ts"
   }

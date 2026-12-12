@@ -13,10 +13,16 @@
     },
     "development": {
       "extends": "qa-internal",
-      "developmentClient": true
+      "developmentClient": true,
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "1" }
+      }
     },
     "ios-qa": {
-      "extends": "qa-internal"
+      "extends": "qa-internal",
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "1" }
+      }
     },
     "android-qa": {
       "extends": "qa-internal",
@@ -37,6 +43,9 @@
       "distribution": "store",
       "environment": "preview",
       "autoIncrement": true,
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "0" }
+      },
       "env": {
         "EXPO_PUBLIC_WEB_URL": "https://hashi-client-qa-gyeongbinmins-projects.vercel.app",
         "EXPO_PUBLIC_API_URL": "https://dev-api.hashi.kr"
@@ -49,6 +58,7 @@
         "autoIncrement": "buildNumber",
         "env": {
           "HASHI_IOS_RELEASE_VERSION": "1.0",
+          "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "0",
           "EXPO_PUBLIC_WEB_URL": "https://www.hashi.kr",
           "EXPO_PUBLIC_API_URL": "https://api.hashi.kr"
         }
