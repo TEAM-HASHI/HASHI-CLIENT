@@ -204,6 +204,14 @@ Jira: HASHI-265 (리디자인), HASHI-232 (API integration), HASHI-215 (publishi
 - 디자인은 Figma와 브라우저로 대조하며, 색상·간격·SVG 치수만 고정하는 테스트는 추가하지 않는다.
 - 아이콘 변경 시 HDS Icons lint·typecheck·build와 소비 앱의 타입·빌드 검증을 실행한다. 실제 SDK·서버 연결 확인과 테스트 대역 검증 결과는 구분해 보고한다.
 
+## 대표 페이지 SEO (HASHI-152, 2026-12-01)
+
+- 기존 공개 `/map` 경로·레이아웃·인증·지도 API·필터·복원 동작을 유지한다.
+- `/map` 대표 안내만 `index, follow`로 색인하며 canonical·Open Graph·CollectionPage와 sitemap/정적 HTML을 생성한다.
+- 프리렌더 snapshot은 도쿄 탐색 안내, 홈과 식당 검색 링크만 포함한다. 개인 컬렉션·검색 세션·SDK 좌표·validUntil을 직렬화하지 않는다.
+- 카드 제목은 실제 `/restaurants/{id}` anchor를 제공한다. 일반 클릭/Enter는 기존 상세 패널을 열며 수정 키 클릭·새 탭·링크 복사는 브라우저 기본 동작을 유지한다. 저장·사진 버튼은 독립적이다.
+- Verification: SEO artifact/route coverage, 지도 대표 metadata, 카드 링크·일반 선택·수정 키·독립 저장, 기존 지도 API/화면/E2E 회귀를 확인한다.
+
 ## 리뷰 차단·신고
 
 - HASHI-262·263에서 공통 리뷰 목록의 더보기 메뉴, 차단 확인 모달, 리뷰 신고 화면을 연결한다. 비회원이 액션을 선택하면 로그인 유도 바텀시트를 사용한다.

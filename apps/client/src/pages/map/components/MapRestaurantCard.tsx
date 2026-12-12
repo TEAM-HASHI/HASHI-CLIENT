@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react'
+import { getRestaurantDetailPath } from '@/app/router/routePaths'
 
 import type { MapRestaurant } from '@/pages/map/types'
 
@@ -33,11 +34,23 @@ export const MapRestaurantCard = ({
       <div className="flex items-start gap-1">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3>
-            <button
-              type="button"
+            <a
+              href={getRestaurantDetailPath(restaurant.id)}
               aria-label={`${restaurant.name} 상세 보기`}
               className="text-primary-200 flex w-full items-center gap-2 text-left"
-              onClick={onSelect}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return
+                event.preventDefault()
+                onSelect()
+              }}
             >
               {rank !== undefined && (
                 <span aria-hidden="true" className="typo-header-1 shrink-0">
@@ -47,7 +60,7 @@ export const MapRestaurantCard = ({
               <span className="typo-sub-header-1 truncate">
                 {restaurant.name}
               </span>
-            </button>
+            </a>
           </h3>
           <MapRestaurantMeta restaurant={restaurant} />
         </div>

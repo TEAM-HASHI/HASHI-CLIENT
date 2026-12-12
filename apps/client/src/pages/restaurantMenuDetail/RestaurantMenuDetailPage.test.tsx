@@ -192,6 +192,10 @@ describe('RestaurantMenuDetailPage', () => {
   })
 
   afterEach(() => {
+    document.head
+      .querySelectorAll('[data-hashi-seo]')
+      .forEach((node) => node.remove())
+    document.title = ''
     cleanup()
     mockNavigate.mockClear()
     mockClipboardWriteText.mockClear()
@@ -204,6 +208,46 @@ describe('RestaurantMenuDetailPage', () => {
     mockLocationStore.state = undefined
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
+  })
+
+  it('preserves static SEO instead of publishing a 404 when the menu request fails', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    document.head.innerHTML =
+      '<meta name="robots" content="index, follow" data-hashi-seo />'
+    mockedGetRestaurantMenu.mockRejectedValue(new Error('HTTP 503'))
+    renderPage()
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('heading', { name: '404 페이지' }),
+    ).not.toBeInTheDocument()
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'index, follow',
+    )
+    consoleError.mockRestore()
+  })
+
+  it('keeps a loaded menu noindex while exposing its canonical and restaurant link', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: '시오라멘' })
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow',
+    )
+    expect(
+      document.head.querySelector('link[rel="canonical"]'),
+    ).toHaveAttribute('href', 'https://www.hashi.kr/restaurants/10/menus/100')
+    const schemas = Array.from(
+      document.head.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((node) => JSON.parse(node.textContent ?? '{}'))
+    expect(
+      schemas.find((schema) => schema['@type'] === 'BreadcrumbList')
+        .itemListElement,
+    ).toContainEqual(
+      expect.objectContaining({ item: 'https://www.hashi.kr/restaurants/10' }),
+    )
   })
 
   it('keeps restaurant actions and retries a failed menu detail request in place', async () => {
@@ -230,6 +274,9 @@ describe('RestaurantMenuDetailPage', () => {
       expect(screen.getByRole('button', { name: '뒤로가기' })).toBeVisible()
       expect(screen.getByRole('button', { name: '예약하기' })).toBeVisible()
       expect(screen.queryByText('404 페이지')).not.toBeInTheDocument()
+      expect(
+        document.head.querySelector('meta[name="robots"]'),
+      ).toHaveAttribute('content', 'noindex, nofollow')
     },
   )
 

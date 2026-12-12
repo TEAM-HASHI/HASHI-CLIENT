@@ -1,3 +1,5 @@
+import { createHomeSeoPage, PageSeo } from '@/shared/seo'
+
 import { NotificationBellIcon } from '@hashi/hds-icons'
 import { HOME_HEADER_PASSTHROUGH_USER_AGENT } from '@hashi/mobile-webview-protocol/chrome'
 import { lazy, Suspense } from 'react'
@@ -64,6 +66,30 @@ export const HomePage = () => {
 
   return (
     <>
+      {hotSnsRestaurantsQuery.isSuccess &&
+      !homeBannersState.isLoading &&
+      !homeBannersState.isError ? (
+        <PageSeo
+          page={createHomeSeoPage({
+            magazines: homeBanners.map((banner) => ({
+              id: banner.id,
+              title: banner.imageAlt,
+              image: banner.imageUrl,
+            })),
+            restaurants: hotSnsRestaurants.map((restaurant) => ({
+              id: restaurant.restaurantId,
+              name: restaurant.name,
+              description: restaurant.summary,
+              images: restaurant.imageUrl ? [restaurant.imageUrl] : [],
+              address: '',
+              cuisine: '',
+              menus: [],
+              rating: 0,
+              reviewCount: 0,
+            })),
+          })}
+        />
+      ) : null}
       <div
         className="px-5 pt-[100px] pb-8"
         data-back-preview-loading={isLoading ? '' : undefined}
