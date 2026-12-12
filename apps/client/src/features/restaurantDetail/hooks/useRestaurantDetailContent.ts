@@ -18,10 +18,7 @@ import {
   REVIEW_PAGE_SIZE,
   type ReviewSortValue,
 } from '@/features/restaurantDetail/constants/restaurantReview'
-import type {
-  RestaurantDetailTab,
-  RestaurantReview,
-} from '@/features/restaurantDetail/types/restaurantDetail'
+import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
 
 interface UseRestaurantDetailContentParams {
@@ -50,11 +47,6 @@ export const useRestaurantDetailContent = ({
     useState(initialMenuPageCount)
   const [selectedReviewSort, setSelectedReviewSort] =
     useState<ReviewSortValue>('latest')
-  const [isReviewImageViewerOpen, setIsReviewImageViewerOpen] = useState(false)
-  const [reviewImageViewerReview, setReviewImageViewerReview] =
-    useState<RestaurantReview>()
-  const [reviewImageViewerInitialIndex, setReviewImageViewerInitialIndex] =
-    useState(0)
   const [isReviewUnavailableModalOpen, setIsReviewUnavailableModalOpen] =
     useState(false)
   const client = useQueryClient()
@@ -142,26 +134,12 @@ export const useRestaurantDetailContent = ({
         })
       : null
 
-  const handlePressReviewImage = (reviewId: string, imageIndex: number) => {
-    const selectedReview = restaurant?.reviews.find(
-      (review) => review.id === reviewId,
-    )
-
-    if (!selectedReview?.images.length) return
-    setReviewImageViewerReview(selectedReview)
-    setReviewImageViewerInitialIndex(imageIndex)
-    setIsReviewImageViewerOpen(true)
-  }
-
   const resetDetailState = (tab: RestaurantDetailTab = 'info') => {
     setMenuReturnPageCount(undefined)
     sortRequest.current += 1
     setIsSortPending(false)
     setActiveTab(tab)
     setSelectedReviewSort('latest')
-    setIsReviewImageViewerOpen(false)
-    setReviewImageViewerReview(undefined)
-    setReviewImageViewerInitialIndex(0)
     setIsReviewUnavailableModalOpen(false)
   }
 
@@ -212,15 +190,12 @@ export const useRestaurantDetailContent = ({
     isRestoringMenuPages: infiniteLists.isRestoringMenuPages,
     menuPageCount: infiniteLists.menuPageCount,
     isReviewNextPageError: infiniteLists.isReviewNextPageError,
-    isReviewImageViewerOpen,
     isReviewListError: infiniteLists.isReviewListError,
     isReviewListLoading: infiniteLists.isReviewListLoading || isSortPending,
     isReviewUnavailableModalOpen,
     menuLoadMoreRef: infiniteLists.menuLoadMoreRef,
-    onCloseReviewImageViewer: () => setIsReviewImageViewerOpen(false),
     onCloseReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(false),
     onOpenReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(true),
-    onPressReviewImage: handlePressReviewImage,
     onRetryMenuList: infiniteLists.onRetryMenuList,
     onRetryReviewList: infiniteLists.onRetryReviewList,
     onSelectReviewSort: handleSelectReviewSort,
@@ -228,9 +203,6 @@ export const useRestaurantDetailContent = ({
     resetDetailState,
     restaurant,
     seoMenus: restaurant?.menus.slice(0, menuPageSize) ?? [],
-    reviewImageViewerImageUrls: reviewImageViewerReview?.images ?? [],
-    reviewImageViewerReview,
-    reviewImageViewerInitialIndex,
     reviewLoadMoreRef: infiniteLists.reviewLoadMoreRef,
     selectedReviewSort,
   }

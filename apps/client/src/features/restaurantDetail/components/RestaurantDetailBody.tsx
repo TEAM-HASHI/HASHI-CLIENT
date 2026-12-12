@@ -1,4 +1,10 @@
-import type { CSSProperties, Ref } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type Ref,
+} from 'react'
 
 import { RestaurantDetailTabs } from '@/features/restaurantDetail/components/RestaurantDetailTabs'
 import { RESTAURANT_DETAIL_TABS } from '@/features/restaurantDetail/constants/restaurantDetailTabs'
@@ -10,6 +16,14 @@ import { RestaurantInfoSection } from '@/features/restaurantDetail/components/Re
 import { RestaurantMenuListSection } from '@/features/restaurantDetail/components/RestaurantMenuListSection'
 import { RestaurantPhotoSection } from '@/features/restaurantDetail/components/RestaurantPhotoSection'
 import { RestaurantReviewSection } from '@/features/restaurantDetail/components/RestaurantReviewSection'
+import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
+import { restaurantReviewPhotosQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import type { ReviewPhotoTarget } from '@/features/restaurantDetail/types/restaurantPhoto'
+import { checkIsNotFoundError } from '@/shared/api/apiError'
+import {
+  getAuthSessionVersion,
+  subscribeAuthSession,
+} from '@/shared/auth/authSession'
 import type { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import type { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
 import type { RestaurantDetail } from '@/features/restaurantDetail/types/restaurantDetail'
@@ -30,7 +44,6 @@ type TabContent = Pick<
   | 'menuLoadMoreRef'
   | 'reviewLoadMoreRef'
   | 'selectedReviewSort'
-  | 'onPressReviewImage'
   | 'onRetryMenuList'
   | 'onRetryReviewList'
   | 'onSelectReviewSort'
@@ -65,6 +78,45 @@ export const RestaurantDetailBody = ({
   panelRef,
 }: RestaurantDetailBodyProps) => {
   const { restaurant, activeTab } = content
+  const sessionVersion = useSyncExternalStore(
+    subscribeAuthSession,
+    getAuthSessionVersion,
+    getAuthSessionVersion,
+  )
+  const [selection, setSelection] = useState<{
+    restaurantId: string
+    tab: typeof activeTab
+    sessionVersion: number
+    target: ReviewPhotoTarget
+  }>()
+  const target =
+    selection?.restaurantId === restaurant.id &&
+    selection.tab === activeTab &&
+    selection.sessionVersion === sessionVersion
+      ? selection.target
+      : undefined
+  const reviewPhotos = useQuery(
+    restaurantReviewPhotosQueryOptions(
+      Number(restaurant.id),
+      target,
+      sessionVersion,
+    ),
+  )
+  const openReviewPhoto = (nextTarget: ReviewPhotoTarget) => {
+    if (
+      target?.reviewId === nextTarget.reviewId &&
+      target.reviewImageId === nextTarget.reviewImageId
+    ) {
+      if (reviewPhotos.isError) void reviewPhotos.refetch()
+      return
+    }
+    setSelection({
+      restaurantId: restaurant.id,
+      tab: activeTab,
+      sessionVersion,
+      target: nextTarget,
+    })
+  }
   const menuEmptyHeight = `max(220px, calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px - var(--app-mobile-bottom-action-compact-height, 82px) - var(--safe-area-bottom, 0px)))`
   const sectionStyle: CSSProperties & {
     '--restaurant-menu-empty-height': string
@@ -97,7 +149,11 @@ export const RestaurantDetailBody = ({
       <RestaurantPhotoSection
         key={restaurant.id}
         model={photos}
-        onResetScroll={onResetPhotoScroll}
+        onPressReviewPhoto={openReviewPhoto}
+        onResetScroll={() => {
+          setSelection(undefined)
+          onResetPhotoScroll()
+        }}
       />
     ) : (
       <RestaurantReviewSection
@@ -113,7 +169,9 @@ export const RestaurantDetailBody = ({
         isReviewListLoading={content.isReviewListLoading}
         loadMoreRef={content.reviewLoadMoreRef}
         selectedSort={content.selectedReviewSort}
-        onPressReviewImage={content.onPressReviewImage}
+        onPressReviewImage={(reviewId, reviewImageId) =>
+          openReviewPhoto({ reviewId, reviewImageId })
+        }
         onPressWriteReview={onPressWriteReview}
         onRetryReviewList={content.onRetryReviewList}
         onSelectSort={content.onSelectReviewSort}
@@ -139,7 +197,10 @@ export const RestaurantDetailBody = ({
         >
           <RestaurantDetailTabs
             activeTab={activeTab}
-            onTabChange={content.onTabChange}
+            onTabChange={(tab) => {
+              if (tab !== activeTab) setSelection(undefined)
+              content.onTabChange(tab)
+            }}
             reviewCount={restaurant.reviewCount}
             photoCount={photos.enabled ? photos.counts?.all : undefined}
           />
@@ -159,8 +220,27 @@ export const RestaurantDetailBody = ({
         }
         style={sectionStyle}
       >
+        {target && reviewPhotos.isFetching && (
+          <p role="status" className="sr-only">
+            리뷰 사진을 불러오고 있어요.
+          </p>
+        )}
+        {target &&
+          reviewPhotos.isError &&
+          !checkIsNotFoundError(reviewPhotos.error) && (
+            <p role="alert" className="typo-body-5 text-primary-200 px-5 py-3">
+              리뷰 사진을 불러오지 못했어요.
+            </p>
+          )}
         {section}
       </div>
+      {target && reviewPhotos.isSuccess && (
+        <ReviewImageViewer
+          {...reviewPhotos.data}
+          open
+          onClose={() => setSelection(undefined)}
+        />
+      )}
     </>
   )
 }

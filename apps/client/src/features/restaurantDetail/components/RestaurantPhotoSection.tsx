@@ -4,7 +4,10 @@ import { useState } from 'react'
 import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
 import { RestaurantPhotoViewer } from '@/features/restaurantDetail/components/RestaurantPhotoViewer'
 import type { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
-import type { RestaurantPhotoFilter } from '@/features/restaurantDetail/types/restaurantPhoto'
+import type {
+  RestaurantPhotoFilter,
+  ReviewPhotoTarget,
+} from '@/features/restaurantDetail/types/restaurantPhoto'
 import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
 
@@ -18,11 +21,13 @@ const FILTERS: { value: RestaurantPhotoFilter; label: string }[] = [
 interface RestaurantPhotoSectionProps {
   model: ReturnType<typeof useRestaurantPhotos>
   onResetScroll: () => void
+  onPressReviewPhoto: (target: ReviewPhotoTarget) => void
 }
 
 export const RestaurantPhotoSection = ({
   model,
   onResetScroll,
+  onPressReviewPhoto,
 }: RestaurantPhotoSectionProps) => {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const { photos, counts, filter, query, enabled } = model
@@ -81,12 +86,20 @@ export const RestaurantPhotoSection = ({
         <div className="grid grid-cols-2 items-start gap-x-5.25">
           {[0, 1].map((column) => (
             <div key={column} className="flex min-w-0 flex-col gap-5">
-              {photos.map((photo, index) =>
-                index % 2 === column ? (
-                  <button
-                    type="button"
+              {photos.map((photo, index) => {
+                if (index % 2 !== column) return null
+
+                const { reviewId, reviewImageId } = photo.review ?? {}
+                const openPhoto = !photo.review
+                  ? () => setViewerIndex(index)
+                  : reviewId && reviewImageId
+                    ? () => onPressReviewPhoto({ reviewId, reviewImageId })
+                    : undefined
+                const Photo = openPhoto ? 'button' : 'div'
+
+                return (
+                  <Photo
                     key={photo.id}
-                    aria-label={`${index + 1}번째 사진 보기`}
                     className="block w-full overflow-hidden rounded-[5px]"
                     style={{
                       aspectRatio:
@@ -94,7 +107,11 @@ export const RestaurantPhotoSection = ({
                           ? `${photo.width} / ${photo.height}`
                           : undefined,
                     }}
-                    onClick={() => setViewerIndex(index)}
+                    {...(openPhoto && {
+                      type: 'button' as const,
+                      'aria-label': `${index + 1}번째 사진 보기`,
+                      onClick: openPhoto,
+                    })}
                   >
                     <RestaurantImage
                       src={photo.thumbnailUrl}
@@ -105,9 +122,9 @@ export const RestaurantPhotoSection = ({
                       }
                       markSize="lg"
                     />
-                  </button>
-                ) : null,
-              )}
+                  </Photo>
+                )
+              })}
             </div>
           ))}
         </div>

@@ -2,9 +2,11 @@ import {
   type InfiniteData,
   infiniteQueryOptions,
   queryOptions,
+  skipToken,
 } from '@tanstack/react-query'
 
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
+import { getReviewPhotos } from '@/features/restaurantDetail/api/getReviewPhotos'
 import { getRestaurantMain } from '@/features/restaurantDetail/api/getRestaurantMain'
 import { getRestaurantMenu } from '@/features/restaurantDetail/api/getRestaurantMenu'
 import {
@@ -18,6 +20,9 @@ import {
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
+import type { ReviewPhotoTarget } from '@/features/restaurantDetail/types/restaurantPhoto'
+import { createRestaurantReviewViewModel } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
+import { checkShouldRetryQuery } from '@/shared/api/errorPolicy'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 
 export const randomRestaurantRecommendationQueryOptions = (
@@ -123,4 +128,30 @@ export const restaurantReviewsInfiniteQueryOptions = ({
     initialPageParam: undefined,
     getNextPageParam: (lastPage) =>
       lastPage.hasNext ? lastPage.nextCursor : undefined,
+  })
+
+export const restaurantReviewPhotosQueryOptions = (
+  restaurantId: number,
+  target: ReviewPhotoTarget | undefined,
+  sessionVersion: number,
+) =>
+  queryOptions({
+    queryKey: restaurantDetailQueryKeys.reviewPhotos(
+      restaurantId,
+      target,
+      sessionVersion,
+    ),
+    queryFn: target
+      ? ({ signal }) => getReviewPhotos({ restaurantId, ...target, signal })
+      : skipToken,
+    select: (data) => ({
+      review: createRestaurantReviewViewModel(data) ?? undefined,
+      imageUrls: data.photos.map(({ imageUrl }) => imageUrl ?? ''),
+      initialIndex: data.selectedIndex,
+    }),
+    retry: checkShouldRetryQuery,
+    throwOnError: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })

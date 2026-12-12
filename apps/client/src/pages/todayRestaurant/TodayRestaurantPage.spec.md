@@ -68,7 +68,7 @@
 - 1~5장은 실제 개수, 6~10장은 점 6개를 표시하며, 이미지가 없으면 대체 이미지 1개만 표시하고 점은 숨깁니다.
 - 대표 이미지의 활성 점은 사용자 합의로 1~6번째 사진은 같은 순번의 점을 활성화하고, 7~10번째 사진은 6번째 점을 유지합니다. 이는 대표 이미지 원문에 명시된 정책이 아닌 구현 결정으로 기획 확인 대상입니다. 사진 탭의 전체 사진 6구간 분할 정책과 공통 Carousel 기본 정책은 변경하지 않습니다.
 
-- 기준: 기획팀 확인 및 HASHI-PLAN `3ac2f435225b558fb2b636fd74fe42e35654f18f`. 사진 탭의 기존 구현과 이번에 보류한 기능은 구분합니다.
+- 기준: 기획팀 확인 및 HASHI-PLAN `3ac2f435225b558fb2b636fd74fe42e35654f18f`.
 - 공통 원문: [RESTAURANT_PHOTO](https://github.com/TEAM-HASHI/HASHI-PLAN/blob/3ac2f435225b558fb2b636fd74fe42e35654f18f/02_PRODUCT_SPEC/SPRINT2/REDESIGN/RESTAURANT_PHOTO/RESTAURANT_PHOTO.md).
 - 오늘의 식당 원문: [RES_TODAY_RESTAURANT_PHOTOS](https://github.com/TEAM-HASHI/HASHI-PLAN/blob/3ac2f435225b558fb2b636fd74fe42e35654f18f/02_PRODUCT_SPEC/SPRINT2/REDESIGN/RES_TODAY_RESTAURANT_PHOTOS/RES_TODAY_RESTAURANT_PHOTOS.md).
 - 현재 구현: `RestaurantPhotoSection`에 실제 사진 API 기반 필터, 2열 목록, 커서 추가 조회, 상태 처리와 사진 전용 뷰어를 연결합니다. 뷰어는 같은 필터의 목록을 재사용하며 HDS Dialog로 중첩 상세 시트와 포커스/닫기 동작을 조정합니다.
@@ -82,8 +82,9 @@
 - 전체 목록의 원본 중복 제거와 대표사진/리뷰사진 교차 정렬은 서버가 수행합니다. 클라이언트는 서버 순서를 유지하고, 페이지 사이에 재등장한 `photoId`만 중복 제거합니다. `counts.all`은 분류별 수를 더해 만들지 않습니다.
 - 사진은 원본 비율을 유지하는 2열 masonry로 표시하고 최초 및 추가 조회는 각각 20장씩 수행합니다.
 - 필터 변경 시 이전 목록과 스크롤을 초기화하고 첫 20장을 조회합니다. 리뷰 작성 후 돌아오면 목록을 갱신합니다.
-- 사진 선택 시 해당 사진부터 전체 화면으로 열고 현재 필터의 사진을 좌우 스와이프로 탐색합니다. 두 번 탭 또는 핀치로 확대하며 원래 크기로 돌아오면 사진 전환을 재개합니다.
-- 현재 사진 탭 뷰어에는 출처와 관계없이 사진, 닫기 아이콘, 인디케이터만 표시합니다. 리뷰 사진의 리뷰 정보 표시는 HASHI-264의 보류 항목입니다. 1~5장은 실제 개수의 점, 6장 이상은 전체 사진을 6구간으로 나눈 점 6개를 표시합니다. 닫으면 선택 전 목록 위치를 복원합니다.
+- 대표·메뉴 사진은 선택한 사진부터 이미지 중심 뷰어로 열고, 현재 필터의 사진을 좌우로 탐색합니다.
+- 사진 탭과 리뷰 카드의 리뷰 사진은 선택한 사진부터 같은 리뷰의 전체 사진과 작성자·별점·작성일·본문·키워드를 표시합니다.
+- 두 뷰어 모두 두 번 탭 또는 핀치로 확대할 수 있습니다. 원래 크기로 돌아오면 사진 전환을 재개하고, 닫으면 선택 전 목록과 스크롤을 유지합니다.
 - 로딩, 빈 결과, 최초 조회 실패, 추가 조회 실패를 구분합니다. 빈 결과와 오류에서도 필터를 유지하고, 빈 상태의 시각 디자인은 디자인 기준을 확인해 적용합니다.
 - 네트워크·타임아웃·5xx는 자동으로 한 번 재시도하고 4xx는 반복하지 않습니다. 최초 조회 실패는 사진 영역에 오류와 재시도 버튼을, 추가 조회 실패는 기존 목록을 유지한 채 하단에 오류와 재시도 버튼을 표시합니다.
 - 개별 이미지 로드 실패는 공통 기본 이미지로 대체합니다. 삭제되거나 숨겨진 리뷰 사진은 제외하고 대표사진 및 메뉴사진 변경은 다음 조회에 반영합니다.
@@ -162,6 +163,8 @@
 - pagination: 최초 및 추가 조회 각각 20장, `hasNext`이면 opaque `nextCursor`, 필터 변경 시 목록과 스크롤 초기화
 - loading/empty/error: Photo Policy 기준으로 구분하며 공통 빈 상태·버튼·이미지 fallback 재사용
 - count: `counts.all/representative/menu/review` 서버 값 유지; 상단 사진 N은 필터와 무관하게 all 사용
+
+- 리뷰 사진 상세는 일반 식당 상세와 같은 API·사진 ID·선택 인덱스 정책을 사용합니다. 재추천 성공 시 기존 식당의 뷰어를 닫습니다.
 
 - query: restaurant save summary (`useRestaurantSaveSummary`)
 - endpoints: 공개 `GET /api/v1/restaurants/save-counts`, 로그인 전용 `GET /api/v1/users/me/restaurant-saves`; query `restaurantIds`

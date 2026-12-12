@@ -20,6 +20,7 @@ vi.mock('@/features/restaurantDetail/api/restaurantPhotoSource', () => ({
 
 import { restaurantMenusInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
+import { getReviewPhotos } from '@/features/restaurantDetail/api/getReviewPhotos'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
@@ -137,6 +138,9 @@ vi.mock(
 vi.mock('@/features/restaurantDetail/api/getRestaurantMenus', () => ({
   getRestaurantMenus: vi.fn(),
 }))
+vi.mock('@/features/restaurantDetail/api/getReviewPhotos', () => ({
+  getReviewPhotos: vi.fn(),
+}))
 vi.mock('@/features/restaurantDetail/api/getRestaurantReviews', () => ({
   getRestaurantReviews: vi.fn(),
 }))
@@ -220,13 +224,27 @@ const restaurantReviews = {
       rating: 5,
       content: '정말 맛있습니다.',
       keywords: ['친절해요'],
-      previewImageUrls: ['https://example.com/review.webp'],
+      previewImages: [
+        { reviewImageId: 21, legacyUrl: 'https://example.com/review.webp' },
+      ],
       imageCount: 1,
       createdAt: '2026-07-01T12:00:00',
     },
   ],
   nextCursor: undefined,
   hasNext: false,
+}
+
+const reviewPhotoDetail = {
+  restaurantId: 10,
+  reviewId: 200,
+  reviewerNickname: '하시유저',
+  content: '상세 리뷰 본문입니다.',
+  selectedIndex: 1,
+  photos: [
+    { reviewImageId: 20, imageUrl: 'https://example.com/first.webp' },
+    { reviewImageId: 21, imageUrl: 'https://example.com/full.webp' },
+  ],
 }
 
 const renderPage = (
@@ -282,6 +300,7 @@ describe('RestaurantDetailPage', () => {
     mockedGetRestaurantStoreInformation.mockReset()
     mockedGetRestaurantMenus.mockReset()
     mockedGetRestaurantReviews.mockReset()
+    vi.mocked(getReviewPhotos).mockReset()
     mockedGetVisitedReservations.mockReset()
     mockNavigate.mockClear()
     mockClipboardWriteText.mockClear()
@@ -438,7 +457,8 @@ describe('RestaurantDetailPage', () => {
     ).toBeTruthy()
   })
 
-  it('renders review content and opens review image viewer', async () => {
+  it('loads the complete review photos from a review card', async () => {
+    vi.mocked(getReviewPhotos).mockResolvedValue(reviewPhotoDetail)
     renderPage()
 
     fireEvent.click(await screen.findByRole('tab', { name: /리뷰/ }))
@@ -454,12 +474,23 @@ describe('RestaurantDetailPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /리뷰 이미지/ }))
 
+    const viewer = await screen.findByRole('dialog', {
+      name: '리뷰 이미지 상세보기',
+    })
+    expect(getReviewPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurantId: 10,
+        reviewId: 200,
+        reviewImageId: 21,
+      }),
+    )
     expect(
-      screen.getByRole('dialog', { name: '리뷰 이미지 상세보기' }),
-    ).toBeTruthy()
-    const viewer = screen.getByRole('dialog', { name: '리뷰 이미지 상세보기' })
+      within(viewer).getByRole('status', { name: '2 / 2' }),
+    ).toBeInTheDocument()
     expect(within(viewer).getByText('하시유저')).toBeInTheDocument()
-    expect(within(viewer).getByText('정말 맛있습니다.')).toBeInTheDocument()
+    expect(
+      within(viewer).getByText('상세 리뷰 본문입니다.'),
+    ).toBeInTheDocument()
     expect(
       screen
         .getAllByTestId('review-image-viewer-image')[0]
@@ -475,7 +506,34 @@ describe('RestaurantDetailPage', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows a legacy review thumbnail without offering to open it', async () => {
+    mockedGetRestaurantReviews.mockResolvedValue({
+      ...restaurantReviews,
+      reviews: [
+        {
+          ...restaurantReviews.reviews[0],
+          previewImages: undefined,
+          previewImageUrls: ['https://example.com/legacy.webp'],
+        },
+      ],
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('tab', { name: /리뷰/ }))
+    const panel = screen.getByRole('tabpanel', { name: '리뷰' })
+    await within(panel).findByText('하시유저')
+
+    expect(
+      panel.querySelector('img[src="https://example.com/legacy.webp"]'),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('button', { name: /리뷰 이미지/ }),
+    ).not.toBeInTheDocument()
+    expect(getReviewPhotos).not.toHaveBeenCalled()
+  })
+
   it('renders photo counts and filters through the configured data source', async () => {
+    vi.mocked(getReviewPhotos).mockResolvedValue(reviewPhotoDetail)
     const getPage = vi.fn(async ({ filter }: RestaurantPhotoRequest) => ({
       photos:
         filter === 'menu'
@@ -487,9 +545,12 @@ describe('RestaurantDetailPage', () => {
                 imageUrl: '/photo.jpg',
                 width: 800,
                 height: 600,
+                ...(filter === 'review' && {
+                  review: { reviewId: 200, reviewImageId: 21 },
+                }),
               },
             ],
-      counts: { all: 1, representative: 1, menu: 0, review: 0 },
+      counts: { all: 1, representative: 1, menu: 0, review: 1 },
     }))
     mockPhotoDataSource.mockReturnValue({ key: 'test', source: { getPage } })
     renderPage()
@@ -500,6 +561,23 @@ describe('RestaurantDetailPage', () => {
     expect(screen.getByRole('tab', { name: /사진\s*1/ })).toHaveAttribute(
       'aria-selected',
       'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: /리뷰사진/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '1번째 사진 보기' }),
+    )
+    const viewer = await screen.findByRole('dialog', {
+      name: '리뷰 이미지 상세보기',
+    })
+    expect(getReviewPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurantId: 10,
+        reviewId: 200,
+        reviewImageId: 21,
+      }),
+    )
+    fireEvent.click(
+      within(viewer).getByRole('button', { name: '리뷰 이미지 상세보기 닫기' }),
     )
     fireEvent.click(screen.getByRole('button', { name: /메뉴사진/ }))
     expect(await screen.findByText('등록된 사진이 없어요.')).toBeInTheDocument()
