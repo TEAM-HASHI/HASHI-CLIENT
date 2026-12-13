@@ -75,14 +75,5 @@ export const ProfileEditPage = () => {
     return <LoadingScreen />
   }
 
-  return (
-    <ProfileEditForm
-      nickname={myInfoQuery.data.nickname}
-      englishName={myInfoQuery.data.englishName}
-      birthDate={myInfoQuery.data.birthDate}
-      phoneNumber={myInfoQuery.data.phoneNumber}
-      email={myInfoQuery.data.email}
-      profileImageUrl={myInfoQuery.data.profileImageUrl}
-    />
-  )
+  return <ProfileEditForm {...myInfoQuery.data} />
 }
