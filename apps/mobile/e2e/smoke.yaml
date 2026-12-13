@@ -1,7 +1,5 @@
 appId: kr.hashi.app
 name: HASHI guest navigation smoke
-env:
-  RESTAURANT_NAME: 프레데릭 카쎌 긴자 미츠코시점
 ---
 - launchApp
 - extendedWaitUntil:

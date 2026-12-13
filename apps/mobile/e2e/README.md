@@ -26,15 +26,17 @@ iOS는 화면 왼쪽 가장자리 스와이프를 사용합니다. 앱 데이터
 
 ```sh
 flow="$PWD/apps/mobile/e2e/smoke.yaml"
+restaurant="${RESTAURANT_NAME:-프레데릭 카쎌 긴자 미츠코시점}"
 reports="$(mktemp -d)"
 (
   cd "$reports" || exit 1
   maestro --device "$DEVICE_ID" test \
+    -e "RESTAURANT_NAME=$restaurant" \
     --format junit --output smoke.xml --debug-output "$reports" "$flow"
 )
 ```
 
-기본 식당을 바꾸려면 `test` 뒤에 `-e "RESTAURANT_NAME=식당명"`을 추가합니다.
+기본 식당을 바꾸려면 실행 전에 `RESTAURANT_NAME='식당명'`을 설정합니다.
 실패 시 터미널의 실패 단계, `smoke.xml`, 같은 폴더의 스크린샷·디버그 로그를
 함께 확인합니다. 앱 자체가 열리지 않거나 QA API에 문제가 있을 때도 테스트는
 실패하므로, 앱 기동과 네트워크 상태를 먼저 확인합니다.
