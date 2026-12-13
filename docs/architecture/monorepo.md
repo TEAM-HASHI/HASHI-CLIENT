@@ -11,6 +11,7 @@ apps/
   mobile/      Expo 기반 iOS/Android WebView 앱 셸
 
 packages/
+  media-upload/ 웹·관리자 이미지 업로드
   hds-tokens/  HASHI Design System CSS 토큰
   hds-ui/      HASHI Design System UI 컴포넌트
   hds-icons/   HASHI Design System Icon 컴포넌트

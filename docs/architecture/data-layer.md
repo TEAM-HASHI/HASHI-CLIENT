@@ -354,6 +354,10 @@ page spec이 있는 경우 `Data Dependencies`와 `Verification` 섹션을 실�
 데이터 레이어 코드를 `packages/*`로 옮기는 것은 마지막 선택입니다.
 
 - 한 앱에서만 쓰면 해당 앱 내부에 둡니다.
+- `packages/media-upload`는 웹과 관리자가 공유하는 이미지 업로드 절차를 관리합니다. 각 앱은 `shared/api/uploadMediaAsset.ts`에서 인증을 처리하는 `request`를 주입합니다.
+- 파일마다 Spring의 `POST /api/v1/media/assets`로 업로드를 요청합니다. 저장소 요청은 별도 `fetch`로 보내고 쿠키와 인증 헤더를 제외합니다. 브라우저가 Content-Length를 설정합니다.
+- 전송이 성공하면 `POST /api/v1/media/assets/complete`를 호출합니다. PROCESSING이면 1초 간격으로 최대 30회 조회하며 전체 제한 시간은 60초입니다. READY인 파일만 ID를 반환합니다.
+- 각 화면은 용도별 파일 검증, 미리보기, 취소, 선택 순서와 실패한 파일의 재시도를 담당합니다.
 - `packages/hds-ui`는 API, query, mutation, route, tracking, product copy, domain data를 알면 안 됩니다.
 - `packages/hds-icons`는 데이터 레이어와 무관해야 합니다.
 - 여러 앱이나 패키지가 같은 API helper를 요구하게 되면 별도 shared package 도입을 검토합니다.

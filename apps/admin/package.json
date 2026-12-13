@@ -19,6 +19,7 @@
     "@hashi/hds-icons": "workspace:*",
     "@hashi/hds-tokens": "workspace:*",
     "@hashi/hds-ui": "workspace:*",
+    "@hashi/media-upload": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "clsx": "catalog:",
     "ky": "catalog:",

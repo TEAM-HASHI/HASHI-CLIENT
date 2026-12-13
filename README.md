@@ -176,14 +176,15 @@
 
 ## 🧭 Workspace Apps
 
-| App                   | Package             | Description             |
-| --------------------- | ------------------- | ----------------------- |
-| `apps/client`         | `@hashi/client`     | 사용자 서비스 앱        |
-| `apps/admin`          | `@hashi/admin`      | 관리자 앱               |
-| `apps/mobile`         | `@hashi/mobile`     | Expo WebView 앱 셸      |
-| `packages/hds-ui`     | `@hashi/hds-ui`     | 공통 UI 컴포넌트 패키지 |
-| `packages/hds-icons`  | `@hashi/hds-icons`  | 공통 아이콘 패키지      |
-| `packages/hds-tokens` | `@hashi/hds-tokens` | 디자인 토큰 패키지      |
+| App                     | Package               | Description             |
+| ----------------------- | --------------------- | ----------------------- |
+| `apps/client`           | `@hashi/client`       | 사용자 서비스 앱        |
+| `apps/admin`            | `@hashi/admin`        | 관리자 앱               |
+| `apps/mobile`           | `@hashi/mobile`       | Expo WebView 앱 셸      |
+| `packages/media-upload` | `@hashi/media-upload` | 웹·관리자 이미지 업로드 |
+| `packages/hds-ui`       | `@hashi/hds-ui`       | 공통 UI 컴포넌트 패키지 |
+| `packages/hds-icons`    | `@hashi/hds-icons`    | 공통 아이콘 패키지      |
+| `packages/hds-tokens`   | `@hashi/hds-tokens`   | 디자인 토큰 패키지      |
 
 ### App Commands
 

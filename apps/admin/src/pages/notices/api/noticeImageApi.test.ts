@@ -10,6 +10,7 @@ const upload = {
   uploads: [
     {
       assetId: 'asset',
+      expectedContentLength: file.size,
       uploadUrl: 'https://storage.example/upload',
       uploadMethod: 'PUT',
       requiredHeaders: {
@@ -23,7 +24,7 @@ const upload = {
 describe('notice asset upload', () => {
   beforeEach(() => {
     mockedRequest.mockReset()
-    fetchMock.mockReset().mockResolvedValue({ ok: true })
+    fetchMock.mockReset().mockResolvedValue(new Response(null))
     vi.stubGlobal('fetch', fetchMock)
   })
   afterEach(() => {
@@ -45,9 +46,10 @@ describe('notice asset upload', () => {
     const pending = uploadNoticeImage(file, controller.signal)
     await vi.advanceTimersByTimeAsync(2000)
     await expect(pending).resolves.toBe('asset')
-    expect(mockedRequest).toHaveBeenNthCalledWith(1, '/api/v1/media/assets', {
+    expect(mockedRequest).toHaveBeenNthCalledWith(1, 'api/v1/media/assets', {
       method: 'post',
-      signal: controller.signal,
+      signal: expect.any(AbortSignal),
+      credentials: 'include',
       json: {
         purpose: 'NOTICE',
         files: [{ contentType: 'image/png', fileSize: file.size }],
@@ -56,22 +58,25 @@ describe('notice asset upload', () => {
     expect(fetchMock).toHaveBeenCalledWith(upload.uploads[0].uploadUrl, {
       method: 'PUT',
       body: file,
-      signal: controller.signal,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
       credentials: 'omit',
       headers: upload.uploads[0].requiredHeaders,
     })
     expect(mockedRequest).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/media/assets/complete',
+      'api/v1/media/assets/complete',
       {
         method: 'post',
         json: { assetIds: ['asset'] },
-        signal: controller.signal,
+        signal: expect.any(AbortSignal),
+        credentials: 'include',
       },
     )
-    expect(mockedRequest).toHaveBeenNthCalledWith(3, '/api/v1/media/assets', {
+    expect(mockedRequest).toHaveBeenNthCalledWith(3, 'api/v1/media/assets', {
       searchParams: { assetIds: 'asset' },
-      signal: controller.signal,
+      signal: expect.any(AbortSignal),
+      credentials: 'include',
     })
   })
 
