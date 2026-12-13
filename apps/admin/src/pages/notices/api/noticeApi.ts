@@ -1,10 +1,25 @@
 import type { components, paths } from '@/shared/api/generated/notice-openapi'
 import { request } from '@/shared/api/request'
 
-export type AdminNotice = components['schemas']['AdminNoticeResponse']
-export type NoticeList = components['schemas']['AdminNoticeListResponse']
+import type { NoticeType } from '@/pages/notices/noticeTypes'
+
+// 서버 develop의 공지 유형 계약을 API 경계에서 보완한다.
+// 기존 notice-openapi 생성본에는 type 필드가 없어 다음 계약 재생성 때 통합한다.
+export type AdminNotice = components['schemas']['AdminNoticeResponse'] & {
+  type?: NoticeType | null
+}
+export type NoticeList = Omit<
+  components['schemas']['AdminNoticeListResponse'],
+  'notices'
+> & {
+  notices?: (components['schemas']['AdminNoticeSummaryResponse'] & {
+    type?: NoticeType | null
+  })[]
+}
 export type SaveNotice =
-  paths['/api/v1/admin/notices']['post']['requestBody']['content']['application/json']
+  paths['/api/v1/admin/notices']['post']['requestBody']['content']['application/json'] & {
+    type: NoticeType
+  }
 
 const endpoint = '/api/v1/admin/notices'
 

@@ -73,6 +73,7 @@ describe('notice save and publication', () => {
     await screen.findByText('저장 실패')
     expect(title).toHaveValue('수정 공지')
     expect(noticeApi.save).toHaveBeenLastCalledWith(7, {
+      type: 'NOTICE',
       title: '수정 공지',
       body: notice.body,
       imageAssetIds: ['second', 'first'],
@@ -111,6 +112,7 @@ describe('notice save and publication', () => {
     fireEvent.submit(form)
     fireEvent.submit(form)
     await waitFor(() => expect(noticeApi.save).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('combobox', { name: '공지 유형' })).toBeDisabled()
     await act(async () => resolveSave(notice))
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/admin/notices/7'),
@@ -147,5 +149,60 @@ describe('notice save and publication', () => {
     expect(title).toHaveValue('작성 중')
     expect(router.state.location.pathname).toBe('/admin/notices/7')
     expect(noticeApi.save).not.toHaveBeenCalled()
+  })
+})
+
+describe('notice type selection', () => {
+  beforeEach(() => {
+    vi.mocked(noticeApi.detail).mockReset().mockResolvedValue(notice)
+    vi.mocked(noticeApi.save).mockReset()
+    vi.mocked(noticeApi.publish).mockReset()
+  })
+
+  it('creates a notice with the selected type', async () => {
+    openEditor('/admin/notices/new')
+    fireEvent.change(screen.getByRole('combobox', { name: '공지 유형' }), {
+      target: { value: 'EVENT' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: '공지사항 제목' }), {
+      target: { value: '이벤트' },
+    })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: '본문 1 항목 1 텍스트 1' }),
+      { target: { value: '내용' } },
+    )
+    vi.mocked(noticeApi.save).mockRejectedValueOnce(new Error('저장 실패'))
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }))
+    await screen.findByText('저장 실패')
+    expect(noticeApi.save).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ type: 'EVENT' }),
+    )
+    expect(screen.getByRole('combobox', { name: '공지 유형' })).toHaveValue(
+      'EVENT',
+    )
+  })
+
+  it('loads and saves the existing notice type, and warns before discarding type changes', async () => {
+    vi.mocked(noticeApi.detail).mockResolvedValue({ ...notice, type: 'UPDATE' })
+    openEditor()
+    const type = await screen.findByRole('combobox', { name: '공지 유형' })
+    expect(type).toHaveValue('UPDATE')
+    expect(screen.getByRole('button', { name: '임시 저장' })).toBeDisabled()
+    fireEvent.change(type, { target: { value: 'EVENT' } })
+    fireEvent.click(screen.getByRole('link', { name: '목록으로' }))
+    await screen.findByText('저장하지 않고 나갈까요?')
+    fireEvent.click(screen.getByRole('button', { name: '계속 작성' }))
+    vi.mocked(noticeApi.save).mockResolvedValue({ ...notice, type: 'EVENT' })
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }))
+    await waitFor(() =>
+      expect(noticeApi.save).toHaveBeenLastCalledWith(
+        7,
+        expect.objectContaining({ type: 'EVENT' }),
+      ),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '임시 저장' })).toBeDisabled(),
+    )
   })
 })

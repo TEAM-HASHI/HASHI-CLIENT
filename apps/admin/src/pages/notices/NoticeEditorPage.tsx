@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { Button, Dialog } from '@hashi/hds-ui'
+import {
+  NOTICE_TYPE_OPTIONS,
+  type NoticeType,
+} from '@/pages/notices/noticeTypes'
 import { ROUTES } from '@/app/router/path'
 import { PageHeader } from '@/shared/components/PageHeader'
 import {
@@ -195,6 +199,28 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
           </p>
         )}
         <fieldset disabled={busy} className="min-w-0 space-y-6">
+          <label className="flex flex-col gap-1">
+            <span className="text-cool-gray-500 text-xs font-semibold">
+              공지 유형
+            </span>
+            <select
+              aria-label="공지 유형"
+              className="border-cool-gray-100 focus:border-primary-200 h-10 rounded-md border bg-white px-3 text-sm"
+              value={draft.type}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  type: event.target.value as NoticeType,
+                }))
+              }
+            >
+              {NOTICE_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex flex-col gap-1">
             <span className="text-cool-gray-500 text-xs font-semibold">
               제목
