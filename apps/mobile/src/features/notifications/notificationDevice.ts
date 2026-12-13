@@ -18,6 +18,7 @@ export class NotificationRegistrationError extends Error {
 type Dependencies = {
   platform: DevicePlatform
   configured: boolean
+  isRegistrationAllowed?: () => Promise<boolean>
   getId: () => Promise<string>
   getPermission: () => Promise<{
     status: NotificationPermission
@@ -38,6 +39,13 @@ export const createNotificationDevice = (deps: Dependencies) => {
   let queue: Promise<unknown> = Promise.resolve()
   let generation = 0
   let paused = false
+  const canRefresh = async (version: number) => {
+    if (paused || version !== generation) return false
+    const allowed = (await deps.isRegistrationAllowed?.()) ?? true
+    if (allowed && !paused && version === generation) return true
+    if (snapshot) snapshot = { ...snapshot, registered: false }
+    return false
+  }
   const enqueue = <T>(action: () => Promise<T>) => {
     const result = queue.then(action)
     queue = result.catch(() => undefined)
@@ -60,7 +68,7 @@ export const createNotificationDevice = (deps: Dependencies) => {
     }
   }
   const refresh = async (accessToken?: string, version = generation) => {
-    if (paused || version !== generation) return null
+    if (!(await canRefresh(version))) return null
     const [installationId, permission] = await Promise.all([
       deps.getId(),
       deps.getPermission(),
@@ -69,7 +77,7 @@ export const createNotificationDevice = (deps: Dependencies) => {
       deps.configured && permission.status === 'granted'
         ? await readToken().catch(() => undefined)
         : undefined
-    if (paused || version !== generation) return null
+    if (!(await canRefresh(version))) return null
     snapshot = {
       installationId,
       platform: deps.platform,
@@ -104,7 +112,7 @@ export const createNotificationDevice = (deps: Dependencies) => {
     },
     requestPermission: async () => {
       const version = generation
-      if (paused) return null
+      if (!(await canRefresh(version))) return null
       // A system permission prompt may remain open indefinitely; it is not a write.
       await deps.requestPermission()
       if (paused || version !== generation) return null

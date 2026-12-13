@@ -9,12 +9,16 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 import { createAppAuthApi } from './appAuthApi'
 import { createAppAuthSession } from './appAuthSession'
 import {
+  APP_LOGOUT_INTENT_KEY,
+  APP_REFRESH_KEY,
+  readPendingAppLogout,
+  writePendingAppLogout,
+} from './pendingAppLogout'
+import {
   getInstallationId,
   nativeNotifications,
 } from '../notifications/nativeNotifications'
 
-const REFRESH_KEY = 'hashi.app.refresh.v1'
-const LOGOUT_INTENT_KEY = 'hashi.app.logout-intent.v1'
 const api = createAppAuthApi(process.env.EXPO_PUBLIC_API_URL)
 
 const isKakaoCancellation = (error: unknown) =>
@@ -52,7 +56,9 @@ const session = createAppAuthSession({
     let id: string | undefined
     let lookupFailed = false
     try {
-      id = await getInstallationId()
+      id =
+        (await readPendingAppLogout())?.installationId ??
+        (await getInstallationId())
     } catch {
       lookupFailed = true
     }
@@ -61,15 +67,23 @@ const session = createAppAuthSession({
     if (lookupFailed)
       throw new Error('Notification device logout could not be confirmed')
   },
-  readRefresh: () => getItemAsync(REFRESH_KEY),
-  writeRefresh: (token) => setItemAsync(REFRESH_KEY, token),
-  clearRefresh: () => deleteItemAsync(REFRESH_KEY),
+  readRefresh: () => getItemAsync(APP_REFRESH_KEY),
+  writeRefresh: (token) => setItemAsync(APP_REFRESH_KEY, token),
+  clearRefresh: () => deleteItemAsync(APP_REFRESH_KEY),
+  readPendingLogout: readPendingAppLogout,
+  async writePendingLogout(pending) {
+    if (pending === null) return writePendingAppLogout(null)
+    const installationId =
+      (await readPendingAppLogout())?.installationId ??
+      (await getInstallationId())
+    await writePendingAppLogout({ ...pending, installationId })
+  },
   async readLogoutIntent() {
-    const intent = await getItemAsync(LOGOUT_INTENT_KEY)
+    const intent = await getItemAsync(APP_LOGOUT_INTENT_KEY)
     return intent !== null && intent !== '0'
   },
   writeLogoutIntent: (pending) =>
-    setItemAsync(LOGOUT_INTENT_KEY, pending ? '1' : '0'),
+    setItemAsync(APP_LOGOUT_INTENT_KEY, pending ? '1' : '0'),
   async getKakaoAccessToken(signal) {
     const nativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim()
     if (!nativeAppKey) {

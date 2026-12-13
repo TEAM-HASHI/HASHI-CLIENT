@@ -1,3 +1,5 @@
+import type { PendingAppLogout } from './pendingAppLogout'
+
 export type AppTokens = { accessToken: string; refreshToken: string }
 type AppProof = { codeChallenge: string; codeVerifier: string }
 type LoginResult =
@@ -22,6 +24,8 @@ type Dependencies = {
   clearRefresh: () => Promise<void>
   readLogoutIntent: () => Promise<boolean>
   writeLogoutIntent: (pending: boolean) => Promise<void>
+  readPendingLogout: () => Promise<PendingAppLogout | null>
+  writePendingLogout: (pending: PendingAppLogout | null) => Promise<void>
   getKakaoAccessToken: (signal: AbortSignal) => Promise<string | null>
   login: (kakaoAccessToken: string) => Promise<LoginResult>
   reissue: (refresh: string) => Promise<AppTokens>
@@ -104,9 +108,93 @@ export const createAppAuthSession = (deps: Dependencies) => {
     await deps.writeRefresh(tokens.refreshToken)
     if (version !== generation) return false
     // Only explicit login reaches this point while restore is blocked.
-    if (!restoreAllowed) await deps.writeLogoutIntent(false)
+    if (!restoreAllowed) {
+      await deps.writeLogoutIntent(false)
+    }
     if (version === generation) restoreAllowed = true
     return version === generation
+  }
+
+  const retireSavedSession = async (refresh: string) => {
+    restoreAllowed = false
+    unknownRevocation = true
+    refreshForLogout = refresh
+    // Keep proof only for logout; a cold restore must never authenticate with it.
+    await deps.writePendingLogout({ refreshToken: refresh })
+    await deps.clearRefresh()
+    refreshForLogout = undefined
+  }
+
+  const completeLogout = async (): Promise<AppAuthResult> => {
+    let pending: PendingAppLogout | null = null
+    let pendingUnreadable = false
+    try {
+      pending = await deps.readPendingLogout()
+    } catch {
+      pendingUnreadable = true
+      unknownRevocation = true
+    }
+    let intentSaved = false
+    try {
+      await deps.writeLogoutIntent(true)
+      intentSaved = true
+    } catch {
+      // The pending proof can independently keep automatic authentication blocked.
+    }
+    if (pendingUnreadable) {
+      if (!intentSaved) throw new Error('App logout could not be secured')
+      return { status: 'logout-unconfirmed' }
+    }
+    if (pending) unknownRevocation = true
+    let refresh = pending ? pending.refreshToken : (refreshForLogout ?? null)
+    if (!pending && !refresh) {
+      try {
+        refresh = await deps.readRefresh()
+      } catch {
+        unknownRevocation = true
+        if (!intentSaved) throw new Error('App logout could not be secured')
+        return { status: 'logout-unconfirmed' }
+      }
+    }
+    if (!refresh && unknownRevocation) return { status: 'logout-unconfirmed' }
+    if (refresh && (!refresh.trim() || refresh.length > MAX_REFRESH_LENGTH)) {
+      unknownRevocation = true
+      return { status: 'logout-unconfirmed' }
+    }
+    let pendingSaved = !refresh
+    if (refresh) {
+      refreshForLogout = refresh
+      try {
+        await deps.writePendingLogout({ refreshToken: refresh })
+        pendingSaved = true
+      } catch {
+        // Never delete the last durable proof when its backup could not be saved.
+      }
+    }
+    const [cleanup, revocation] = await Promise.allSettled([
+      (async () => {
+        if (!pendingSaved)
+          throw new Error('Pending app logout could not be persisted')
+        await deps.clearRefresh()
+      })(),
+      (async () => {
+        if (refresh) await deps.logout(refresh)
+      })(),
+    ])
+    const revoked = revocation.status === 'fulfilled'
+    unknownRevocation = !revoked
+    if (!intentSaved && !pendingSaved)
+      throw new Error('App logout could not be secured')
+    if (cleanup.status === 'fulfilled' && revoked) {
+      try {
+        await deps.writePendingLogout(null)
+        refreshForLogout = undefined
+        return { status: 'signed-out' }
+      } catch {
+        // Keep the proof/marker for another cleanup attempt, including cold start.
+      }
+    }
+    return { status: 'logout-unconfirmed' }
   }
 
   const restoreSavedSession = async (
@@ -114,6 +202,20 @@ export const createAppAuthSession = (deps: Dependencies) => {
     mode: 'automatic' | 'explicit',
   ): Promise<AppAuthResult | null> => {
     if (version !== generation) return { status: 'signed-out' }
+    let pending: PendingAppLogout | null
+    try {
+      pending = await deps.readPendingLogout()
+    } catch (error) {
+      restoreAllowed = false
+      if (mode === 'automatic') throw error
+      return { status: 'logout-unconfirmed' }
+    }
+    if (pending) {
+      restoreAllowed = false
+      if (mode === 'automatic') return null
+      const cleanup = await completeLogout()
+      return cleanup.status === 'signed-out' ? null : cleanup
+    }
     if (!restoreAllowed) return null
 
     let refresh: string | null
@@ -127,9 +229,10 @@ export const createAppAuthSession = (deps: Dependencies) => {
     } catch (error) {
       if (mode === 'automatic') throw error
       if (version !== generation) return { status: 'signed-out' }
-      // Explicit login can replace unreadable state, but must not reuse it.
+      // A new account must not overwrite proof of an unreadable old session.
       restoreAllowed = false
-      return null
+      const cleanup = await completeLogout()
+      return cleanup.status === 'signed-out' ? null : cleanup
     }
     if (version !== generation) return { status: 'signed-out' }
     if (refresh === null) return null
@@ -158,13 +261,16 @@ export const createAppAuthSession = (deps: Dependencies) => {
     }
 
     if (version !== generation) return { status: 'signed-out' }
-    refreshForLogout = undefined
     try {
-      await deps.clearRefresh()
+      await retireSavedSession(refreshForLogout ?? refresh)
     } catch (error) {
       if (mode === 'automatic') throw error
       if (version !== generation) return { status: 'signed-out' }
       restoreAllowed = false
+    }
+    if (mode === 'explicit') {
+      const cleanup = await completeLogout()
+      return cleanup.status === 'signed-out' ? null : cleanup
     }
     return null
   }
@@ -176,7 +282,8 @@ export const createAppAuthSession = (deps: Dependencies) => {
         if (
           !restoreAllowed ||
           version !== generation ||
-          (await deps.readLogoutIntent())
+          (await deps.readLogoutIntent()) ||
+          (await deps.readPendingLogout())
         )
           return false
         const refresh = refreshForLogout ?? (await deps.readRefresh())
@@ -192,8 +299,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
         } catch (error) {
           if (!(error instanceof AppSessionExpired)) throw error
           if (version === generation) {
-            refreshForLogout = undefined
-            await deps.clearRefresh()
+            await retireSavedSession(refresh)
           }
           return false
         }
@@ -252,45 +358,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       pendingRestore = undefined
       pendingLogin?.controller.abort()
       pendingLogin = undefined
-      return enqueue(async (): Promise<AppAuthResult> => {
-        // Persist the restore block before attempting to remove or revoke the token.
-        let intentSaved = false
-        try {
-          await deps.writeLogoutIntent(true)
-          intentSaved = true
-        } catch {
-          // Still attempt both cleanup paths if persisting the block fails.
-        }
-        let refresh: string | null = refreshForLogout ?? null
-        if (!refresh) {
-          try {
-            refresh = await deps.readRefresh()
-          } catch {
-            unknownRevocation = true
-          }
-        }
-        const [cleanup, revocation] = await Promise.allSettled([
-          (async () => deps.clearRefresh())(),
-          (async () => {
-            if (refresh) await deps.logout(refresh)
-          })(),
-        ])
-        const revoked =
-          revocation.status === 'fulfilled' ||
-          revocation.reason instanceof AppSessionExpired
-        if (refresh) unknownRevocation = false
-        refreshForLogout = revoked ? undefined : (refresh ?? undefined)
-        if (
-          !intentSaved &&
-          cleanup.status === 'rejected' &&
-          (!revoked || unknownRevocation)
-        ) {
-          throw new Error('App logout could not be secured')
-        }
-        return !unknownRevocation && cleanup.status === 'fulfilled' && revoked
-          ? { status: 'signed-out' }
-          : { status: 'logout-unconfirmed' }
-      })
+      return enqueue(completeLogout)
     },
   }
 }

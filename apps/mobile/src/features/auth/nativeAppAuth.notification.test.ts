@@ -18,6 +18,7 @@ vi.mock('expo-crypto', () => ({
   digestStringAsync: async () => 'challenge',
 }))
 vi.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'device-only',
   getItemAsync: async (key: string) => mocks.storage.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
     mocks.storage.set(key, value)
@@ -82,13 +83,43 @@ it('waits for pending device writes before revoking the session with the same in
 })
 
 it('still revokes auth but reports an unconfirmed device logout if local metadata fails', async () => {
-  mocks.getId.mockRejectedValueOnce(new Error('locked storage'))
+  mocks.getId.mockRejectedValue(new Error('locked storage'))
   const { nativeAppAuth } = await import('./nativeAppAuth')
   expect((await nativeAppAuth.logout()).status).toBe('logout-unconfirmed')
   expect(mocks.api.logout).toHaveBeenCalledExactlyOnceWith(
     'saved-refresh',
     undefined,
   )
+  expect(mocks.device.finishLogout).not.toHaveBeenCalled()
+})
+
+it('retries the saved unlink request with the same installation after a cold restart', async () => {
+  mocks.api.logout.mockRejectedValueOnce(new Error('session rejected'))
+  const first = await import('./nativeAppAuth')
+  expect((await first.nativeAppAuth.logout()).status).toBe('logout-unconfirmed')
+  expect(mocks.storage.has('hashi.app.refresh.v1')).toBe(false)
+  mocks.getId.mockResolvedValue('5e17475b-884d-4c37-8c0b-26fc57e65d1e')
+  vi.resetModules()
+  const restarted = await import('./nativeAppAuth')
+  expect((await restarted.nativeAppAuth.restore()).status).toBe('signed-out')
+  expect(mocks.api.reissue).not.toHaveBeenCalled()
+  expect((await restarted.nativeAppAuth.logout()).status).toBe('signed-out')
+  expect(mocks.api.logout.mock.calls).toEqual([
+    ['saved-refresh', '0e2bea9b-9727-48b7-9a5e-acbd890d85e9'],
+    ['saved-refresh', '0e2bea9b-9727-48b7-9a5e-acbd890d85e9'],
+  ])
+})
+
+it.each([
+  'corrupt',
+  '{"refreshToken":"old"}',
+  '{"refreshToken":"old","installationId":"invalid"}',
+])('keeps an incomplete pending logout record unconfirmed: %s', async (raw) => {
+  mocks.storage.delete('hashi.app.refresh.v1')
+  mocks.storage.set('hashi.app.pending-logout.v1', raw)
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+  expect((await nativeAppAuth.logout()).status).toBe('logout-unconfirmed')
+  expect(mocks.api.logout).not.toHaveBeenCalled()
   expect(mocks.device.finishLogout).not.toHaveBeenCalled()
 })
 

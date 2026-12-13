@@ -6,6 +6,7 @@ afterEach(() => vi.useRealTimers())
 const dependencies = () => ({
   platform: 'IOS' as const,
   configured: true,
+  isRegistrationAllowed: vi.fn(async () => true),
   getId: vi.fn(async () => id),
   getPermission: vi.fn(async () => ({
     status: 'denied' as 'denied' | 'granted' | 'undetermined',
@@ -21,6 +22,34 @@ const dependencies = () => ({
       access?: string,
     ) => Promise<void>
   >(async () => undefined),
+})
+
+it('does not refresh a previous member connection while persistent logout is unconfirmed', async () => {
+  const deps = dependencies()
+  deps.isRegistrationAllowed.mockResolvedValue(false)
+  const device = createNotificationDevice(deps)
+  expect(await device.refresh()).toBeNull()
+  expect(await device.requestPermission()).toBeNull()
+  expect(deps.register).not.toHaveBeenCalled()
+  expect(deps.requestPermission).not.toHaveBeenCalled()
+  expect(deps.getToken).not.toHaveBeenCalled()
+})
+
+it('rechecks pending logout before sending a registration whose token lookup was delayed', async () => {
+  const deps = dependencies()
+  deps.getPermission.mockResolvedValue({
+    status: 'granted',
+    canAskAgain: false,
+  })
+  const token = Promise.withResolvers<string>()
+  deps.getToken.mockReturnValueOnce(token.promise)
+  const device = createNotificationDevice(deps)
+  const refresh = device.refresh()
+  await vi.waitFor(() => expect(deps.getToken).toHaveBeenCalledOnce())
+  deps.isRegistrationAllowed.mockResolvedValue(false)
+  token.resolve('old-member-token')
+  expect(await refresh).toBeNull()
+  expect(deps.register).not.toHaveBeenCalled()
 })
 
 it('registers the installation without prompting for permission or changing consent', async () => {
