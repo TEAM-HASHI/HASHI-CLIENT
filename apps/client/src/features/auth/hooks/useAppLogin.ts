@@ -8,7 +8,11 @@ import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
-import { startAuthenticatedSession } from '@/shared/auth/authSession'
+import { getInternalRedirectPath } from '@/features/auth/utils/authRedirect'
+import {
+  setOnboardingSession,
+  startAuthenticatedSession,
+} from '@/shared/auth/authSession'
 
 let isAppLoginPending = false
 
@@ -39,26 +43,24 @@ export const useAppLogin = () => {
           if (session.status === 'apple-error') {
             showToast({ children: appleFailureMessage[session.reason] })
           } else if (session.status === 'unregistered') {
-            showToast({
-              children:
-                action === APPLE_LOGIN_ACTION
-                  ? 'Apple로 신규 가입은 아직 지원하지 않아요.'
-                  : '웹에서 회원가입을 완료한 뒤 다시 로그인해주세요.',
-            })
+            if (action === APPLE_LOGIN_ACTION) {
+              setOnboardingSession()
+              navigate(ROUTES.profileNew)
+            } else {
+              showToast({
+                children: '웹에서 회원가입을 완료한 뒤 다시 로그인해주세요.',
+              })
+            }
           } else if (session.status === 'authenticated') {
             startAuthenticatedSession(
               session.accessToken,
               session.subjectId ?? undefined,
             )
-            const target = new URL(
+            const target = getInternalRedirectPath(
               redirectTo ?? ROUTES.home,
               window.location.origin,
             )
-            if (target.origin === window.location.origin) {
-              navigate(`${target.pathname}${target.search}${target.hash}`, {
-                replace: true,
-              })
-            }
+            if (target) navigate(target, { replace: true })
           }
         })
         .catch(() => {
