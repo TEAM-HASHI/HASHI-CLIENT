@@ -165,9 +165,12 @@ describe('ProfileNewPage', () => {
       renderProfileNewPage()
       const confirm = await issueChallenge()
       expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
-      expect(
-        screen.getByRole('link', { name: '문자 앱 다시 열기' }),
-      ).toHaveAttribute('href', 'sms:16663538?body=%EC%9D%B8%EC%A6%9D%201234')
+      const [smsLink] = vi.mocked(HTMLAnchorElement.prototype.click).mock
+        .contexts
+      expect(smsLink).toHaveAttribute(
+        'href',
+        'sms:16663538?body=%EC%9D%B8%EC%A6%9D%201234',
+      )
       expect(request).toHaveBeenCalledWith(
         'api/v1/users/onboarding/phone/challenges',
         expect.objectContaining({
@@ -194,6 +197,31 @@ describe('ProfileNewPage', () => {
       expect(
         screen.getByText('번호를 변경했어요. 다시 인증해주세요.'),
       ).toBeVisible()
+    })
+
+    it('can issue a new challenge when opening the SMS composer fails', async () => {
+      vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(
+        () => {
+          throw new Error('SMS composer unavailable')
+        },
+      )
+      renderProfileNewPage()
+      fillValidProfileFields()
+      const verify = screen.getByRole('button', { name: '인증하기' })
+      await waitFor(() => expect(verify).toBeEnabled())
+      fireEvent.click(verify)
+
+      const retry = await screen.findByRole('button', { name: '다시 인증' })
+      fireEvent.click(retry)
+
+      expect(
+        await screen.findByRole('button', { name: '인증 확인' }),
+      ).toBeEnabled()
+      expect(
+        vi
+          .mocked(request)
+          .mock.calls.filter(([path]) => path.endsWith('/phone/challenges')),
+      ).toHaveLength(2)
     })
 
     it('allows rechecking when the provider has not found the message', async () => {
@@ -231,9 +259,6 @@ describe('ProfileNewPage', () => {
         await screen.findByText('인증 시간이 만료되었어요. 다시 시도해주세요.'),
       ).toBeVisible()
       expect(screen.getByRole('button', { name: '다시 인증' })).toBeEnabled()
-      expect(
-        screen.queryByRole('link', { name: '문자 앱 다시 열기' }),
-      ).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
     })
 

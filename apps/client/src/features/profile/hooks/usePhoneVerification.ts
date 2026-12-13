@@ -16,7 +16,6 @@ import {
 
 interface Challenge {
   challengeId: string
-  smsHref: string
   expiresAt: number
 }
 
@@ -153,14 +152,13 @@ export const usePhoneVerification = ({
       const smsHref = `sms:${result.recipient}${separator}body=${encodeURIComponent(result.text)}`
       setState({
         phase: 'issued',
-        challenge: { challengeId: result.challengeId, smsHref, expiresAt },
+        challenge: { challengeId: result.challengeId, expiresAt },
       })
       try {
         openSmsComposer(smsHref)
       } catch {
-        setErrorMessage(
-          '문자 앱을 열지 못했어요. 아래 버튼으로 다시 시도해 주세요.',
-        )
+        setState({ phase: 'changed' })
+        setErrorMessage('문자 앱을 열지 못했어요. 다시 인증해 주세요.')
       }
     } catch (error) {
       if (!isCurrent()) return
@@ -201,10 +199,14 @@ export const usePhoneVerification = ({
     changed: '다시 인증',
     verified: '인증완료',
   }
+  const initialInstructions =
+    scope === 'onboarding'
+      ? '문자를 보낸 후 인증하기를 눌러주세요'
+      : INSTRUCTIONS
   const messages = {
-    idle: phone ? INSTRUCTIONS : '',
+    idle: phone ? initialInstructions : '',
     issued: INSTRUCTIONS,
-    unconfirmed: '문자를 확인하지 못했어요. 다시 확인해주세요',
+    unconfirmed: '문자를 확인하지 못했어요. 다시 확인해주세요.',
     expired: EXPIRED_MESSAGE,
     changed: '번호를 변경했어요. 다시 인증해주세요.',
     verified: '휴대폰 번호 인증이 완료되었어요.',
@@ -220,11 +222,11 @@ export const usePhoneVerification = ({
       isError:
         Boolean(errorMessage) ||
         state.phase === 'unconfirmed' ||
-        state.phase === 'expired',
+        state.phase === 'expired' ||
+        state.phase === 'changed',
       verified: state.phase === 'verified',
       disabled: !canIssue || state.phase === 'verified',
       isPending,
-      smsHref: challenge?.smsHref,
       onPress: () => void submitVerification(),
     },
   }

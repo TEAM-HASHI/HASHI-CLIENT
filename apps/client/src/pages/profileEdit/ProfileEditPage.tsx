@@ -18,7 +18,7 @@ const ProfileEditForm = (profile: MyInfo) => {
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <h1 className="sr-only">내 정보 수정</h1>
+      <h1 className="sr-only">프로필 수정</h1>
       <PageFixedArea>
         <div className="app-mobile-fixed-top z-fixed bg-white">
           <Header
@@ -32,7 +32,7 @@ const ProfileEditForm = (profile: MyInfo) => {
                 <BackIcon className="size-6" />
               </IconButton>
             }
-            title="내 정보 수정"
+            title="프로필 수정"
           />
         </div>
       </PageFixedArea>
@@ -60,7 +60,7 @@ const ProfileEditForm = (profile: MyInfo) => {
       <ProfileFormBottomBar
         disabled={!canSubmit}
         formId={PROFILE_EDIT_FORM_ID}
-        label="저장"
+        label="완료"
         loading={isSubmitting}
       />
     </div>

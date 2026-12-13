@@ -69,13 +69,13 @@ it('preserves edited fields when a background refetch fails under the global err
   expect(screen.getByRole('textbox', { name: '생년월일' })).toHaveValue(
     '1999/01/01',
   )
-  expect(screen.getByRole('button', { name: '저장' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: '완료' })).toBeEnabled()
 
   const phoneNumber = screen.getByLabelText('휴대폰 번호')
   fireEvent.change(phoneNumber, { target: { value: '0101' } })
   fireEvent.blur(phoneNumber)
   expect(screen.getByText('올바른 휴대폰 번호를 입력해 주세요.')).toBeVisible()
-  expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
 })
 
 it.each([
@@ -134,7 +134,7 @@ it.each([
           target: { value: '19990101' },
         },
       )
-      const save = screen.getByRole('button', { name: '저장' })
+      const save = screen.getByRole('button', { name: '완료' })
       expect(save).toBeEnabled()
 
       const phoneInput = screen.getByLabelText('휴대폰 번호')

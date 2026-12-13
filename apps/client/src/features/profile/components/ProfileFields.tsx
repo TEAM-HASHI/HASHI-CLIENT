@@ -29,7 +29,6 @@ interface ProfileFieldsProps {
         verified: boolean
         disabled: boolean
         isPending: boolean
-        smsHref?: string
         onPress: () => void
       }
     }
@@ -121,7 +120,7 @@ export const ProfileFields = ({
           />
           <Button
             className={cn(
-              'h-11.25 rounded-[10px] px-2.75',
+              'bg-primary-200 text-warm-gray-50 h-11.25 rounded-[10px] px-2.75',
               verification?.verified
                 ? 'disabled:bg-primary-100 disabled:text-success'
                 : 'disabled:bg-warm-gray-300 disabled:text-warm-gray-50',
@@ -136,28 +135,18 @@ export const ProfileFields = ({
             {verification?.label ?? '인증하기'}
           </Button>
         </div>
-        {phoneMessageIsError ? (
-          <FieldError id="profile-phone-message" message={phoneMessage} />
-        ) : phoneMessage ? (
+        {phoneMessage ? (
           <p
-            className={
-              verification?.verified
-                ? 'typo-body-7 text-success mt-2'
-                : 'typo-body-7 text-primary-200 mt-2'
-            }
+            className={cn(
+              'typo-body-7 mt-2',
+              verification?.verified ? 'text-success' : 'text-primary-200',
+              phoneMessageIsError && 'text-primary-400',
+            )}
             id="profile-phone-message"
-            role="status"
+            role={phoneMessageIsError ? 'alert' : 'status'}
           >
             {phoneMessage}
           </p>
-        ) : null}
-        {verification?.smsHref && !disabled ? (
-          <a
-            className="typo-body-7 text-primary-200 mt-2 inline-block underline"
-            href={verification.smsHref}
-          >
-            문자 앱 다시 열기
-          </a>
         ) : null}
       </div>
 
