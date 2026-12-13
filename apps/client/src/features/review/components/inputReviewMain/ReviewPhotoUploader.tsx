@@ -85,11 +85,17 @@ export const ReviewPhotoUploader = ({
               key={id}
               className="relative size-[130px] shrink-0 rounded-[5px]"
             >
-              <img
-                src={src}
-                alt={`${name} 미리보기`}
-                className="size-full rounded-[5px] object-cover"
-              />
+              {src ? (
+                <img
+                  src={src}
+                  alt={`${name} 미리보기`}
+                  className="size-full rounded-[5px] object-cover"
+                />
+              ) : (
+                <span className="typo-body-7 text-cool-gray-700 border-warm-gray-100 flex size-full items-center justify-center rounded-[5px] border px-3 text-center break-keep">
+                  사진을 불러올 수 없어요
+                </span>
+              )}
               <button
                 aria-label={`${name} 사진 삭제`}
                 className="text-cool-gray-900 focus-visible:outline-cool-gray-500 absolute top-0 right-0 size-11 focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40"

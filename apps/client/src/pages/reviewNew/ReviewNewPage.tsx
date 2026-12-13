@@ -41,7 +41,7 @@ export const ReviewNewPage = () => {
   const [searchParams] = useSearchParams()
   const reservationId = parseReservationId(searchParams.get('reservationId'))
   const reviewContextQuery = useReviewContextQuery(reservationId)
-  const submitReviewMutation = useSubmitReviewMutation()
+  const submitReviewMutation = useSubmitReviewMutation(reservationId)
   const {
     canSubmitReview,
     handlePhotoFilesChange,
@@ -148,7 +148,10 @@ export const ReviewNewPage = () => {
           className="flex min-h-0 min-w-0 flex-1 flex-col pt-18.75"
           onSubmit={handleSubmit}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+          <fieldset
+            disabled={submitReviewMutation.isPending}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
+          >
             <ReviewReservationSummary
               density="comfortable"
               guestSummary={formatReviewGuestSummary({
@@ -170,13 +173,14 @@ export const ReviewNewPage = () => {
               onSelectedKeywordIdsChange={handleSelectedKeywordIdsChange}
             />
             <InputReviewMain
+              disabled={submitReviewMutation.isPending}
               maxLength={maxReviewTextLength}
               photoFiles={photoFiles}
               value={reviewText}
               onPhotoFilesChange={handlePhotoFilesChange}
               onValueChange={handleReviewTextChange}
             />
-          </div>
+          </fieldset>
           {submitReviewMutation.isError ? (
             <p
               aria-label="리뷰 저장 실패"

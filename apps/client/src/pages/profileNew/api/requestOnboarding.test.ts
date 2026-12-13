@@ -39,7 +39,7 @@ describe('requestOnboarding', () => {
       phone: '01078757856',
       email: 'hashi@example.com',
       nameEng: 'HARAM KIM',
-      profileImageKey: 'users/15/profile/8f3a-profile.jpg',
+      profileImageAssetId: 'b3f6349e-3bc8-4943-b71d-7f273c420a80',
     }
 
     mockedApiClient.mockResolvedValue(

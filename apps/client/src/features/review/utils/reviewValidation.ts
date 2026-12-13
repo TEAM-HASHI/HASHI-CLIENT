@@ -21,6 +21,7 @@ export const checkIsValidReviewText = (reviewText: string) =>
   reviewText.length <= REVIEW_TEXT_MAX_LENGTH
 
 export const checkIsSupportedReviewPhotoFile = (photoFile: File) =>
+  photoFile.size > 0 &&
   REVIEW_PHOTO_ACCEPTED_MIME_TYPES.some(
     (acceptedMimeType) => acceptedMimeType === photoFile.type,
   )

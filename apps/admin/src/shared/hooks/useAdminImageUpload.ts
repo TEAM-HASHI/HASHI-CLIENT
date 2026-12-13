@@ -6,7 +6,8 @@ import {
 } from '@/shared/api/uploadApi'
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const MAX_FILE_SIZE = 5 * 1024 * 1024
+export const maxImageSizeMB = (usage: UploadUsage) =>
+  usage === 'MAGAZINE_CARD_NEWS' ? 10 : 5
 let uploadItemSequence = 0
 
 export interface AdminImageUploadStatus {
@@ -18,8 +19,7 @@ export interface AdminImageUploadItem {
   id: string
   order: number
   file: File
-  previewUrl: string
-  status: 'pending' | 'failed'
+  status: 'pending' | 'failed' | 'invalid'
   error: string | null
 }
 
@@ -28,21 +28,12 @@ interface UseAdminImageUploadOptions {
   onUploaded: (image: UploadedImage, order: number) => void
 }
 
-const createPreviewUrl = (file: File) =>
-  typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : ''
-
-const revokePreviewUrl = (url: string) => {
-  if (url && typeof URL.revokeObjectURL === 'function') {
-    URL.revokeObjectURL(url)
-  }
-}
-
-const validateFile = (file: File) => {
+const validateFile = (file: File, usage: UploadUsage) => {
   if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
     return 'JPEG, PNG, WebP 이미지만 업로드할 수 있습니다.'
   }
-  if (file.size > MAX_FILE_SIZE) {
-    return '이미지는 5MB 이하여야 합니다.'
+  if (file.size === 0 || file.size > maxImageSizeMB(usage) * 1024 * 1024) {
+    return `이미지는 0바이트보다 크고 ${maxImageSizeMB(usage)}MB 이하여야 합니다.`
   }
   return null
 }
@@ -52,25 +43,29 @@ export const useAdminImageUpload = ({
   onUploaded,
 }: UseAdminImageUploadOptions) => {
   const [items, setItems] = useState<AdminImageUploadItem[]>([])
-  const activeUploadsRef = useRef(new Set<string>())
+  const activeUploadsRef = useRef(new Map<string, AbortController>())
   const itemsRef = useRef(items)
   itemsRef.current = items
 
   useEffect(
     () => () => {
+      activeUploadsRef.current.forEach((controller) => controller.abort())
       activeUploadsRef.current.clear()
-      itemsRef.current.forEach(({ previewUrl }) => revokePreviewUrl(previewUrl))
     },
     [],
   )
 
   const uploadItem = useCallback(
     async (item: AdminImageUploadItem) => {
-      if (!activeUploadsRef.current.has(item.id)) return
+      const controller = activeUploadsRef.current.get(item.id)
+      if (!controller) return
       try {
-        const uploaded = await uploadApi.uploadImage(item.file, usage)
+        const uploaded = await uploadApi.uploadImage(
+          item.file,
+          usage,
+          controller.signal,
+        )
         if (!activeUploadsRef.current.delete(item.id)) return
-        revokePreviewUrl(item.previewUrl)
         setItems((current) => current.filter(({ id }) => id !== item.id))
         onUploaded(uploaded, item.order)
       } catch (error) {
@@ -97,57 +92,55 @@ export const useAdminImageUpload = ({
   const addFiles = useCallback(
     async (files: File[]) => {
       const nextItems = files.map((file) => {
-        const error = validateFile(file)
+        const error = validateFile(file, usage)
         uploadItemSequence += 1
         return {
           id: `admin-upload-${uploadItemSequence}`,
           order: uploadItemSequence,
           file,
-          previewUrl: createPreviewUrl(file),
-          status: error ? ('failed' as const) : ('pending' as const),
+          status: error ? ('invalid' as const) : ('pending' as const),
           error,
         }
       })
       setItems((current) => [...current, ...nextItems])
 
       const validItems = nextItems.filter(({ error }) => !error)
-      validItems.forEach(({ id }) => activeUploadsRef.current.add(id))
+      validItems.forEach(({ id }) =>
+        activeUploadsRef.current.set(id, new AbortController()),
+      )
       for (let index = 0; index < validItems.length; index += 3) {
         await Promise.all(validItems.slice(index, index + 3).map(uploadItem))
       }
     },
-    [uploadItem],
+    [uploadItem, usage],
   )
 
   const retry = useCallback(
     async (id: string) => {
       const item = itemsRef.current.find((candidate) => candidate.id === id)
-      if (!item || validateFile(item.file)) return
+      if (item?.status !== 'failed' || activeUploadsRef.current.has(id)) return
       const pendingItem = { ...item, status: 'pending' as const, error: null }
       setItems((current) =>
         current.map((candidate) =>
           candidate.id === id ? pendingItem : candidate,
         ),
       )
-      activeUploadsRef.current.add(id)
+      activeUploadsRef.current.set(id, new AbortController())
       await uploadItem(pendingItem)
     },
     [uploadItem],
   )
 
   const remove = useCallback((id: string) => {
+    activeUploadsRef.current.get(id)?.abort()
     activeUploadsRef.current.delete(id)
-    setItems((current) => {
-      const removed = current.find((item) => item.id === id)
-      if (removed) revokePreviewUrl(removed.previewUrl)
-      return current.filter((item) => item.id !== id)
-    })
+    setItems((current) => current.filter((item) => item.id !== id))
   }, [])
 
   const status = useMemo<AdminImageUploadStatus>(
     () => ({
       pendingCount: items.filter(({ status }) => status === 'pending').length,
-      failedCount: items.filter(({ status }) => status === 'failed').length,
+      failedCount: items.filter(({ status }) => status !== 'pending').length,
     }),
     [items],
   )

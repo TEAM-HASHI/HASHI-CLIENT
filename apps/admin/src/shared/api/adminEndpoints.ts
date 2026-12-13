@@ -1,7 +1,6 @@
 export const ADMIN_ENDPOINTS = {
   login: '/api/v1/auth/admin/login',
   logout: '/api/v1/auth/admin/logout',
-  presignedUpload: '/api/v1/uploads/presigned-urls',
   publicRestaurants: '/api/v1/restaurants',
   publicRestaurantSummary: (restaurantId: string | number) =>
     `/api/v1/restaurants/${restaurantId}/summary`,

@@ -8,17 +8,17 @@ import {
   normalizeRestaurantFoodCategory,
   normalizeRestaurantGenre,
 } from '@/pages/restaurants/restaurantOptions'
-import type { UploadedImage } from '@/shared/api/uploadApi'
 
 export interface RestaurantPrefillImage {
-  sourceUrl: string
-  uploaded: UploadedImage | null
+  restaurantImageId?: number
+  sourceUrl?: string
 }
 
 export interface RestaurantPrefillMenu {
   name: string
   description: string
-  image: RestaurantPrefillImage | null
+  menuId?: number
+  image: { sourceUrl?: string; assetId?: string } | null
   priceCurrency: string
   priceAmount: number | null
   main: boolean
@@ -71,14 +71,28 @@ export const toRestaurantPrefillView = ({
   priceCurrency: storeInformation.priceRange?.currency ?? '',
   minPrice: storeInformation.priceRange?.minPrice ?? null,
   maxPrice: storeInformation.priceRange?.maxPrice ?? null,
-  images: (summary.imageUrls ?? listItem?.imageUrls ?? []).map((sourceUrl) => ({
-    sourceUrl,
-    uploaded: null,
-  })),
+  images: summary.heroImages?.length
+    ? summary.heroImages.map(({ restaurantImageId, image, legacyUrl }) => ({
+        restaurantImageId,
+        sourceUrl: image ? image.defaultSource?.url : legacyUrl,
+      }))
+    : (summary.imageUrls ?? listItem?.imageUrls ?? []).map((sourceUrl) => ({
+        sourceUrl,
+      })),
   menus: menus.map((menu) => ({
+    menuId: menu.menuId,
     name: menu.name ?? '',
     description: menu.description ?? '',
-    image: menu.imageUrl ? { sourceUrl: menu.imageUrl, uploaded: null } : null,
+    image:
+      menu.listImage || menu.imageUrl
+        ? {
+            sourceUrl: menu.listImage?.defaultSource?.url ?? menu.imageUrl,
+            assetId:
+              menu.listImage?.status === 'READY'
+                ? menu.listImage.assetId
+                : undefined,
+          }
+        : null,
     priceCurrency: menu.currency ?? '',
     priceAmount: menu.price ?? null,
     main: menu.main ?? false,

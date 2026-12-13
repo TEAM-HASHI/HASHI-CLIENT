@@ -241,6 +241,9 @@ importers:
       '@hashi/hds-ui':
         specifier: workspace:*
         version: link:../../packages/hds-ui
+      '@hashi/media-upload':
+        specifier: workspace:*
+        version: link:../../packages/media-upload
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.1(react@19.2.7)
@@ -335,6 +338,9 @@ importers:
       '@hashi/hds-ui':
         specifier: workspace:*
         version: link:../../packages/hds-ui
+      '@hashi/media-upload':
+        specifier: workspace:*
+        version: link:../../packages/media-upload
       '@hashi/mobile-webview-protocol':
         specifier: workspace:*
         version: link:../../packages/mobile-webview-protocol
@@ -649,6 +655,8 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 3.2.6(@edge-runtime/vm@3.2.0)(@types/node@24.13.2)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.9.0)
+
+  packages/media-upload: {}
 
   packages/mobile-webview-protocol: {}
 

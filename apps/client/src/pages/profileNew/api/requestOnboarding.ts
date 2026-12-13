@@ -5,8 +5,10 @@ import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import type { ApiResponse } from '@/shared/api/types'
 import { extractBearerToken } from '@/shared/api/extractBearerToken'
 
-export type OnboardingRequestBody =
-  components['schemas']['CompleteOnboardingRequest']
+export type OnboardingRequestBody = Omit<
+  components['schemas']['CompleteOnboardingRequest'],
+  'profileImageKey'
+>
 
 export type OnboardingResponseData = components['schemas']['OnboardingResponse']
 

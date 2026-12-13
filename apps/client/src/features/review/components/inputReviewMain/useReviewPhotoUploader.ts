@@ -4,11 +4,13 @@ import type { ChangeEvent } from 'react'
 import {
   REVIEW_PHOTO_MAX_COUNT,
   REVIEW_PHOTO_MAX_COUNT_ERROR_MESSAGE,
-  REVIEW_PHOTO_MAX_SIZE_BYTES,
   REVIEW_PHOTO_SIZE_ERROR_MESSAGE,
   REVIEW_PHOTO_TYPE_ERROR_MESSAGE,
 } from '@/features/review/constants'
-import { checkIsSupportedReviewPhotoFile } from '@/features/review/utils'
+import {
+  checkIsSupportedReviewPhotoFile,
+  checkIsValidReviewPhotoFile,
+} from '@/features/review/utils'
 
 type UseReviewPhotoUploaderParams = {
   disabled: boolean
@@ -76,8 +78,7 @@ export const useReviewPhotoUploader = ({
       checkIsSupportedReviewPhotoFile,
     )
     const validPhotoFiles = supportedPhotoFiles.filter(
-      (selectedPhotoFile) =>
-        selectedPhotoFile.size <= REVIEW_PHOTO_MAX_SIZE_BYTES,
+      checkIsValidReviewPhotoFile,
     )
     const nextPhotoFiles = validPhotoFiles.slice(0, availablePhotoCount)
     const hasRejectedPhotoFilesByType =

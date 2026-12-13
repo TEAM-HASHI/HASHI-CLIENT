@@ -20,6 +20,7 @@
     "@hashi/hds-icons": "workspace:*",
     "@hashi/hds-tokens": "workspace:*",
     "@hashi/hds-ui": "workspace:*",
+    "@hashi/media-upload": "workspace:*",
     "@sentry/react": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@vis.gl/react-google-maps": "1.10.1",

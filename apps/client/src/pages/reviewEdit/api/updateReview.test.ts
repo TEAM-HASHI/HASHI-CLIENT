@@ -16,7 +16,7 @@ describe('updateReview', () => {
       rating: 5,
       keywordCodes: ['FOOD_IS_DELICIOUS'],
       content: '다시 방문하고 싶은 식당이에요.',
-      imageFileKeys: [],
+      images: [{ reviewImageId: 14 }, { imageAssetId: 'asset-1' }],
     }
 
     await expect(updateReview(5, body)).resolves.toBeUndefined()

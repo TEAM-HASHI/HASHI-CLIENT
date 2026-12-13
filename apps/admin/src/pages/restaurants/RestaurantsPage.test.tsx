@@ -1,6 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
+import { toRestaurantPrefillView } from '@/pages/restaurants/restaurantViewModel'
 import * as restaurantForm from '@/pages/restaurants/restaurantForm'
 import { restaurantLocationApi } from '@/features/restaurantLocation/api/restaurantLocationApi'
 import { AdminApiRequestError } from '@/shared/api/request'
@@ -26,6 +28,7 @@ vi.mock('@/pages/restaurants/mutations/useRestaurantMutations', () => ({
   useDeleteRestaurantMutation: vi.fn(),
 }))
 
+vi.mock('@/shared/api/uploadMediaAsset', () => ({ uploadMediaAsset: vi.fn() }))
 const deleteMock = vi.fn()
 vi.mock('@/features/mapRegion/components/RestaurantRegionAssignment', () => ({
   RestaurantRegionAssignment: () => null,
@@ -172,6 +175,144 @@ describe('RestaurantsPage', () => {
     await user.type(hashtagInput, '스시, 현지인맛집')
 
     expect(hashtagInput).toHaveValue('스시, 현지인맛집')
+  })
+
+  it('retains saved restaurant and menu associations across reload, blocks URL-only menu loss and saves READY replacements', async () => {
+    const user = userEvent.setup()
+    const update = vi.fn()
+    vi.mocked(useUpdateRestaurantMutation).mockReturnValue(
+      mutation(update) as unknown as ReturnType<
+        typeof useUpdateRestaurantMutation
+      >,
+    )
+    const data = toRestaurantPrefillView({
+      listItem: null,
+      storeInformation: {},
+      summary: {
+        restaurantId: 12,
+        imageUrls: ['https://cdn.example/old'],
+        heroImages: [
+          { restaurantImageId: 12, legacyUrl: 'https://cdn.example/old' },
+          {
+            restaurantImageId: 13,
+            image: {
+              status: 'READY',
+              assetId: 'previous',
+              defaultSource: { url: 'https://cdn.example/previous' },
+            },
+          },
+        ],
+      },
+      menus: [
+        {
+          menuId: 71,
+          name: '스시',
+          description: 'A',
+          currency: 'JPY',
+          price: 100,
+          imageUrl: 'https://cdn.example/legacy',
+        },
+        {
+          menuId: 72,
+          name: '라멘',
+          description: 'B',
+          currency: 'JPY',
+          price: 200,
+          listImage: {
+            assetId: 'existing',
+            status: 'READY',
+            defaultSource: { url: 'https://cdn.example/current' },
+          },
+        },
+      ],
+    })
+    const prefill = (view: typeof data) =>
+      vi.mocked(useRestaurantPrefillQuery).mockReturnValue({
+        data: view,
+        isSuccess: true,
+      } as unknown as ReturnType<typeof useRestaurantPrefillQuery>)
+    prefill(data)
+    const upload = vi.mocked(uploadMediaAsset)
+    let finish!: (id: string) => void
+    upload.mockResolvedValueOnce('restaurant').mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const editor = (
+      <MemoryRouter>
+        <RestaurantsPage />
+      </MemoryRouter>
+    )
+    const view = render(editor)
+    const press = (name: string) =>
+      user.click(screen.getByRole('button', { name }))
+    await press('수정')
+    await press('다음')
+    await user.click(
+      screen.getByRole('checkbox', { name: /식당 이미지 전체 교체/ }),
+    )
+    expect(
+      screen.getByAltText('기존 식당 이미지 1 상세 미리보기'),
+    ).toHaveAttribute('src', 'https://cdn.example/old')
+    await press('기존 식당 이미지 2 삭제')
+    const file = new File(['image'], 'add.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('식당 이미지 선택'), file)
+    await press('add.png 앞으로 이동')
+    prefill({ ...data, images: [] })
+    view.rerender(
+      <MemoryRouter>
+        <RestaurantsPage />
+      </MemoryRouter>,
+    )
+    await press('다음')
+    await press('다음')
+    await user.click(screen.getByRole('checkbox', { name: /메뉴 전체 교체/ }))
+    expect(screen.getByAltText('스시 기존 메뉴 이미지')).toHaveAttribute(
+      'src',
+      'https://cdn.example/legacy',
+    )
+    await press('변경사항 저장')
+    expect(update).not.toHaveBeenCalled()
+    await user.upload(screen.getByLabelText('스시 메뉴 이미지'), file)
+    await user.type(screen.getAllByLabelText('메뉴명')[0], ' 세트')
+    await press('변경사항 저장')
+    expect(update).not.toHaveBeenCalled()
+    await act(async () => finish('new-menu'))
+    await press('변경사항 저장')
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      {
+        restaurantId: 12,
+        input: {
+          images: [{ imageAssetId: 'restaurant' }, { restaurantImageId: 12 }],
+          menus: [
+            {
+              menuId: 71,
+              name: '스시 세트',
+              description: 'A',
+              imageAssetId: 'new-menu',
+              priceCurrency: 'JPY',
+              priceAmount: 100,
+              main: false,
+            },
+            {
+              menuId: 72,
+              name: '라멘',
+              description: 'B',
+              imageAssetId: 'existing',
+              priceCurrency: 'JPY',
+              priceAmount: 200,
+              main: false,
+            },
+          ],
+        },
+      },
+      expect.anything(),
+    )
+    expect(upload.mock.calls.map(([, purpose]) => purpose)).toEqual([
+      'RESTAURANT',
+      'RESTAURANT_MENU',
+    ])
   })
 
   it('supports soft delete by direct numeric ID', async () => {

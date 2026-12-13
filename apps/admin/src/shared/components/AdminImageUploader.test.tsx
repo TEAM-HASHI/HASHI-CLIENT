@@ -9,24 +9,23 @@ vi.mock('@/shared/api/uploadApi', () => ({
 }))
 
 const Harness = ({
-  preserveOrder = false,
   maxFiles,
+  multiple = true,
 }: {
-  preserveOrder?: boolean
   maxFiles?: number
+  multiple?: boolean
 }) => {
   const [value, setValue] = useState<UploadedImage[]>([])
   return (
     <AdminImageUploader
       label="식당 이미지"
-      usage="restaurant"
+      usage="RESTAURANT"
       value={value}
       previewFrames={[
         { label: '상세', aspectRatio: '393 / 234' },
         { label: '목록', aspectRatio: '1 / 1' },
       ]}
-      multiple
-      preserveOrder={preserveOrder}
+      multiple={multiple}
       maxFiles={maxFiles}
       representativeLabel
       onChange={setValue}
@@ -42,16 +41,12 @@ describe('AdminImageUploader', () => {
   it('uploads from an accessible file input and exposes ordering controls', async () => {
     vi.mocked(uploadApi.uploadImage)
       .mockResolvedValueOnce({
-        fileKey: 'restaurant/a.webp',
-        fileUrl: 'https://cdn.example/a.webp',
-        fileName: 'a.webp',
-        contentType: 'image/webp',
+        assetId: 'restaurant/a.webp',
+        file: new File(['image'], 'a.webp', { type: 'image/webp' }),
       })
       .mockResolvedValueOnce({
-        fileKey: 'restaurant/b.webp',
-        fileUrl: 'https://cdn.example/b.webp',
-        fileName: 'b.webp',
-        contentType: 'image/webp',
+        assetId: 'restaurant/b.webp',
+        file: new File(['image'], 'b.webp', { type: 'image/webp' }),
       })
     render(<Harness />)
 
@@ -87,10 +82,8 @@ describe('AdminImageUploader', () => {
 
   it('keeps selection order after out-of-order completion and retry without undoing later manual ordering', async () => {
     const uploaded = (name: string) => ({
-      fileKey: `${name}.png`,
-      fileUrl: `https://cdn.example/${name}.png`,
-      fileName: `${name}.png`,
-      contentType: 'image/png',
+      assetId: `${name}.png`,
+      file: new File(['image'], `${name}.png`, { type: 'image/png' }),
     })
     let rejectA!: (error: Error) => void
     let resolveB!: (image: UploadedImage) => void
@@ -105,7 +98,7 @@ describe('AdminImageUploader', () => {
           resolveB = resolve
         }),
       )
-    render(<Harness preserveOrder />)
+    render(<Harness />)
     fireEvent.change(screen.getByLabelText('식당 이미지'), {
       target: {
         files: ['a', 'b'].map(
@@ -140,6 +133,33 @@ describe('AdminImageUploader', () => {
     ])
   })
 
+  it('aborts a superseded single image and keeps only the latest preview', async () => {
+    const original = new File(['a'], 'first.png', { type: 'image/png' })
+    const next = new File(['b'], 'second.png', { type: 'image/png' })
+    let late!: (value: UploadedImage) => void
+    vi.mocked(uploadApi.uploadImage)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          late = resolve
+        }),
+      )
+      .mockResolvedValueOnce({ assetId: 'second', file: next })
+    render(<Harness multiple={false} />)
+    const select = (file: File) =>
+      fireEvent.change(screen.getByLabelText('식당 이미지'), {
+        target: { files: [file] },
+      })
+    select(original)
+    select(next)
+    expect(vi.mocked(uploadApi.uploadImage).mock.calls[0][2].aborted).toBe(true)
+    await screen.findByAltText('second.png 상세 미리보기')
+    await act(async () => late({ assetId: 'first', file: original }))
+    expect(
+      screen.queryByAltText('first.png 상세 미리보기'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByAltText('second.png 상세 미리보기')).toBeVisible()
+  })
+
   it('counts pending and failed files toward the limit and frees a slot after removal', async () => {
     let resolveUpload!: (image: UploadedImage) => void
     vi.mocked(uploadApi.uploadImage)
@@ -149,7 +169,7 @@ describe('AdminImageUploader', () => {
           resolveUpload = resolve
         }),
       )
-    render(<Harness preserveOrder maxFiles={2} />)
+    render(<Harness maxFiles={2} />)
     const select = (names: string[]) =>
       fireEvent.change(screen.getByLabelText('식당 이미지'), {
         target: {
@@ -165,19 +185,15 @@ describe('AdminImageUploader', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('최대 2장')
     fireEvent.click(screen.getByRole('button', { name: 'a.png 항목 삭제' }))
     vi.mocked(uploadApi.uploadImage).mockResolvedValue({
-      fileKey: 'c',
-      fileUrl: 'https://cdn.example/c.png',
-      fileName: 'c.png',
-      contentType: 'image/png',
+      assetId: 'c',
+      file: new File(['image'], 'c.png', { type: 'image/png' }),
     })
     select(['c'])
     await screen.findByAltText('c.png 상세 미리보기')
     await act(async () =>
       resolveUpload({
-        fileKey: 'b',
-        fileUrl: 'https://cdn.example/b.png',
-        fileName: 'b.png',
-        contentType: 'image/png',
+        assetId: 'b',
+        file: new File(['image'], 'b.png', { type: 'image/png' }),
       }),
     )
     expect(uploadApi.uploadImage).toHaveBeenCalledTimes(3)

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProfileDraft } from '@/features/profile/hooks/useProfileForm'
 import { requestOnboarding } from '@/pages/profileNew/api/requestOnboarding'
 import { useProfileNewMutation } from '@/pages/profileNew/hooks/useProfileNewMutation'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import { HttpStatusError } from '@/shared/api/apiError'
 import {
   clearAuthSession,
@@ -16,6 +17,10 @@ import {
 
 vi.mock('@/pages/profileNew/api/requestOnboarding', () => ({
   requestOnboarding: vi.fn(),
+}))
+
+vi.mock('@/shared/api/uploadMediaAsset', () => ({
+  uploadMediaAsset: vi.fn(),
 }))
 
 const draft: ProfileDraft = {
@@ -34,7 +39,6 @@ const setup = () => {
   const navigateTo = vi.fn()
   const setFieldError = vi.fn()
   const setFormError = vi.fn()
-  const getUploadedProfileImageKey = vi.fn<() => Promise<string>>()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
@@ -42,7 +46,6 @@ const setup = () => {
     () =>
       useProfileNewMutation({
         getRedirectPath: () => '/',
-        getUploadedProfileImageKey,
         navigateTo,
         setFieldError,
         setFormError,
@@ -54,7 +57,7 @@ const setup = () => {
     navigateTo,
     setFieldError,
     setFormError,
-    getUploadedProfileImageKey,
+    uploadProfileImage: vi.mocked(uploadMediaAsset),
   }
 }
 
@@ -70,12 +73,12 @@ describe('useProfileNewMutation session conflicts', () => {
     async (imageChange) => {
       const {
         result,
-        getUploadedProfileImageKey,
+        uploadProfileImage,
         navigateTo,
         setFieldError,
         setFormError,
       } = setup()
-      getUploadedProfileImageKey.mockResolvedValue('uploaded-key')
+      uploadProfileImage.mockResolvedValue('asset-1')
       vi.mocked(requestOnboarding).mockResolvedValue({
         userId: 1,
         accessToken: 'old-token',
@@ -94,7 +97,7 @@ describe('useProfileNewMutation session conflicts', () => {
         await completion
       })
       expect(requestOnboarding).not.toHaveBeenCalled()
-      expect(getUploadedProfileImageKey).not.toHaveBeenCalled()
+      expect(uploadProfileImage).not.toHaveBeenCalled()
       expect(getAccessToken()).toBe('new-session')
       expect(navigateTo).not.toHaveBeenCalled()
       expect(setFieldError).not.toHaveBeenCalled()
@@ -148,10 +151,9 @@ describe('useProfileNewMutation session conflicts', () => {
   )
 
   it('does not submit onboarding after the session changes during image upload', async () => {
-    let resolveUpload!: (key: string) => void
-    const { result, getUploadedProfileImageKey, navigateTo, setFormError } =
-      setup()
-    getUploadedProfileImageKey.mockImplementationOnce(
+    let resolveUpload!: (assetId: string) => void
+    const { result, uploadProfileImage, navigateTo, setFormError } = setup()
+    uploadProfileImage.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveUpload = resolve
@@ -169,16 +171,15 @@ describe('useProfileNewMutation session conflicts', () => {
         })
         .catch(() => undefined)
     })
-    await waitFor(() =>
-      expect(getUploadedProfileImageKey).toHaveBeenCalledOnce(),
-    )
+    await waitFor(() => expect(uploadProfileImage).toHaveBeenCalledOnce())
     startAuthenticatedSession('new-session')
+    expect(uploadProfileImage.mock.calls[0][2].aborted).toBe(true)
     vi.mocked(requestOnboarding).mockResolvedValueOnce({
       userId: 1,
       accessToken: 'old-token',
     })
     await act(async () => {
-      resolveUpload('uploaded-key')
+      resolveUpload('asset-1')
       await completion
     })
     expect(requestOnboarding).not.toHaveBeenCalled()

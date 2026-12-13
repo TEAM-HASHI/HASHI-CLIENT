@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReviewNewPage } from '@/pages/reviewNew'
 import { createReview } from '@/pages/reviewNew/api/createReview'
 import { getReviewContext } from '@/pages/reviewNew/api/getReviewContext'
-import { uploadReviewImages } from '@/features/review/api/uploadReviewImages'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import { createQueryClient } from '@/shared/lib/queryClient'
 
 const { navigateMock, routeState } = vi.hoisted(() => ({
@@ -59,13 +60,13 @@ vi.mock('@/pages/reviewNew/api/getReviewContext', () => ({
   getReviewContext: vi.fn(),
 }))
 
-vi.mock('@/features/review/api/uploadReviewImages', () => ({
-  uploadReviewImages: vi.fn(),
+vi.mock('@/shared/api/uploadMediaAsset', () => ({
+  uploadMediaAsset: vi.fn(),
 }))
 
 const createReviewMock = vi.mocked(createReview)
 const getReviewContextMock = vi.mocked(getReviewContext)
-const uploadReviewImagesMock = vi.mocked(uploadReviewImages)
+const uploadMediaAssetMock = vi.mocked(uploadMediaAsset)
 
 beforeEach(() => {
   routeState.reservationId = '23'
@@ -78,7 +79,7 @@ beforeEach(() => {
     value: revokeObjectURLMock,
   })
   getReviewContextMock.mockResolvedValue(reviewContextResponse)
-  uploadReviewImagesMock.mockResolvedValue([])
+  uploadMediaAssetMock.mockReset()
   createReviewMock.mockResolvedValue({ reviewId: 501, earnedPoint: 100 })
 })
 
@@ -169,7 +170,7 @@ describe('ReviewNewPage', () => {
         rating: 4,
         keywordCodes: ['GOOD_FOR_SOLO_DINING'],
         content: '혼자 방문해도 편하게 식사했습니다.',
-        imageFileKeys: [],
+        imageAssetIds: [],
       }),
     )
   })
@@ -227,19 +228,19 @@ describe('ReviewNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
 
     await waitFor(() => {
-      expect(uploadReviewImagesMock).toHaveBeenCalledWith([])
+      expect(uploadMediaAssetMock).not.toHaveBeenCalled()
       expect(createReviewMock).toHaveBeenCalledWith({
         reservationId: 23,
         rating: 4,
         keywordCodes: ['STAFF_IS_KIND'],
         content: '정말 맛있었어요 최고예요',
-        imageFileKeys: [],
+        imageAssetIds: [],
       })
     })
     expect(navigateMock).toHaveBeenCalledWith('/reviews/501')
   })
 
-  it('submits image file keys returned from the upload flow', async () => {
+  it('retries only the failed file and submits ready IDs in selection order', async () => {
     renderReviewNewPage()
     await findReviewContext()
     fillRequiredReviewFields()
@@ -247,29 +248,77 @@ describe('ReviewNewPage', () => {
       new File(['first'], 'first.jpg', { type: 'image/jpeg' }),
       new File(['second'], 'second.png', { type: 'image/png' }),
     ]
-    uploadReviewImagesMock.mockResolvedValue([
-      'uploads/reviews/review-0.jpg',
-      'uploads/reviews/review-1.jpg',
-    ])
+    uploadMediaAssetMock
+      .mockResolvedValueOnce('asset-a')
+      .mockRejectedValueOnce(new Error('processing failed'))
+      .mockResolvedValueOnce('asset-b')
     fireEvent.change(screen.getByLabelText('리뷰 사진 첨부'), {
       target: { files },
     })
 
     fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
 
+    expect(
+      await screen.findByRole('alert', { name: '리뷰 저장 실패' }),
+    ).toBeInTheDocument()
+    expect(createReviewMock).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('img', { name: 'first.jpg 미리보기' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
+
     await waitFor(() => {
-      expect(uploadReviewImagesMock).toHaveBeenCalledWith(files)
+      expect(
+        uploadMediaAssetMock.mock.calls.map(([file, purpose]) => [
+          file.name,
+          purpose,
+        ]),
+      ).toEqual([
+        ['first.jpg', 'REVIEW'],
+        ['second.png', 'REVIEW'],
+        ['second.png', 'REVIEW'],
+      ])
       expect(createReviewMock).toHaveBeenCalledWith({
         reservationId: 23,
         rating: 4,
         keywordCodes: ['STAFF_IS_KIND'],
         content: '정말 맛있었어요 최고예요',
-        imageFileKeys: [
-          'uploads/reviews/review-0.jpg',
-          'uploads/reviews/review-1.jpg',
-        ],
+        imageAssetIds: ['asset-a', 'asset-b'],
       })
     })
+  })
+
+  it('locks the draft while processing and cancels unfinished photos on exit', async () => {
+    let finish!: (assetId: string) => void
+    uploadMediaAssetMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { unmount } = renderReviewNewPage()
+    await findReviewContext()
+    fillRequiredReviewFields()
+    const file = new File(['image'], 'pending.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('리뷰 사진 첨부'), {
+      target: { files: [file] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('리뷰 사진 첨부')).toBeDisabled(),
+    )
+    expect(
+      screen.getByRole('button', { name: 'pending.jpg 사진 삭제' }),
+    ).toBeDisabled()
+    expect(createReviewMock).not.toHaveBeenCalled()
+    const signal = uploadMediaAssetMock.mock.calls[0][2]
+    unmount()
+    expect(signal.aborted).toBe(true)
+    await act(async () => {
+      finish('late-ready')
+    })
+    expect(createReviewMock).not.toHaveBeenCalled()
   })
 
   it('shows a retryable message and stays on the page when creation fails', async () => {

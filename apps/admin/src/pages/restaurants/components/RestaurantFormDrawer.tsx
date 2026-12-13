@@ -74,6 +74,7 @@ export const RestaurantFormDrawer = ({
   onClose,
 }: RestaurantFormDrawerProps) => {
   const [form, setForm] = useState(createRestaurantForm)
+  const [prefilledId, setPrefilledId] = useState<number | null>(null)
   const [step, setStep] = useState(0)
   const [dirtyFields, setDirtyFields] = useState<RestaurantDirtyFields>(
     new Set(),
@@ -85,7 +86,7 @@ export const RestaurantFormDrawer = ({
     failedCount: 0,
   })
   const [menuUploadStatuses, setMenuUploadStatuses] = useState<
-    Record<number, AdminImageUploadStatus>
+    Record<string, AdminImageUploadStatus>
   >({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const createMutation = useCreateRestaurantMutation()
@@ -99,6 +100,7 @@ export const RestaurantFormDrawer = ({
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- drawer props and asynchronous prefill data define the editing session state. */
   useEffect(() => {
     preview.clear()
+    setPrefilledId(null)
     if (!open) return
     setStep(0)
     setDirtyFields(new Set())
@@ -109,13 +111,27 @@ export const RestaurantFormDrawer = ({
     createMutation.reset()
     updateMutation.reset()
     if (mode === 'create' || !loadPrefill) setForm(createRestaurantForm())
-  }, [open, mode, loadPrefill])
+  }, [open, mode, loadPrefill, restaurantId])
 
   useEffect(() => {
-    if (open && mode === 'update' && prefillQuery.data) {
+    if (
+      open &&
+      loadPrefill &&
+      restaurantId !== prefilledId &&
+      prefillQuery.data &&
+      !prefillQuery.isFetching
+    ) {
+      setPrefilledId(restaurantId)
       setForm(createRestaurantFormFromPrefill(prefillQuery.data))
     }
-  }, [mode, open, prefillQuery.data])
+  }, [
+    restaurantId,
+    prefilledId,
+    open,
+    loadPrefill,
+    prefillQuery.data,
+    prefillQuery.isFetching,
+  ])
   /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
   const activeMutation = mode === 'create' ? createMutation : updateMutation
@@ -241,7 +257,7 @@ export const RestaurantFormDrawer = ({
   }
 
   const canShowForm =
-    mode === 'create' || !loadPrefill || prefillQuery.isSuccess
+    mode === 'create' || !loadPrefill || prefilledId === restaurantId
 
   return (
     <Drawer
@@ -264,13 +280,18 @@ export const RestaurantFormDrawer = ({
           {step > 0 ? (
             <Button
               variant="neutral"
+              disabled={Boolean(
+                totalUploadStatus.pendingCount || totalUploadStatus.failedCount,
+              )}
               onClick={() => setStep((value) => value - 1)}
             >
               이전
             </Button>
           ) : null}
           {step < 3 ? (
-            <Button onClick={handleNext}>다음</Button>
+            <Button disabled={!canShowForm} onClick={handleNext}>
+              다음
+            </Button>
           ) : (
             <Button loading={activeMutation.isPending} onClick={handleSubmit}>
               {mode === 'create' ? '식당 등록 완료' : '변경사항 저장'}
@@ -280,11 +301,11 @@ export const RestaurantFormDrawer = ({
       }
     >
       <RestaurantFormStepper step={step} />
-      {prefillQuery.isLoading ? (
+      {!canShowForm && !prefillQuery.isError ? (
         <p className="text-cool-gray-500 py-16 text-center text-sm">
           식당 정보를 불러오는 중입니다…
         </p>
-      ) : prefillQuery.isError ? (
+      ) : !canShowForm ? (
         <p
           role="alert"
           className="rounded-md bg-red-50 p-4 text-sm text-red-600"
@@ -292,7 +313,7 @@ export const RestaurantFormDrawer = ({
           공개 식당 정보를 불러오지 못했습니다. ID 직접 수정으로 다시
           시도해주세요.
         </p>
-      ) : canShowForm ? (
+      ) : (
         <>
           {Object.keys(errors).length > 0 ? (
             <p
@@ -423,16 +444,16 @@ export const RestaurantFormDrawer = ({
               replacements={replacements}
               setForm={setForm}
               setReplacement={setReplacement}
-              onMenuUploadStatus={(index, status) =>
+              onMenuUploadStatus={(rowId, status) =>
                 setMenuUploadStatuses((current) => ({
                   ...current,
-                  [index]: status,
+                  [rowId]: status,
                 }))
               }
             />
           ) : null}
         </>
-      ) : null}
+      )}
     </Drawer>
   )
 }
@@ -538,7 +559,7 @@ const MediaStep = ({
   const uploader = (
     <AdminImageUploader
       label="식당 이미지 선택"
-      usage="restaurant"
+      usage="RESTAURANT"
       value={form.images}
       previewFrames={RESTAURANT_IMAGE_FRAMES}
       multiple
@@ -590,7 +611,7 @@ const MediaStep = ({
 const ExistingImages = ({ urls }: { urls: string[] }) => (
   <div className="mb-4">
     <p className="text-cool-gray-500 mb-2 text-xs">
-      현재 공개 이미지(키로 변환하지 않음)
+      기존 사진에 이미지 ID가 없어 전체 교체 시 아래 사진이 삭제됩니다.
     </p>
     <div className="flex gap-2 overflow-x-auto">
       {urls.map((url) => (
@@ -714,12 +735,12 @@ const MenuAndExposureStep = ({
     key: keyof RestaurantReplacementFlags,
     enabled: boolean,
   ) => void
-  onMenuUploadStatus: (index: number, status: AdminImageUploadStatus) => void
+  onMenuUploadStatus: (rowId: string, status: AdminImageUploadStatus) => void
 }) => {
   const menus = (
     <MenuEditor
       menus={form.menus}
-      onChange={(menus) => setForm((current) => ({ ...current, menus }))}
+      setForm={setForm}
       onUploadStatus={onMenuUploadStatus}
     />
   )
@@ -799,17 +820,17 @@ const MenuAndExposureStep = ({
 
 const MenuEditor = ({
   menus,
-  onChange,
+  setForm,
   onUploadStatus,
 }: {
   menus: RestaurantMenuForm[]
-  onChange: (menus: RestaurantMenuForm[]) => void
-  onUploadStatus: (index: number, status: AdminImageUploadStatus) => void
+  setForm: React.Dispatch<React.SetStateAction<RestaurantFormState>>
+  onUploadStatus: (rowId: string, status: AdminImageUploadStatus) => void
 }) => (
   <div className="space-y-3">
     {menus.map((menu, index) => (
       <section
-        key={index}
+        key={menu.rowId}
         className="border-cool-gray-100 space-y-3 rounded-md border p-3"
       >
         <div className="grid gap-3 sm:grid-cols-2">
@@ -818,7 +839,7 @@ const MenuEditor = ({
             value={menu.name}
             maxLength={100}
             onChange={(value) =>
-              updateMenu(menus, index, { name: value }, onChange)
+              updateMenu(setForm, menu.rowId, { name: value })
             }
           />
           <Field
@@ -826,7 +847,7 @@ const MenuEditor = ({
             value={menu.description}
             maxLength={500}
             onChange={(value) =>
-              updateMenu(menus, index, { description: value }, onChange)
+              updateMenu(setForm, menu.rowId, { description: value })
             }
           />
           <AdminSelect
@@ -834,7 +855,7 @@ const MenuEditor = ({
             value={menu.priceCurrency}
             options={[...CURRENCY_OPTIONS]}
             onChange={(value) =>
-              updateMenu(menus, index, { priceCurrency: value }, onChange)
+              updateMenu(setForm, menu.rowId, { priceCurrency: value })
             }
           />
           <Field
@@ -842,7 +863,7 @@ const MenuEditor = ({
             type="number"
             value={menu.priceAmount}
             onChange={(value) =>
-              updateMenu(menus, index, { priceAmount: value }, onChange)
+              updateMenu(setForm, menu.rowId, { priceAmount: value })
             }
           />
         </div>
@@ -852,26 +873,55 @@ const MenuEditor = ({
             className="mr-1"
             checked={menu.main}
             onChange={(event) =>
-              updateMenu(menus, index, { main: event.target.checked }, onChange)
+              updateMenu(setForm, menu.rowId, { main: event.target.checked })
             }
           />
           대표 메뉴
         </label>
+        {!menu.image && menu.existingImage && (
+          <div>
+            {menu.existingImage.sourceUrl && (
+              <img
+                src={menu.existingImage.sourceUrl}
+                alt={`${menu.name} 기존 메뉴 이미지`}
+                className="size-20 rounded object-cover"
+              />
+            )}
+            {!menu.existingImage.assetId && (
+              <p>
+                기존 사진을 유지하려면 메뉴 전체 교체를 해제해주세요. 메뉴를
+                수정하려면 사진을 다시 올리거나 제거해주세요.
+              </p>
+            )}
+            <button
+              type="button"
+              className="text-error text-xs font-bold"
+              onClick={() =>
+                updateMenu(setForm, menu.rowId, { existingImage: null })
+              }
+            >
+              기존 메뉴 이미지 제거
+            </button>
+          </div>
+        )}
         <AdminImageUploader
           label={`${menu.name || index + 1} 메뉴 이미지`}
-          usage="restaurant-menu"
+          usage="RESTAURANT_MENU"
           value={menu.image ? [menu.image] : []}
           previewFrames={RESTAURANT_IMAGE_FRAMES}
           onChange={(images) =>
-            updateMenu(menus, index, { image: images[0] ?? null }, onChange)
+            updateMenu(setForm, menu.rowId, { image: images[0] ?? null })
           }
-          onStatusChange={(status) => onUploadStatus(index, status)}
+          onStatusChange={(status) => onUploadStatus(menu.rowId, status)}
         />
         <button
           type="button"
           className="text-error text-xs font-bold"
           onClick={() =>
-            onChange(menus.filter((_, current) => current !== index))
+            setForm((current) => ({
+              ...current,
+              menus: current.menus.filter((row) => row.rowId !== menu.rowId),
+            }))
           }
         >
           메뉴 삭제
@@ -881,20 +931,25 @@ const MenuEditor = ({
     <button
       type="button"
       className="border-primary-200 text-primary-200 rounded-md border px-3 py-2 text-sm font-bold"
-      onClick={() =>
-        onChange([
-          ...menus,
-          {
-            name: '',
-            description: '',
-            image: null,
-            existingImageUrl: null,
-            priceCurrency: 'JPY',
-            priceAmount: '',
-            main: false,
-          },
-        ])
-      }
+      onClick={() => {
+        const rowId = crypto.randomUUID()
+        setForm((current) => ({
+          ...current,
+          menus: [
+            ...current.menus,
+            {
+              name: '',
+              description: '',
+              image: null,
+              existingImage: null,
+              rowId,
+              priceCurrency: 'JPY',
+              priceAmount: '',
+              main: false,
+            },
+          ],
+        }))
+      }}
     >
       메뉴 추가
     </button>
@@ -985,16 +1040,16 @@ const updateHour = (
     ),
   )
 const updateMenu = (
-  menus: RestaurantMenuForm[],
-  index: number,
+  setForm: React.Dispatch<React.SetStateAction<RestaurantFormState>>,
+  rowId: string,
   patch: Partial<RestaurantMenuForm>,
-  onChange: (menus: RestaurantMenuForm[]) => void,
 ) =>
-  onChange(
-    menus.map((menu, current) =>
-      current === index ? { ...menu, ...patch } : menu,
+  setForm((current) => ({
+    ...current,
+    menus: current.menus.map((menu) =>
+      menu.rowId === rowId ? { ...menu, ...patch } : menu,
     ),
-  )
+  }))
 
 const DAY_LABELS: Record<RestaurantBusinessHourForm['dayOfWeek'], string> = {
   MONDAY: '월',

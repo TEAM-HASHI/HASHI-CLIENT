@@ -34,7 +34,7 @@ describe('admin API contract', () => {
       priceCurrency: 'JPY',
       minPrice: 3000,
       maxPrice: 8000,
-      imageKeys: ['uploads/restaurants/2026/07/12/a.webp'],
+      imageAssetIds: ['restaurant-asset'],
       menus: [],
       hashtags: ['현지인맛집'],
       curationTypes: ['hashi-pick'],
@@ -174,8 +174,8 @@ describe('admin API contract', () => {
   it('creates a magazine with the OpenAPI request body', async () => {
     const body = {
       title: 'Tokyo Night',
-      bannerKey: 'magazines/tokyo.webp',
-      thumbnailKey: 'magazines/tokyo-thumbnail.webp',
+      bannerImageAssetId: 'banner-asset',
+      thumbnailImageAssetId: 'thumbnail-asset',
       instagramRedirectUrl: 'https://instagram.com/p/hashi',
     }
 

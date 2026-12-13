@@ -39,12 +39,9 @@ describe('toRestaurantPrefillView', () => {
       ],
     })
 
-    expect(view.images).toEqual([
-      { sourceUrl: 'https://cdn.example/a.webp', uploaded: null },
-    ])
+    expect(view.images).toEqual([{ sourceUrl: 'https://cdn.example/a.webp' }])
     expect(view.menus[0]?.image).toEqual({
       sourceUrl: 'https://cdn.example/menu.webp',
-      uploaded: null,
     })
     expect(view.curationTypes).toEqual([])
     expect(view.genre).toBe('grill')

@@ -1,7 +1,10 @@
 import { request } from '@/shared/api/request'
 import type { components } from '@/shared/api/generated/openapi'
 
-export type CreateReviewBody = components['schemas']['CreateReviewRequest']
+export type CreateReviewBody = Omit<
+  components['schemas']['CreateReviewRequest'],
+  'imageFileKeys'
+>
 type CreateReviewResponse = components['schemas']['CreateReviewResponse']
 export type CreateReviewData = Omit<CreateReviewResponse, 'reviewId'> & {
   reviewId: number

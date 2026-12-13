@@ -10,7 +10,7 @@ import type {
 } from '@/pages/reviewEdit/api/getReviewEditContext'
 
 export interface ExistingReviewImage {
-  fileKey: string
+  reviewImageId: number
   imageUrl: string
 }
 
@@ -99,9 +99,9 @@ export const toReviewEditViewModel = (
     images: data.images
       .slice()
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
-      .map(({ fileKey, imageUrl }) => ({
-        fileKey,
-        imageUrl,
+      .map(({ reviewImageId, imageUrl }) => ({
+        reviewImageId,
+        imageUrl: typeof imageUrl === 'string' ? imageUrl.trim() : '',
       })),
     keywordOptions,
     rating: data.rating ?? 0,

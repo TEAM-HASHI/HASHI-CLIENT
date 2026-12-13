@@ -32,12 +32,12 @@
 - context 조회 중에는 로딩 상태를, 조회 실패 또는 빈 응답에는 오류 상태를 표시한다.
 - `reviewable`이 `true`인 예약만 리뷰를 제출할 수 있다.
 - 사진 파일은 `image/jpeg`, `image/png`, `image/webp`만 허용하고 제출 전까지 원본 `File[]` 상태로 보관한다.
-- 사진이 선택되면 `POST /api/v1/uploads/presigned-urls`에 모든 파일의 `contentType`, `fileSize`를 벌크로 전달한다.
-- 발급된 `uploads[]`의 순서를 선택 파일 순서와 대응시켜 각 `uploadUrl`에 원본 파일을 PUT한다.
-- 첫 업로드에서 실패한 파일만 새 presigned URL을 벌크 재발급받아 1회 재시도한다.
-- 재시도 후에도 한 파일이라도 실패하면 리뷰 작성 POST를 호출하지 않는다.
-- 모든 이미지 업로드가 성공하면 `fileKey` 목록을 `imageFileKeys`로 `POST /api/v1/reviews`에 전달한다.
-- 사진이 없으면 presigned API를 생략하고 빈 `imageFileKeys`로 리뷰를 작성한다.
+- 저장 시 파일마다 `POST /api/v1/media/assets`에 용도 `REVIEW`, MIME 타입과 바이트 크기를 전달한다.
+- 발급된 URL, 메서드, 필수 헤더로 파일을 직접 전송한 후 완료를 알린다. 처리 중이면 상태를 다시 조회한다.
+- 모든 사진이 READY가 되면 선택 순서대로 `imageAssetIds`에 담아 `POST /api/v1/reviews`로 전송한다. 사진이 없으면 빈 배열을 보낸다.
+- 한 파일이라도 실패하면 리뷰를 저장하지 않는다. 사용자가 다시 저장하면 같은 파일의 READY 자산 ID를 재사용하고 나머지 파일만 업로드한다.
+- 리뷰 저장 시 서버가 자산을 찾지 못하거나 만료·상태·연결 오류를 반환하면 해당 제출에 사용한 신규 자산 ID를 버린다.
+- 페이지 이탈, 예약 또는 로그인 세션 변경 시 진행 중인 업로드를 취소한다.
 - 리뷰 작성 성공 후 작성 context cache는 재사용되지 않도록 refetch 없이 무효화한다.
 - 리뷰 작성 성공 후 내 리뷰 개수, 내 리뷰 목록, 식당 상세, 작성 가능 예약 목록 cache를 무효화한다. 식당 ID가 있으면 해당 식당의 사진 목록과 사진 개수 cache도 함께 무효화한다. 개발 목데이터 자체에 새 사진을 추가하거나 실제 API가 연결되었다고 가정하지 않는다.
 
@@ -59,18 +59,20 @@
 - 저장하기 버튼은 필수 입력값과 사진 제한이 모두 유효하고, 예약이 리뷰 작성 가능하며, 제출 중이 아닐 때만 활성화한다.
 - 최초 진입처럼 필수 입력값이 비어 있는 상태에서는 저장하기 버튼을 비활성화하고 필드 오류를 선제 노출하지 않는다.
 - 본문이 1000자이면 유효한 입력으로 취급하며, 다른 필수 조건을 만족하면 저장하기 버튼을 활성화한다.
-- 리뷰 제출 중에는 저장 버튼을 로딩/비활성화 상태로 유지해 중복 요청을 막는다.
+- 리뷰 제출 중에는 저장 버튼에 로딩 상태를 표시하고 입력과 사진 변경을 막는다.
 - 리뷰 작성 성공 시 응답의 `reviewId`로 `/reviews/:reviewId` 상세 페이지에 이동한다.
 - 이미지 업로드 또는 리뷰 작성 실패 시 상세 페이지로 이동하지 않고 재시도 가능한 오류 메시지를 표시한다.
 
 ## API Integration Map
 
-| Action               | Endpoint                                         | Input                                                                 | Success                                                                                                 | Failure                       |
-| -------------------- | ------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| 작성 context 조회    | `GET /api/v1/reviews/context?reservationId={id}` | 양의 정수 예약 ID                                                     | 예약/식당/키워드 렌더링                                                                                 | 작성 화면 오류 상태           |
-| 업로드 URL 벌크 발급 | `POST /api/v1/uploads/presigned-urls`            | `usage: review`, `files[]`                                            | `uploads[]` 수신                                                                                        | 리뷰 POST 중단                |
-| S3 파일 업로드       | 각 `uploadUrl`                                   | 원본 `File`, `Content-Type`                                           | `fileKey` 수집                                                                                          | 실패 파일만 1회 재발급/재시도 |
-| 리뷰 작성            | `POST /api/v1/reviews`                           | `reservationId`, `rating`, `keywordCodes`, `content`, `imageFileKeys` | `/reviews/:reviewId` 이동, 작성 context/내 리뷰 개수/내 리뷰 목록/식당 상세/작성 가능 예약 cache 무효화 | 현재 화면 유지 및 오류 표시   |
+| Action             | Endpoint                                         | Input                                                                 | Success                                                                                                 | Failure                            |
+| ------------------ | ------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 작성 context 조회  | `GET /api/v1/reviews/context?reservationId={id}` | 양의 정수 예약 ID                                                     | 예약/식당/키워드 렌더링                                                                                 | 작성 화면 오류 상태                |
+| 파일별 업로드 발급 | `POST /api/v1/media/assets`                      | `purpose: REVIEW`, `files[]`                                          | 업로드 지시 수신                                                                                        | 리뷰 POST 중단                     |
+| 파일 업로드        | 각 `uploadUrl`                                   | 원본 파일 및 필수 헤더, 인증 정보 제외                                | 업로드 완료 요청                                                                                        | 실패한 파일 재시도                 |
+| 업로드 완료        | `POST /api/v1/media/assets/complete`             | `assetIds`                                                            | READY 또는 처리 중                                                                                      | 리뷰 POST 중단                     |
+| 처리 상태 조회     | `GET /api/v1/media/assets`                       | `assetIds`                                                            | READY 확인                                                                                              | 실패, 만료, 시간 초과 시 저장 중단 |
+| 리뷰 작성          | `POST /api/v1/reviews`                           | `reservationId`, `rating`, `keywordCodes`, `content`, `imageAssetIds` | `/reviews/:reviewId` 이동, 작성 context/내 리뷰 개수/내 리뷰 목록/식당 상세/작성 가능 예약 cache 무효화 | 현재 화면 유지 및 오류 표시        |
 
 ## State And Structure
 

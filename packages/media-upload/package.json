@@ -1,0 +1,6 @@
+{
+  "name": "@hashi/media-upload",
+  "private": true,
+  "type": "module",
+  "exports": "./src/uploadMediaAsset.ts"
+}

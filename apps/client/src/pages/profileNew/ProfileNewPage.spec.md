@@ -79,9 +79,9 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
 - [ ] 가입 요청(`POST /api/v1/users/onboarding`)에 trim한 `inviteCode`를 포함하고, 비어 있으면 필드를 생략한다. 초대 코드 전용 오류 코드는 스키마에 없어 기존 오류 처리 경로를 그대로 탄다. 프로필 수정 화면에는 이 필드가 없다.
 - [ ] 필수값과 validation이 모두 통과하지 않으면 하단 `완료` CTA를 비활성화한다.
 - [ ] 활성화된 CTA 제출 시 form 값을 온보딩 API request body로 변환한다.
-- [ ] 프로필 이미지가 선택되어 있으면 presigned URL을 발급받고 S3 업로드를 완료한 뒤 `fileKey`를 `profileImageKey`로 전송한다.
-- [ ] 첫 S3 PUT이 실패하면 새 presigned URL을 발급받아 해당 파일만 1회 재시도하고, 최종 실패 시 온보딩 API를 호출하지 않는다.
-- [ ] S3 업로드 성공 후 온보딩 validation이 실패하면 선택한 `File`이 바뀌지 않은 재제출에서 성공한 `fileKey`를 재사용한다.
+- [ ] 프로필 이미지를 선택하면 서버가 발급한 URL로 업로드한 뒤 READY 상태인 자산의 ID를 `profileImageAssetId`로 전송한다.
+- [ ] 파일 전송 또는 처리에 실패하면 가입을 중단한다. 사용자가 다시 제출하면 실패한 파일을 재시도한다.
+- [ ] 이미지 처리가 끝난 뒤 온보딩 검증에 실패하면 같은 `File`로 재제출할 때 이전 자산 ID를 재사용한다.
 - [ ] 제출 중에는 CTA와 모든 입력 필드, 프로필 이미지 수정·삭제 액션을 비활성화해 중복 submit과 요청 snapshot 변경을 막는다.
 - [ ] 렌더링 상태가 바뀌기 전 같은 주기의 연속 제출도 mutation 진입점의 동기 잠금으로 차단한다. 성공·실패와 관계없이 요청 종료 후 잠금을 해제하며 입력값은 초기화하지 않는다.
 - [ ] 제출 성공 시 온보딩 이후 화면으로 이동한다.
@@ -113,22 +113,19 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
   - credentials: `include`
   - 요청 인증에는 accessToken, localStorage, sessionStorage, memory token을 직접 사용하지 않는다.
 - profile image upload:
-  - endpoint function: `apps/client/src/pages/profileNew/api/uploadProfileImage.ts`
-  - `POST /api/v1/uploads/presigned-urls`
-  - credentials: `include`
-  - request usage: `profile`
-  - response `uploadUrl`로 S3 `PUT` 업로드
-  - S3 업로드 실행은 `apps/client/src/shared/api/uploadFileToPresignedUrl.ts`의 presigned URL uploader를 재사용한다.
-  - 첫 S3 PUT 실패 시 새 presigned URL을 발급받아 1회 재시도한다.
-  - response `fileKey`를 온보딩 API의 `profileImageKey`로 전달
-  - 같은 `File`을 유지한 채 온보딩 validation 실패 후 재제출하면 앞서 성공한 `fileKey`를 재사용한다.
+  - `useImageUpload('PROFILE')`로 가입 화면의 업로드와 재시도를 관리한다.
+  - `POST /api/v1/media/assets`에 용도 `PROFILE`, MIME 타입, 바이트 크기를 전달한다.
+  - Spring 요청에 `credentials: include`를 지정한다. 로컬 가입 테스트 시 `VITE_DEV_USER_ACCESS_TOKEN`을 설정하지 않아야 가입 쿠키로 인증된다.
+  - 응답의 URL, 메서드, 필수 헤더로 파일만 직접 전송한다. 이 요청에는 앱 인증 정보와 쿠키를 보내지 않는다.
+  - `POST /api/v1/media/assets/complete` 후 처리 중이면 `GET /api/v1/media/assets`로 상태를 확인한다.
+  - 가입을 중단하거나 세션이 바뀌면 진행 중인 업로드와 상태 조회를 취소한다.
 - request data:
   - `nickname`: trimmed string
   - `birthDate`: `YYYYMMDD` 또는 `YYYY/MM/DD` 입력값을 `yyyy-MM-dd`로 변환
   - `phone`: 하이픈 제거 후 숫자만 전송
   - `email`: trimmed string
   - `nameEng`: optional, 최대 20자, 빈 문자열이면 body에서 제외
-  - `profileImageKey`: optional, presigned URL 업로드 완료 후 받은 S3 object key
+  - `profileImageAssetId`: optional, 선택한 프로필 사진의 READY 자산 ID
 - submit enabled condition:
   - 닉네임 `trim()` 결과가 1글자 이상
   - 닉네임 필수값 local validation 통과 상태
@@ -164,7 +161,7 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
 7. page-local hook이 입력값, formatting 값, validation, submit 가능 여부를 계산합니다.
 8. 모든 필수 rule이 true이면 하단 `완료` CTA가 활성화됩니다.
 9. 사용자가 활성화된 CTA를 누르면 form submit이 실행되고 입력과 이미지 액션이 잠깁니다.
-10. 프로필 이미지가 선택되어 있으면 presigned URL 발급과 S3 업로드를 먼저 수행합니다.
+10. 프로필 사진을 선택했으면 해당 자산의 상태가 READY가 될 때까지 기다립니다.
 11. 온보딩 request body를 만들고 `POST /api/v1/users/onboarding`을 호출합니다.
 12. 온보딩 API가 성공하면 access token을 저장하고 온보딩 이후 화면으로 이동합니다.
 13. 제출 실패 시 입력값과 이미지 미리보기를 유지하고 오류 메시지를 표시합니다. 인증 실패는 세션을 정리하고 로그인 필요 화면으로 이동합니다.
@@ -194,7 +191,7 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
     - `ROUTES.anywhereReservation`
     - `ROUTES.reservationRequest`
 - server state:
-  - profile image presigned URL response
+  - profile image upload and processing status
   - onboarding mutation response
 - derived state:
   - `formattedBirthDate`
@@ -282,7 +279,8 @@ ProfileNewPage
 - page-local hook:
   - `useProfileNewPage`
   - `useProfileNewMutation`
-  - `useUploadedProfileImageKey`
+- shared hook:
+  - `useImageUpload`
 - feature hook:
   - `useProfileForm`
 - feature utils:
@@ -318,7 +316,7 @@ ProfileNewPage
   - 파일 선택을 취소하면 기존 이미지 상태를 유지한다.
   - 이미지가 아닌 파일은 선택해도 preview로 반영하지 않고, 프로필 이미지 영역 근처에 오류를 표시한다.
   - 5MB를 초과하는 이미지는 선택해도 preview로 반영하지 않고, 프로필 이미지 영역 근처에 오류를 표시한다.
-  - file input `accept`와 handler/API 검증은 같은 `image/jpeg`, `image/png`, `image/webp` allowlist 상수를 사용한다.
+  - 파일 선택과 검증에 같은 `image/jpeg`, `image/png`, `image/webp` 허용 목록을 적용하고 빈 파일은 거절한다.
   - `redirectTo`에 query string 또는 hash가 붙어도 허용 여부는 `pathname` 기준으로 판단한다.
   - `redirectTo`가 외부 URL이거나 허용되지 않은 내부 경로이면 무시하고 `ROUTES.home`으로 이동한다.
 - user-facing message:
@@ -327,8 +325,8 @@ ProfileNewPage
 - retry or fallback:
   - 사용자가 값을 수정하면 관련 field error를 초기화하거나 재검증한다.
   - 프로필 생성 실패 후 사용자는 값을 유지한 채 다시 제출할 수 있다.
-  - S3 PUT은 실패한 파일에 한해 새 presigned URL로 1회 재시도한다.
-  - S3 업로드 이후 온보딩 validation이 실패하면 선택한 `File`이 유지되는 동안 성공한 `fileKey`를 재사용한다.
+  - 시간 초과나 파일 처리 실패 시 입력과 미리보기를 유지하고 다시 제출할 수 있게 한다.
+  - 가입 정보 검증에 실패해도 같은 파일의 자산 ID는 재사용한다. 서버가 자산을 찾지 못하거나 만료·상태·연결 오류를 반환하면 그 ID를 버린다.
 
 ## Navigation
 
@@ -360,15 +358,15 @@ ProfileNewPage
 - form state, formatting, validation, submit draft 생성은 `features/profile`의 `useProfileForm`에서 소유한다.
 - `useProfileForm`은 form 값, formatting, validation, 서버 field/form error와 submit draft 생성을 소유한다.
 - submitting 상태는 `useProfileNewPage`가 mutation의 `isPending`으로 관리하며 CTA와 입력 잠금 상태에 반영한다.
-- `useProfileNewMutation`은 TanStack Query mutation, profile image key 확보, onboarding request body 생성, 성공 시 access token 저장과 redirect, auth failure redirect, handled/unhandled error 분기를 소유한다.
-- `useUploadedProfileImageKey`는 같은 `File` 객체로 재제출할 때 성공한 profile image `fileKey`를 재사용하는 정책을 소유한다.
+- `useProfileNewMutation`은 TanStack Query mutation, 프로필 사진의 자산 ID 확보, onboarding request body 생성, 성공 시 access token 저장과 redirect, auth failure redirect, handled/unhandled error 분기를 소유한다.
+- `useImageUpload`는 같은 가입 세션에서 동일한 `File`로 재제출할 때 사용할 자산 ID를 보관한다.
 - `features/profile/utils/profileApiError`는 생성과 수정의 API error code와 field error를 profile form의 field/form error로 반영하는 정책을 소유한다.
 - `profileNewRedirect`는 `redirectTo` query param을 허용된 내부 route로 제한하고, 허용된 path의 query string/hash를 보존하는 정책을 소유한다.
-- `requestOnboarding`과 `uploadProfileImage`는 React, route, UI state를 알지 않는다.
+- `requestOnboarding`과 `uploadMediaAsset`은 React, route, UI state를 알지 않는다.
 - `signup_token`은 HttpOnly cookie이므로 프론트 코드에서 읽거나 저장하지 않는다.
 - 온보딩 API 요청에 Authorization header를 임의로 추가하지 않는다.
-- 온보딩 API와 presigned URL 발급 요청은 `credentials: 'include'`를 명시한다.
-- presigned URL의 `uploadUrl`은 S3 업로드에만 사용하고, 온보딩 API에는 `fileKey`만 `profileImageKey`로 보낸다.
+- 온보딩 API와 미디어 API 요청은 `credentials: 'include'`를 명시한다.
+- 가입 요청에는 사진의 자산 ID만 전달한다. 파일 전송 URL을 저장하거나 전송하지 않는다.
 - 프로필 이미지 MIME allowlist와 file input `accept` 값은 `features/profile/constants/profileImage.ts`에서 단일 관리한다.
 - 하단 CTA는 `form` attribute와 `PROFILE_NEW_FORM_ID`를 연결해 submit한다.
 - `redirectTo`는 리뷰 작성/예약 플로우 복귀에 필요한 내부 route만 허용한다.
@@ -404,9 +402,9 @@ ProfileNewPage
 - [ ] 같은 렌더 주기에서 연속 제출해도 가입 요청 1회만 전송되는지 확인
 - [ ] 요청 전 세션 변경 시 사진 선택 여부와 관계없이 업로드·가입 요청을 보내지 않고 새 세션을 유지하는지 확인
 - [ ] submit 성공 후 `redirectTo` 또는 `ROUTES.home` 이동 확인
-- [ ] presigned URL 발급 후 S3 업로드, `profileImageKey` 전송 확인
-- [ ] S3 PUT 실패 시 새 presigned URL로 1회 재시도 확인
-- [ ] 온보딩 validation 실패 후 동일 이미지 재제출 시 기존 `fileKey` 재사용 확인
+- [ ] 프로필 사진이 READY가 된 후에만 `profileImageAssetId` 전송 확인
+- [ ] 업로드 실패 시 가입을 중단하고 재제출하면 해당 파일 재시도 확인
+- [ ] 가입 검증 실패 후 같은 사진으로 재제출할 때 자산 ID 재사용 확인
 - [ ] `COMMON-400`, `USER-001`, `USER-002`, `USER-003`, `USER-004` 처리 확인
 - [ ] `COMMON-401`, `COMMON-403` 세션 정리 및 `ROUTES.loginRequired` 이동 확인
 - [ ] `COMMON-500` 및 업로드 실패 시 입력·이미지 유지와 재시도 확인
