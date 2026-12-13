@@ -1,6 +1,20 @@
 import { WarningTriangleLightIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { parseNativePushEvent } from '@hashi/mobile-webview-protocol/push'
+import {
+  acknowledgeNativePush,
+  isCurrentNativePushDelivery,
+} from '@/shared/notifications/nativePush'
+import { getNavigationDocumentId } from '@/shared/navigation/nativeNavigation'
+import { NotificationPushSelection } from '@/pages/notifications/components/NotificationPushSelection'
 import {
   useLocation,
   useNavigate,
@@ -27,10 +41,14 @@ import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNot
 import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
 import type { ServiceNoticeSummary } from '@/pages/notifications/types'
 import { useServiceNotices } from '@/pages/notifications/hooks/useServiceNotices'
+import { useServiceNoticePush } from '@/pages/notifications/hooks/useServiceNoticePush'
 import { useNotificationSession } from '@/features/notification/queries/useNotificationSession'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound/NotFoundPage'
-import type { NewsNotificationTypes } from '@/pages/notifications/types'
+import type {
+  NewsNotificationTypes,
+  NotificationDestinationTypes,
+} from '@/pages/notifications/types'
 import {
   readNotificationHistory,
   saveNotificationHistory,
@@ -64,6 +82,19 @@ const NotificationsContent = () => {
   const navigationType = useNavigationType()
   const { isAuthenticated } = useAuthStatus()
   const isMember = isAuthenticated
+  const pushIntent = useMemo(() => {
+    const state: unknown = location.state
+    if (!state || typeof state !== 'object' || !('nativePush' in state))
+      return null
+    const intent = parseNativePushEvent(state.nativePush)
+    return intent?.kind === 'opened' &&
+      intent.documentId === getNavigationDocumentId() &&
+      isCurrentNativePushDelivery(intent.deliveryId) &&
+      'nativePushSessionVersion' in state &&
+      state.nativePushSessionVersion === getAuthSessionVersion()
+      ? intent
+      : null
+  }, [location.state, isAuthenticated])
   const [restoration] = useState(() =>
     navigationType === 'POP'
       ? readNotificationHistory(location.key, getAuthSessionVersion(), isMember)
@@ -71,6 +102,11 @@ const NotificationsContent = () => {
   )
   const newsScroll = useRef(restoration?.newsScroll ?? 0)
   const noticeParam = params.get('notice')
+  const noticePushIntent =
+    pushIntent?.target.type === 'SERVICE_NOTICE' &&
+    String(pushIntent.target.targetId) === noticeParam
+      ? pushIntent
+      : null
   const activeTab =
     noticeParam !== null || params.get('tab') === 'notice' ? 'notice' : 'news'
   const news = useNotificationNews(activeTab === 'news', restoration?.news)
@@ -111,15 +147,14 @@ const NotificationsContent = () => {
     })
   }
 
-  const handleNewsSelect = async (notification: NewsNotificationTypes) => {
-    saveHistory()
-    const destination = await news.onSelect(notification)
-    if (!destination) return
+  const openNewsDestination = (destination: NotificationDestinationTypes) => {
     const state = {
       fromNotifications: true,
       notificationDestination: destination,
     }
     switch (destination.kind) {
+      case 'newsList':
+        return
       case 'unavailable':
         navigate(
           { pathname: location.pathname, search: location.search },
@@ -127,12 +162,12 @@ const NotificationsContent = () => {
         )
         break
       case 'reservationDetail':
-        navigate(
-          notification.kind === 'alternativeReservationUnavailable'
-            ? getReservationFailurePath(destination.reservationId)
-            : getReservationDetailPath(destination.reservationId),
-          { state },
-        )
+        navigate(getReservationDetailPath(destination.reservationId), { state })
+        break
+      case 'reservationFailure':
+        navigate(getReservationFailurePath(destination.reservationId), {
+          state,
+        })
         break
       case 'reviewWrite':
         navigate(
@@ -163,6 +198,32 @@ const NotificationsContent = () => {
     }
   }
 
+  const handleNewsSelect = async (notification: NewsNotificationTypes) => {
+    saveHistory()
+    const destination = await news.onSelect(notification)
+    if (destination) openNewsDestination(destination)
+  }
+  const clearPushIntent = useCallback(
+    (search = location.search) => {
+      if (!pushIntent || !isCurrentNativePushDelivery(pushIntent.deliveryId))
+        return
+      const next = { ...(location.state as Record<string, unknown>) }
+      delete next.nativePush
+      delete next.nativePushSessionVersion
+      void navigate(
+        { pathname: location.pathname, search },
+        { replace: true, state: next },
+      )
+      acknowledgeNativePush(pushIntent.deliveryId)
+    },
+    [location.pathname, location.search, location.state, navigate, pushIntent],
+  )
+  const retryNoticePush = useServiceNoticePush(
+    noticePushIntent?.deliveryId ?? null,
+    service.refetchDetail,
+    clearPushIntent,
+  )
+
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
@@ -182,7 +243,8 @@ const NotificationsContent = () => {
       const next = new URLSearchParams(params)
       next.delete('notice')
       next.set('tab', 'notice')
-      setParams(next, { replace: true })
+      if (noticePushIntent) clearPushIntent(`?${next}`)
+      else setParams(next, { replace: true })
     })
     return () => {
       active = false
@@ -194,6 +256,8 @@ const NotificationsContent = () => {
     isUnavailable,
     removeUnavailable,
     setParams,
+    noticePushIntent,
+    clearPushIntent,
   ])
 
   useLayoutEffect(() => {
@@ -253,6 +317,13 @@ const NotificationsContent = () => {
 
   const handleBack = () => {
     if (noticeParam) {
+      if (noticePushIntent) {
+        const next = new URLSearchParams(params)
+        next.delete('notice')
+        next.set('tab', 'notice')
+        clearPushIntent(`?${next}`)
+        return
+      }
       if (
         (location.state as { notificationNoticeOpened?: boolean } | null)
           ?.notificationNoticeOpened
@@ -276,7 +347,10 @@ const NotificationsContent = () => {
       if (service.isUnavailable || service.isLoading) return <LoadingScreen />
       if (service.isError)
         return (
-          <NotificationLoadError className="pt-50" onRetry={service.retry} />
+          <NotificationLoadError
+            className="pt-50"
+            onRetry={noticePushIntent ? retryNoticePush : service.retry}
+          />
         )
       return selectedNotice ? (
         <ServiceNoticeDetail
@@ -325,10 +399,37 @@ const NotificationsContent = () => {
   }
 
   const handleTabChange = (tab: NotificationTabTypes) => {
-    saveHistory()
+    if (!pushIntent) saveHistory()
     const next = new URLSearchParams(params)
     next.set('tab', tab)
-    setParams(next, { replace: true })
+    if (pushIntent) clearPushIntent(`?${next}`)
+    else setParams(next, { replace: true })
+  }
+
+  if (
+    pushIntent &&
+    pushIntent.target.type !== 'SERVICE_NOTICE' &&
+    isAuthenticated
+  ) {
+    return (
+      <NotificationLayout
+        activeTab="news"
+        onBack={() => clearPushIntent()}
+        onTabChange={handleTabChange}
+      >
+        <NotificationPushSelection
+          key={pushIntent.deliveryId}
+          intent={{ ...pushIntent, target: pushIntent.target }}
+          onSelect={(notification) => news.onSelect(notification, 'push')}
+          onResolved={(destination) => {
+            if (!isCurrentNativePushDelivery(pushIntent.deliveryId)) return
+            clearPushIntent()
+            openNewsDestination(destination)
+          }}
+          onDismiss={() => clearPushIntent()}
+        />
+      </NotificationLayout>
+    )
   }
 
   if (service.isDetail) {

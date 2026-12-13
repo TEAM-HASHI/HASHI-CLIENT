@@ -11,7 +11,7 @@ import { useNotificationsQuery } from '@/features/notification/queries/useNotifi
 import { useNotificationSession } from '@/features/notification/queries/useNotificationSession'
 import { useReadNotification } from '@/features/notification/mutations/useReadNotification'
 import type {
-  NewsNotificationTypes,
+  NewsNotificationSelectionTypes,
   NotificationNewsStateTypes,
 } from '@/pages/notifications/types'
 import type { NotificationNewsSnapshot } from '@/pages/notifications/utils/notificationHistory'
@@ -42,7 +42,8 @@ export const useNotificationNews = (
     entry: string
     token: symbol
   } | null>(null)
-  const selecting = useRef<symbol | null>(null)
+  const selecting = useRef<{ token: symbol; entry: string } | null>(null)
+  const activeEntry = useRef<string | null>(null)
   const requesting = useRef(false)
   const pages = query.data?.pages ?? []
   const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = query
@@ -53,12 +54,13 @@ export const useNotificationNews = (
     const timer = window.setInterval(() => setNow(Date.now()), 60000)
     return () => window.clearInterval(timer)
   }, [])
-  useEffect(
-    () => () => {
-      selecting.current = null
-    },
-    [entry, enabled],
-  )
+  useEffect(() => {
+    if (!enabled || selecting.current?.entry !== entry) selecting.current = null
+    activeEntry.current = enabled ? entry : null
+    return () => {
+      activeEntry.current = null
+    }
+  }, [entry, enabled])
   useEffect(() => {
     if (
       !enabled ||
@@ -126,13 +128,19 @@ export const useNotificationNews = (
             isFetchNextPageError:
               query.isFetchNextPageError || query.isRefetchError,
           }
-  const onSelect = async (notification: NewsNotificationTypes) => {
-    if (!isAuthenticated || !enabled || selecting.current) return
+  const onSelect = async (
+    notification: NewsNotificationSelectionTypes,
+    source: 'list' | 'push' = 'list',
+  ) => {
+    if (!isAuthenticated || !enabled || selecting.current?.entry === entry)
+      return
     const token = Symbol()
-    selecting.current = token
+    selecting.current = { token, entry }
     setSelection({ entry, token })
     const isCurrent = () =>
-      selecting.current === token && getAuthSessionVersion() === version
+      activeEntry.current === entry &&
+      selecting.current?.token === token &&
+      getAuthSessionVersion() === version
     try {
       if (!notification.isRead) {
         try {
@@ -142,7 +150,7 @@ export const useNotificationNews = (
             (checkHasHttpStatus(error) && error.status >= 500) ||
             isNetworkError(error) ||
             isTimeoutError(error)
-          if (!isTemporaryError) throw error
+          if (!isTemporaryError || source === 'push') throw error
           if (!isCurrent()) return
           showToast({ children: getErrorPresentation(error).message })
         }
@@ -191,14 +199,16 @@ export const useNotificationNews = (
         return resolved.destination
       }
     } catch (error) {
-      if (isCurrent())
+      if (isCurrent()) {
         showToast({
           children: checkIsNotFoundError(error)
             ? '확인할 수 없는 알림이에요'
             : getErrorPresentation(error).message,
         })
+        if (checkIsNotFoundError(error)) return { kind: 'newsList' } as const
+      }
     } finally {
-      if (selecting.current === token) selecting.current = null
+      if (selecting.current?.token === token) selecting.current = null
       setSelection((current) => (current?.token === token ? null : current))
     }
   }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   reissueResponse: undefined as
     | Promise<{ accessToken: string; refreshToken: string }>
     | undefined,
+  logoutResponse: undefined as Promise<void> | undefined,
   requestPermission: vi.fn<() => Promise<void>>(),
   getToken: vi.fn<() => Promise<string>>(),
   effects: [] as (() => unknown)[],
@@ -75,6 +76,7 @@ vi.mock('./nativePushProvider', () => ({
     mocks.onTokenRefresh = handler
     return () => undefined
   },
+  subscribePushReception: () => () => undefined,
 }))
 
 const settings = {
@@ -130,6 +132,7 @@ beforeEach(() => {
   mocks.savedToken = null
   mocks.reissues = 0
   mocks.reissueResponse = undefined
+  mocks.logoutResponse = undefined
   mocks.effects = []
   mocks.writes = []
   mocks.requests = []
@@ -151,6 +154,7 @@ beforeEach(() => {
       data = { registered: true, tokens: tokens() }
     else if (path.endsWith('/webview/code')) data = { code: 'c'.repeat(43) }
     else if (path.endsWith('/app/logout')) {
+      await mocks.logoutResponse
       mocks.linkedAccount = null
       data = null
     } else if (path.endsWith('/notification-devices/me')) {
@@ -343,6 +347,50 @@ it('refreshes authenticated state before completing consent without a native sna
   ).toBe(true)
   expect(mocks.requestPermission).not.toHaveBeenCalled()
   snapshot.mockRestore()
+})
+
+it('awaits the original pending logout before lifecycle guest registration', async () => {
+  mocks.storage.delete('hashi.app.refresh.v1')
+  mocks.storage.set(
+    'hashi.app.pending-logout.v1',
+    JSON.stringify({
+      refreshToken: 'cleanup-refresh',
+      installationId: '0e2bea9b-9727-48b7-9a5e-acbd890d85e9',
+    }),
+  )
+  mocks.storage.set('hashi.app.logout-intent.v1', 'pending')
+  mocks.linkedAccount = 'a'
+  const logout = Promise.withResolvers<void>()
+  mocks.logoutResponse = logout.promise
+  const { useNativeNotifications } = await import('./useNativeNotifications')
+  useNativeNotifications()
+  mocks.effects[0]()
+  await vi.waitFor(() =>
+    expect(mocks.requests).toContain('/api/v1/auth/app/logout'),
+  )
+  expect(mocks.writes).toHaveLength(0)
+  expect(mocks.getToken).not.toHaveBeenCalled()
+  logout.resolve()
+  await vi.waitFor(() => expect(mocks.writes).toHaveLength(1))
+  expect(mocks.linkedAccount).toBeNull()
+  expect(mocks.writes[0].access).toBeNull()
+  expect(mocks.storage.has('hashi.app.pending-logout.v1')).toBe(false)
+  expect(mocks.storage.get('hashi.app.logout-intent.v1')).toBe('confirmed')
+  expect(mocks.reissues).toBe(0)
+})
+
+it('blocks lifecycle guest registration when an unconfirmed logout intent has no proof', async () => {
+  mocks.storage.delete('hashi.app.refresh.v1')
+  mocks.storage.set('hashi.app.logout-intent.v1', 'pending')
+  const { useNativeNotifications } = await import('./useNativeNotifications')
+  const { retryPendingLogout } = await import('../auth/nativeAppAuth')
+  useNativeNotifications()
+  mocks.effects[0]()
+  await vi.waitFor(() => expect(mocks.onTokenRefresh).toBeDefined())
+  expect((await retryPendingLogout())?.status).toBe('logout-unconfirmed')
+  expect(mocks.requests).toHaveLength(0)
+  expect(mocks.getToken).not.toHaveBeenCalled()
+  expect(mocks.storage.get('hashi.app.logout-intent.v1')).toBe('pending')
 })
 
 it('allows fresh login after updating from a completed legacy logout, including restart', async () => {

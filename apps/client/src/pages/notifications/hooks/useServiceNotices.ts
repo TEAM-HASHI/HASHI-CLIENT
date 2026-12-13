@@ -149,5 +149,6 @@ export const useServiceNotices = (
       else void list.refetch()
     },
     removeUnavailable,
+    refetchDetail: detail.refetch,
   }
 }

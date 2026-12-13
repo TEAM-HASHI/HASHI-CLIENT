@@ -52,7 +52,6 @@ describe('소식 알림 선택 목적지', () => {
     'reservationChecking',
     'feeRefunded',
     'reservationConfirmed',
-    'alternativeReservationUnavailable',
     'visitReminder',
   ] as const)('%s는 예약 상세', (kind) => {
     expect(getNotificationDestination({ ...base, kind, targetId: 42 })).toEqual(
@@ -93,6 +92,15 @@ describe('소식 알림 선택 목적지', () => {
       ).toEqual({ kind: 'reservationDetail', reservationId: '42' })
     },
   )
+  it('대안 예약 실패는 실패 결과 화면', () => {
+    expect(
+      getNotificationDestination({
+        ...base,
+        kind: 'alternativeReservationUnavailable',
+        targetId: 42,
+      }),
+    ).toEqual({ kind: 'reservationFailure', reservationId: '42' })
+  })
   it('예약 실패는 대안 화면 계약을 유지한다', () => {
     expect(
       getNotificationDestination({

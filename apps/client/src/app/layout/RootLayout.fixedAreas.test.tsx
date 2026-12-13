@@ -17,6 +17,10 @@ import {
   PageFixedAreaProvider,
 } from '@/shared/components/pageFixedArea/PageFixedArea'
 
+vi.mock('@/features/notification/components/NativePushListener', () => ({
+  NativePushListener: () => null,
+}))
+
 vi.mock('@/app/providers/AuthSessionRestoreGate', () => ({
   AuthSessionRestoreGate: ({ children }: { children: ReactNode }) => children,
 }))

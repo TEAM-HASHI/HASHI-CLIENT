@@ -1,3 +1,5 @@
+import { Fragment, StrictMode } from 'react'
+import { getNavigationDocumentId } from '@/shared/navigation/nativeNavigation'
 import { NetworkError, TimeoutError } from 'ky'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastRegion, toastQueue } from '@hashi/hds-ui'
@@ -16,6 +18,7 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useNavigationType,
 } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications } from '@/features/notification/api/getNotifications'
@@ -38,6 +41,7 @@ import {
 import { HttpStatusError } from '@/shared/api/apiError'
 import { notificationQueryKeys } from '@/features/notification/queries/notificationQueryKeys'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import * as nativePushBridge from '@/shared/notifications/nativePush'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
 
 vi.mock('@/features/notification/api/getNotifications', () => ({
@@ -101,17 +105,40 @@ const Destination = () => {
 }
 const HistoryControls = () => {
   const navigate = useNavigate()
+  const location = useLocation()
+  const navigationType = useNavigationType()
   return (
     <>
+      <output data-testid="notification-location">
+        {JSON.stringify({
+          search: location.search,
+          state: location.state,
+          navigationType,
+        })}
+      </output>
       <button onClick={() => navigate(-1)}>브라우저 뒤로</button>
       <button onClick={() => navigate(1)}>브라우저 앞으로</button>
+      <button
+        onClick={() => {
+          const next = pushEntry('POINT_REWARDED', 'fcm:2', 2)
+          void navigate(next, { state: next.state })
+        }}
+      >
+        다른 푸시 열기
+      </button>
     </>
   )
 }
 const mount = (
   entry:
     | string
-    | { pathname: string; search: string; key: string } = '/notifications',
+    | {
+        pathname: string
+        search: string
+        key: string
+        state?: unknown
+      } = '/notifications',
+  strict = false,
 ) => {
   const client = new QueryClient({
     defaultOptions: {
@@ -119,23 +146,31 @@ const mount = (
       mutations: { retry: false },
     },
   })
+  const Wrapper = strict ? StrictMode : Fragment
   render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/" element={<HomePage />} />
-          <Route path="*" element={<Destination />} />
-        </Routes>
-        <HistoryControls />
-        <ToastRegion />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <Wrapper>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="*" element={<Destination />} />
+          </Routes>
+          <HistoryControls />
+          <ToastRegion />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Wrapper>,
   )
   return client
 }
 beforeEach(() => {
   clearAuthSession()
+  vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHIApp/1 HASHIPush/1',
+  )
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
   serverReadIds.clear()
   sessionStorage.clear()
   mockIntersectionObserver({ isIntersecting: false })
@@ -157,6 +192,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   toastQueue.clear()
+  vi.restoreAllMocks()
   vi.resetAllMocks()
   vi.unstubAllGlobals()
   clearAuthSession()
@@ -902,4 +938,175 @@ describe('news notification API', () => {
     ).toBe(true)
     expect(screen.getByText('리뷰 가능')).toBeVisible()
   })
+})
+
+const pushEntry = (
+  type = 'RESERVATION_REQUESTED',
+  deliveryId = 'fcm:1',
+  notificationId = 1,
+) => {
+  const nativePush = {
+    channel: 'hashi:push:v1',
+    documentId: getNavigationDocumentId(),
+    kind: 'opened',
+    deliveryId,
+    target: { notificationId, type, targetId: 42 },
+  }
+  const dispose = nativePushBridge.connectNativePush(() => undefined)
+  window.dispatchEvent(new CustomEvent('hashi:push:v1', { detail: nativePush }))
+  dispose()
+  return {
+    pathname: '/notifications',
+    search: '',
+    key: deliveryId,
+    state: { nativePushSessionVersion: getAuthSessionVersion(), nativePush },
+  }
+}
+it('푸시 클릭을 읽고 목적지로 이동한 뒤 복귀해도 다시 자동 선택하지 않는다', async () => {
+  startAuthenticatedSession('member', 1)
+  mount(pushEntry())
+  expect(
+    await screen.findByRole('heading', { name: '/reservations/42' }),
+  ).toBeVisible()
+  expect(readApi).toHaveBeenCalledWith(1)
+  expect(nativePushBridge.acknowledgeNativePush).toHaveBeenCalledWith('fcm:1')
+  fireEvent.click(screen.getByRole('button', { name: '소식으로 돌아가기' }))
+  expect(
+    await screen.findByRole('button', { name: '읽음: 서버 소식 1' }),
+  ).toBeVisible()
+  expect(readApi).toHaveBeenCalledTimes(1)
+})
+it.each([
+  ['503', new HttpStatusError(503)],
+  ['network', new NetworkError(new Request('https://test.invalid'))],
+  ['timeout', new TimeoutError(new Request('https://test.invalid'))],
+])(
+  '푸시 읽음 %s 실패는 ACK 없이 재시도하고 성공 후에만 목적지로 이동한다',
+  async (_label, error) => {
+    startAuthenticatedSession('member', 1)
+    readApi.mockRejectedValueOnce(error)
+    mount(pushEntry())
+    const retry = await screen.findByRole('button', { name: '다시 시도하기' })
+    expect(nativePushBridge.acknowledgeNativePush).not.toHaveBeenCalled()
+    expect(getReservationDetail).not.toHaveBeenCalled()
+    fireEvent.click(retry)
+    expect(
+      await screen.findByRole('heading', { name: '/reservations/42' }),
+    ).toBeVisible()
+    expect(readApi).toHaveBeenCalledTimes(2)
+    expect(nativePushBridge.acknowledgeNativePush).toHaveBeenCalledOnce()
+  },
+)
+it('푸시 선택 실패에서 소식 알림 보기를 누르면 목록으로 돌아가고 클릭을 완료한다', async () => {
+  startAuthenticatedSession('member', 1)
+  readApi.mockRejectedValueOnce(new HttpStatusError(503))
+  mount(pushEntry())
+  const dismiss = await screen.findByRole('button', { name: '소식 알림 보기' })
+  expect(nativePushBridge.acknowledgeNativePush).not.toHaveBeenCalled()
+  fireEvent.click(dismiss)
+  expect(
+    await screen.findByRole('button', { name: '안 읽음: 서버 소식 1' }),
+  ).toBeVisible()
+  expect(
+    nativePushBridge.acknowledgeNativePush,
+  ).toHaveBeenCalledExactlyOnceWith('fcm:1')
+  expect(nativePushBridge.isCurrentNativePushDelivery('fcm:1')).toBe(false)
+  expect(readApi).toHaveBeenCalledOnce()
+})
+it('푸시 선택 실패에서 서비스 공지 탭 한 번으로 URL과 클릭 의도를 함께 교체한다', async () => {
+  startAuthenticatedSession('member', 1)
+  readApi.mockRejectedValueOnce(new HttpStatusError(503))
+  mount(pushEntry())
+  await screen.findByRole('button', { name: '소식 알림 보기' })
+  fireEvent.click(screen.getByRole('tab', { name: '서비스 공지' }))
+  expect(await screen.findByText('등록된 공지사항이 없어요.')).toBeVisible()
+  expect(screen.getByRole('tab', { name: '서비스 공지' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  expect(
+    JSON.parse(screen.getByTestId('notification-location').textContent!),
+  ).toEqual({ search: '?tab=notice', state: {}, navigationType: 'REPLACE' })
+  expect(
+    nativePushBridge.acknowledgeNativePush,
+  ).toHaveBeenCalledExactlyOnceWith('fcm:1')
+  expect(nativePushBridge.isCurrentNativePushDelivery('fcm:1')).toBe(false)
+  expect(readApi).toHaveBeenCalledOnce()
+})
+it('비회원 history에 남은 푸시 의도는 보호 API를 호출하지 않는다', () => {
+  mount(pushEntry())
+  expect(
+    screen.getByRole('button', { name: '카카오로 로그인하기' }),
+  ).toBeVisible()
+  expect(readApi).not.toHaveBeenCalled()
+  expect(nativePushBridge.acknowledgeNativePush).not.toHaveBeenCalled()
+})
+
+it('StrictMode에서도 실제 읽음 요청 하나로 푸시 목적지를 연다', async () => {
+  startAuthenticatedSession('member', 1)
+  mount(pushEntry(), true)
+  expect(
+    await screen.findByRole('heading', { name: '/reservations/42' }),
+  ).toBeVisible()
+  expect(readApi).toHaveBeenCalledTimes(1)
+})
+it('다른 세션에서 남긴 history의 클릭 의도를 다시 읽지 않는다', async () => {
+  startAuthenticatedSession('member-a', 1)
+  const previous = pushEntry()
+  clearAuthSession()
+  startAuthenticatedSession('member-b', 2)
+  mount(previous)
+  expect(
+    await screen.findByRole('button', { name: '안 읽음: 서버 소식 1' }),
+  ).toBeVisible()
+  expect(readApi).not.toHaveBeenCalled()
+  expect(nativePushBridge.acknowledgeNativePush).not.toHaveBeenCalled()
+})
+
+it('새 푸시를 처리한 뒤 뒤로가기로 이전 실패 클릭을 재실행하지 않는다', async () => {
+  startAuthenticatedSession('member', 1)
+  readApi.mockRejectedValueOnce(new HttpStatusError(503))
+  mount(pushEntry())
+  expect(
+    await screen.findByRole('button', { name: '다시 시도하기' }),
+  ).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '다른 푸시 열기' }))
+  expect(await screen.findByRole('heading', { name: '/mypage' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+  expect(await screen.findByText('서버 소식 1')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
+  expect(await screen.findByText('서버 소식 1')).toBeVisible()
+  expect(readApi).toHaveBeenCalledTimes(2)
+  expect(readApi.mock.calls.map(([id]) => id)).toEqual([1, 2])
+})
+
+it('삭제된 푸시 읽음 404는 안내 후 ACK하고 소식 목록으로 돌아간다', async () => {
+  startAuthenticatedSession('member', 1)
+  readApi.mockRejectedValueOnce(new HttpStatusError(404))
+  mount(pushEntry())
+  expect(await screen.findByText('확인할 수 없는 알림이에요')).toBeVisible()
+  await waitFor(() =>
+    expect(nativePushBridge.acknowledgeNativePush).toHaveBeenCalledWith(
+      'fcm:1',
+    ),
+  )
+  expect(await screen.findByText('아직 받은 알림이 없어요')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: '다시 시도하기' }),
+  ).not.toBeInTheDocument()
+  expect(getReservationDetail).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['ALTERNATIVE_RESERVATION_FAILED', '/reservations/42/failure'],
+  ['RESERVATION_UNAVAILABLE', '/coming-soon'],
+  ['REFUND_COMPLETED', '/reservations/42'],
+])('푸시 %s도 목록과 같은 목적지 %s로 이동한다', async (type, pathname) => {
+  startAuthenticatedSession('member', 1)
+  mount(pushEntry(type))
+  expect(await screen.findByRole('heading', { name: pathname })).toBeVisible()
+  expect(readApi).toHaveBeenCalledExactlyOnceWith(1)
+  expect(
+    nativePushBridge.acknowledgeNativePush,
+  ).toHaveBeenCalledExactlyOnceWith('fcm:1')
 })

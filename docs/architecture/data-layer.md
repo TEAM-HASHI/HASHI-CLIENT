@@ -125,11 +125,11 @@ apps/admin/src/shared/api/
 - ErrorBoundary가 소비한 오류는 공통 Sentry 필터를 거쳐 unknown/render error, 5xx status error, 405 integration error만 기록합니다.
 - 인증 token refresh와 request replay는 error boundary가 아니라 `shared/api/request.ts`의 인증 복구 흐름이 소유하고, 인증 세션 상태 전이는 `shared/auth/authSession.ts`가 관리합니다.
 
-route content용 `AsyncBoundary`는 `RootLayout` 내부에서 `Outlet`을 감싸며,
+route content용 `AsyncBoundary`는 `RootLayout`의 인증 복원 영역 안에서 `Outlet`과 페이지 조립을 감싸며,
 retry 시 React error state와 TanStack Query error state를 함께 reset합니다. 또한
 pathname 또는 search params가 변경되면 이전 route에서 잡힌 error state를
 reset합니다. hash만 변경되는 경우에는 route data가 바뀌지 않으므로 reset하지
-않습니다. `AsyncBoundary`는 기본적으로 `AsyncErrorFallback`을 사용하고, route나
+않습니다. 새 유효 푸시 delivery ID는 같은 pathname/search에서도 내부 route boundary를 reset합니다. HASHI-306의 `NativePushListener`는 route boundary의 형제로 유지해 페이지 오류 화면에서도 새 푸시로 이동할 수 있게 합니다. 인증 복원 자체의 오류는 바깥 boundary가 처리합니다. `AsyncBoundary`는 기본적으로 `AsyncErrorFallback`을 사용하고, route나
 page에서 별도 error UX가 필요하면 `FallbackComponent`를 주입할 수 있습니다.
 
 ## API Integration Workflow
@@ -370,7 +370,7 @@ features/notification은 회원 소식 목록·미읽음 조회·개별 읽음 A
 
 목록 GET은 읽음을 바꾸지 않는다. 선택한 안 읽은 항목의 POST 성공 후 해당 세션의 이전 목록/미읽음 GET을 취소하고 행을 갱신하며, 목록을 stale 처리하고 미읽음 여부를 서버에서 다시 조회한다. 목록은 부분 데이터이므로 읽은 행 수로 전체 hasUnread를 계산하지 않는다. 비회원 query는 disabled이고, 세션 전환 후 이전 응답/선택이 새 캐시·화면 이동에 영향을 주지 않는다. 서버 읽음은 history 저장소에 기록하지 않는다.
 
-읽음 저장의 5xx·네트워크·timeout은 미읽음을 유지하고 안내한 뒤 목적지 확인·이동을 계속한다. 읽음 저장의 4xx는 기존 인증·권한·삭제 처리를 유지하고 이동을 중단한다. 일시 오류를 읽음 성공으로 캐시에 반영하지 않는다.
+목록 선택에서 읽음 저장의 5xx·네트워크·timeout은 미읽음을 유지하고 안내한 뒤 목적지 확인·이동을 계속한다. 개인 푸시 선택은 같은 hook의 명시적인 push 모드로 처리하며 이러한 실패 시 목적지 조회와 ACK 없이 재시도 화면을 유지한다. 읽음 저장의 4xx는 기존 인증·권한·삭제 처리를 유지하고 이동을 중단한다. 일시 오류를 읽음 성공으로 캐시에 반영하지 않는다.
 
 목적지 판단에 필요한 예약 상세/리뷰 context는 선택 시 새로 조회한다. 현재 대상 상태를 알림 행마다 선조회하거나 발송 당시 본문에서 역으로 추정하지 않는다. 소식 표시 모델과 페이지 수/스크롤 복원은 pages/notifications에 유지한다.
 

@@ -1,5 +1,8 @@
 import type { NotificationData } from '@/features/notification/types'
-import type { NewsNotificationTypes } from '@/pages/notifications/types'
+import type {
+  NewsNotificationTypes,
+  NewsNotificationSelectionTypes,
+} from '@/pages/notifications/types'
 
 const kinds = {
   RESERVATION_REQUESTED: 'reservationRequested',
@@ -22,11 +25,20 @@ const kinds = {
   NewsNotificationTypes['kind']
 >
 
+export const toNewsNotificationSelection = (
+  data: Pick<NotificationData, 'notificationId' | 'type' | 'targetId'>,
+  isRead = false,
+): NewsNotificationSelectionTypes => ({
+  id: String(data.notificationId),
+  kind: kinds[data.type],
+  targetId: data.targetId,
+  isRead,
+})
+
 export const toNewsNotification = (
   data: NotificationData,
 ): NewsNotificationTypes => ({
-  id: String(data.notificationId),
-  kind: kinds[data.type],
+  ...toNewsNotificationSelection(data, data.read),
   title: data.title,
   description: data.body,
   createdAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(
@@ -34,6 +46,4 @@ export const toNewsNotification = (
   )
     ? `${data.createdAt}+09:00`
     : data.createdAt,
-  isRead: data.read,
-  targetId: data.targetId,
 })

@@ -46,7 +46,7 @@ pnpm dev:mobile
 - 카카오 SDK 로그인은 Expo Go에서 테스트할 수 없습니다. `apps/mobile`에서 `pnpm dlx eas-cli@latest build --platform ios --profile development` 또는 같은 명령의 `--platform android`로 개발 빌드를 만들고, 설치 후 `pnpm dev:client`를 실행합니다.
 - iOS 개발 빌드에서는 카카오 SDK의 네트워크 요청과 충돌하는 Expo 네트워크 검사기를 비활성화합니다. 이 설정을 반영하려면 iOS 개발 빌드를 다시 설치해야 합니다.
 - WebView 세션 연결이 실패하면 로그인 버튼으로 재시도할 수 있습니다. 유효한 RN 세션이 있으면 카카오톡을 다시 열지 않고 WebView 세션을 연결합니다. 사용자가 직접 로그인할 때 저장 세션의 앱 재발급이 400·401·403·404로 거절되거나 재발급 후 WebView 코드 발급이 401이면 이전 연결 해제와 로컬 정리를 먼저 확인한 뒤 선택한 제공자(카카오 또는 Apple)의 로그인을 한 번 시작합니다. 정리를 확인하지 못하면 새 계정의 세션을 발급·저장하지 않고 `logout-unconfirmed`로 응답합니다. 자동 복원은 네이티브 로그인을 열지 않으며, 네트워크 오류·요청 제한·서버 오류는 저장 세션을 폐기하지 않습니다.
-- 로그아웃의 401 응답과 이미 만료·폐기된 앱 세션은 기기 연결 해제 완료로 간주하지 않습니다. 활성 인증은 정리하고, 원래 설치 ID와 연결 해제 전용 refresh 정보를 별도 SecureStore 항목에 보관해 재시작 후에도 기존 로그아웃 API로 재시도합니다. 미확인 동안 자동 인증 복원과 기기 등록을 차단하고, 서버 성공 및 로컬 정리가 모두 완료되어야 `signed-out`으로 응답합니다. 서버는 만료·폐기된 세션의 멱등한 연결 해제와 늦게 도착한 기기 등록의 재연결 방지를 보장해야 합니다.
+- 로그아웃의 401 응답과 이미 만료·폐기된 앱 세션은 기기 연결 해제 완료로 간주하지 않습니다. 활성 인증은 정리하고, 원래 설치 ID와 연결 해제 전용 refresh 정보를 별도 SecureStore 항목에 보관해 앱 시작·복귀 때 기존 로그아웃 API로 재시도합니다. 로그인·복원·복귀는 진행 중인 명시적 로그아웃 결과를 공유하며, 이전 preflight의 늦은 응답은 새 로그아웃이나 로그인을 덮어쓰지 않습니다. 미확인 동안 자동 인증 복원과 기기 등록을 차단하고, 서버 성공 및 로컬 정리가 모두 완료되어야 `signed-out`으로 응답합니다. 서버는 만료·폐기된 세션의 멱등한 연결 해제와 늦게 도착한 기기 등록의 재연결 방지를 보장해야 합니다.
 - 저장 실패로 pending 항목이 없더라도 로그아웃 intent가 남아 있으면 기기 등록을 보류합니다. pending 기록을 읽지 못했을 때 원본을 덮어쓰지 않으며, 백업 저장에 실패하면 마지막 refresh 정보를 삭제하지 않습니다. 완료된 정리는 별도 `confirmed` intent로 구분합니다. 기존 앱의 `1` intent는 refresh 정보가 이미 삭제되었다면 완료된 로그아웃으로 호환 처리합니다. 새 `pending` intent나 손상된 기록은 refresh 정보가 없더라도 해제를 추정하지 않으므로, 서버의 소유권 검증이 있는 복구 경로가 필요합니다.
 - 후속: 복원 실패 진단은 인증 값을 제외한 실패 단계만 기록하는 방식을 검토합니다. WebView 세션만 만료될 때의 자동 재연결은 별도 검증 후 적용합니다.
 - 인증 브리지는 WebView 최상위 프레임의 메시지만 처리합니다. Android에서 발신 프레임을 확인할 수 없는 구형 System WebView는 앱 인증을 지원하지 않으므로 업데이트가 필요합니다. WebView 네이티브 패치 변경은 새 앱 빌드를 설치해야 반영됩니다.
@@ -67,7 +67,7 @@ pnpm dev:mobile
 - iOS 앱 ID `kr.hashi.app`에는 Apple Developer의 Push Notifications capability가 활성화되어 있어야 하며, 배포 provisioning profile도 이를 반영해 갱신해야 합니다. 기존 프로파일에 `aps-environment`가 없으면 Firebase 파일 등록에 성공해도 Xcode 서명 단계에서 실패합니다. 비대화형 EAS 빌드는 capability 동기화를 건너뛰므로 최초 설정은 Apple Developer와 서명 준비 단계에서 확인합니다. 앱 ID에 이미 있는 다른 capability는 보존합니다.
 - Firebase 담당자는 Apple Developer 권한자가 준비한 APNs 인증키·Key ID·Team ID를 Firebase에 연결합니다. EAS의 앱 서명/스토어 제출 키와 Firebase의 APNs 연결은 각각 확인해야 합니다.
 - RNFB App/Messaging 27.2.0, Expo Notifications 58.1, expo-application을 사용합니다. iOS는 dynamic frameworks로 구성하며, Firebase 파일을 추가하거나 native dependency가 바뀐 뒤에는 새 네이티브 앱 빌드를 설치합니다. 기존 바이너리에 JS만 업데이트해서 FCM 지원을 추가할 수 없습니다.
-- 설치 ID·권한·브리지·로그인/로그아웃은 코드 테스트로 확인합니다. 실제 FCM 토큰·백그라운드 수신은 Firebase 설정과 물리 기기로 별도 검증합니다. 알림 설정 화면 API 연결, 포그라운드 배너와 푸시 탭 이동은 후속 작업입니다.
+- 설치 ID·권한·브리지·로그인/로그아웃은 코드 테스트로 확인합니다. 실제 FCM 토큰·백그라운드 수신은 Firebase 설정과 물리 기기로 별도 검증합니다. HASHI-305는 설정 API와 최초 동의를, HASHI-306은 수신·클릭을 연결합니다. HASHIPush/1과 hashi:push:v1은 문서별 ready/ack로 RN의 메모리 보류 클릭을 인증 복원 후 재전달합니다. 실행 중에는 개인정보가 없는 일반 안내 배너를 제공하고, OS가 표시한 백그라운드 알림을 중복 표시하지 않습니다. 실제 수신·기기 종료/재설치·권한 상태별 동작은 Firebase/APNs 설정과 새 네이티브 빌드로 확인합니다.
 
 ## iOS Apple Login QA
 
@@ -98,6 +98,17 @@ pnpm dlx eas-cli@latest submit --platform ios --profile testflight
 
 Apple의 빌드 처리가 끝나면 App Store Connect의 `HASHI 내부 테스트` 그룹에 빌드를 추가합니다. 이 프로필은 운영 웹 배포나 App Store 심사 제출에 사용하지 않습니다.
 
+### RN 통합 QA용 TestFlight
+
+`ios-qa-testflight`는 `qa-internal`의 `https://mobile-qa.hashi.kr` 및 dev API를 사용하고, TestFlight에 업로드할 스토어 서명 빌드를 생성합니다. UDID 등록 없이 테스트할 때 사용하며, 설치하려는 Apple 계정은 기존 `HASHI 내부 테스트` 그룹에 포함되어 있어야 합니다. 카카오 키와 Firebase 파일은 `preview` 환경을 사용하고, 위 Push configuration의 로컬 파일 경로 export 및 APNs 서명 조건도 동일하게 적용합니다.
+
+```sh
+pnpm dlx eas-cli@latest build --platform ios --profile ios-qa-testflight
+pnpm dlx eas-cli@latest submit --platform ios --profile ios-qa-testflight --no-auto-testflight-setup
+```
+
+이 프로필의 제출 대상은 기존 내부 테스트 그룹이며, App Store 심사나 공개 배포를 수행하지 않습니다. 앱 빌드와 QA 웹의 커밋을 함께 기록하고 로그인·로그아웃 재시도·알림 권한·실행 상태별 수신과 클릭을 검증합니다.
+
 ## Android QA
 
 `android-qa` 프로필은 동일한 EAS 팀 프로젝트에서 QA 웹을 연결한 APK를 만듭니다. 패키지 이름은 `kr.hashi.app`이며, 빌드는 `apps/mobile`에서 실행합니다.
@@ -117,3 +128,13 @@ iOS·Android 서명은 EAS에서 관리합니다. 별도로 내려받은 서명 
 - Expo Go에서는 같은 네트워크에서 QR을 열거나, Android 에뮬레이터가 켜져 있을 때 개발 서버에서 `a`를 눌러 웹 첫 화면을 확인합니다. SDK 호환 Expo Go가 필요합니다.
 - 스플래시 이미지, 유지 시간과 페이드아웃은 Expo Go에서 확인하지 않고 iOS/Android 릴리스 빌드의 최초 실행에서 확인합니다.
 - `pnpm build:mobile`은 JS 번들을 생성하며 설치용 바이너리를 만들지 않습니다.
+
+## Push reception and navigation — HASHI-306
+
+- FCM data의 notificationId/type/targetId만 정규화하여 웹에 전달하며 제목·본문·토큰·임의 URL을 브리지나 영속 저장소에 보관하지 않습니다. 개인 소식 15종과 notificationId 없는 SERVICE_NOTICE 공지 targetId를 구분합니다.
+- RN은 실행 중/백그라운드/종료 후 알림 클릭을 수집하고 최신 클릭을 웹 완료 ACK까지 메모리에 유지합니다. cold-start와 opened 중복, 이전 문서 ACK, 최신 클릭을 덮는 과거 ACK를 차단합니다. 명시적 로그아웃은 이전 보류 클릭과 배너를 지웁니다.
+- AuthSessionRestoreGate 하위의 NativePushListener가 회원 세션의 목록·홈 미읽음을 갱신합니다. 비회원 클릭은 기존 소식 로그인 화면으로 보내고 로그인 후 다시 전달합니다. 읽음과 현재 대상 확인은 알림함의 같은 선택 로직을 사용합니다.
+- 성공/명시적 닫기 시 원래 history의 클릭 의도를 제거하므로 뒤로/앞으로 돌아와 자동 이동하지 않습니다. 실패는 자동 성공 ACK하지 않고 다시 시도하거나 소식 목록으로 돌아갈 수 있게 합니다.
+- 입금 안내는 HASHI-308 화면에 연결하고, 예약 대안은 기존 소식 resolver의 준비 중 경로를 사용합니다. 푸시 클릭은 소식 알림과 같은 목적지 해석을 사용합니다.
+
+SERVICE_NOTICE 수신은 공지 캐시만 갱신하며 회원·비회원 모두 기존 공개 공지 상세로 이동합니다. 개인 소식 읽음 API는 호출하지 않습니다. 웹은 상세 성공 또는 명시적 닫기·404 목록 복귀 후에만 ACK하고, 조회 실패는 현재 문서의 보류 클릭으로 유지해 재시도합니다. ready 이전 수신도 공지·소식 scope를 각각 전달하며, scope가 없는 구버전 수신 이벤트는 개인 소식으로 처리합니다.
