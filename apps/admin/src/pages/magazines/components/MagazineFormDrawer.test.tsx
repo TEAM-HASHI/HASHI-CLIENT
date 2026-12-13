@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import { MagazineFormDrawer } from '@/pages/magazines/components/MagazineFormDrawer'
 import { useMagazineDetailQuery } from '@/pages/magazines/queries/useMagazineDetailQuery'
 import { useRestaurantCatalogQuery } from '@/pages/restaurants/queries/useRestaurantCatalogQuery'
@@ -18,6 +19,8 @@ vi.mock('@/pages/magazines/mutations/useMagazineMutations', () => ({
   useCreateMagazineMutation: vi.fn(),
   useUpdateMagazineMutation: vi.fn(),
 }))
+
+vi.mock('@/shared/api/uploadMediaAsset', () => ({ uploadMediaAsset: vi.fn() }))
 
 const mutate = vi.fn()
 const detail = {
@@ -126,4 +129,63 @@ it('blocks saving after detail load failure, enforces the selection limit, and o
     },
     expect.anything(),
   )
+})
+
+it('blocks incomplete replacements and retries only the failed card in its original position', async () => {
+  const upload = vi.mocked(uploadMediaAsset)
+  let finish!: (id: string) => void
+  upload
+    .mockResolvedValueOnce('banner')
+    .mockResolvedValueOnce('thumbnail')
+    .mockRejectedValueOnce(new Error('failed'))
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    .mockResolvedValueOnce('first')
+  render(<MagazineFormDrawer {...props} />)
+  const choose = (label: string, ...names: string[]) =>
+    fireEvent.change(screen.getByLabelText(label), {
+      target: {
+        files: names.map(
+          (name) => new File([name], name + '.png', { type: 'image/png' }),
+        ),
+      },
+    })
+  const save = () =>
+    fireEvent.click(screen.getByRole('button', { name: '변경사항 저장' }))
+  choose('새 배너로 교체', 'banner')
+  choose('새 썸네일로 교체', 'thumbnail')
+  fireEvent.click(screen.getByLabelText('카드뉴스 전체 교체'))
+  choose('카드뉴스 이미지 선택', 'first', 'second')
+  await screen.findByText('failed')
+  save()
+  expect(mutate).not.toHaveBeenCalled()
+  await act(async () => finish('second'))
+  save()
+  expect(mutate).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'first.png 다시 시도' }))
+  await screen.findByAltText('first.png 카드뉴스 미리보기')
+  save()
+  expect(mutate).toHaveBeenCalledExactlyOnceWith(
+    {
+      magazineId: 5,
+      input: {
+        bannerImageAssetId: 'banner',
+        thumbnailImageAssetId: 'thumbnail',
+        cardNews: [{ imageAssetId: 'first' }, { imageAssetId: 'second' }],
+      },
+    },
+    expect.anything(),
+  )
+  expect(
+    upload.mock.calls.map(([file, purpose]) => [file.name, purpose]),
+  ).toEqual([
+    ['banner.png', 'MAGAZINE_BANNER'],
+    ['thumbnail.png', 'MAGAZINE_THUMBNAIL'],
+    ['first.png', 'MAGAZINE_CARD_NEWS'],
+    ['second.png', 'MAGAZINE_CARD_NEWS'],
+    ['first.png', 'MAGAZINE_CARD_NEWS'],
+  ])
 })

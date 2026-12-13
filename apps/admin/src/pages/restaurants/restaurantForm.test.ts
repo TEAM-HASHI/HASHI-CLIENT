@@ -41,10 +41,8 @@ const createValidForm = () => {
   form.maxPrice = '8000'
   form.images = [
     {
-      fileKey: 'uploads/restaurants/2026/07/12/a.webp',
-      fileUrl: 'https://cdn.example/a.webp',
-      fileName: 'a.webp',
-      contentType: 'image/webp',
+      assetId: 'new-asset',
+      file: new File(['image'], 'a.webp', { type: 'image/webp' }),
     },
   ]
   form.hashtags = '현지인맛집'
@@ -123,7 +121,7 @@ describe('restaurant form serializers', () => {
       priceCurrency: 'JPY',
       minPrice: 3000,
       maxPrice: 8000,
-      imageKeys: ['uploads/restaurants/2026/07/12/a.webp'],
+      imageAssetIds: ['new-asset'],
       menus: [],
       hashtags: ['현지인맛집'],
       curationTypes: ['hashi-pick'],
@@ -190,8 +188,9 @@ describe('restaurant form serializers', () => {
     ).toEqual({ placeType: 'cafe' })
   })
 
-  it('sends only uploaded keys when image replacement is enabled', () => {
+  it('sends ordered new and existing images when replacement is enabled', () => {
     const form = createValidForm()
+    form.images.push({ id: 12, fileName: 'existing' })
 
     expect(
       toUpdateRestaurantBody(form, new Set(), {
@@ -200,7 +199,7 @@ describe('restaurant form serializers', () => {
         businessHours: true,
       }),
     ).toMatchObject({
-      imageKeys: ['uploads/restaurants/2026/07/12/a.webp'],
+      images: [{ imageAssetId: 'new-asset' }, { restaurantImageId: 12 }],
       businessHours: expect.arrayContaining([
         expect.objectContaining({ dayOfWeek: 'SUNDAY' }),
       ]),

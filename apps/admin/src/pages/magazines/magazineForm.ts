@@ -146,7 +146,7 @@ export const validateMagazineForm = (
   }
   if (
     (mode === 'create' || form.replaceCardNews) &&
-    new Set(form.cardNews.map((image) => image.fileKey)).size !==
+    new Set(form.cardNews.map((image) => image.assetId)).size !==
       form.cardNews.length
   )
     errors.cardNews = '같은 카드뉴스 이미지는 중복해서 등록할 수 없습니다.'
@@ -165,11 +165,11 @@ export const toCreateMagazineBody = (
   if (!form.thumbnail) throw new Error('썸네일 이미지를 업로드해주세요.')
   return {
     title: form.title.trim(),
-    bannerKey: form.banner.fileKey,
-    thumbnailKey: form.thumbnail.fileKey,
+    bannerImageAssetId: form.banner.assetId,
+    thumbnailImageAssetId: form.thumbnail.assetId,
     instagramRedirectUrl: form.instagramRedirectUrl.trim(),
     ...detailBody(form),
-    cardNews: form.cardNews.map((image) => ({ imageKey: image.fileKey })),
+    cardNews: form.cardNews.map((image) => ({ imageAssetId: image.assetId })),
   }
 }
 
@@ -182,15 +182,17 @@ export const toUpdateMagazineBody = (
   if (dirtyFields.has('instagramRedirectUrl')) {
     body.instagramRedirectUrl = form.instagramRedirectUrl.trim()
   }
-  if (form.banner) body.bannerKey = form.banner.fileKey
-  if (form.thumbnail) body.thumbnailKey = form.thumbnail.fileKey
+  if (form.banner) body.bannerImageAssetId = form.banner.assetId
+  if (form.thumbnail) body.thumbnailImageAssetId = form.thumbnail.assetId
   const detail = detailBody(form)
   if (dirtyFields.has('content')) body.content = detail.content
   if (dirtyFields.has('hashtags')) body.hashtags = detail.hashtags
   if (dirtyFields.has('restaurantIds'))
     body.restaurantIds = detail.restaurantIds
   if (form.replaceCardNews)
-    body.cardNews = form.cardNews.map((image) => ({ imageKey: image.fileKey }))
+    body.cardNews = form.cardNews.map((image) => ({
+      imageAssetId: image.assetId,
+    }))
   if (Object.keys(body).length === 0) {
     throw new Error('수정할 필드를 하나 이상 입력해주세요.')
   }

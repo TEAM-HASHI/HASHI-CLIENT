@@ -23,7 +23,9 @@ export interface RestaurantMenuForm {
   name: string
   description: string
   image: UploadedImage | null
-  existingImageUrl: string | null
+  rowId: string
+  menuId?: number
+  existingImage: { sourceUrl?: string; assetId?: string } | null
   priceCurrency: string
   priceAmount: string
   main: boolean
@@ -45,7 +47,7 @@ export interface RestaurantScalarFields {
 }
 
 export interface RestaurantFormState extends RestaurantScalarFields {
-  images: UploadedImage[]
+  images: (UploadedImage | { id: number; fileName: string; fileUrl?: string })[]
   existingImageUrls: string[]
   menus: RestaurantMenuForm[]
   hashtags: string
@@ -133,13 +135,28 @@ export const createRestaurantFormFromPrefill = (
     priceCurrency: view.priceCurrency || 'JPY',
     minPrice: view.minPrice == null ? '' : String(view.minPrice),
     maxPrice: view.maxPrice == null ? '' : String(view.maxPrice),
-    images: [],
-    existingImageUrls: view.images.map(({ sourceUrl }) => sourceUrl),
-    menus: view.menus.map((menu) => ({
+    images: view.images.flatMap(({ restaurantImageId, sourceUrl }, index) =>
+      restaurantImageId
+        ? [
+            {
+              id: restaurantImageId,
+              fileName: `기존 식당 이미지 ${index + 1}`,
+              fileUrl: sourceUrl,
+            },
+          ]
+        : [],
+    ),
+    existingImageUrls: view.images.flatMap(
+      ({ restaurantImageId, sourceUrl }) =>
+        !restaurantImageId && sourceUrl ? [sourceUrl] : [],
+    ),
+    menus: view.menus.map((menu, index) => ({
+      rowId: `saved-${index}`,
+      menuId: menu.menuId,
       name: menu.name,
       description: menu.description,
       image: null,
-      existingImageUrl: menu.image?.sourceUrl ?? null,
+      existingImage: menu.image,
       priceCurrency: menu.priceCurrency || 'JPY',
       priceAmount: menu.priceAmount == null ? '' : String(menu.priceAmount),
       main: menu.main,
@@ -190,14 +207,20 @@ const serializeBusinessHours = (
   })
 
 const serializeMenus = (menus: RestaurantMenuForm[]): MenuBody[] =>
-  menus.map((menu) => ({
-    name: menu.name.trim(),
-    description: menu.description.trim(),
-    ...(menu.image ? { imageKey: menu.image.fileKey } : {}),
-    priceCurrency: menu.priceCurrency,
-    priceAmount: parseMoney(menu.priceAmount, '메뉴 가격'),
-    main: menu.main,
-  }))
+  menus.map((menu) => {
+    const imageAssetId = menu.image?.assetId ?? menu.existingImage?.assetId
+    if (menu.existingImage && !imageAssetId)
+      throw new Error('기존 메뉴 이미지를 교체하거나 제거해주세요.')
+    return {
+      ...(menu.menuId != null ? { menuId: menu.menuId } : {}),
+      name: menu.name.trim(),
+      description: menu.description.trim(),
+      ...(imageAssetId ? { imageAssetId } : {}),
+      priceCurrency: menu.priceCurrency,
+      priceAmount: parseMoney(menu.priceAmount, '메뉴 가격'),
+      main: menu.main,
+    }
+  })
 
 export const parseRestaurantHashtags = (value: string): string[] =>
   value
@@ -220,7 +243,11 @@ export const toCreateRestaurantBody = (
   priceCurrency: form.priceCurrency,
   minPrice: parseMoney(form.minPrice, '최소 가격'),
   maxPrice: parseMoney(form.maxPrice, '최대 가격'),
-  imageKeys: form.images.map(({ fileKey }) => fileKey),
+  imageAssetIds: form.images.map((image) => {
+    if (!('assetId' in image))
+      throw new Error('새 식당 이미지를 업로드해주세요.')
+    return image.assetId
+  }),
   menus: serializeMenus(form.menus),
   hashtags: parseRestaurantHashtags(form.hashtags),
   curationTypes: form.curationTypes,
@@ -246,7 +273,11 @@ export const toUpdateRestaurantBody = (
   })
 
   if (replacements.images) {
-    body.imageKeys = form.images.map(({ fileKey }) => fileKey)
+    body.images = form.images.map((image) =>
+      'id' in image
+        ? { restaurantImageId: image.id }
+        : { imageAssetId: image.assetId },
+    )
   }
   if (replacements.menus) {
     body.menus = serializeMenus(form.menus)

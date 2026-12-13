@@ -51,28 +51,30 @@
 
 ## Upload Boundary
 
-1. `POST /api/v1/uploads/presigned-urls`에 `usage`, `files`(1~10개의 `contentType`, `fileSize`)를 전송합니다.
-2. 응답의 `uploads` 항목별 `uploadUrl`로 동일한 `Content-Type`과 file body를 `PUT`합니다.
-3. 성공한 `fileKey`만 admin create/update body에 포함합니다.
-4. JPEG/PNG/WebP, 최대 5MB를 API 호출 전에 검증합니다.
-5. 실패 파일은 재시도/제거할 수 있고 pending/failed count를 form validation에 전달합니다.
+1. JPEG/PNG/WebP 파일을 검증합니다. 크기는 0바이트를 초과해야 하며 카드뉴스·공지는 최대 10MB, 나머지는 최대 5MB입니다.
+2. 파일마다 `POST /api/v1/media/assets`로 `purpose`와 `files`의 `contentType`, `fileSize`를 전송합니다.
+3. 응답 크기를 확인하고 반환한 URL·메서드·필수 헤더로 파일을 전송합니다. 저장소에 앱 인증 정보와 쿠키를 보내지 않으며 브라우저가 Content-Length를 지정합니다.
+4. 전송 성공 후 `POST /api/v1/media/assets/complete`를 호출합니다. 처리 중에는 `GET /api/v1/media/assets`로 상태를 조회하고 READY인 자산 ID만 제출합니다.
+5. 선택 순서를 유지하고 업로드 중이거나 실패한 항목이 있으면 저장을 막습니다. 실패한 파일만 재시도하며 제거·교체·이탈 시 진행 중인 요청을 취소합니다.
 
 ## Restaurant Write Rules
 
-- create required scalar와 imageKeys/hashtags 최소 1개, 7개 businessHours를 검증합니다.
+- create required scalar와 imageAssetIds/hashtags 최소 1개, 7개 businessHours를 검증합니다.
 - menu는 name, description, priceCurrency, priceAmount, main을 완전한 값으로 직렬화합니다.
 - 휴무일은 `{ dayOfWeek, closed: true }`만 전송합니다.
 - open/close 순서, paired break, break 범위를 검증합니다.
 - update scalar는 dirty field만 전송하고 빈 문자열로 clear하지 않습니다.
 - collection은 전체 교체 toggle이 켜진 경우에만 body에 포함합니다.
-- 기존 CDN URL을 storage key로 변환하지 않습니다.
+- 수정 시 `images`에 기존 `restaurantImageId` 또는 신규 `imageAssetId`를 순서대로 보냅니다. 메뉴를 수정할 때 기존 `menuId`와 READY 이미지의 `imageAssetId`를 유지합니다.
+- 기존 CDN URL을 storage key로 변환하지 않습니다. 메뉴 전체 교체 시 URL만 있거나 READY가 아닌 메뉴 이미지는 관리자가 직접 교체하거나 제거해야 합니다.
 - create/update 응답의 soft delete 상태는 `deleted` 필드를 사용합니다.
 
 ## Magazine Write Rules
 
-- create는 title, uploaded bannerKey/thumbnailKey, http(s) Instagram URL을 요구합니다.
+- create는 title, bannerImageAssetId/thumbnailImageAssetId, http(s) Instagram URL을 요구합니다.
 - update는 dirty title/URL과 새로 업로드된 banner/thumbnail만 전송합니다.
-- title 150자, image key 500자, URL 255자 제한을 backend contract에 맞춥니다.
+- 카드뉴스는 생성 또는 전체 교체 시에만 `cardNews[].imageAssetId`로 전송합니다. 전체 교체 시 빈 배열은 모두 삭제를 의미합니다.
+- title 150자, URL 255자 제한을 backend contract에 맞춥니다.
 
 ## Data Boundaries
 
