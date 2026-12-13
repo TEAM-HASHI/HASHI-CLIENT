@@ -4,13 +4,17 @@ import { showToast } from '@hashi/hds-ui'
 import { ROUTES } from '@/app/router/path'
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
+import { notifyAppleOnboardingExpired } from '@/features/auth/api/appleOnboarding'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
 import { checkIsAuthRequiredError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { captureError } from '@/shared/lib/sentry'
 import { queryClient } from '@/shared/lib/queryClient'
-import { isHashiApp, supportsAppAppleLogin } from '@/shared/auth/appAuthChannel'
+import {
+  isHashiApp,
+  supportsAppAppleOnboarding,
+} from '@/shared/auth/appAuthChannel'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import {
   clearAuthSession,
@@ -53,7 +57,7 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
   if (isHashiApp()) {
     if (previousToken) return
     const canResumeAppleOnboarding = () =>
-      supportsAppAppleLogin() && getCurrentPathname() === ROUTES.profileNew
+      supportsAppAppleOnboarding() && getCurrentPathname() === ROUTES.profileNew
     const resumeAppleOnboarding = canResumeAppleOnboarding()
     if (resumeAppleOnboarding && previousStatus === 'onboarding') return
     try {
@@ -70,7 +74,12 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
         session.status === 'apple-onboarding' &&
         canResumeAppleOnboarding()
       ) {
-        setOnboardingSession()
+        setOnboardingSession('apple')
+      } else if (
+        session.status === 'apple-onboarding-expired' &&
+        canResumeAppleOnboarding()
+      ) {
+        notifyAppleOnboardingExpired()
       }
     } catch (error) {
       if (resumeAppleOnboarding && canRestore() && canResumeAppleOnboarding())

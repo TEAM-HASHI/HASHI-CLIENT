@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/app/router/path'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { getInternalRedirectPath } from '@/features/auth/utils/authRedirect'
+import { supportsAppAppleOnboarding } from '@/shared/auth/appAuthChannel'
 import {
   setOnboardingSession,
   startAuthenticatedSession,
@@ -44,7 +45,14 @@ export const useAppLogin = () => {
             showToast({ children: appleFailureMessage[session.reason] })
           } else if (session.status === 'unregistered') {
             if (action === APPLE_LOGIN_ACTION) {
-              setOnboardingSession()
+              if (!supportsAppAppleOnboarding()) {
+                showToast({
+                  children:
+                    'Apple 계정으로 가입하려면 앱을 최신 버전으로 업데이트해주세요.',
+                })
+                return
+              }
+              setOnboardingSession('apple')
               navigate(ROUTES.profileNew)
             } else {
               showToast({

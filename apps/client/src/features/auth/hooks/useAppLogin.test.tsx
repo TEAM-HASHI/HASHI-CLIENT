@@ -15,6 +15,7 @@ import { ROUTES } from '@/app/router/path'
 import { AuthOnlyRoute } from '@/app/router/RouteGuards'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { useAppLogin } from '@/features/auth/hooks/useAppLogin'
+import { supportsAppAppleOnboarding } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAccessToken,
@@ -25,6 +26,9 @@ vi.mock('@/features/auth/api/appWebViewSession', () => ({
   requestAppWebViewSession: vi.fn(),
 }))
 vi.mock('@hashi/hds-ui', () => ({ showToast: vi.fn() }))
+vi.mock('@/shared/auth/appAuthChannel', () => ({
+  supportsAppAppleOnboarding: vi.fn(),
+}))
 
 const Login = ({ action }: { action: 'login' | typeof APPLE_LOGIN_ACTION }) => {
   const login = useAppLogin()
@@ -35,6 +39,7 @@ const renderLogin = (action: 'login' | typeof APPLE_LOGIN_ACTION) =>
   render(
     <MemoryRouter initialEntries={[ROUTES.loginRequired]}>
       <Routes>
+        <Route path={ROUTES.home} element={<h1>홈</h1>} />
         <Route
           path={ROUTES.loginRequired}
           element={<Login action={action} />}
@@ -53,6 +58,7 @@ afterEach(() => {
 })
 
 it('opens the existing onboarding route without an authenticated session for a new Apple user', async () => {
+  vi.mocked(supportsAppAppleOnboarding).mockReturnValue(true)
   vi.mocked(requestAppWebViewSession).mockResolvedValue({
     status: 'unregistered',
   })
@@ -64,6 +70,39 @@ it('opens the existing onboarding route without an authenticated session for a n
   ).toBeVisible()
   expect(getAuthSessionStatus()).toBe('onboarding')
   expect(getAccessToken()).toBeUndefined()
+})
+
+it('offers an app update instead of opening an unusable form on an older QA build', async () => {
+  vi.mocked(supportsAppAppleOnboarding).mockReturnValue(false)
+  vi.mocked(requestAppWebViewSession).mockResolvedValue({
+    status: 'unregistered',
+  })
+  renderLogin(APPLE_LOGIN_ACTION)
+  fireEvent.click(screen.getByRole('button', { name: '로그인' }))
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith({
+      children: expect.stringContaining('업데이트'),
+    }),
+  )
+  expect(getAuthSessionStatus()).toBe('unauthenticated')
+  expect(
+    screen.queryByRole('heading', { name: '프로필 생성' }),
+  ).not.toBeInTheDocument()
+})
+
+it('still signs in an existing Apple member on an older QA build', async () => {
+  vi.mocked(supportsAppAppleOnboarding).mockReturnValue(false)
+  vi.mocked(requestAppWebViewSession).mockResolvedValue({
+    status: 'authenticated',
+    accessToken: 'web-access',
+    subjectId: 42,
+  })
+  renderLogin(APPLE_LOGIN_ACTION)
+  fireEvent.click(screen.getByRole('button', { name: '로그인' }))
+  expect(await screen.findByRole('heading', { name: '홈' })).toBeVisible()
+  expect(getAuthSessionStatus()).toBe('authenticated')
+  expect(getAccessToken()).toBe('web-access')
+  expect(showToast).not.toHaveBeenCalled()
 })
 
 it('keeps the existing web signup notice for an unregistered Kakao app user', async () => {

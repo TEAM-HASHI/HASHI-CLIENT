@@ -58,6 +58,7 @@ export const nativeAppAuth = createAppAuthSession({
         getAuthorizationCode: getAppleAuthorizationCode,
         login: api.loginWithApple,
         canRestoreOnboarding: api.canRestoreAppleOnboarding,
+        requestOnboarding: api.requestOnboarding,
       }
     : undefined,
   readRefresh: () => getItemAsync(REFRESH_KEY),

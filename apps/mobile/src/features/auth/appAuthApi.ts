@@ -1,4 +1,9 @@
-import type { AppAppleLoginFailureReason } from '@hashi/mobile-webview-protocol/auth'
+import {
+  appleOnboardingEndpoints,
+  type AppAppleLoginFailureReason,
+  type AppleOnboardingRequest,
+  type AppleOnboardingResponse,
+} from '@hashi/mobile-webview-protocol/auth'
 
 import { getHttpsUrl } from '../../shared/getHttpsUrl'
 import {
@@ -103,15 +108,14 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
     const result = record(await request(path, credentials))
     if (result.registered === false) {
       const { onboardingToken } = result
-      return {
-        registered: false,
-        ...(path === APPLE_LOGIN_PATH &&
-        typeof onboardingToken === 'string' &&
-        onboardingToken.trim() &&
-        onboardingToken.length <= 4096
-          ? { onboardingToken }
-          : {}),
-      } as const
+      if (path !== APPLE_LOGIN_PATH) return { registered: false } as const
+      if (
+        typeof onboardingToken !== 'string' ||
+        !onboardingToken.trim() ||
+        onboardingToken.length > 4096
+      )
+        throw new AppAppleLoginError('app-session-rejected')
+      return { registered: false, onboardingToken } as const
     }
     if (result.registered !== true) throw new Error('Invalid login result')
     return { registered: true, tokens: tokens(result.tokens) } as const
@@ -136,6 +140,59 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
       } catch (error) {
         if (error instanceof AppSessionExpired) return false
         throw error
+      }
+    },
+    async requestOnboarding(
+      { operation, body }: AppleOnboardingRequest,
+      token: string,
+      signal?: AbortSignal,
+    ): Promise<
+      AppleOnboardingResponse | { status: 'completed'; tokens: AppTokens }
+    > {
+      if (!base) throw new Error('Missing HTTPS app API URL')
+      const controller = new AbortController()
+      const cancel = () => controller.abort()
+      if (signal?.aborted) cancel()
+      signal?.addEventListener('abort', cancel, { once: true })
+      const timeout = setTimeout(() => controller.abort(), 10_000)
+      try {
+        const response = await fetch(
+          new URL(`/${appleOnboardingEndpoints[operation]}`, base),
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(body),
+            credentials: 'omit',
+            redirect: 'error',
+            signal: controller.signal,
+          },
+        )
+        const result: unknown = await response
+          .json()
+          .catch((error: unknown) => {
+            if (response.ok) throw error
+            return null
+          })
+        if (operation === 'complete' && response.ok) {
+          const envelope = record(result)
+          if (envelope.success !== true)
+            throw new Error('Invalid onboarding response')
+          return {
+            status: 'completed',
+            tokens: tokens(record(envelope.data).tokens),
+          }
+        }
+        return {
+          status: 'onboarding-response',
+          httpStatus: response.status,
+          body: result,
+        }
+      } finally {
+        clearTimeout(timeout)
+        signal?.removeEventListener('abort', cancel)
       }
     },
     async reissue(refreshToken: string) {

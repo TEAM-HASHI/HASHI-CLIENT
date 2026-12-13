@@ -8,7 +8,7 @@ import { useAppAuthBridge } from './useAppAuthBridge'
 
 const capabilities = vi.hoisted(() => ({ apple: false }))
 vi.mock('react', () => ({
-  useRef: () => ({ current: null }),
+  useRef: (initial: unknown) => ({ current: initial }),
 }))
 
 vi.mock('../features/auth/nativeAppAuth', () => ({
@@ -20,6 +20,7 @@ vi.mock('../features/auth/nativeAppAuth', () => ({
     restoreAppleOnboarding: vi.fn(),
     logout: vi.fn(),
     loginWithApple: vi.fn(),
+    requestAppleOnboarding: vi.fn(),
   },
 }))
 
@@ -30,6 +31,7 @@ const messageFrom = (
   url: string,
   action = 'restore',
   resumeAppleOnboarding?: boolean,
+  request?: object,
 ) =>
   ({
     nativeEvent: {
@@ -39,6 +41,7 @@ const messageFrom = (
         id: requestId,
         action,
         resumeAppleOnboarding,
+        request,
       }),
     },
   }) as WebViewMessageEvent
@@ -56,6 +59,7 @@ describe('WebView app auth bridge', () => {
     capabilities.apple = false
     vi.mocked(nativeAppAuth.loginWithApple).mockReset()
     vi.mocked(nativeAppAuth.restoreAppleOnboarding).mockReset()
+    vi.mocked(nativeAppAuth.requestAppleOnboarding).mockReset()
   })
 
   it('requires both the Apple capability and the trusted WebView origin', async () => {
@@ -142,6 +146,76 @@ describe('WebView app auth bridge', () => {
     expect(onboardingScript).toMatch(
       /location\.pathname\s*===\s*"\/profile\/new"/,
     )
+  })
+
+  it('only forwards allowed Apple signup requests from the trusted profile page', async () => {
+    capabilities.apple = true
+    const bridge = useAppAuthBridge(webUrl)
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    const send = vi.mocked(nativeAppAuth.requestAppleOnboarding)
+    const action = 'apple-onboarding-request'
+    const request = { operation: 'availability', body: { nickname: 'HASHI' } }
+    bridge.onMessage(messageFrom(webUrl, action, undefined, request))
+    bridge.onMessage(
+      messageFrom(
+        'https://other.example.test/profile/new',
+        action,
+        undefined,
+        request,
+      ),
+    )
+    bridge.onMessage(
+      messageFrom(`${webUrl}profile/new`, action, undefined, {
+        ...request,
+        operation: 'arbitrary',
+      }),
+    )
+    expect(send).not.toHaveBeenCalled()
+
+    send.mockResolvedValue({
+      status: 'onboarding-response',
+      httpStatus: 200,
+      body: { success: true },
+    })
+    bridge.onMessage(
+      messageFrom(`${webUrl}profile/new`, action, undefined, request),
+    )
+    await vi.waitFor(() => expect(injectJavaScript).toHaveBeenCalledOnce())
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      request,
+      expect.any(AbortSignal),
+    )
+    expect(injectJavaScript.mock.calls[0][0]).toContain(
+      'location.pathname === "/profile/new"',
+    )
+  })
+
+  it('cancels the in-flight nickname check and does not inject its late result', async () => {
+    capabilities.apple = true
+    const bridge = useAppAuthBridge(webUrl)
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    const pending = Promise.withResolvers<AppAuthResult>()
+    const send = vi.mocked(nativeAppAuth.requestAppleOnboarding)
+    send.mockReturnValueOnce(pending.promise)
+    const route = `${webUrl}profile/new`
+    bridge.onMessage(
+      messageFrom(route, 'apple-onboarding-request', undefined, {
+        operation: 'availability',
+        body: { nickname: 'old' },
+      }),
+    )
+    const signal = send.mock.calls[0][1]
+    bridge.onMessage(messageFrom(route, 'cancel-apple-onboarding-request'))
+    expect(signal?.aborted).toBe(true)
+    pending.resolve({
+      status: 'onboarding-response',
+      httpStatus: 200,
+      body: {},
+    })
+    await pending.promise
+    expect(injectJavaScript).not.toHaveBeenCalled()
   })
 
   it('discards a pending auth reply when its WebView has been replaced', async () => {

@@ -1,3 +1,9 @@
+import {
+  isAppleOnboardingRead,
+  type AppleOnboardingRequest,
+  type AppleOnboardingResponse,
+} from '@hashi/mobile-webview-protocol/auth'
+
 export type AppTokens = { accessToken: string; refreshToken: string }
 type AppProof = { codeChallenge: string; codeVerifier: string }
 type LoginResult =
@@ -6,7 +12,13 @@ type LoginResult =
 
 export type AppAuthResult =
   | { status: 'exchange'; code: string; codeVerifier: string }
-  | { status: 'apple-onboarding' }
+  | {
+      status:
+        | 'apple-onboarding'
+        | 'apple-onboarding-expired'
+        | 'apple-onboarding-completed'
+    }
+  | AppleOnboardingResponse
   | {
       status: 'signed-out' | 'cancelled' | 'unregistered' | 'logout-unconfirmed'
     }
@@ -29,6 +41,13 @@ type Dependencies = {
     getAuthorizationCode: (signal: AbortSignal) => Promise<string | null>
     login: (authorizationCode: string) => Promise<LoginResult>
     canRestoreOnboarding?: (onboardingToken: string) => Promise<boolean>
+    requestOnboarding?: (
+      request: AppleOnboardingRequest,
+      token: string,
+      signal?: AbortSignal,
+    ) => Promise<
+      AppleOnboardingResponse | { status: 'completed'; tokens: AppTokens }
+    >
   }
   reissue: (refresh: string) => Promise<AppTokens>
   logout: (refresh: string) => Promise<void>
@@ -43,6 +62,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let refreshForLogout: string | undefined
   let unknownRevocation = false
   let pendingAppleOnboarding: string | undefined
+  let appleSignupCompleted = false
   let pendingRestore: Promise<AppAuthResult> | undefined
   let pendingLogin:
     | {
@@ -180,6 +200,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
         : Promise.resolve({ status: 'cancelled' })
     }
     pendingAppleOnboarding = undefined
+    appleSignupCompleted = false
     const version = generation
     const controller = new AbortController()
     const result = enqueue(() => restoreSavedSession(version, 'explicit'))
@@ -234,8 +255,54 @@ export const createAppAuthSession = (deps: Dependencies) => {
           return null
         if (valid) return { status: 'apple-onboarding' }
         pendingAppleOnboarding = undefined
-        return null
+        return { status: 'apple-onboarding-expired' }
       })
+    },
+    requestAppleOnboarding(
+      request: AppleOnboardingRequest,
+      signal?: AbortSignal,
+    ) {
+      const version = generation
+      const run = async (): Promise<AppAuthResult> => {
+        const token = pendingAppleOnboarding
+        const send = deps.apple?.requestOnboarding
+        if (!send || version !== generation || signal?.aborted) {
+          return { status: 'signed-out' }
+        }
+        if (!token) {
+          return {
+            status: appleSignupCompleted
+              ? 'cancelled'
+              : 'apple-onboarding-expired',
+          }
+        }
+        const result = await send(request, token, signal)
+        if (version !== generation || signal?.aborted) {
+          return { status: 'signed-out' }
+        }
+        if (pendingAppleOnboarding !== token) return { status: 'cancelled' }
+        if (result.status === 'onboarding-response') {
+          if (result.httpStatus === 401) {
+            pendingAppleOnboarding = undefined
+            return { status: 'apple-onboarding-expired' }
+          }
+          return result
+        }
+        pendingAppleOnboarding = undefined
+        appleSignupCompleted = true
+        if (!(await saveTokens(result.tokens, version))) {
+          return { status: 'signed-out' }
+        }
+        try {
+          return await exchange(result.tokens.accessToken, version)
+        } catch {
+          // The account and app session already exist even without an exchange code.
+          return version === generation
+            ? { status: 'apple-onboarding-completed' }
+            : { status: 'signed-out' }
+        }
+      }
+      return isAppleOnboardingRead(request.operation) ? run() : enqueue(run)
     },
     restore() {
       if (pendingRestore) return pendingRestore
@@ -255,6 +322,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
     logout() {
       generation += 1
       pendingAppleOnboarding = undefined
+      appleSignupCompleted = false
       restoreAllowed = false
       pendingRestore = undefined
       pendingLogin?.controller.abort()

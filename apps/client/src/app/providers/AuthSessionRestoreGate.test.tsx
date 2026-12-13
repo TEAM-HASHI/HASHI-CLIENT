@@ -16,11 +16,12 @@ import { AuthSessionRestoreGate } from '@/app/providers/AuthSessionRestoreGate'
 import { ROUTES } from '@/app/router/path'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
+import { notifyAppleOnboardingExpired } from '@/features/auth/api/appleOnboarding'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
 import {
   isHashiApp,
   requestAppAuth,
-  supportsAppAppleLogin,
+  supportsAppAppleOnboarding,
 } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
@@ -52,13 +53,17 @@ vi.mock('@/features/auth/api/getAuthMe', () => ({
   getAuthMe: vi.fn(),
 }))
 
+vi.mock('@/features/auth/api/appleOnboarding', () => ({
+  notifyAppleOnboardingExpired: vi.fn(),
+}))
+
 vi.mock('@/shared/api/requestTokenReissue', () => ({
   requestTokenReissue: vi.fn(),
 }))
 
 vi.mock('@/shared/auth/appAuthChannel', () => ({
   isHashiApp: vi.fn(() => false),
-  supportsAppAppleLogin: vi.fn(() => false),
+  supportsAppAppleOnboarding: vi.fn(() => false),
   requestAppAuth: vi.fn(),
 }))
 
@@ -82,8 +87,9 @@ describe('AuthSessionRestoreGate', () => {
     mockedGetAuthMe.mockReset()
     mockedGetApiAccessToken.mockReset()
     vi.mocked(isHashiApp).mockReturnValue(false)
-    vi.mocked(supportsAppAppleLogin).mockReturnValue(false)
+    vi.mocked(supportsAppAppleOnboarding).mockReturnValue(false)
     vi.mocked(requestAppAuth).mockReset()
+    vi.mocked(notifyAppleOnboardingExpired).mockReset()
     vi.mocked(getMyProfileSummary).mockReset()
     clearAuthSession()
     queryClient.clear()
@@ -212,12 +218,16 @@ describe('AuthSessionRestoreGate', () => {
     expect(getAuthSessionStatus()).toBe('onboarding')
   })
 
-  it.each(['apple-onboarding', 'signed-out'] as const)(
+  it.each([
+    'apple-onboarding',
+    'apple-onboarding-expired',
+    'signed-out',
+  ] as const)(
     'reflects Apple onboarding restore on WebView reload (%s)',
     async (status) => {
       window.history.pushState({}, '', ROUTES.profileNew)
       vi.mocked(isHashiApp).mockReturnValue(true)
-      vi.mocked(supportsAppAppleLogin).mockReturnValue(true)
+      vi.mocked(supportsAppAppleOnboarding).mockReturnValue(true)
       vi.mocked(requestAppAuth).mockResolvedValue({ status })
       render(
         <AuthSessionRestoreGate>
@@ -233,6 +243,9 @@ describe('AuthSessionRestoreGate', () => {
         status === 'apple-onboarding' ? 'onboarding' : 'unauthenticated',
       )
       expect(getAccessToken()).toBeUndefined()
+      expect(notifyAppleOnboardingExpired).toHaveBeenCalledTimes(
+        status === 'apple-onboarding-expired' ? 1 : 0,
+      )
     },
   )
 
