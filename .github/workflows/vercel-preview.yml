@@ -60,9 +60,6 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PREVIEW_HOST: hashi-client-qa-gyeongbinmins-projects.vercel.app
       MOBILE_PREVIEW_HOST: mobile-qa.hashi.kr
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
       VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
 
     steps:
@@ -89,6 +86,7 @@ jobs:
 
       - name: Build Vercel Output
         env:
+          HASHI_SKIP_SENTRY_UPLOAD: 'true'
           VITE_KAKAO_REDIRECT_URI: https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao
         run: pnpm exec vercel build --token="$VERCEL_TOKEN"
 

@@ -16,6 +16,13 @@ const workflow = parse(
   readFileSync(path.join(__dirname, '../workflows/vercel-preview.yml'), 'utf8'),
 )
 const steps = workflow.jobs['deploy-preview'].steps
+
+test('preview build skips Sentry release upload without injecting upload secrets', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(build.env.HASHI_SKIP_SENTRY_UPLOAD, 'true')
+  assert.equal(workflow.jobs['deploy-preview'].env.SENTRY_AUTH_TOKEN, undefined)
+})
+
 const mobileHost = 'mobile-qa.hashi.kr'
 const webHost = 'hashi-client-qa-gyeongbinmins-projects.vercel.app'
 const previousId = 'dpl_previous123'
