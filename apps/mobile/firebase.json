@@ -1,0 +1,6 @@
+{
+  "react-native": {
+    "messaging_auto_init_enabled": false,
+    "messaging_android_notification_channel_id": "hashi"
+  }
+}

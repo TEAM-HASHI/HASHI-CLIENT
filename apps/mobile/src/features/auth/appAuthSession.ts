@@ -28,6 +28,7 @@ type Dependencies = {
   logout: (refresh: string) => Promise<void>
   createProof: () => Promise<AppProof>
   issueCode: (access: string, challenge: string) => Promise<string>
+  onAuthenticated?: (access: string, isCurrent: () => boolean) => Promise<void>
 }
 
 export const createAppAuthSession = (deps: Dependencies) => {
@@ -79,6 +80,17 @@ export const createAppAuthSession = (deps: Dependencies) => {
     const { codeChallenge, codeVerifier } = await deps.createProof()
     if (version !== generation) return { status: 'signed-out' }
     const code = await deps.issueCode(accessToken, codeChallenge)
+    const notify = deps.onAuthenticated
+    if (notify) {
+      // The one-time WebView code expires after 60s; device work must not delay it.
+      void Promise.resolve()
+        .then(() =>
+          version === generation
+            ? notify(accessToken, () => version === generation)
+            : undefined,
+        )
+        .catch(() => undefined)
+    }
     return version === generation
       ? { status: 'exchange', code, codeVerifier }
       : { status: 'signed-out' }
@@ -158,6 +170,38 @@ export const createAppAuthSession = (deps: Dependencies) => {
   }
 
   return {
+    withAccessToken(action: (accessToken: string) => Promise<unknown>) {
+      const version = generation
+      return enqueue(async () => {
+        if (
+          !restoreAllowed ||
+          version !== generation ||
+          (await deps.readLogoutIntent())
+        )
+          return false
+        const refresh = refreshForLogout ?? (await deps.readRefresh())
+        if (
+          !refresh?.trim() ||
+          refresh.length > MAX_REFRESH_LENGTH ||
+          version !== generation
+        )
+          return false
+        let tokens: AppTokens
+        try {
+          tokens = await deps.reissue(refresh)
+        } catch (error) {
+          if (!(error instanceof AppSessionExpired)) throw error
+          if (version === generation) {
+            refreshForLogout = undefined
+            await deps.clearRefresh()
+          }
+          return false
+        }
+        if (!(await saveTokens(tokens, version))) return false
+        await action(tokens.accessToken)
+        return version === generation
+      })
+    },
     login() {
       if (pendingLogin) return pendingLogin.result
       const version = generation

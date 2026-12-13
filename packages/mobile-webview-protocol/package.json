@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/navigation.ts",
     "./chrome": "./src/chrome.ts",
-    "./toast": "./src/toast.ts"
+    "./toast": "./src/toast.ts",
+    "./notifications": "./src/notifications.ts"
   }
 }

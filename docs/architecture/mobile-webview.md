@@ -11,6 +11,7 @@ HASHI Mobile (`apps/mobile`)은 Expo 기반 iOS/Android 앱입니다. 단일 Web
 - iOS TestFlight용 EAS 프로젝트 연결, Apple 배포 서명 및 내부 테스트 배포 완료
 - Android 실기기용 QA APK 빌드, Google Play 내부 테스트는 후속 작업
 - 앱의 카카오 로그인은 RN에서 처리하고, WebView는 일회용 코드 교환 후 기존 웹 인증 API를 사용합니다. 일반 브라우저 로그인은 그대로입니다.
+- RN은 설치 UUID·FCM 토큰·OS 알림 권한과 기기 등록을 관리합니다. 앱 시작·복귀·토큰 갱신은 권한을 조회하고, 권한 요청은 웹의 명시적인 브리지 동작에서만 실행합니다. 로그인 연결 실패는 새 앱 인증으로 재시도하며, 로그아웃은 같은 설치 ID를 서버에 보내 연결을 해제합니다. 계약·검증·서버 순서 보장의 한계는 [Notifications spec](../../apps/mobile/src/features/notifications/Notifications.spec.md)을 따릅니다.
 - iOS 왼쪽 가장자리 스와이프와 Android 시스템 뒤로가기는 웹에 뒤로가기를 요청하며, 예약·컬렉션 입력 보호를 우회하지 않음
 - 앱과 웹은 `@hashi/mobile-webview-protocol`에서 뒤로가기 메시지 형식과 검증을 공유합니다. 같은 WebView의 화면 이동은 문서 ID와 요청 번호로 확인합니다. 열린 팝업의 닫기, 화면별 뒤로가기, 기본 히스토리 순서로 처리하고 폼의 기존 이탈 확인을 유지합니다. 1.5초 안에 웹 응답 또는 이동을 확인하지 못하면 강제로 화면을 벗어나지 않습니다.
 - 컬렉션 팝업은 실제로 표시될 때 기존 닫기 동작을 등록합니다. 저장·이동·삭제 등 제출 중에는 앱 뒤로가기도 닫기 버튼과 마찬가지로 화면을 벗어나지 않습니다.
@@ -48,6 +49,14 @@ pnpm dev:mobile
 - 후속: 복원 실패 진단은 인증 값을 제외한 실패 단계만 기록하는 방식을 검토합니다. WebView 세션만 만료될 때의 자동 재연결과 로그아웃 서버 폐기 실패 시의 재시도 정책은 별도 검증 후 적용합니다.
 - 인증 브리지는 WebView 최상위 프레임의 메시지만 처리합니다. Android에서 발신 프레임을 확인할 수 없는 구형 System WebView는 앱 인증을 지원하지 않으므로 업데이트가 필요합니다. WebView 네이티브 패치 변경은 새 앱 빌드를 설치해야 반영됩니다.
 - iOS·Android에서 로그인과 취소, 앱 재실행 후 복원, WebView 계정 조회, 로그아웃 후 재실행을 확인합니다. 코드 교환의 CORS가 성공해도 WebView가 교차 사이트 쿠키를 저장·전송하는지는 실기기에서 별도로 확인합니다.
+
+## Push configuration — HASHI-302
+
+- 서버가 사용하는 Firebase 프로젝트에 `kr.hashi.app` Android/iOS 앱을 등록합니다. Android `google-services.json`, iOS `GoogleService-Info.plist`를 EAS 프로젝트의 파일형 환경변수 `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST`에 등록합니다. 기존 QA 프로필은 `preview`, 운영 프로필은 `production` 환경을 사용합니다. 파일과 인증 키는 저장소에 커밋하지 않습니다.
+- 로컬 native 빌드에서는 `apps/mobile/.env.local`에 해당 파일의 경로를 설정합니다. 한 플랫폼만 준비했다면 `HASHI_NATIVE_PLATFORM=ios` 또는 `android`도 지정합니다. 실제 Firebase 설정이 없는 플랫폼은 RNFB autolinking과 APNs entitlements를 제외하고 푸시 상태를 미설정으로 반환합니다.
+- Firebase 담당자는 Apple Developer 권한자가 준비한 APNs 인증키·Key ID·Team ID를 Firebase에 연결합니다. EAS의 앱 서명/스토어 제출 키와 Firebase의 APNs 연결은 각각 확인해야 합니다.
+- RNFB App/Messaging 27.2.0, Expo Notifications 58.1, expo-application을 사용합니다. iOS는 dynamic frameworks로 구성하며, Firebase 파일을 추가하거나 native dependency가 바뀐 뒤에는 새 네이티브 앱 빌드를 설치합니다. 기존 바이너리에 JS만 업데이트해서 FCM 지원을 추가할 수 없습니다.
+- 설치 ID·권한·브리지·로그인/로그아웃은 코드 테스트로 확인합니다. 실제 FCM 토큰·백그라운드 수신은 Firebase 설정과 물리 기기로 별도 검증합니다. 알림 설정 화면 API 연결, 포그라운드 배너와 푸시 탭 이동은 후속 작업입니다.
 
 ## iOS QA
 

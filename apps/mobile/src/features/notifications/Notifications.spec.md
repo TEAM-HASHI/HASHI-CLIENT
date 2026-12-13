@@ -1,0 +1,52 @@
+# RN notification foundation — HASHI-302
+
+## Scope / ownership
+
+RN owns installation identity, FCM registration tokens, OS authorization and lifecycle registration. The web may request device metadata, explicit OS authorization or OS settings through `@hashi/mobile-webview-protocol/notifications`. Authentication and FCM tokens are never returned to WebView, logs or history.
+
+This ticket does not connect the web notification preference toggles, marketing consent UI, foreground banners or push-tap destination routing. Those consume this foundation in subsequent work. The server's in-app preference and OS permission remain independent.
+
+## Installation identity
+
+- Generate UUID v4 once using expo-crypto; single-flight SecureStore initialization must finish successfully before returning it. Never fall back to a shared/static identifier or browser-generated installation ID.
+- Store `{ id, installedAt }` with `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`. Reuse after restart and logout. Compare expo-application installation time so an iOS keychain entry from an older installation is replaced after reinstall. Corrupt local metadata is replaced; storage failures propagate and permit retry.
+
+## API Integration Map
+
+| Trigger                            | API / data                            | Conditions and outcome                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App start, foreground, FCM refresh | `PUT /api/v1/notification-devices/me` | `X-Installation-Id`, platform IOS/ANDROID; optional pushToken only with actual granted permission and configured Firebase. No bearer for background device refresh. Backend preserves the existing member link for guest registration.                                                                                               |
+| Successful native login / restore  | Same PUT with current app bearer      | Run generation-guarded device work after issuing the WebView code, without delaying its 60-second lifetime or successful authentication. On failure retain a retry intent; foreground/token refresh uses a freshly rotated authenticated session without issuing an unused WebView code. Latest binding attempt owns the retry flag. |
+| Native logout                      | `POST /api/v1/auth/app/logout`        | Invalidate queued authenticated registration, drain in-flight client writes, and send the same installation header with the existing refresh body. Preserve installation/preferences. If local metadata lookup fails, still revoke auth and report `logout-unconfirmed`.                                                             |
+| Later web settings API integration | Existing GET/PUT device settings      | Obtain installation ID from the bridge. Not implemented by this foundation; lifecycle registration never sends marketingConsent or pushEnabled.                                                                                                                                                                                      |
+
+Native fetch uses HTTPS, credentials:omit, a 10-second HTTP deadline and validated success envelopes/settings. Token acquisition has a separate 10-second bound; failure registers platform metadata without claiming token availability. Endpoint and SDK errors do not appear as a granted permission or a successful current registration.
+
+## Permission / FCM lifecycle
+
+- App start and foreground only read authorization. OS prompts occur only for `request-permission`; opening OS settings requires `open-settings`. An open OS dialog never holds the registration/logout queue.
+- Support denied, undetermined, granted and iOS provisional/ephemeral authorization; return canAskAgain from the OS. Do not change server consent when OS authorization changes.
+- Create the `hashi` Android channel before requesting authorization or fetching a token. Expo and RNFB Android default-channel metadata must match.
+- Firebase Messaging 27.2 uses the backend's FCM token contract with `getToken`/`onTokenRefresh`; Installation ID messaging opt-in stays off. These deprecated-but-supported calls are isolated with explicit lint reasons until a coordinated backend migration. App auto-init is off until token acquisition is needed.
+- Register the background handler synchronously in the app entry, before root registration. OS-rendered notifications remain OS-owned; the handler does not retain payloads.
+
+## Bridge contract
+
+- Capability: HASHINotifications/1. Channel: hashi:notifications:v1. Actions: get-state, request-permission, open-settings.
+- Accept only the configured HTTPS web origin and a valid UUID request/document pair with a bounded future expiry. Drop expired, replayed, malformed and replaced-WebView replies. Existing WebView top-frame protection remains required.
+- Reply with installationId, platform, permission, canAskAgain, configured, tokenAvailable, registered. `registered` describes device registration, not a proof of member association. A registration error can return the actual current permission with registered=false.
+- Permission lookup/request and OS settings failures return status:error, even if an older granted snapshot exists. Only NotificationRegistrationError carries the current successfully read permission with registered=false.
+- The web helper shares pending actions, validates identity/state, drops extra fields, times out and cleans listeners on pagehide. Ordinary browsers/older apps report unsupported instead of fabricating native state.
+
+## Build / external setup
+
+GOOGLE_SERVICES_JSON and GOOGLE_SERVICE_INFO_PLIST are EAS file variables or local file paths. HASHI_NATIVE_PLATFORM=ios/android selects a one-platform local native build; EAS_BUILD_PLATFORM selects the remote target. Unconfigured targets exclude both RNFB modules from autolinking and do not enable APNs/background entitlements. Configured iOS uses dynamic frameworks for RNFB 27 SPM. Existing Kakao/build-properties settings are preserved.
+
+Firebase files and APNs credentials are external setup. Never commit them. Actual Firebase/APNs token issuance, native builds with real configuration, and delivery to physical iOS/Android devices require later QA. Expo Go and an older development binary cannot validate native FCM support.
+
+## Verification / API limits
+
+- Regression: UUID restart/reinstall/concurrency/storage failure, guest/granted/denied/token failure, serialized writes, queued stale binding, permission dialog/logout, fresh binding retry/overlap, late login/logout, same installation logout header, bridge origin/document/expiry/replay/timeout/unload, and Expo/RNFB build configuration compatibility.
+- Run focused mobile and client bridge/auth tests, root ESLint, both typechecks, `pnpm verify`, and Expo autolinking inspection for configured/unconfigured targets.
+- Contract was checked against generated types and current server source because live Swagger returned HTTP 404 during implementation. Runtime authenticated API and push delivery still require QA.
+- Client queue draining guarantees client-side ordering after observed responses. An aborted/timed-out HTTP request may still commit on the server after logout; the backend must validate the active app session when linking and order device registration against logout to fully prevent late relinking. This is a backend contract follow-up, not a guarantee supplied by AbortController.

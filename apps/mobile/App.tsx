@@ -31,6 +31,9 @@ import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
 import { useWebViewToast } from './src/webview/useWebViewToast'
+import { NOTIFICATION_USER_AGENT } from '@hashi/mobile-webview-protocol/notifications'
+import { useNativeNotifications } from './src/features/notifications/useNativeNotifications'
+import { useNotificationBridge } from './src/webview/useNotificationBridge'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
@@ -39,6 +42,8 @@ const insetsUserAgent =
 
 export const App = () => {
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
+  useNativeNotifications()
+  const onNotificationMessage = useNotificationBridge(WEB_URL, authView)
   const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
   const {
     reset,
@@ -92,9 +97,10 @@ export const App = () => {
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${NOTIFICATION_USER_AGENT} ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
+                    onNotificationMessage(event)
                     onNavigationMessage(event)
                     chrome.onMessage(event)
                     webViewToast.onMessage(event)

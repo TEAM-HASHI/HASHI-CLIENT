@@ -8,6 +8,10 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 
 import { createAppAuthApi } from './appAuthApi'
 import { createAppAuthSession } from './appAuthSession'
+import {
+  getInstallationId,
+  nativeNotifications,
+} from '../notifications/nativeNotifications'
 
 const REFRESH_KEY = 'hashi.app.refresh.v1'
 const LOGOUT_INTENT_KEY = 'hashi.app.logout-intent.v1'
@@ -21,9 +25,42 @@ const isKakaoCancellation = (error: unknown) =>
   /^(cancelled|canceled|access[ _-]?denied)$/i.test(error.code)
 
 let initialized = false
+let pendingDeviceBinding = false
+let bindingAttempt = 0
+let notificationAuthGeneration = 0
+let deviceBindingRetry: Promise<void> | undefined
+let notificationWrites = Promise.resolve()
 
-export const nativeAppAuth = createAppAuthSession({
+const bindDevice = async (access: string, isCurrent: () => boolean) => {
+  if (!isCurrent()) return
+  const attempt = ++bindingAttempt
+  nativeNotifications.finishLogout()
+  pendingDeviceBinding = true
+  try {
+    await nativeNotifications.bind(access)
+    if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = false
+  } catch {
+    if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = true
+  }
+}
+
+const session = createAppAuthSession({
   ...api,
+  onAuthenticated: bindDevice,
+  async logout(refresh) {
+    await notificationWrites
+    let id: string | undefined
+    let lookupFailed = false
+    try {
+      id = await getInstallationId()
+    } catch {
+      lookupFailed = true
+    }
+    // Still revoke the app session if local device metadata cannot be read.
+    await api.logout(refresh, id)
+    if (lookupFailed)
+      throw new Error('Notification device logout could not be confirmed')
+  },
   readRefresh: () => getItemAsync(REFRESH_KEY),
   writeRefresh: (token) => setItemAsync(REFRESH_KEY, token),
   clearRefresh: () => deleteItemAsync(REFRESH_KEY),
@@ -71,3 +108,41 @@ export const nativeAppAuth = createAppAuthSession({
     return { codeChallenge, codeVerifier }
   },
 })
+
+export const retryPendingDeviceBinding = () => {
+  if (!pendingDeviceBinding) return Promise.resolve()
+  const generation = notificationAuthGeneration
+  const attempt = bindingAttempt
+  deviceBindingRetry ??= session
+    .withAccessToken(async (access) => {
+      await bindDevice(access, () => generation === notificationAuthGeneration)
+    })
+    .then((authenticated) => {
+      if (
+        !authenticated &&
+        generation === notificationAuthGeneration &&
+        attempt === bindingAttempt
+      )
+        pendingDeviceBinding = false
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      deviceBindingRetry = undefined
+    })
+  return deviceBindingRetry
+}
+
+export const nativeAppAuth = {
+  login: session.login,
+  restore: session.restore,
+  logout: () => {
+    notificationAuthGeneration += 1
+    bindingAttempt += 1
+    pendingDeviceBinding = false
+    notificationWrites = nativeNotifications.prepareLogout()
+    return session.logout().then((result) => {
+      if (result.status === 'signed-out') nativeNotifications.finishLogout()
+      return result
+    })
+  },
+}

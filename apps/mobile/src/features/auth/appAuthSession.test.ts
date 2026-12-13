@@ -17,7 +17,10 @@ const deferred = <T>() => {
   return { promise, resolve, reject }
 }
 
-const setup = (initialRefresh: string | null = 'refresh-old') => {
+const setup = (
+  initialRefresh: string | null = 'refresh-old',
+  onAuthenticated?: (access: string, isCurrent: () => boolean) => Promise<void>,
+) => {
   let stored = initialRefresh
   let logoutPending = false
   const events: string[] = []
@@ -64,6 +67,7 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
       reissue: reissueSession,
       logout,
       issueCode,
+      onAuthenticated,
       createProof: async () => ({
         codeChallenge: 'challenge',
         codeVerifier: 'verifier',
@@ -86,6 +90,60 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     read: () => stored,
   }
 }
+
+describe('authenticated device binding retry', () => {
+  it('returns a one-time WebView code without waiting for optional device work', async () => {
+    const pending = deferred<void>()
+    const notify = vi.fn(() => pending.promise)
+    const { session } = setup('refresh-old', notify)
+    let delivered = false
+    const restore = session.restore().then((result) => {
+      delivered = true
+      return result
+    })
+    try {
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(delivered).toBe(true))
+      expect((await restore).status).toBe('exchange')
+    } finally {
+      pending.resolve(undefined)
+    }
+  })
+  it('uses a freshly rotated session without issuing an unused WebView code', async () => {
+    const { session, reissue, issueCode } = setup()
+    const bind = vi.fn<(access: string) => Promise<void>>(async () => undefined)
+    expect(await session.withAccessToken(bind)).toBe(true)
+    expect(reissue).toHaveBeenCalledWith('refresh-old')
+    expect(bind).toHaveBeenCalledExactlyOnceWith('app-access')
+    expect(issueCode).not.toHaveBeenCalled()
+  })
+
+  it('does not start native login or device binding for a guest', async () => {
+    const { session, getKakaoAccessToken, reissue } = setup(null)
+    const bind = vi.fn()
+    expect(await session.withAccessToken(bind)).toBe(false)
+    expect(bind).not.toHaveBeenCalled()
+    expect(reissue).not.toHaveBeenCalled()
+    expect(getKakaoAccessToken).not.toHaveBeenCalled()
+  })
+
+  it('ignores a session refresh completed after logout was requested', async () => {
+    const { session, reissue } = setup()
+    const pending = deferred<AppTokens>()
+    reissue.mockReturnValueOnce(pending.promise)
+    const bind = vi.fn()
+    const retry = session.withAccessToken(bind)
+    await vi.waitFor(() => expect(reissue).toHaveBeenCalledOnce())
+    const logout = session.logout()
+    pending.resolve({
+      accessToken: 'late-access',
+      refreshToken: 'late-refresh',
+    })
+    expect(await retry).toBe(false)
+    await logout
+    expect(bind).not.toHaveBeenCalled()
+  })
+})
 
 afterEach(() => {
   vi.useRealTimers()

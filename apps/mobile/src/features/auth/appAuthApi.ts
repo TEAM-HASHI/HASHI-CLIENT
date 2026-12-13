@@ -26,7 +26,12 @@ const tokens = (value: unknown): AppTokens => {
 export const createAppAuthApi = (apiUrl: string | undefined) => {
   const base = getHttpsUrl(apiUrl)
 
-  const post = async (path: string, body: object, access?: string) => {
+  const post = async (
+    path: string,
+    body: object,
+    access?: string,
+    installationId?: string,
+  ) => {
     if (!base) throw new Error('Missing HTTPS app API URL')
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10_000)
@@ -36,6 +41,7 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         headers: {
           'Content-Type': 'application/json',
           ...(access ? { Authorization: `Bearer ${access}` } : {}),
+          ...(installationId ? { 'X-Installation-Id': installationId } : {}),
         },
         body: JSON.stringify(body),
         signal: controller.signal,
@@ -68,8 +74,8 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
     async reissue(refreshToken: string) {
       return tokens(await post('app/reissue', { refreshToken }))
     },
-    async logout(refreshToken: string) {
-      await post('app/logout', { refreshToken })
+    async logout(refreshToken: string, installationId?: string) {
+      await post('app/logout', { refreshToken }, undefined, installationId)
     },
     async issueCode(accessToken: string, codeChallenge: string) {
       const { code } = record(
