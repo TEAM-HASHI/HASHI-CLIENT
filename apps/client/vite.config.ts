@@ -40,10 +40,10 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiBaseUrl =
     env.VITE_API_BASE_URL ?? process.env.VITE_API_BASE_URL ?? ''
-  const sentryAuthToken =
-    process.env.HASHI_SKIP_SENTRY_UPLOAD === 'true'
-      ? undefined
-      : process.env.SENTRY_AUTH_TOKEN
+  const isPreviewBuild = process.env.HASHI_PREVIEW_BUILD === 'true'
+  const sentryAuthToken = isPreviewBuild
+    ? undefined
+    : process.env.SENTRY_AUTH_TOKEN
 
   return {
     define: {
@@ -107,7 +107,9 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           ],
         },
       }),
-      ...(command === 'build' ? [seoPrerenderPlugin({ apiBaseUrl })] : []),
+      ...(command === 'build' && !isPreviewBuild
+        ? [seoPrerenderPlugin({ apiBaseUrl })]
+        : []),
       ...(sentryAuthToken
         ? [
             sentryVitePlugin({

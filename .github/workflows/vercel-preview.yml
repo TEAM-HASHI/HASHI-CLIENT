@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/vercel-preview.yml'
       - '.github/scripts/lighthouse-*.cjs'
+      - '.github/scripts/prepare-preview-routing.cjs'
       - '.github/scripts/preview-deployment.test.cjs'
       - 'apps/client/**'
       - 'configs/**'
@@ -23,6 +24,7 @@ on:
     paths:
       - '.github/workflows/vercel-preview.yml'
       - '.github/scripts/lighthouse-*.cjs'
+      - '.github/scripts/prepare-preview-routing.cjs'
       - '.github/scripts/preview-deployment.test.cjs'
       - 'apps/client/**'
       - 'configs/**'
@@ -84,9 +86,12 @@ jobs:
       - name: Pull Vercel Environment
         run: pnpm exec vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
 
+      - name: Prepare Preview Routes
+        run: node .github/scripts/prepare-preview-routing.cjs vercel.json
+
       - name: Build Vercel Output
         env:
-          HASHI_SKIP_SENTRY_UPLOAD: 'true'
+          HASHI_PREVIEW_BUILD: 'true'
           VITE_KAKAO_REDIRECT_URI: https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao
         run: pnpm exec vercel build --token="$VERCEL_TOKEN"
 

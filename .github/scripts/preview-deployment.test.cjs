@@ -17,10 +17,54 @@ const workflow = parse(
 )
 const steps = workflow.jobs['deploy-preview'].steps
 
-test('preview build skips Sentry release upload without injecting upload secrets', () => {
+test('preview build uses Preview mode without injecting Sentry upload secrets', () => {
   const build = steps.find(({ name }) => name === 'Build Vercel Output')
-  assert.equal(build.env.HASHI_SKIP_SENTRY_UPLOAD, 'true')
+  assert.equal(build.env.HASHI_PREVIEW_BUILD, 'true')
   assert.equal(workflow.jobs['deploy-preview'].env.SENTRY_AUTH_TOKEN, undefined)
+})
+
+test('Preview routes use one noindex SPA shell while keeping all known routes', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'hashi-preview-routing-'))
+  try {
+    const file = path.join(directory, 'vercel.json')
+    const original = JSON.parse(
+      readFileSync(path.join(__dirname, '../../vercel.json'), 'utf8'),
+    )
+    writeFileSync(file, JSON.stringify(original))
+    const prepare = steps.find(({ name }) => name === 'Prepare Preview Routes')
+    assert.equal(
+      prepare.run,
+      'node .github/scripts/prepare-preview-routing.cjs vercel.json',
+    )
+    const result = spawnSync(
+      process.execPath,
+      [path.join(__dirname, 'prepare-preview-routing.cjs'), file],
+      { encoding: 'utf8' },
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const preview = JSON.parse(readFileSync(file, 'utf8'))
+    assert.deepEqual(
+      preview.rewrites,
+      original.rewrites.map((rewrite) => ({
+        ...rewrite,
+        destination: '/index.html',
+      })),
+    )
+    assert.ok(preview.rewrites.some(({ source }) => source === '/profile/new'))
+    assert.ok(!preview.rewrites.some(({ source }) => source === '/(.*)'))
+    assert.ok(
+      preview.headers.some(
+        ({ source, headers }) =>
+          source === '/(.*)' &&
+          headers.some(
+            ({ key, value }) =>
+              key === 'X-Robots-Tag' && value === 'noindex, nofollow',
+          ),
+      ),
+    )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
 
 const mobileHost = 'mobile-qa.hashi.kr'
