@@ -3,25 +3,22 @@ import { act, renderHook } from '@testing-library/react'
 import { createElement, type PropsWithChildren } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ApiError } from '@/shared/api/apiError'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 import { restaurantPhotoQueryKeys } from '@/features/restaurantDetail/queries/restaurantPhotoQueryOptions'
-import { uploadReviewImages } from '@/features/review/api/uploadReviewImages'
 import { myReviewQueryKeys } from '@/features/review/queries/myReviewQueryKeys'
 import { updateReview } from '@/pages/reviewEdit/api/updateReview'
-import {
-  submitReviewUpdate,
-  useUpdateReviewMutation,
-} from '@/pages/reviewEdit/mutations/useUpdateReviewMutation'
+import { useUpdateReviewMutation } from '@/pages/reviewEdit/mutations/useUpdateReviewMutation'
 
-vi.mock('@/features/review/api/uploadReviewImages', () => ({
-  uploadReviewImages: vi.fn(),
-}))
 vi.mock('@/pages/reviewEdit/api/updateReview', () => ({
   updateReview: vi.fn(),
 }))
 
+vi.mock('@/shared/api/uploadMediaAsset', () => ({ uploadMediaAsset: vi.fn() }))
+
 beforeEach(() => {
-  vi.mocked(uploadReviewImages).mockReset()
+  vi.mocked(uploadMediaAsset).mockReset()
   vi.mocked(updateReview).mockReset()
 })
 
@@ -31,37 +28,67 @@ const variables = {
   rating: 4,
   keywordCodes: ['FOOD_IS_DELICIOUS'],
   content: '리뷰를 수정한 내용입니다.',
-  existingImageFileKeys: ['uploads/reviews/kept.jpg'],
+  existingReviewImageIds: [14],
   photoFiles: [new File(['image'], 'new.jpg', { type: 'image/jpeg' })],
 }
 
-describe('submitReviewUpdate', () => {
-  it('uploads only new files, then submits retained and new keys in order', async () => {
-    vi.mocked(uploadReviewImages).mockResolvedValue(['uploads/reviews/new.jpg'])
-    vi.mocked(updateReview).mockResolvedValue(undefined)
+const renderMutation = () => {
+  const client = new QueryClient()
+  const wrapper = ({ children }: PropsWithChildren) =>
+    createElement(QueryClientProvider, { client }, children)
+  return renderHook(() => useUpdateReviewMutation(5), { wrapper })
+}
 
-    await submitReviewUpdate(variables)
+describe('useUpdateReviewMutation', () => {
+  it('does not patch when image upload fails', async () => {
+    vi.mocked(uploadMediaAsset).mockRejectedValue(new Error('upload failed'))
+    const { result, unmount } = renderMutation()
+    await act(async () => {
+      await expect(result.current.mutateAsync(variables)).rejects.toThrow(
+        'upload failed',
+      )
+    })
+    expect(updateReview).not.toHaveBeenCalled()
+    unmount()
+  })
 
-    expect(uploadReviewImages).toHaveBeenCalledWith(variables.photoFiles)
-    expect(updateReview).toHaveBeenCalledWith(5, {
+  it('replaces a rejected asset on retry without re-uploading saved images', async () => {
+    vi.mocked(uploadMediaAsset)
+      .mockResolvedValueOnce('old')
+      .mockResolvedValueOnce('new')
+    vi.mocked(updateReview)
+      .mockRejectedValueOnce(
+        new ApiError(
+          {
+            success: false,
+            code: 'MEDIA-007',
+            message: 'already bound',
+            data: null,
+            timestamp: '2026-07-14T00:00:00.000Z',
+            path: '/api/v1/reviews/5',
+          },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(undefined)
+    const { result, unmount } = renderMutation()
+    await act(async () => {
+      await expect(result.current.mutateAsync(variables)).rejects.toThrow(
+        'already bound',
+      )
+      await result.current.mutateAsync(variables)
+    })
+    expect(uploadMediaAsset).toHaveBeenCalledTimes(2)
+    expect(updateReview).toHaveBeenLastCalledWith(5, {
       rating: 4,
       keywordCodes: ['FOOD_IS_DELICIOUS'],
       content: '리뷰를 수정한 내용입니다.',
-      imageFileKeys: ['uploads/reviews/kept.jpg', 'uploads/reviews/new.jpg'],
+      images: [{ reviewImageId: 14 }, { imageAssetId: 'new' }],
     })
+    unmount()
   })
 
-  it('does not patch when image upload fails', async () => {
-    vi.mocked(uploadReviewImages).mockRejectedValue(new Error('upload failed'))
-
-    await expect(submitReviewUpdate(variables)).rejects.toThrow('upload failed')
-    expect(updateReview).not.toHaveBeenCalled()
-  })
-})
-
-describe('useUpdateReviewMutation', () => {
   it('refreshes cached edit context and inactive detail before saving completes', async () => {
-    vi.mocked(uploadReviewImages).mockResolvedValue([])
     vi.mocked(updateReview).mockResolvedValue(undefined)
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
@@ -105,7 +132,6 @@ describe('useUpdateReviewMutation', () => {
   })
 
   it('invalidates affected review and restaurant caches after saving', async () => {
-    vi.mocked(uploadReviewImages).mockResolvedValue([])
     vi.mocked(updateReview).mockResolvedValue(undefined)
     const queryClient = new QueryClient()
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')

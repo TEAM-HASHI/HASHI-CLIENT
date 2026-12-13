@@ -52,6 +52,7 @@
 - [x] file input은 `accept="image/jpeg,image/png,image/webp"`와 `multiple`을 가집니다.
 - [x] file input이 변경되면 JPEG, PNG, WEBP이면서 장당 5MB 이하인 파일만 기존 `photoFiles` 뒤에 이어 `onPhotoFilesChange`에 전달합니다.
 - [x] `photoUrls`가 있으면 기존 리뷰 사진 미리보기로 표시하고, URL을 `File`로 변환하거나 업로드하지 않습니다.
+- [x] 기존 사진의 URL이 빈 문자열이면 같은 위치에 `사진을 불러올 수 없어요`와 삭제 버튼을 표시합니다. 사진 개수에 포함합니다.
 - [x] 기존 리뷰 사진 삭제 버튼을 누르면 해당 URL을 제외한 배열을 `onPhotoUrlsChange`에 전달합니다.
 - [x] 기존 사진의 별도 식별자를 관리하는 화면은 `onPhotoUrlDelete(index)`를 넘길 수 있고, 이 경우 삭제한 인덱스를 전달합니다.
 - [x] 지원하지 않는 MIME 타입은 `photoFiles`에 추가하지 않고 `JPG, PNG, WEBP 형식의 사진만 첨부할 수 있어요.`를 표시합니다.

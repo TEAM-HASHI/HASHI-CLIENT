@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 import { restaurantPhotoQueryKeys } from '@/features/restaurantDetail/queries/restaurantPhotoQueryOptions'
 import { uploadReviewImages } from '@/features/review/api/uploadReviewImages'
+import { useImageUpload } from '@/shared/hooks/useImageUpload'
 import { myReviewQueryKeys } from '@/features/review/queries/myReviewQueryKeys'
 import {
   updateReview,
@@ -11,37 +12,45 @@ import {
 
 export interface UpdateReviewVariables extends Omit<
   UpdateReviewBody,
-  'imageFileKeys'
+  'images'
 > {
   reviewId: number
   restaurantId?: number
-  existingImageFileKeys: string[]
+  existingReviewImageIds: number[]
   photoFiles: File[]
 }
 
-export const submitReviewUpdate = async ({
-  reviewId,
-  rating,
-  keywordCodes,
-  content,
-  existingImageFileKeys,
-  photoFiles,
-}: UpdateReviewVariables) => {
-  const uploadedImageFileKeys = await uploadReviewImages(photoFiles)
-
-  await updateReview(reviewId, {
-    rating,
-    keywordCodes,
-    content,
-    imageFileKeys: [...existingImageFileKeys, ...uploadedImageFileKeys],
-  })
-}
-
-export const useUpdateReviewMutation = () => {
+export const useUpdateReviewMutation = (reviewId?: number | null) => {
+  const images = useImageUpload('REVIEW', reviewId)
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: submitReviewUpdate,
+    mutationFn: async ({
+      reviewId,
+      rating,
+      keywordCodes,
+      content,
+      existingReviewImageIds,
+      photoFiles,
+    }: UpdateReviewVariables) => {
+      const uploadedImageAssetIds = await uploadReviewImages(
+        photoFiles,
+        images.upload,
+      )
+      return images.submit(photoFiles, () =>
+        updateReview(reviewId, {
+          rating,
+          keywordCodes,
+          content,
+          images: [
+            ...existingReviewImageIds.map((reviewImageId) => ({
+              reviewImageId,
+            })),
+            ...uploadedImageAssetIds.map((imageAssetId) => ({ imageAssetId })),
+          ],
+        }),
+      )
+    },
     onSuccess: (_, variables) => {
       const invalidateTasks = [
         queryClient.invalidateQueries({

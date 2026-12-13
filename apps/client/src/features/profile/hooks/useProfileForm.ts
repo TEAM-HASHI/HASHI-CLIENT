@@ -168,7 +168,7 @@ export const useProfileForm = ({
   }, [])
 
   const handleProfileImageChange = (file: File) => {
-    if (!checkIsSupportedProfileImageMimeType(file.type)) {
+    if (!file.size || !checkIsSupportedProfileImageMimeType(file.type)) {
       setProfileImageErrorMessage(PROFILE_IMAGE_INVALID_FILE_TYPE_ERROR_MESSAGE)
       return
     }

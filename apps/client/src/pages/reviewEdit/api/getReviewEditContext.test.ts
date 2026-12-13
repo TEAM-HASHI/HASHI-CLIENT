@@ -15,9 +15,16 @@ describe('getReviewEditContext', () => {
       reviewId: 5,
       images: [
         {
+          reviewImageId: 23,
           fileKey: 'uploads/reviews/first.jpg',
           imageUrl: 'https://cdn.hashi.kr/first.jpg',
           displayOrder: 0,
+        },
+        {
+          reviewImageId: 24,
+          imageAssetId: 'asset-24',
+          imageUrl: 'https://cdn.hashi.kr/24.webp',
+          displayOrder: 1,
         },
       ],
     }
@@ -27,15 +34,30 @@ describe('getReviewEditContext', () => {
     expect(request).toHaveBeenCalledWith('/api/v1/reviews/me/5/edit-context')
   })
 
+  it.each([undefined, null])(
+    'keeps a saved association without a preview (%s)',
+    async (imageUrl) => {
+      const context = { reviewId: 5, images: [{ reviewImageId: 17, imageUrl }] }
+      vi.mocked(request).mockResolvedValue(context)
+      await expect(getReviewEditContext(5)).resolves.toEqual(context)
+    },
+  )
+
   it.each([
     null,
+    { images: [{ reviewImageId: 0, imageUrl: 'first.jpg' }] },
+    {
+      images: [
+        { reviewImageId: 5, imageUrl: 'one.jpg' },
+        { reviewImageId: 5, imageUrl: 'two.jpg' },
+      ],
+    },
     { reviewId: 5 },
     { reviewId: 5, images: [{ imageUrl: 'https://cdn.hashi.kr/first.jpg' }] },
-    { reviewId: 5, images: [{ fileKey: 'uploads/reviews/first.jpg' }] },
     {
       reviewId: 5,
       images: Array.from({ length: 11 }, (_, index) => ({
-        fileKey: `uploads/reviews/${index}.jpg`,
+        reviewImageId: index + 1,
         imageUrl: `https://cdn.hashi.kr/${index}.jpg`,
       })),
     },

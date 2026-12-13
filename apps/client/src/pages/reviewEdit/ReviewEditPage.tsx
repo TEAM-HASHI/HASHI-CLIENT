@@ -103,7 +103,10 @@ export const ReviewEditPage = () => {
           className="flex min-h-0 min-w-0 flex-1 flex-col pt-18.75"
           onSubmit={(event) => event.preventDefault()}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+          <fieldset
+            disabled={isSaving}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
+          >
             <ReviewReservationSummary
               density="comfortable"
               guestSummary={reviewEdit.guestSummary}
@@ -121,6 +124,7 @@ export const ReviewEditPage = () => {
               onSelectedKeywordIdsChange={handleSelectedKeywordIdsChange}
             />
             <InputReviewMain
+              disabled={isSaving}
               maxLength={maxReviewTextLength}
               photoFiles={photoFiles}
               photoUrls={photoUrls}
@@ -129,7 +133,7 @@ export const ReviewEditPage = () => {
               onPhotoUrlDelete={handlePhotoUrlDelete}
               onValueChange={handleReviewTextChange}
             />
-          </div>
+          </fieldset>
           {isSaveError ? (
             <p
               aria-label="리뷰 수정 실패"

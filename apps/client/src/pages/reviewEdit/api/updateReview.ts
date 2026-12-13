@@ -1,7 +1,14 @@
 import type { components } from '@/shared/api/generated/openapi'
 import { request } from '@/shared/api/request'
 
-export type UpdateReviewBody = components['schemas']['UpdateReviewRequest']
+type ReviewImage =
+  | { reviewImageId: number; imageAssetId?: never }
+  | { imageAssetId: string; reviewImageId?: never }
+
+export type UpdateReviewBody = Omit<
+  components['schemas']['UpdateReviewRequest'],
+  'imageFileKeys' | 'images'
+> & { images: ReviewImage[] }
 
 export const updateReview = async (
   reviewId: number,

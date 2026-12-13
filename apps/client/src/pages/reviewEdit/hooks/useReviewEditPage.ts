@@ -34,7 +34,7 @@ export const useReviewEditPage = () => {
   const { reviewId } = useParams()
   const validReviewId = parseReviewId(reviewId)
   const reviewEditContextQuery = useReviewEditContextQuery(validReviewId)
-  const updateReviewMutation = useUpdateReviewMutation()
+  const updateReviewMutation = useUpdateReviewMutation(validReviewId)
   const {
     canSubmitReview,
     handlePhotoFilesChange,
@@ -127,7 +127,9 @@ export const useReviewEditPage = () => {
         rating,
         keywordCodes: selectedKeywordIds,
         content: reviewText,
-        existingImageFileKeys: existingImages.map(({ fileKey }) => fileKey),
+        existingReviewImageIds: existingImages.map(
+          ({ reviewImageId }) => reviewImageId,
+        ),
         photoFiles,
       },
       {

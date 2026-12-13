@@ -1,7 +1,5 @@
-import type { components } from '@/shared/api/generated/openapi'
+import type { OnboardingRequestBody } from '@/pages/profileNew/api/requestOnboarding'
 import { normalizeDigits } from '@/features/profile/utils/profileForm'
-
-type OnboardingRequestBody = components['schemas']['CompleteOnboardingRequest']
 
 interface OnboardingFormDraft {
   nickname: string
@@ -20,7 +18,7 @@ export const formatBirthDateForOnboarding = (value: string) => {
 
 export const createOnboardingRequestBody = (
   draft: OnboardingFormDraft,
-  profileImageKey?: string,
+  profileImageAssetId?: string,
 ): OnboardingRequestBody => {
   const nameEng = draft.englishName?.trim()
   const inviteCode = draft.inviteCode?.trim()
@@ -32,6 +30,6 @@ export const createOnboardingRequestBody = (
     email: draft.email,
     ...(nameEng ? { nameEng } : {}),
     ...(inviteCode ? { inviteCode } : {}),
-    ...(profileImageKey ? { profileImageKey } : {}),
+    ...(profileImageAssetId ? { profileImageAssetId } : {}),
   }
 }

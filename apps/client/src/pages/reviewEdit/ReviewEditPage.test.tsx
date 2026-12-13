@@ -12,9 +12,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/app/router/path'
-import { uploadReviewImages } from '@/features/review/api/uploadReviewImages'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import { myReviewQueryKeys } from '@/features/review/queries/myReviewQueryKeys'
-import { getReviewEditContext } from '@/pages/reviewEdit/api/getReviewEditContext'
+import {
+  getReviewEditContext,
+  type ValidReviewEditContextData,
+} from '@/pages/reviewEdit/api/getReviewEditContext'
 import { updateReview } from '@/pages/reviewEdit/api/updateReview'
 import { ReviewEditPage } from '@/pages/reviewEdit/ReviewEditPage'
 import { HttpStatusError } from '@/shared/api/apiError'
@@ -50,8 +53,8 @@ vi.mock('@/pages/reviewEdit/api/updateReview', () => ({
   updateReview: vi.fn(),
 }))
 
-vi.mock('@/features/review/api/uploadReviewImages', () => ({
-  uploadReviewImages: vi.fn(),
+vi.mock('@/shared/api/uploadMediaAsset', () => ({
+  uploadMediaAsset: vi.fn(),
 }))
 
 const reviewEditContextResponse = {
@@ -60,6 +63,7 @@ const reviewEditContextResponse = {
   content: '정말 맛있습니다. 다음에도 방문하고 싶어요.',
   images: [
     {
+      reviewImageId: 11,
       fileKey: 'uploads/reviews/review-1.jpg',
       imageUrl: 'https://cdn.hashi.kr/review-1.jpg',
       displayOrder: 0,
@@ -79,7 +83,7 @@ const reviewEditContextResponseForSix = {
   content: '여섯 번째 리뷰의 서버 본문입니다.',
   images: [
     {
-      fileKey: 'uploads/reviews/review-6.jpg',
+      reviewImageId: 16,
       imageUrl: 'https://cdn.hashi.kr/review-6.jpg',
       displayOrder: 0,
     },
@@ -120,7 +124,7 @@ beforeEach(() => {
   })
   vi.mocked(getReviewEditContext).mockResolvedValue(reviewEditContextResponse)
   vi.mocked(updateReview).mockResolvedValue(undefined)
-  vi.mocked(uploadReviewImages).mockResolvedValue([])
+  vi.mocked(uploadMediaAsset).mockReset()
 })
 
 afterEach(() => {
@@ -281,7 +285,7 @@ describe('ReviewEditPage', () => {
         rating: 4,
         keywordCodes: ['FOOD_IS_DELICIOUS', 'STAFF_IS_KIND', 'GOOD_VALUE'],
         content: '정말 맛있습니다. 다음에도 방문하고 싶어요.',
-        imageFileKeys: ['uploads/reviews/review-1.jpg'],
+        images: [{ reviewImageId: 11 }],
       }),
     )
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/reviews/5'))
@@ -294,13 +298,14 @@ describe('ReviewEditPage', () => {
       content: '저장 후 다시 연 최신 리뷰입니다.',
       images: [
         {
-          fileKey: 'uploads/reviews/saved.jpg',
+          reviewImageId: 17,
+          imageAssetId: 'asset-saved',
           imageUrl: 'https://cdn.hashi.kr/saved.jpg',
           displayOrder: 0,
         },
       ],
     }
-    let serverContext = reviewEditContextResponse
+    let serverContext: ValidReviewEditContextData = reviewEditContextResponse
     vi.mocked(getReviewEditContext).mockImplementation(
       async () => serverContext,
     )
@@ -327,21 +332,20 @@ describe('ReviewEditPage', () => {
     ).toHaveAttribute('src', 'https://cdn.hashi.kr/saved.jpg')
   })
 
-  it('omits a deleted existing image and appends only newly uploaded image keys', async () => {
+  it('omits a deleted existing image and appends only newly uploaded asset IDs', async () => {
     vi.mocked(getReviewEditContext).mockResolvedValue({
       ...reviewEditContextResponse,
       images: [
         ...reviewEditContextResponse.images,
         {
-          fileKey: 'uploads/reviews/review-2.jpg',
+          reviewImageId: 12,
+          imageAssetId: 'asset-2',
           imageUrl: 'https://cdn.hashi.kr/review-2.jpg',
           displayOrder: 1,
         },
       ],
     })
-    vi.mocked(uploadReviewImages).mockResolvedValue([
-      'uploads/reviews/review-3.jpg',
-    ])
+    vi.mocked(uploadMediaAsset).mockResolvedValue('asset-3')
     renderPage()
 
     await screen.findByDisplayValue(/정말 맛있습니다/)
@@ -359,16 +363,44 @@ describe('ReviewEditPage', () => {
         rating: 4,
         keywordCodes: ['FOOD_IS_DELICIOUS', 'STAFF_IS_KIND', 'GOOD_VALUE'],
         content: '정말 맛있습니다. 다음에도 방문하고 싶어요.',
-        imageFileKeys: [
-          'uploads/reviews/review-2.jpg',
-          'uploads/reviews/review-3.jpg',
-        ],
+        images: [{ reviewImageId: 12 }, { imageAssetId: 'asset-3' }],
       }),
     )
-    expect(uploadReviewImages).toHaveBeenCalledWith([newFile])
+    expect(uploadMediaAsset).toHaveBeenCalledWith(
+      newFile,
+      'REVIEW',
+      expect.any(AbortSignal),
+    )
   })
 
-  it('sends an empty image key list when all existing photos are removed', async () => {
+  it('keeps saved photos without previews unless explicitly removed', async () => {
+    vi.mocked(getReviewEditContext).mockResolvedValue({
+      ...reviewEditContextResponse,
+      images: [
+        { reviewImageId: 21, displayOrder: 0 },
+        { reviewImageId: 22, displayOrder: 1 },
+      ],
+    })
+    renderPage()
+    expect(await screen.findAllByText('사진을 불러올 수 없어요')).toHaveLength(
+      2,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: '기존 리뷰 사진 1 사진 삭제' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
+    await waitFor(() =>
+      expect(updateReview).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({
+          images: [{ reviewImageId: 22 }],
+        }),
+      ),
+    )
+    expect(uploadMediaAsset).not.toHaveBeenCalled()
+  })
+
+  it('sends an empty image list when all existing photos are removed', async () => {
     renderPage()
 
     await screen.findByDisplayValue(/정말 맛있습니다/)
@@ -382,7 +414,7 @@ describe('ReviewEditPage', () => {
         rating: 4,
         keywordCodes: ['FOOD_IS_DELICIOUS', 'STAFF_IS_KIND', 'GOOD_VALUE'],
         content: '정말 맛있습니다. 다음에도 방문하고 싶어요.',
-        imageFileKeys: [],
+        images: [],
       }),
     )
   })
@@ -454,7 +486,7 @@ describe('ReviewEditPage', () => {
       content: '저장 후 다시 불러온 최신 리뷰입니다.',
       images: [
         {
-          fileKey: 'uploads/reviews/new.jpg',
+          reviewImageId: 18,
           imageUrl: 'https://cdn.hashi.kr/new.jpg',
           displayOrder: 0,
         },

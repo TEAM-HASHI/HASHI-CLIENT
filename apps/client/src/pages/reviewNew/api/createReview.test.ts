@@ -15,13 +15,13 @@ beforeEach(() => {
 })
 
 describe('createReview', () => {
-  it('posts the review with uploaded image file keys', async () => {
+  it('posts the review with uploaded asset IDs', async () => {
     const body = {
       reservationId: 23,
       rating: 5,
       keywordCodes: ['FOOD_IS_DELICIOUS', 'STAFF_IS_KIND'],
       content: '분위기도 좋고 음식도 정말 맛있었어요.',
-      imageFileKeys: ['uploads/reviews/review-image.jpg'],
+      imageAssetIds: ['asset-1'],
     }
     const response = { reviewId: 501, earnedPoint: 100 }
     requestMock.mockResolvedValue(response)

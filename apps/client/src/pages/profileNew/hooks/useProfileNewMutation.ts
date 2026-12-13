@@ -15,13 +15,13 @@ import {
   type ProfileApiErrorHandlers,
 } from '@/features/profile/utils/profileApiError'
 import { checkHasHttpStatus } from '@/shared/api/apiError'
+import { useImageUpload } from '@/shared/hooks/useImageUpload'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 
 type OnboardingDraft = ProfileDraft & { inviteCode?: string }
 
 interface UseProfileNewMutationOptions {
   getRedirectPath: () => string
-  getUploadedProfileImageKey: (file: File) => Promise<string>
   navigateTo: (to: string, options?: { replace?: boolean }) => void
   setFieldError: ProfileApiErrorHandlers['setFieldError']
   setFormError: ProfileApiErrorHandlers['setFormError']
@@ -29,11 +29,11 @@ interface UseProfileNewMutationOptions {
 
 export const useProfileNewMutation = ({
   getRedirectPath,
-  getUploadedProfileImageKey,
   navigateTo,
   setFieldError,
   setFormError,
 }: UseProfileNewMutationOptions) => {
+  const images = useImageUpload('PROFILE')
   const isMountedRef = useRef(false)
   const isSubmissionPending = useRef(false)
   useEffect(() => {
@@ -61,15 +61,19 @@ export const useProfileNewMutation = ({
         profileDraft.profileImageChange.type === 'replace'
           ? profileDraft.profileImageChange.file
           : undefined
-      const profileImageKey = profileImageFile
-        ? await getUploadedProfileImageKey(profileImageFile)
+      const profileImageAssetId = profileImageFile
+        ? await images.upload(profileImageFile)
         : undefined
 
       if (!canApplyResponse(sessionVersion)) {
         throw new Error('Onboarding session changed during submission')
       }
-      return requestOnboarding(
-        createOnboardingRequestBody(profileDraft, profileImageKey),
+      const body = createOnboardingRequestBody(
+        profileDraft,
+        profileImageAssetId,
+      )
+      return images.submit(profileImageFile ? [profileImageFile] : [], () =>
+        requestOnboarding(body),
       )
     },
     onSuccess: ({ accessToken, userId }, { sessionVersion }) => {

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/app/router/path'
 import { requestOnboarding } from '@/pages/profileNew/api/requestOnboarding'
-import { uploadProfileImage } from '@/pages/profileNew/api/uploadProfileImage'
+import { uploadMediaAsset } from '@/shared/api/uploadMediaAsset'
 import {
   clearAuthSession,
   getAccessToken,
@@ -47,14 +47,14 @@ vi.mock('@/pages/profileNew/api/requestOnboarding', () => ({
   requestOnboarding: vi.fn(),
 }))
 
-vi.mock('@/pages/profileNew/api/uploadProfileImage', () => ({
-  uploadProfileImage: vi.fn(),
+vi.mock('@/shared/api/uploadMediaAsset', () => ({
+  uploadMediaAsset: vi.fn(),
 }))
 
 vi.mock('@/shared/api/request', () => ({ request: vi.fn() }))
 
 const mockedRequestOnboarding = vi.mocked(requestOnboarding)
-const mockedUploadProfileImage = vi.mocked(uploadProfileImage)
+const mockedUploadProfileImage = vi.mocked(uploadMediaAsset)
 
 const renderProfileNewPage = (ui = <ProfileNewPage />) => {
   const queryClient = createQueryClient()
@@ -195,7 +195,9 @@ describe('ProfileNewPage', () => {
         revokeObjectURL: vi.fn(),
       })
       const file = new File(['profile'], 'profile.png', { type: 'image/png' })
-      mockedUploadProfileImage.mockResolvedValue('users/15/profile/profile.png')
+      mockedUploadProfileImage.mockResolvedValue(
+        'b3f6349e-3bc8-4943-b71d-7f273c420a80',
+      )
       mockedRequestOnboarding.mockResolvedValue({
         userId: 15,
         accessToken: 'access-token',
@@ -388,7 +390,7 @@ describe('ProfileNewPage', () => {
     })
   })
 
-  it('uploads the selected profile image and sends the file key in onboarding body', async () => {
+  it('uploads the selected profile image and sends the asset ID in onboarding body', async () => {
     const createObjectUrl = vi.fn(() => 'blob:profile-preview')
     vi.stubGlobal('URL', {
       ...URL,
@@ -397,7 +399,9 @@ describe('ProfileNewPage', () => {
     const imageFile = new File(['profile'], 'profile.png', {
       type: 'image/png',
     })
-    mockedUploadProfileImage.mockResolvedValue('users/15/profile/profile.png')
+    mockedUploadProfileImage.mockResolvedValue(
+      'b3f6349e-3bc8-4943-b71d-7f273c420a80',
+    )
     mockedRequestOnboarding.mockResolvedValue({
       userId: 15,
       accessToken: 'onboarding-access-token',
@@ -411,22 +415,28 @@ describe('ProfileNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '완료' }))
 
     await waitFor(() => {
-      expect(mockedUploadProfileImage).toHaveBeenCalledWith(imageFile)
+      expect(mockedUploadProfileImage).toHaveBeenCalledWith(
+        imageFile,
+        'PROFILE',
+        expect.any(AbortSignal),
+      )
       expect(mockedRequestOnboarding).toHaveBeenCalledWith({
         nickname: '하시',
         birthDate: '1998-05-12',
         phone: '01012345678',
         email: 'hashi@example.com',
-        profileImageKey: 'users/15/profile/profile.png',
+        profileImageAssetId: 'b3f6349e-3bc8-4943-b71d-7f273c420a80',
       })
     })
   })
 
-  it('reuses the uploaded profile image key when onboarding validation is retried with the same file', async () => {
+  it('reuses the uploaded profile image asset ID when onboarding validation is retried with the same file', async () => {
     const imageFile = new File(['profile'], 'profile.png', {
       type: 'image/png',
     })
-    mockedUploadProfileImage.mockResolvedValue('users/15/profile/profile.png')
+    mockedUploadProfileImage.mockResolvedValue(
+      'b3f6349e-3bc8-4943-b71d-7f273c420a80',
+    )
     mockedRequestOnboarding
       .mockRejectedValueOnce(
         createErrorResponse('USER-001', 409, '중복된 닉네임입니다'),
