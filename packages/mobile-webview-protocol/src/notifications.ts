@@ -1,5 +1,7 @@
 export const NOTIFICATION_CHANNEL = 'hashi:notifications:v1'
 export const NOTIFICATION_USER_AGENT = 'HASHINotifications/1'
+export const NOTIFICATION_CONSENT_USER_AGENT = 'HASHINotificationConsent/1'
+export const NOTIFICATION_STATE_EVENT = 'hashi:notification-state-changed'
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined'
 export type NotificationDeviceState = {
   installationId: string
@@ -9,11 +11,13 @@ export type NotificationDeviceState = {
   configured: boolean
   tokenAvailable: boolean
   registered: boolean
+  consentCompleted?: boolean
 }
 export type NotificationAction =
   | 'get-state'
   | 'request-permission'
   | 'open-settings'
+  | 'complete-consent'
 export type NotificationRequest = {
   channel: typeof NOTIFICATION_CHANNEL
   id: string
@@ -51,7 +55,8 @@ export const isNotificationRequest = (
     request.expiresAt <= now + 180_000 &&
     (request.action === 'get-state' ||
       request.action === 'request-permission' ||
-      request.action === 'open-settings')
+      request.action === 'open-settings' ||
+      request.action === 'complete-consent')
   )
 }
 
@@ -69,6 +74,8 @@ export const isNotificationDeviceState = (
     typeof state.canAskAgain === 'boolean' &&
     typeof state.configured === 'boolean' &&
     typeof state.tokenAvailable === 'boolean' &&
-    typeof state.registered === 'boolean'
+    typeof state.registered === 'boolean' &&
+    (state.consentCompleted === undefined ||
+      typeof state.consentCompleted === 'boolean')
   )
 }

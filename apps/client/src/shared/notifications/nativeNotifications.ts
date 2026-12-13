@@ -1,6 +1,7 @@
 import {
   NOTIFICATION_CHANNEL,
   NOTIFICATION_USER_AGENT,
+  NOTIFICATION_CONSENT_USER_AGENT,
   isNotificationDeviceState,
   type NotificationAction,
   type NotificationDeviceState,
@@ -13,6 +14,12 @@ const pending = new Map<NotificationAction, Promise<NotificationDeviceState>>()
 export const hasNativeNotifications = () =>
   isHashiApp() &&
   window.navigator.userAgent.split(/\s+/).includes(NOTIFICATION_USER_AGENT)
+
+export const hasNativeNotificationConsent = () =>
+  hasNativeNotifications() &&
+  window.navigator.userAgent
+    .split(/\s+/)
+    .includes(NOTIFICATION_CONSENT_USER_AGENT)
 
 export const requestNotificationDevice = (
   action: NotificationAction = 'get-state',
@@ -74,6 +81,7 @@ export const requestNotificationDevice = (
         configured,
         tokenAvailable,
         registered,
+        consentCompleted,
       } = detail.state
       resolve({
         installationId,
@@ -83,6 +91,7 @@ export const requestNotificationDevice = (
         configured,
         tokenAvailable,
         registered,
+        ...(consentCompleted === undefined ? {} : { consentCompleted }),
       })
     }
     const timeout = setTimeout(() => {

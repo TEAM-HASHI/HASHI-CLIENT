@@ -4,7 +4,7 @@
 
 RN owns installation identity, FCM registration tokens, OS authorization and lifecycle registration. The web may request device metadata, explicit OS authorization or OS settings through `@hashi/mobile-webview-protocol/notifications`. Authentication and FCM tokens are never returned to WebView, logs or history.
 
-This ticket does not connect the web notification preference toggles, marketing consent UI, foreground banners or push-tap destination routing. Those consume this foundation in subsequent work. The server's in-app preference and OS permission remain independent.
+HASHI-302 supplies the foundation. Stacked HASHI-305 connects web preference toggles and first consent; foreground banners and push-tap destination routing remain subsequent work. The server's in-app preference and OS permission remain independent.
 
 ## Installation identity
 
@@ -18,7 +18,7 @@ This ticket does not connect the web notification preference toggles, marketing 
 | App start, foreground, FCM refresh, bridge state | `PUT /api/v1/notification-devices/me` | `X-Installation-Id`, platform IOS/ANDROID; optional pushToken only with actual granted permission and configured Firebase. Use freshly rotated app authentication whenever a current session exists; guests register without a bearer. The server preserves a guest request's existing member link but ignores its token update when the device is linked. |
 | Successful native login / restore                | Same PUT with current app bearer      | Run generation-guarded device work after issuing the WebView code, without delaying its 60-second lifetime or successful authentication. On failure retain a retry intent; foreground/token refresh uses a freshly rotated authenticated session without issuing an unused WebView code. Latest binding attempt owns the retry flag.                       |
 | Native logout                                    | `POST /api/v1/auth/app/logout`        | Invalidate queued authenticated registration, drain in-flight client writes, and send the same installation header with the existing refresh body. Preserve installation/preferences. If local metadata lookup fails, still revoke auth and report `logout-unconfirmed`.                                                                                   |
-| Later web settings API integration               | Existing GET/PUT device settings      | Obtain installation ID from the bridge. Not implemented by this foundation; lifecycle registration never sends marketingConsent or pushEnabled.                                                                                                                                                                                                            |
+| Web preferences and first consent                | Existing GET/PUT device settings      | HASHI-305 obtains installation ID from the bridge and manages the two independent settings in the web. Native lifecycle registration never sends marketingConsent or pushEnabled.                                                                                                                                                                          |
 
 Native fetch uses HTTPS, credentials:omit, a 10-second HTTP deadline and validated success envelopes/settings. Token acquisition has a separate 10-second bound; failure registers platform metadata without claiming token availability. Endpoint and SDK errors do not appear as a granted permission or a successful current registration.
 
@@ -60,7 +60,17 @@ Firebase files and APNs credentials are external setup. Never commit them. Actua
 - Run focused mobile and client bridge/auth tests, root ESLint, both typechecks, `pnpm verify`, and Expo autolinking inspection for configured/unconfigured targets.
 - Contract was checked against generated types and current server source because live Swagger returned HTTP 404 during implementation. Runtime authenticated API and push delivery still require QA.
 - Client queue draining guarantees client-side ordering after observed responses. An aborted/timed-out HTTP request may still commit on the server after logout; the backend must validate the active app session when linking and order device registration against logout to fully prevent late relinking. This is a backend contract follow-up, not a guarantee supplied by AbortController.
-- Logout regressions cover actual HTTP401, expiry during restore/binding retry, pending-state persistence and cleanup failures, cold restart with the original installation ID, missing/corrupt proof, explicit fresh login recovery, and blocking lifecycle writes while cleanup is pending. Current backend rejects expired/revoked logout before its unlink event; this remains a backend requirement, not a fully resolved end-to-end guarantee.
+- Logout regressions cover actual HTTP401, expiry during restore/binding retry, pending-state persistence and cleanup failures, cold restart with the original installation ID, missing/corrupt proof, explicit fresh login recovery, and blocking lifecycle writes while cleanup is pending. HTTP401 never substitutes for confirmed server unlink and local cleanup.
+
+## First consent — HASHI-305
+
+HASHINotificationConsent/1 capability adds optional boolean consentCompleted to device state and the complete-consent action. The web only starts the production first-run flow when this capability is advertised. Existing HASHINotifications/1 readers remain compatible.
+
+RN stores the completed installation ID in SecureStore with AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, independently from auth/logout. The installation ID store already detects reinstall by installation time, so retained iOS keychain consent from an older installation does not suppress the new first-run dialog. Only explicit complete-consent writes history; reads and permission requests never mark it complete. Storage failure returns bridge error. Complete-consent uses the current native snapshot without requesting OS authorization or rewriting device preferences. If no snapshot exists, it obtains state through the same authenticated refresh coordinator and pending-logout gates before saving completion.
+
+The web owns GET/PUT settings by X-Installation-Id. Declining before any accept attempt never writes marketing consent or requests OS authorization. After a settings write attempt followed by a permission/completion error, declining writes marketingConsent=false while preserving current pushEnabled; completion waits for this write and failures remain retryable without requesting OS authorization again. Accepting saves the explicit advertising selection independently of OS result, then marks completion. First-consent dialog uses the existing native back interception policy for active alertdialogs.
+
+AppState active emits a payload-free hashi:notification-state-changed event to the current top-frame WebView at the configured origin. Active home/settings observers re-read native state; this covers OS settings return without relying on WebView visibility events.
 
 ## HASHI-302 review regressions
 

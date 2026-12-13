@@ -6,6 +6,7 @@ import { readPendingAppLogout } from '../auth/pendingAppLogout'
 import { createInstallationIdStore } from './installationId'
 import { createNotificationDeviceApi } from './notificationDeviceApi'
 import { createNotificationDevice } from './notificationDevice'
+import { createNotificationConsentHistory } from './notificationConsentHistory'
 import {
   getFcmToken,
   pushConfigured,
@@ -24,6 +25,11 @@ const installation = createInstallationIdStore({
   installationTime: async () => (await getInstallationTimeAsync()).getTime(),
 })
 export const getInstallationId = installation.get
+const CONSENT_KEY = 'hashi.app.notification-consent.v1'
+export const notificationConsentHistory = createNotificationConsentHistory({
+  read: () => SecureStore.getItemAsync(CONSENT_KEY, options),
+  write: (value) => SecureStore.setItemAsync(CONSENT_KEY, value, options),
+})
 
 const api = createNotificationDeviceApi(process.env.EXPO_PUBLIC_API_URL)
 export const nativeNotifications = createNotificationDevice({

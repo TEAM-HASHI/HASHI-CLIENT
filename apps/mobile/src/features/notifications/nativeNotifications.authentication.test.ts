@@ -86,7 +86,9 @@ const tokens = () => ({
   accessToken: `${mocks.account}-access-${++mocks.reissues}`,
   refreshToken: `${mocks.account}-refresh-${mocks.reissues}`,
 })
-const bridgeRequest = (action: 'get-state' | 'request-permission') =>
+const bridgeRequest = (
+  action: 'get-state' | 'request-permission' | 'complete-consent',
+) =>
   ({
     nativeEvent: {
       url: 'https://app.example.test/',
@@ -318,6 +320,29 @@ it('registers a guest without opening authentication', async () => {
   expect(mocks.savedToken).toBe('initial-token')
   expect(mocks.requests).toEqual(['/api/v1/notification-devices/me'])
   expect(mocks.writes[0].access).toBeNull()
+})
+
+it('refreshes authenticated state before completing consent without a native snapshot', async () => {
+  mocks.permission = 'granted'
+  await restoreMember()
+  const { nativeNotifications, notificationConsentHistory } =
+    await import('./nativeNotifications')
+  const snapshot = vi
+    .spyOn(nativeNotifications, 'getSnapshot')
+    .mockReturnValue(null)
+  mocks.token = 'consent-fallback-token'
+  const bridge = await setupBridge()
+  bridge.receive(bridgeRequest('complete-consent'))
+  await vi.waitFor(() => expect(bridge.injectJavaScript).toHaveBeenCalledOnce())
+  expect(mocks.savedToken).toBe('consent-fallback-token')
+  expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-1')
+  expect(
+    await notificationConsentHistory.isCompleted(
+      '0e2bea9b-9727-48b7-9a5e-acbd890d85e9',
+    ),
+  ).toBe(true)
+  expect(mocks.requestPermission).not.toHaveBeenCalled()
+  snapshot.mockRestore()
 })
 
 it('allows fresh login after updating from a completed legacy logout, including restart', async () => {

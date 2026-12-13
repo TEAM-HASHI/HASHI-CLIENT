@@ -1,12 +1,30 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import { NOTIFICATION_CHANNEL } from '@hashi/mobile-webview-protocol/notifications'
-import { nativeNotifications } from '../features/notifications/nativeNotifications'
+import {
+  nativeNotifications,
+  notificationConsentHistory,
+} from '../features/notifications/nativeNotifications'
 import { NotificationRegistrationError } from '../features/notifications/notificationDevice'
 import { useNotificationBridge } from './useNotificationBridge'
 
-vi.mock('react', () => ({ useRef: (current: unknown) => ({ current }) }))
+const { appStateHandlers } = vi.hoisted(() => ({
+  appStateHandlers: [] as ((state: string) => void)[],
+}))
+vi.mock('react', () => ({
+  useRef: (current: unknown) => ({ current }),
+  useEffect: (effect: () => void) => effect(),
+}))
+vi.mock('react-native', () => ({
+  AppState: {
+    addEventListener: (_name: string, callback: (state: string) => void) => {
+      appStateHandlers.push(callback)
+      return { remove: vi.fn() }
+    },
+  },
+}))
 vi.mock('../features/notifications/nativeNotifications', () => ({
+  notificationConsentHistory: { isCompleted: vi.fn(), complete: vi.fn() },
   nativeNotifications: {
     refresh: vi.fn(),
     requestPermission: vi.fn(),
@@ -53,9 +71,62 @@ const useSetupBridge = () => {
   }
 }
 beforeEach(() => {
+  appStateHandlers.length = 0
   vi.resetAllMocks()
   vi.mocked(nativeNotifications.refresh).mockResolvedValue(state)
   vi.mocked(nativeNotifications.requestPermission).mockResolvedValue(state)
+  vi.mocked(nativeNotifications.getSnapshot).mockReturnValue(state)
+  vi.mocked(notificationConsentHistory.isCompleted).mockResolvedValue(false)
+})
+
+it('앱으로 복귀하면 현재 웹뷰에 권한 재조회 이벤트를 보낸다', () => {
+  const bridge = useSetupBridge()
+  appStateHandlers[0]('background')
+  expect(bridge.injectJavaScript).not.toHaveBeenCalled()
+  appStateHandlers[0]('active')
+  expect(bridge.injectJavaScript).toHaveBeenCalledOnce()
+  expect(bridge.injectJavaScript.mock.calls[0][0]).toContain(
+    'hashi:notification-state-changed',
+  )
+  expect(bridge.injectJavaScript.mock.calls[0][0]).toContain(
+    'location.origin===',
+  )
+})
+
+it('완료 이력을 조회하고 선택 완료 액션에서만 영속 저장한다', async () => {
+  const bridge = useSetupBridge()
+  bridge.onMessage(makeRequest())
+  await vi.waitFor(() => expect(bridge.injectJavaScript).toHaveBeenCalledOnce())
+  expect(bridge.injectJavaScript.mock.calls[0][0]).toContain(
+    '"consentCompleted":false',
+  )
+  expect(notificationConsentHistory.complete).not.toHaveBeenCalled()
+  bridge.onMessage(
+    makeRequest({
+      id: 'd6cf5f13-e2c4-4aeb-b692-b970ba941f48',
+      action: 'complete-consent',
+    }),
+  )
+  await vi.waitFor(() =>
+    expect(bridge.injectJavaScript).toHaveBeenCalledTimes(2),
+  )
+  expect(notificationConsentHistory.complete).toHaveBeenCalledWith(
+    state.installationId,
+  )
+  expect(bridge.injectJavaScript.mock.calls[1][0]).toContain(
+    '"consentCompleted":true',
+  )
+  expect(nativeNotifications.requestPermission).not.toHaveBeenCalled()
+})
+
+it('최초 안내 이력 저장 실패를 성공으로 응답하지 않는다', async () => {
+  vi.mocked(notificationConsentHistory.complete).mockRejectedValue(
+    new Error('storage'),
+  )
+  const bridge = useSetupBridge()
+  bridge.onMessage(makeRequest({ action: 'complete-consent' }))
+  await vi.waitFor(() => expect(bridge.injectJavaScript).toHaveBeenCalledOnce())
+  expect(bridge.injectJavaScript.mock.calls[0][0]).toContain('"status":"error"')
 })
 
 it('rejects external, expired, malformed and replayed requests', async () => {
