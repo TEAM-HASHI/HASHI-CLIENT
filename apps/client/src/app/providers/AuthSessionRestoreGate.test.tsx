@@ -17,7 +17,11 @@ import { ROUTES } from '@/app/router/path'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
-import { isHashiApp, requestAppAuth } from '@/shared/auth/appAuthChannel'
+import {
+  isHashiApp,
+  requestAppAuth,
+  supportsAppAppleLogin,
+} from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAccessToken,
@@ -54,6 +58,7 @@ vi.mock('@/shared/api/requestTokenReissue', () => ({
 
 vi.mock('@/shared/auth/appAuthChannel', () => ({
   isHashiApp: vi.fn(() => false),
+  supportsAppAppleLogin: vi.fn(() => false),
   requestAppAuth: vi.fn(),
 }))
 
@@ -77,6 +82,7 @@ describe('AuthSessionRestoreGate', () => {
     mockedGetAuthMe.mockReset()
     mockedGetApiAccessToken.mockReset()
     vi.mocked(isHashiApp).mockReturnValue(false)
+    vi.mocked(supportsAppAppleLogin).mockReturnValue(false)
     vi.mocked(requestAppAuth).mockReset()
     vi.mocked(getMyProfileSummary).mockReset()
     clearAuthSession()
@@ -205,6 +211,30 @@ describe('AuthSessionRestoreGate', () => {
     expect(mockedGetAuthMe).toHaveBeenCalledWith(undefined)
     expect(getAuthSessionStatus()).toBe('onboarding')
   })
+
+  it.each(['apple-onboarding', 'signed-out'] as const)(
+    'reflects Apple onboarding restore on WebView reload (%s)',
+    async (status) => {
+      window.history.pushState({}, '', ROUTES.profileNew)
+      vi.mocked(isHashiApp).mockReturnValue(true)
+      vi.mocked(supportsAppAppleLogin).mockReturnValue(true)
+      vi.mocked(requestAppAuth).mockResolvedValue({ status })
+      render(
+        <AuthSessionRestoreGate>
+          <div>라우트</div>
+        </AuthSessionRestoreGate>,
+      )
+
+      await screen.findByText('라우트')
+      expect(requestAppAuth).toHaveBeenCalledExactlyOnceWith('restore', {
+        resumeAppleOnboarding: true,
+      })
+      expect(getAuthSessionStatus()).toBe(
+        status === 'apple-onboarding' ? 'onboarding' : 'unauthenticated',
+      )
+      expect(getAccessToken()).toBeUndefined()
+    },
+  )
 
   it.each([
     [ROUTES.hashiPickRestaurants, '하시픽 화면'],

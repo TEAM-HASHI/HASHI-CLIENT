@@ -15,13 +15,22 @@ vi.mock('../features/auth/nativeAppAuth', () => ({
   get appleLoginAvailable() {
     return capabilities.apple
   },
-  nativeAppAuth: { restore: vi.fn(), logout: vi.fn(), loginWithApple: vi.fn() },
+  nativeAppAuth: {
+    restore: vi.fn(),
+    restoreAppleOnboarding: vi.fn(),
+    logout: vi.fn(),
+    loginWithApple: vi.fn(),
+  },
 }))
 
 const webUrl = 'https://mobile-qa.example.test/'
 const requestId = '12345678-1234-1234-1234-123456789abc'
 
-const messageFrom = (url: string, action = 'restore') =>
+const messageFrom = (
+  url: string,
+  action = 'restore',
+  resumeAppleOnboarding?: boolean,
+) =>
   ({
     nativeEvent: {
       url,
@@ -29,6 +38,7 @@ const messageFrom = (url: string, action = 'restore') =>
         channel: 'hashi-app-auth-v1',
         id: requestId,
         action,
+        resumeAppleOnboarding,
       }),
     },
   }) as WebViewMessageEvent
@@ -45,6 +55,7 @@ describe('WebView app auth bridge', () => {
     restore.mockReset()
     capabilities.apple = false
     vi.mocked(nativeAppAuth.loginWithApple).mockReset()
+    vi.mocked(nativeAppAuth.restoreAppleOnboarding).mockReset()
   })
 
   it('requires both the Apple capability and the trusted WebView origin', async () => {
@@ -103,6 +114,33 @@ describe('WebView app auth bridge', () => {
       expect.stringContaining(
         JSON.stringify({ id: requestId, status: 'signed-out' }),
       ),
+    )
+  })
+
+  it('restores Apple onboarding only for an opted-in profile WebView', async () => {
+    capabilities.apple = true
+    const bridge = useAppAuthBridge(webUrl)
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    restore.mockResolvedValue({ status: 'signed-out' })
+    const resume = vi.mocked(nativeAppAuth.restoreAppleOnboarding)
+    resume.mockResolvedValue({ status: 'apple-onboarding' })
+
+    bridge.onMessage(messageFrom(webUrl, 'restore', true))
+    bridge.onMessage(messageFrom(`${webUrl}profile/new`))
+    expect(resume).not.toHaveBeenCalled()
+    bridge.onMessage(messageFrom(`${webUrl}profile/new`, 'restore', true))
+
+    await vi.waitFor(() => expect(injectJavaScript).toHaveBeenCalledTimes(3))
+    expect(resume).toHaveBeenCalledOnce()
+    const onboardingScript = injectJavaScript.mock.calls.find(([script]) =>
+      script.includes(
+        JSON.stringify({ id: requestId, status: 'apple-onboarding' }),
+      ),
+    )?.[0]
+    expect(onboardingScript).toBeDefined()
+    expect(onboardingScript).toMatch(
+      /location\.pathname\s*===\s*"\/profile\/new"/,
     )
   })
 

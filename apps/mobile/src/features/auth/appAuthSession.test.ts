@@ -31,10 +31,15 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
   const getAppleAuthorizationCode = vi.fn<() => Promise<string | null>>(
     async () => 'apple-code',
   )
-  const loginWithApple = vi.fn(async () => ({
+  const loginWithApple = vi.fn<
+    NonNullable<Parameters<typeof createAppAuthSession>[0]['apple']>['login']
+  >(async () => ({
     registered: true as const,
     tokens: { accessToken: 'apple-app-access', refreshToken: 'apple-refresh' },
   }))
+  const canRestoreOnboarding = vi.fn<(token: string) => Promise<boolean>>(
+    async () => true,
+  )
   const reissue = vi.fn(async () => ({
     accessToken: 'app-access',
     refreshToken: 'refresh-new',
@@ -71,6 +76,7 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
       apple: {
         getAuthorizationCode: getAppleAuthorizationCode,
         login: loginWithApple,
+        canRestoreOnboarding,
       },
       reissue: reissueSession,
       logout,
@@ -88,6 +94,7 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     issueCode,
     login,
     loginWithApple,
+    canRestoreOnboarding,
     getAppleAuthorizationCode,
     reissue,
     logout,
@@ -131,17 +138,22 @@ describe('app auth session', () => {
     expect(auth.read()).toBeNull()
   })
 
-  it('sends only the one-time code to the Apple app endpoint and accepts the unregistered response', async () => {
+  it('sends only the one-time code to Apple login and validates onboarding with the bearer', async () => {
     const fetch = vi.fn(async () =>
       Response.json({
         success: true,
-        data: { registered: false, tokens: null },
+        data: {
+          registered: false,
+          tokens: null,
+          onboardingToken: 'signup-only',
+        },
       }),
     )
     vi.stubGlobal('fetch', fetch)
     const api = createAppAuthApi('https://dev-api.hashi.kr')
     await expect(api.loginWithApple('one-time-code')).resolves.toEqual({
       registered: false,
+      onboardingToken: 'signup-only',
     })
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       new URL('https://dev-api.hashi.kr/api/v1/auth/app/apple/login'),
@@ -151,6 +163,118 @@ describe('app auth session', () => {
         body: JSON.stringify({ authorizationCode: 'one-time-code' }),
       }),
     )
+    fetch.mockResolvedValueOnce(
+      Response.json({ success: true, data: { role: 'ONBOARDING' } }),
+    )
+    await expect(api.canRestoreAppleOnboarding('signup-only')).resolves.toBe(
+      true,
+    )
+    expect(fetch).toHaveBeenLastCalledWith(
+      new URL('https://dev-api.hashi.kr/api/v1/auth/me'),
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer signup-only',
+        }),
+        credentials: 'omit',
+        redirect: 'error',
+      }),
+    )
+    fetch.mockResolvedValueOnce(new Response(null, { status: 401 }))
+    await expect(api.canRestoreAppleOnboarding('signup-only')).resolves.toBe(
+      false,
+    )
+  })
+
+  it('keeps the onboarding token only in memory and retries temporary verification failures', async () => {
+    const auth = setup(null)
+    auth.loginWithApple.mockResolvedValueOnce({
+      registered: false,
+      onboardingToken: 'signup-only',
+    })
+    await expect(auth.session.loginWithApple()).resolves.toEqual({
+      status: 'unregistered',
+    })
+    expect(auth.writeRefresh).not.toHaveBeenCalled()
+    await expect(auth.restart().restoreAppleOnboarding()).resolves.toBeNull()
+
+    auth.canRestoreOnboarding.mockRejectedValueOnce(
+      new Error('temporary failure'),
+    )
+    await expect(auth.session.restoreAppleOnboarding()).rejects.toThrow(
+      'temporary failure',
+    )
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
+      status: 'apple-onboarding',
+    })
+    expect(auth.canRestoreOnboarding).toHaveBeenLastCalledWith('signup-only')
+    expect(auth.issueCode).not.toHaveBeenCalled()
+
+    auth.canRestoreOnboarding.mockResolvedValueOnce(false)
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toBeNull()
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toBeNull()
+    expect(auth.canRestoreOnboarding).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    { name: 'missing role', data: {} },
+    { name: 'unknown role', data: { role: 'UNKNOWN' } },
+    { name: 'unexpected member role', data: { role: 'USER', subjectId: 41 } },
+  ])(
+    'keeps the onboarding token for retry when auth/me returns $name',
+    async ({ data }) => {
+      const auth = setup(null)
+      auth.loginWithApple.mockResolvedValueOnce({
+        registered: false,
+        onboardingToken: 'signup-only',
+      })
+      await auth.session.loginWithApple()
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ success: true, data }))
+        .mockResolvedValueOnce(
+          Response.json({ success: true, data: { role: 'ONBOARDING' } }),
+        )
+      vi.stubGlobal('fetch', fetch)
+      const api = createAppAuthApi('https://dev-api.hashi.kr')
+      auth.canRestoreOnboarding.mockImplementation(
+        api.canRestoreAppleOnboarding,
+      )
+
+      await expect(auth.session.restoreAppleOnboarding()).rejects.toThrow(
+        'Invalid Apple onboarding session response',
+      )
+      await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
+        status: 'apple-onboarding',
+      })
+      expect(auth.canRestoreOnboarding.mock.calls).toEqual([
+        ['signup-only'],
+        ['signup-only'],
+      ])
+    },
+  )
+
+  it('ignores the result of an onboarding restore that completes after logout starts', async () => {
+    const auth = setup(null)
+    auth.loginWithApple.mockResolvedValueOnce({
+      registered: false,
+      onboardingToken: 'signup-only',
+    })
+    await auth.session.loginWithApple()
+    const validation = deferred<boolean>()
+    auth.canRestoreOnboarding.mockReturnValueOnce(validation.promise)
+
+    const restoring = auth.session.restoreAppleOnboarding()
+    await vi.waitFor(() =>
+      expect(auth.canRestoreOnboarding).toHaveBeenCalledOnce(),
+    )
+    const loggingOut = auth.session.logout()
+    validation.resolve(true)
+
+    await expect(restoring).resolves.toBeNull()
+    await expect(loggingOut).resolves.toEqual({ status: 'signed-out' })
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toBeNull()
+    expect(auth.canRestoreOnboarding).toHaveBeenCalledOnce()
   })
 
   it.each(['', ' \t', 'x'.repeat(4097)])(

@@ -2,10 +2,11 @@ export type AppTokens = { accessToken: string; refreshToken: string }
 type AppProof = { codeChallenge: string; codeVerifier: string }
 type LoginResult =
   | { registered: true; tokens: AppTokens }
-  | { registered: false }
+  | { registered: false; onboardingToken?: string }
 
 export type AppAuthResult =
   | { status: 'exchange'; code: string; codeVerifier: string }
+  | { status: 'apple-onboarding' }
   | {
       status: 'signed-out' | 'cancelled' | 'unregistered' | 'logout-unconfirmed'
     }
@@ -27,6 +28,7 @@ type Dependencies = {
   apple?: {
     getAuthorizationCode: (signal: AbortSignal) => Promise<string | null>
     login: (authorizationCode: string) => Promise<LoginResult>
+    canRestoreOnboarding?: (onboardingToken: string) => Promise<boolean>
   }
   reissue: (refresh: string) => Promise<AppTokens>
   logout: (refresh: string) => Promise<void>
@@ -40,6 +42,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let restoreAllowed = true
   let refreshForLogout: string | undefined
   let unknownRevocation = false
+  let pendingAppleOnboarding: string | undefined
   let pendingRestore: Promise<AppAuthResult> | undefined
   let pendingLogin:
     | {
@@ -176,6 +179,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
         ? pendingLogin.result
         : Promise.resolve({ status: 'cancelled' })
     }
+    pendingAppleOnboarding = undefined
     const version = generation
     const controller = new AbortController()
     const result = enqueue(() => restoreSavedSession(version, 'explicit'))
@@ -192,10 +196,12 @@ export const createAppAuthSession = (deps: Dependencies) => {
         return enqueue(async () => {
           if (version !== generation) return { status: 'signed-out' }
           const result = await login(credential)
-          if (!result.registered)
-            return {
-              status: version === generation ? 'unregistered' : 'signed-out',
-            }
+          if (!result.registered) {
+            if (version !== generation) return { status: 'signed-out' }
+            if (provider === 'Apple')
+              pendingAppleOnboarding = result.onboardingToken
+            return { status: 'unregistered' }
+          }
           if (!(await saveTokens(result.tokens, version)))
             return { status: 'signed-out' }
           return exchange(result.tokens.accessToken, version)
@@ -217,6 +223,20 @@ export const createAppAuthSession = (deps: Dependencies) => {
       if (!apple) return Promise.resolve({ status: 'cancelled' } as const)
       return startLogin('Apple', apple.getAuthorizationCode, apple.login)
     },
+    restoreAppleOnboarding() {
+      const version = generation
+      return enqueue(async (): Promise<AppAuthResult | null> => {
+        const token = pendingAppleOnboarding
+        const validate = deps.apple?.canRestoreOnboarding
+        if (!token || !validate || version !== generation) return null
+        const valid = await validate(token)
+        if (version !== generation || pendingAppleOnboarding !== token)
+          return null
+        if (valid) return { status: 'apple-onboarding' }
+        pendingAppleOnboarding = undefined
+        return null
+      })
+    },
     restore() {
       if (pendingRestore) return pendingRestore
       const version = generation
@@ -234,6 +254,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
     },
     logout() {
       generation += 1
+      pendingAppleOnboarding = undefined
       restoreAllowed = false
       pendingRestore = undefined
       pendingLogin?.controller.abort()

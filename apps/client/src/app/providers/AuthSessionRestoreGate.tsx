@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { showToast } from '@hashi/hds-ui'
 
+import { ROUTES } from '@/app/router/path'
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
@@ -9,7 +10,7 @@ import { checkIsAuthRequiredError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { captureError } from '@/shared/lib/sentry'
 import { queryClient } from '@/shared/lib/queryClient'
-import { isHashiApp } from '@/shared/auth/appAuthChannel'
+import { isHashiApp, supportsAppAppleLogin } from '@/shared/auth/appAuthChannel'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import {
   clearAuthSession,
@@ -51,15 +52,29 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
 
   if (isHashiApp()) {
     if (previousToken) return
+    const canResumeAppleOnboarding = () =>
+      supportsAppAppleLogin() && getCurrentPathname() === ROUTES.profileNew
+    const resumeAppleOnboarding = canResumeAppleOnboarding()
+    if (resumeAppleOnboarding && previousStatus === 'onboarding') return
     try {
-      const session = await requestAppWebViewSession('restore')
-      if (canRestore() && session.status === 'authenticated') {
+      const session = await (resumeAppleOnboarding
+        ? requestAppWebViewSession('restore', { resumeAppleOnboarding: true })
+        : requestAppWebViewSession('restore'))
+      if (!canRestore()) return
+      if (session.status === 'authenticated') {
         startAuthenticatedSession(
           session.accessToken,
           session.subjectId ?? undefined,
         )
+      } else if (
+        session.status === 'apple-onboarding' &&
+        canResumeAppleOnboarding()
+      ) {
+        setOnboardingSession()
       }
-    } catch {
+    } catch (error) {
+      if (resumeAppleOnboarding && canRestore() && canResumeAppleOnboarding())
+        throw error
       // Do not invalidate a queued login if there was no web session to clear.
       if (canRestore() && previousStatus !== 'unauthenticated') {
         clearAuthSession()

@@ -52,7 +52,8 @@ pnpm dev:mobile
 ## iOS Apple Login QA
 
 - `development`과 `ios-qa`의 iOS 빌드에서만 Apple 로그인을 활성화합니다. 로컬 Metro 개발은 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=1`로 직접 켜고 dev API를 사용합니다. Android, 일반 웹, TestFlight, 운영에서는 Apple 로그인 버튼이 표시되지 않습니다.
-- 개발·QA 앱의 비로그인 화면에서 Apple 인증을 시작합니다. 앱은 `POST /api/v1/auth/app/apple/login`에 일회용 `authorizationCode`만 보내고, 기존 회원의 앱 세션을 저장한 뒤 기존 WebView 일회성 코드 교환·재발급·로그아웃을 사용합니다. 미가입자는 안내만 표시하고 신규 가입을 시작하지 않습니다.
+- 개발·QA 앱의 비로그인 화면에서 Apple 인증을 시작합니다. 앱은 `POST /api/v1/auth/app/apple/login`에 일회용 `authorizationCode`만 보내고, 기존 회원의 앱 세션을 저장한 뒤 기존 WebView 일회성 코드 교환·재발급·로그아웃을 사용합니다. Apple 미가입자는 회원 세션을 생성하지 않고 기존 프로필 생성 화면(`/profile/new`)으로만 이동합니다. 프로필 제출과 휴대폰 인증 연동은 이 범위에 포함하지 않습니다.
+- Apple 온보딩 토큰은 앱 메모리에만 보관합니다. 프로필 생성 WebView가 다시 로드되면 앱이 `GET /api/v1/auth/me`로 유효성을 확인하고 토큰 없이 온보딩 상태만 전달합니다. 일시 오류는 재시도하며, 토큰 만료 또는 앱 프로세스 종료 뒤에는 Apple 인증부터 다시 시작합니다.
 - Apple 인가 코드는 공백이 아닌 최대 4096자의 문자열만 전송합니다. 인증 실패·기기 한도·엔드포인트 미활성화·서버 장애는 서버 코드에 맞는 안내를 표시합니다. WebView에는 정해진 실패 사유만 전달하며 서버 메시지나 인증 값은 전달하지 않습니다. 요청 타임아웃을 포함해 실패한 코드를 자동으로 재전송하지 않습니다.
 - Apple Developer의 `kr.hashi.app` App ID에서 Sign in with Apple을 활성화하고 필요한 프로비저닝 프로필을 갱신합니다. 같은 App ID의 capability가 EAS 빌드 간에 꺼지지 않도록 entitlement는 공통 iOS 설정에 두고 기능 노출만 프로필별로 제한합니다. 기존 개발 빌드에는 모듈이 없으므로 QA 검증에는 새 iOS 빌드가 필요합니다.
 - App ID에 연결된 Sign in with Apple 키의 Team ID·Key ID를 서버팀과 확인합니다. `.p8`은 서버팀이 지정한 비밀 전달 경로로만 전달하고 앱, EAS 환경변수, 저장소에는 넣지 않습니다. 웹 가입용 Services ID와 Return URL은 이 흐름에서 사용하지 않습니다.

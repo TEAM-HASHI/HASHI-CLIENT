@@ -1,5 +1,6 @@
 export const APPLE_AUTH_USER_AGENT = 'HASHIAppleAuth/1'
 export const APPLE_LOGIN_ACTION = 'login-apple'
+export const APPLE_ONBOARDING_PATH = '/profile/new'
 
 const appleLoginFailureReasons = [
   'invalid-code',

@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import {
   APPLE_LOGIN_ACTION,
+  APPLE_ONBOARDING_PATH,
   type AppAppleLoginFailure,
 } from '@hashi/mobile-webview-protocol/auth'
 
@@ -18,6 +19,7 @@ const CHANNEL = 'hashi-app-auth-v1'
 type AuthRequest = {
   id: string
   action: 'login' | 'restore' | 'logout' | typeof APPLE_LOGIN_ACTION
+  resumeAppleOnboarding: boolean
 }
 type AuthReply = AppAuthResult | AppAppleLoginFailure | { status: 'error' }
 
@@ -38,7 +40,13 @@ const parseRequest = (data: string): AuthRequest | undefined => {
         value.action === 'restore' ||
         value.action === 'logout')
     ) {
-      return { id: value.id, action: value.action }
+      return {
+        id: value.id,
+        action: value.action,
+        resumeAppleOnboarding:
+          'resumeAppleOnboarding' in value &&
+          value.resumeAppleOnboarding === true,
+      }
     }
   } catch {
     return undefined
@@ -57,13 +65,22 @@ export const useAppAuthBridge = (webUrl: string | null) => {
     const request = parseRequest(nativeEvent.data)
     const view = ref.current
     if (!request || !view) return
+    const canResumeAppleOnboarding =
+      request.action === 'restore' &&
+      request.resumeAppleOnboarding &&
+      appleLoginAvailable &&
+      new URL(nativeEvent.url).pathname === APPLE_ONBOARDING_PATH
     if (request.action === 'logout') onLogout?.()
 
     const respond = (result: AuthReply) => {
       if (ref.current !== view) return
       const detail = JSON.stringify({ id: request.id, ...result })
+      const routeGuard =
+        result.status === 'apple-onboarding'
+          ? ` && location.pathname === ${JSON.stringify(APPLE_ONBOARDING_PATH)}`
+          : ''
       view.injectJavaScript(
-        `if (window.top === window && location.origin === ${JSON.stringify(origin)}) { window.dispatchEvent(new CustomEvent(${JSON.stringify(CHANNEL)}, { detail: ${detail} })); } true;`,
+        `if (window.top === window && location.origin === ${JSON.stringify(origin)}${routeGuard}) { window.dispatchEvent(new CustomEvent(${JSON.stringify(CHANNEL)}, { detail: ${detail} })); } true;`,
       )
     }
 
@@ -75,18 +92,21 @@ export const useAppAuthBridge = (webUrl: string | null) => {
       request.action === APPLE_LOGIN_ACTION
         ? nativeAppAuth.loginWithApple
         : nativeAppAuth[request.action]
-    void action()
-      .then(respond)
-      .catch((error: unknown) => {
-        if (
-          request.action === APPLE_LOGIN_ACTION &&
-          error instanceof AppAppleLoginError
-        ) {
-          respond({ status: 'apple-error', reason: error.reason })
-        } else {
-          respond({ status: 'error' })
-        }
-      })
+    const result = canResumeAppleOnboarding
+      ? nativeAppAuth
+          .restoreAppleOnboarding()
+          .then((onboarding) => onboarding ?? nativeAppAuth.restore())
+      : action()
+    void result.then(respond).catch((error: unknown) => {
+      if (
+        request.action === APPLE_LOGIN_ACTION &&
+        error instanceof AppAppleLoginError
+      ) {
+        respond({ status: 'apple-error', reason: error.reason })
+      } else {
+        respond({ status: 'error' })
+      }
+    })
   }
 
   return { ref, onMessage }

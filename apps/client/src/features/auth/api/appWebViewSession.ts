@@ -3,19 +3,25 @@ import type { APPLE_LOGIN_ACTION } from '@hashi/mobile-webview-protocol/auth'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestSuccessResponse } from '@/shared/api/request'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
-import { requestAppAuth } from '@/shared/auth/appAuthChannel'
+import {
+  requestAppAuth,
+  type AppAuthRestoreOptions,
+} from '@/shared/auth/appAuthChannel'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
 let queue: Promise<unknown> = Promise.resolve()
 
 export const requestAppWebViewSession = (
   action: 'login' | 'restore' | typeof APPLE_LOGIN_ACTION,
+  options?: AppAuthRestoreOptions,
 ) => {
   const version = getAuthSessionVersion()
   const isCurrent = () => getAuthSessionVersion() === version
   const result = queue.then(async () => {
     if (!isCurrent()) return { status: 'signed-out' } as const
-    const reply = await requestAppAuth(action)
+    const reply = await (options
+      ? requestAppAuth(action, options)
+      : requestAppAuth(action))
     if (reply.status !== 'exchange') return reply
     if (!isCurrent()) return { status: 'signed-out' } as const
     await requestSuccessResponse('api/v1/auth/webview/exchange', {

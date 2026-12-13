@@ -46,13 +46,13 @@ export class AppAppleLoginError extends Error {
 export const createAppAuthApi = (apiUrl: string | undefined) => {
   const base = getHttpsUrl(apiUrl)
 
-  const post = async (path: string, body: object, access?: string) => {
+  const request = async (path: string, body?: object, access?: string) => {
     if (!base) throw new Error('Missing HTTPS app API URL')
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10_000)
     try {
       const response = await fetch(new URL(`/api/v1/auth/${path}`, base), {
-        method: 'POST',
+        method: body === undefined ? 'GET' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(access ? { Authorization: `Bearer ${access}` } : {}),
@@ -60,8 +60,12 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         body: JSON.stringify(body),
         signal: controller.signal,
         credentials: 'omit',
+        ...(path === 'me' ? { redirect: 'error' } : {}),
       })
-      if (response.status === 401 && !path.endsWith('/login')) {
+      if (
+        (response.status === 401 && !path.endsWith('/login')) ||
+        (path === 'me' && response.status === 403)
+      ) {
         throw new AppSessionExpired()
       }
       if (path === 'app/reissue' && [400, 403, 404].includes(response.status)) {
@@ -96,8 +100,19 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
   }
 
   const login = async (path: string, credentials: object) => {
-    const result = record(await post(path, credentials))
-    if (result.registered === false) return { registered: false } as const
+    const result = record(await request(path, credentials))
+    if (result.registered === false) {
+      const { onboardingToken } = result
+      return {
+        registered: false,
+        ...(path === APPLE_LOGIN_PATH &&
+        typeof onboardingToken === 'string' &&
+        onboardingToken.trim() &&
+        onboardingToken.length <= 4096
+          ? { onboardingToken }
+          : {}),
+      } as const
+    }
     if (result.registered !== true) throw new Error('Invalid login result')
     return { registered: true, tokens: tokens(result.tokens) } as const
   }
@@ -111,15 +126,27 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
       }
       return login(APPLE_LOGIN_PATH, { authorizationCode })
     },
+    async canRestoreAppleOnboarding(onboardingToken: string) {
+      try {
+        const { role } = record(await request('me', undefined, onboardingToken))
+        if (role !== 'ONBOARDING') {
+          throw new Error('Invalid Apple onboarding session response')
+        }
+        return true
+      } catch (error) {
+        if (error instanceof AppSessionExpired) return false
+        throw error
+      }
+    },
     async reissue(refreshToken: string) {
-      return tokens(await post('app/reissue', { refreshToken }))
+      return tokens(await request('app/reissue', { refreshToken }))
     },
     async logout(refreshToken: string) {
-      await post('app/logout', { refreshToken })
+      await request('app/logout', { refreshToken })
     },
     async issueCode(accessToken: string, codeChallenge: string) {
       const { code } = record(
-        await post('webview/code', { codeChallenge }, accessToken),
+        await request('webview/code', { codeChallenge }, accessToken),
       )
       if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(code)) {
         throw new Error('Invalid WebView code')

@@ -8,8 +8,11 @@ import {
 const CHANNEL = 'hashi-app-auth-v1'
 
 type Action = 'login' | 'restore' | 'logout' | typeof APPLE_LOGIN_ACTION
+export type AppAuthRestoreOptions = { resumeAppleOnboarding: true }
+
 type Reply =
   | { status: 'exchange'; code: string; codeVerifier: string }
+  | { status: 'apple-onboarding' }
   | AppAppleLoginFailure
   | {
       status: 'signed-out' | 'unregistered' | 'cancelled' | 'logout-unconfirmed'
@@ -34,12 +37,23 @@ export const supportsAppAppleLogin = () =>
   Boolean(getBridge()) &&
   window.navigator.userAgent.split(/\s+/).includes(APPLE_AUTH_USER_AGENT)
 
-const parseReply = (value: unknown, action: Action): Reply => {
+const parseReply = (
+  value: unknown,
+  action: Action,
+  resumeAppleOnboarding: boolean,
+): Reply => {
   if (!value || typeof value !== 'object' || !('status' in value)) {
     throw new Error('Invalid app auth reply')
   }
 
   const { status } = value
+  if (
+    action === 'restore' &&
+    resumeAppleOnboarding &&
+    status === 'apple-onboarding'
+  ) {
+    return { status }
+  }
   if (
     action === APPLE_LOGIN_ACTION &&
     status === 'apple-error' &&
@@ -69,13 +83,19 @@ const parseReply = (value: unknown, action: Action): Reply => {
   throw new Error('App auth failed')
 }
 
-const pending = new Map<Action, Promise<Reply>>()
+const pending = new Map<Action | 'restore-apple-onboarding', Promise<Reply>>()
 
-export const requestAppAuth = (action: Action) => {
+export const requestAppAuth = (
+  action: Action,
+  options?: AppAuthRestoreOptions,
+) => {
   if (action === APPLE_LOGIN_ACTION && !supportsAppAppleLogin()) {
     return Promise.reject(new Error('Apple app auth bridge unavailable'))
   }
-  const existing = pending.get(action)
+  const resumeAppleOnboarding =
+    action === 'restore' && options?.resumeAppleOnboarding === true
+  const key = resumeAppleOnboarding ? 'restore-apple-onboarding' : action
+  const existing = pending.get(key)
   if (existing) return existing
   const promise = new Promise<Reply>((resolve, reject) => {
     const bridge = getBridge()
@@ -93,7 +113,7 @@ export const requestAppAuth = (action: Action) => {
       if (detail?.id !== id) return
       cleanup()
       try {
-        resolve(parseReply(detail, action))
+        resolve(parseReply(detail, action, resumeAppleOnboarding))
       } catch (error) {
         reject(error)
       }
@@ -107,12 +127,19 @@ export const requestAppAuth = (action: Action) => {
     )
     window.addEventListener(CHANNEL, receive)
     try {
-      bridge.postMessage(JSON.stringify({ channel: CHANNEL, id, action }))
+      bridge.postMessage(
+        JSON.stringify({
+          channel: CHANNEL,
+          id,
+          action,
+          ...(resumeAppleOnboarding ? { resumeAppleOnboarding: true } : {}),
+        }),
+      )
     } catch (error) {
       cleanup()
       reject(error)
     }
-  }).finally(() => pending.delete(action))
-  pending.set(action, promise)
+  }).finally(() => pending.delete(key))
+  pending.set(key, promise)
   return promise
 }
