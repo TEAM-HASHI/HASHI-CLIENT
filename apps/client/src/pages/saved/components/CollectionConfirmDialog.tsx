@@ -1,9 +1,8 @@
+import { TrashIcon, UnlockedIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
-import collectionLock from '@/shared/assets/images/collection-lock.svg'
-import collectionTrash from '@/shared/assets/images/collection-trash.svg'
 import { cn } from '@/shared/utils'
 import {
   useNativeBack,
@@ -50,7 +49,11 @@ export const CollectionConfirmDialog = ({
       >
         <Dialog.Header className="gap-2">
           <Dialog.Icon>
-            <img src={sharing ? collectionLock : collectionTrash} alt="" />
+            {sharing ? (
+              <UnlockedIcon className="text-cool-gray-900" />
+            ) : (
+              <TrashIcon className="text-cool-gray-900" />
+            )}
           </Dialog.Icon>
           <div className="flex w-full flex-col items-center gap-2">
             <Dialog.Title className="leading-normal">

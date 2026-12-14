@@ -1,3 +1,4 @@
+import { RadioCheckedIcon, RadioUncheckedIcon } from '@hashi/hds-icons'
 import { Button, Textarea, showToast } from '@hashi/hds-ui'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -11,9 +12,6 @@ import {
 } from '@/features/restaurantDetail/reviewModeration'
 import { ReviewHeader } from '@/features/review/components'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
-
-import defaultRadioUrl from '@/pages/reviewReport/assets/radio-default.svg'
-import selectedRadioUrl from '@/pages/reviewReport/assets/radio-selected.svg'
 
 const reasons = [
   '근거 없이 악의적인 내용',
@@ -157,31 +155,34 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
                 <span className="typo-body-6 text-primary-400">필수</span>
               </legend>
               <div className="flex flex-col gap-5">
-                {reasons.map((option) => (
-                  <label
-                    key={option}
-                    className="typo-body-4 text-primary-200 relative flex min-h-5 cursor-pointer items-center gap-3 break-keep"
-                  >
-                    <input
-                      className="peer sr-only"
-                      type="radio"
-                      name="reason"
-                      checked={reason === option}
-                      onChange={() => setReason(option)}
-                      required
-                    />
-                    <img
-                      className="shrink-0 rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-                      src={
-                        reason === option ? selectedRadioUrl : defaultRadioUrl
-                      }
-                      width={20}
-                      height={20}
-                      alt=""
-                    />
-                    {option}
-                  </label>
-                ))}
+                {reasons.map((option) => {
+                  const checked = reason === option
+                  const RadioIcon = checked
+                    ? RadioCheckedIcon
+                    : RadioUncheckedIcon
+                  return (
+                    <label
+                      key={option}
+                      className="typo-body-4 text-primary-200 relative flex min-h-5 cursor-pointer items-center gap-3 break-keep"
+                    >
+                      <input
+                        className="peer sr-only"
+                        type="radio"
+                        name="reason"
+                        checked={checked}
+                        onChange={() => setReason(option)}
+                        required
+                      />
+                      <RadioIcon
+                        aria-hidden="true"
+                        className="text-warm-gray-300 peer-checked:text-cool-gray-900 peer-focus-visible:outline-primary-200 shrink-0 rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
+                        width={20}
+                        height={20}
+                      />
+                      {option}
+                    </label>
+                  )
+                })}
               </div>
             </fieldset>
             <div className="flex flex-col gap-3">

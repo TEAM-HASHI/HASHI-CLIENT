@@ -1,4 +1,4 @@
-import { WarningToastIcon } from '@hashi/hds-icons'
+import { WarningTriangleLightIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -146,7 +146,7 @@ export const NotificationsPage = () => {
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
-      icon: <WarningToastIcon aria-hidden="true" className="size-5" />,
+      icon: <WarningTriangleLightIcon aria-hidden="true" className="size-6" />,
     })
 
   useEffect(() => {

@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest'
 import {
   CopyIcon,
   LinkIcon,
-  MapToastWarningIcon,
   MyReservationIcon,
-  SearchToastWarningIcon,
+  WarningTriangleLegacyIcon,
+  WarningTriangleLightIcon,
 } from '@hashi/hds-icons/native'
 import { TOAST_CHANNEL } from '@hashi/mobile-webview-protocol/toast'
 import { readWebViewToast, updateWebViewToast } from './useWebViewToast'
@@ -48,26 +48,30 @@ it('ignores a dismissal for a toast that has already been replaced', () => {
   ).toBeNull()
 })
 
-it('keeps copy tintable and accepts distinct map and search warning artwork', () => {
+it('keeps copy tintable and accepts existing warning bridge IDs', () => {
   const copy = CopyIcon({ color: '#fff' })
   expect(copy.props.color).toBe('#fff')
   expect(copy.props.xml).toContain('fill="currentColor"')
   expect(LinkIcon({ color: '#123456' }).props.xml).toContain(
     'stroke="currentColor"',
   )
-  for (const [icon, WarningIcon, outline] of [
-    ['map-toast-warning', MapToastWarningIcon, '#F6F6F6'],
-    ['search-toast-warning', SearchToastWarningIcon, '#273033'],
+  for (const icon of [
+    'map-toast-warning',
+    'search-toast-warning',
+    'note',
   ] as const) {
     const message = { ...toast, icon }
     expect(
       readWebViewToast({ url: origin, data: JSON.stringify(message) }, origin),
     ).toEqual(message)
-    const warning = WarningIcon({ ...{ size: 26, color: '#000' } })
-    expect(warning.props.color).toBeUndefined()
-    expect(warning.props.xml).toContain(`fill="${outline}"`)
-    expect(warning.props.xml).toContain('fill="#FF5D5D"')
   }
+  const warning = WarningTriangleLightIcon({})
+  expect(warning.props.color).toBeUndefined()
+  expect(warning.props.xml).toContain('fill="#F6F6F6"')
+  expect(warning.props.xml).toContain('fill="#FF5D5D"')
+  expect(WarningTriangleLegacyIcon({}).props.xml).toContain(
+    'viewBox="0 0 24 24"',
+  )
 })
 
 it('changes the reservation tab state without tinting the white separator', () => {
