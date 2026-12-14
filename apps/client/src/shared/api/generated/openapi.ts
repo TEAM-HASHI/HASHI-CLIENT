@@ -3552,6 +3552,16 @@ export interface components {
             restaurantName?: string;
             restaurantNameJa?: string;
             restaurantAddress?: string;
+            /**
+             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 도쿄
+             */
+            restaurantArea?: string | null;
+            /**
+             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 교자
+             */
+            restaurantFoodCategory?: string | null;
             restaurantImageUrl?: string;
             restaurantThumbnailImage?: components["schemas"]["MediaImage"];
             /** Format: date-time */
@@ -3575,9 +3585,28 @@ export interface components {
             paymentWaitStartedAt?: string;
             /**
              * Format: date-time
-             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             * @description 입금 기한. 입금 대기 전환 시각 또는 입금 안내 알림이 처음 저장된 시각부터 24시간입니다. 입금 대기를 거치지 않은 예약은 null입니다.
              */
-            paymentDeadline?: string;
+            paymentDeadline?: string | null;
+            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
+            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
+        };
+        DepositAccountResponse: {
+            /**
+             * @description 은행명
+             * @example 하시은행
+             */
+            bankName?: string;
+            /**
+             * @description 계좌번호. 서버에 설정한 표기 그대로 내려줍니다.
+             * @example 000-0000-0000-00
+             */
+            accountNumber?: string;
+            /**
+             * @description 예금주
+             * @example 하시
+             */
+            accountHolder?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReservationDetailResponse: {
