@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
 import { getMyInvite } from '@/features/friendInvite'
 import { FriendInvitePage } from '@/pages/friendInvite/FriendInvitePage'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { copyTextToClipboard } from '@/shared/utils'
 
 vi.mock('@/features/friendInvite/api/getMyInvite', () => ({
@@ -20,17 +21,18 @@ vi.mock('@/features/friendInvite/api/getMyInvite', () => ({
 }))
 vi.mock('@/shared/utils', async () => ({
   ...(await vi.importActual<typeof import('@/shared/utils')>('@/shared/utils')),
-  copyTextToClipboard: vi.fn().mockResolvedValue(true),
+  copyTextToClipboard: vi.fn(),
 }))
 vi.mock('@hashi/hds-ui', async () => ({
   ...(await vi.importActual<typeof import('@hashi/hds-ui')>('@hashi/hds-ui')),
   showToast: vi.fn(),
 }))
+const navigate = vi.hoisted(() => vi.fn())
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>(
     'react-router-dom',
   )),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }))
 
 const setShare = (share: Navigator['share'] | undefined) => {
@@ -60,12 +62,15 @@ const renderPage = () => {
 }
 
 beforeEach(() => {
+  vi.mocked(copyTextToClipboard).mockResolvedValue(true)
   vi.mocked(getMyInvite).mockResolvedValue(INVITE)
 })
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   setShare(undefined)
 })
 
@@ -75,7 +80,11 @@ describe('FriendInvitePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '복사' }))
 
-    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ children: '코드가 복사되었어요!' }),
+      ),
+    )
     expect(copyTextToClipboard).toHaveBeenCalledWith('HASHI7A2')
   })
 
@@ -107,8 +116,13 @@ describe('FriendInvitePage', () => {
     )
   })
 
-  it('공유를 지원하면 초대 링크를 공유 시트로 보낸다', async () => {
-    const share = vi.fn().mockResolvedValue(undefined)
+  it('공유가 완료된 후에만 전송 완료를 안내한다', async () => {
+    let finishShare!: () => void
+    const share = vi.fn().mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishShare = resolve
+      }),
+    )
     setShare(share)
     renderPage()
 
@@ -116,12 +130,19 @@ describe('FriendInvitePage', () => {
       await screen.findByRole('button', { name: '초대 링크 공유' }),
     )
 
-    await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+    expect(share).toHaveBeenCalledTimes(1)
+    expect(showToast).not.toHaveBeenCalled()
+    finishShare()
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ children: '전송이 완료되었어요!' }),
+      ),
+    )
     expect(share.mock.calls[0][0].url).toBe(INVITE.inviteLink)
     expect(copyTextToClipboard).not.toHaveBeenCalled()
   })
 
-  it('공유 시트를 닫으면 링크를 복사하지 않는다', async () => {
+  it('공유 시트를 닫으면 복사하거나 토스트를 띄우지 않는다', async () => {
     const share = vi
       .fn()
       .mockRejectedValue(new DOMException('canceled', 'AbortError'))
@@ -132,19 +153,71 @@ describe('FriendInvitePage', () => {
       await screen.findByRole('button', { name: '초대 링크 공유' }),
     )
 
-    await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+    expect(share).toHaveBeenCalledTimes(1)
+    await expect(share.mock.results[0].value).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(showToast).not.toHaveBeenCalled()
     expect(copyTextToClipboard).not.toHaveBeenCalled()
   })
 
-  it('공유를 지원하지 않으면 초대 링크를 복사하고 토스트를 보여준다', async () => {
+  it.each([
+    ['공유 미지원', undefined],
+    ['공유 실패', () => Promise.reject(new Error('failed'))],
+  ] as const)(
+    '%s 시 초대 링크를 복사하고 토스트를 보여준다',
+    async (_, share) => {
+      setShare(share)
+      renderPage()
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: '초대 링크 공유' }),
+      )
+
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          expect.objectContaining({ children: '링크가 복사되었어요!' }),
+        ),
+      )
+      expect(copyTextToClipboard).toHaveBeenCalledWith(INVITE.inviteLink)
+    },
+  )
+
+  it.each([0, 2])(
+    '이전 기록이 %i개여도 뒤로가기는 마이페이지로 이동한다',
+    async (idx) => {
+      vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx })
+      renderPage()
+
+      fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+      expect(navigate).toHaveBeenCalledWith('/mypage', { replace: true })
+    },
+  )
+
+  it('앱 뒤로가기도 마이페이지로 이동한다', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('HASHINavigation/1')
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    renderPage()
+    await screen.findByRole('button', { name: '뒤로가기' })
+
+    expect(dispatchNativeBack()).toEqual({
+      intercepted: true,
+      navigating: true,
+    })
+    expect(navigate).toHaveBeenCalledWith('/mypage', { replace: true })
+  })
+
+  it('친구가 초대코드로 가입하면 즉시 지급되는 보상과 재가입 제한을 안내한다', async () => {
     renderPage()
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: '초대 링크 공유' }),
+    expect(
+      await screen.findByText(/초대코드를 입력하고 가입하면/),
+    ).toHaveTextContent('각각 4,000P')
+    expect(screen.getByRole('list')).toHaveTextContent(
+      /가입을 완료하면.*각각 4,000P/,
     )
-
-    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1))
-    expect(copyTextToClipboard).toHaveBeenCalledWith(INVITE.inviteLink)
+    expect(screen.getByText(/90일/)).toBeInTheDocument()
+    expect(screen.queryByText(/첫 예약 결제/)).toBeNull()
   })
 
   it('조회 중에는 로딩 화면을 보여준다', () => {

@@ -18,6 +18,7 @@ import {
 } from '@/pages/friendInvite/components/InviteGuideIcons'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 import { copyTextToClipboard } from '@/shared/utils'
 
 const COPY_FAILED_MESSAGE = '복사하지 못했어요. 다시 시도해주세요.'
@@ -51,9 +52,9 @@ const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
     Icon: InvitePointCoinsIcon,
     text: (
       <>
-        친구의 첫 예약 결제 완료 시, 두 분께{' '}
+        가입을 완료하면 두 분께{' '}
         <span className="text-primary-400 whitespace-nowrap">각각 4,000P</span>
-        를 드려요.
+        를 바로 드려요.
       </>
     ),
   },
@@ -62,6 +63,12 @@ const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
 export const FriendInvitePage = () => {
   const navigate = useNavigate()
   const inviteQuery = useMyInviteQuery()
+
+  const handleBack = () => {
+    void navigate(ROUTES.mypage, { replace: true })
+    return 'navigating' as const
+  }
+  useNativeBack(handleBack, true, 'page', true)
 
   // 조회 실패는 공통 AsyncBoundary 오류 화면(다시 시도)으로 넘긴다.
   if (inviteQuery.error) throw inviteQuery.error
@@ -73,7 +80,7 @@ export const FriendInvitePage = () => {
     copyWithToast(
       inviteCode,
       <CopyIcon className="size-6" />,
-      '초대코드가 복사되었어요.',
+      '코드가 복사되었어요!',
     )
 
   const handleShareLink = async () => {
@@ -84,6 +91,8 @@ export const FriendInvitePage = () => {
           text: '친구도 나도 각각 4,000P',
           url: inviteLink,
         })
+        toastQueue.clear()
+        showToast({ children: '전송이 완료되었어요!' })
         return
       } catch (error) {
         // 사용자가 공유 시트를 닫은 경우는 실패가 아니다.
@@ -94,7 +103,7 @@ export const FriendInvitePage = () => {
     await copyWithToast(
       inviteLink,
       <LinkIcon className="size-6" />,
-      '초대 링크가 복사되었어요.',
+      '링크가 복사되었어요!',
     )
   }
 
@@ -104,15 +113,7 @@ export const FriendInvitePage = () => {
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
           leftAction={
-            <IconButton
-              aria-label="뒤로가기"
-              onClick={() =>
-                window.history.state?.idx > 0
-                  ? navigate(-1)
-                  : navigate(ROUTES.mypage, { replace: true })
-              }
-              size="xs"
-            >
+            <IconButton aria-label="뒤로가기" onClick={handleBack} size="xs">
               <BackIcon className="size-6" />
             </IconButton>
           }
@@ -126,7 +127,7 @@ export const FriendInvitePage = () => {
         </h1>
         <p className="typo-body-7 mt-3 whitespace-pre-line text-[#737a7d]">
           {
-            '초대받은 친구가 첫 예약 결제를 완료하면\n초대한 분과 친구 모두에게 4,000P를 드려요.\n\n다음 예약의 대행 수수료로 사용해보세요.'
+            '친구가 내 초대코드를 입력하고 가입하면\n두 사람이 각각 4,000P를 바로 받아요.\n\n다음 예약의 대행 수수료로 사용해보세요.'
           }
         </p>
 
@@ -158,6 +159,10 @@ export const FriendInvitePage = () => {
               </li>
             ))}
           </ol>
+          <p className="typo-body-7 text-cool-gray-500 mt-3.5 break-keep">
+            이미 초대 보상을 받은 친구가 탈퇴 후 90일이 지나기 전에 같은 번호로
+            재가입하면 두 분 모두 보상을 다시 받을 수 없어요.
+          </p>
         </section>
       </div>
     </div>
