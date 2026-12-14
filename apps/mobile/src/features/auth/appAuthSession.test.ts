@@ -347,6 +347,59 @@ describe('app auth session', () => {
     expect(auth.reissue).toHaveBeenCalledWith('app-refresh')
   })
 
+  it('lets a second completion request restore the saved session after auto-recovery fails', async () => {
+    const auth = setup(null)
+    const signup = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        {
+          success: true,
+          data: {
+            tokens: {
+              accessToken: 'signup-access',
+              refreshToken: 'signup-refresh',
+            },
+          },
+        },
+        { status: 201 },
+      ),
+    )
+    vi.stubGlobal('fetch', signup)
+    auth.loginWithApple.mockResolvedValueOnce({
+      registered: false,
+      onboardingToken: 'signup-only',
+    })
+    auth.reissue.mockRejectedValueOnce(new Error('temporary restore failure'))
+    const request = { operation: 'complete' as const, body: {} }
+    await auth.session.loginWithApple()
+
+    await expect(
+      auth.session.requestAppleOnboarding(request),
+    ).resolves.toMatchObject({
+      status: 'exchange',
+    })
+    await expect(auth.session.restore()).rejects.toThrow(
+      'temporary restore failure',
+    )
+
+    await expect(auth.session.requestAppleOnboarding(request)).resolves.toEqual(
+      {
+        status: 'apple-onboarding-completed',
+      },
+    )
+    await expect(auth.session.restore()).resolves.toMatchObject({
+      status: 'exchange',
+    })
+    expect(auth.reissue.mock.calls).toEqual([
+      ['signup-refresh'],
+      ['signup-refresh'],
+    ])
+    expect(signup).toHaveBeenCalledOnce()
+    expect(String(signup.mock.lastCall?.[0])).toBe(
+      'https://dev-api.hashi.kr/api/v1/users/onboarding',
+    )
+    expect(signup.mock.lastCall?.[1]?.method).toBe('POST')
+  })
+
   it('runs a fresh nickname check without waiting for a stale read and cancels the old fetch', async () => {
     const auth = setup(null)
     const started = Promise.withResolvers<AbortSignal>()

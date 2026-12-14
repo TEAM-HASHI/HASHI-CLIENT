@@ -270,10 +270,13 @@ export const createAppAuthSession = (deps: Dependencies) => {
           return { status: 'signed-out' }
         }
         if (!token) {
+          if (!appleSignupCompleted)
+            return { status: 'apple-onboarding-expired' }
           return {
-            status: appleSignupCompleted
-              ? 'cancelled'
-              : 'apple-onboarding-expired',
+            status:
+              request.operation === 'complete'
+                ? 'apple-onboarding-completed'
+                : 'cancelled',
           }
         }
         const result = await send(request, token, signal)

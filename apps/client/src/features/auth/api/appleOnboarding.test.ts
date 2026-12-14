@@ -180,3 +180,66 @@ it.each(['none', 'web-exchange', 'native-code'] as const)(
     expect(getAuthMe).toHaveBeenCalledExactlyOnceWith('web-access')
   },
 )
+
+it('recovers WebView login on a second submit after both exchanges fail', async () => {
+  const postMessage = installBridge(
+    vi
+      .fn()
+      .mockReturnValueOnce({
+        status: 'exchange',
+        code: 'a'.repeat(43),
+        codeVerifier: 'v'.repeat(43),
+      })
+      .mockReturnValueOnce({
+        status: 'exchange',
+        code: 'b'.repeat(43),
+        codeVerifier: 'v'.repeat(43),
+      })
+      .mockReturnValueOnce({ status: 'apple-onboarding-completed' })
+      .mockReturnValueOnce({
+        status: 'exchange',
+        code: 'c'.repeat(43),
+        codeVerifier: 'v'.repeat(43),
+      }),
+  )
+  vi.mocked(apiClient)
+    .mockRejectedValueOnce(new Error('initial exchange failed'))
+    .mockRejectedValueOnce(new Error('automatic recovery exchange failed'))
+    .mockResolvedValueOnce(
+      Response.json({ success: true, code: 'OK', message: 'ok', data: null }),
+    )
+  vi.mocked(requestTokenReissue).mockResolvedValue({
+    accessToken: 'web-access',
+  })
+  vi.mocked(getAuthMe).mockResolvedValue({ role: 'USER', subjectId: 42 })
+  const body = {
+    nickname: 'HashiTest',
+    birthDate: '1998-05-12',
+    phone: '01012345678',
+    email: 'hashi@example.com',
+  }
+
+  await expect(requestOnboarding(body)).rejects.toThrow(
+    'automatic recovery exchange failed',
+  )
+  expect(getAuthSessionStatus()).toBe('onboarding')
+  await expect(requestOnboarding(body)).resolves.toEqual({
+    userId: 42,
+    accessToken: 'web-access',
+  })
+  expect(
+    postMessage.mock.calls.map(([message]) => JSON.parse(message).action),
+  ).toEqual([
+    'apple-onboarding-request',
+    'restore',
+    'apple-onboarding-request',
+    'restore',
+  ])
+  expect(apiClient).toHaveBeenLastCalledWith(
+    'api/v1/auth/webview/exchange',
+    expect.objectContaining({
+      json: { code: 'c'.repeat(43), codeVerifier: 'v'.repeat(43) },
+    }),
+  )
+  expect(getAuthMe).toHaveBeenCalledExactlyOnceWith('web-access')
+})
