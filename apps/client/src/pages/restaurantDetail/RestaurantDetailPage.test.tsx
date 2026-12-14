@@ -1,3 +1,9 @@
+import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import { recentRestaurantQueryKeys } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
+import {
+  startAuthenticatedSession,
+  clearAuthSession,
+} from '@/shared/auth/authSession'
 import '@testing-library/jest-dom/vitest'
 import {
   cleanup,
@@ -244,6 +250,35 @@ const renderPage = (
 }
 
 describe('RestaurantDetailPage', () => {
+  it('invalidates account history only after the summary request has recorded the visit', async () => {
+    startAuthenticatedSession('test-session', 777)
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const key = recentRestaurantQueryKeys.list()
+    client.setQueryData(key, {
+      pages: [{ content: [], hasNext: false }],
+      pageParams: [null],
+    })
+    let complete!: (value: typeof restaurantSummary) => void
+    mockedGetRestaurantSummary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+    )
+    try {
+      const pending = client.fetchQuery(restaurantSummaryQueryOptions(10))
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+      complete(restaurantSummary)
+      await pending
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    } finally {
+      clearAuthSession()
+      client.clear()
+    }
+  })
+
   beforeEach(() => {
     mockPhotoDataSource.mockReturnValue({
       key: 'test',
@@ -568,7 +603,9 @@ describe('RestaurantDetailPage', () => {
     expect(
       screen.getByRole('status', { name: '리뷰 목록 로딩 중' }),
     ).toBeTruthy()
-    expect(screen.queryByText('로딩 중이에요')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('맛있는 예약을 준비하고 있어요.'),
+    ).not.toBeInTheDocument()
   })
 
   it('navigates to menu detail when a menu item is pressed', async () => {

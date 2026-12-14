@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   Animated,
   Image,
@@ -8,9 +9,17 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
+import {
+  APPLE_AUTH_USER_AGENT,
+  APPLE_ONBOARDING_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/auth'
 import {
   ATOMIC_TABS_USER_AGENT,
   CHROME_USER_AGENT,
@@ -24,6 +33,7 @@ import {
 
 import { AppSplash } from './src/app/AppSplash'
 import { NativeToast } from './src/app/NativeToast'
+import { appleLoginAvailable } from './src/features/auth/nativeAppAuth'
 import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
 import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
 import { NativeChrome } from './src/navigation/NativeChrome'
@@ -34,11 +44,22 @@ import { useAppWebView } from './src/webview/useAppWebView'
 import { useWebViewToast } from './src/webview/useWebViewToast'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
+const WEB_ORIGIN = WEB_URL ? new URL(WEB_URL).origin : null
 const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
 const insetsUserAgent =
   Platform.OS === 'android' ? ` ${ANDROID_NATIVE_INSETS_USER_AGENT}` : ''
+const appleAuthUserAgent = appleLoginAvailable
+  ? ` ${APPLE_AUTH_USER_AGENT} ${APPLE_ONBOARDING_USER_AGENT}`
+  : ''
 
-export const App = () => {
+export const App = () => (
+  <SafeAreaProvider>
+    <AppScreen />
+  </SafeAreaProvider>
+)
+
+const AppScreen = () => {
+  const { bottom } = useSafeAreaInsets()
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
   const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
   const {
@@ -60,9 +81,24 @@ export const App = () => {
   const chrome = useNativeChrome(WEB_URL, authView, getCurrentLocation)
   const webViewToast = useWebViewToast(WEB_URL)
   const onIosChromeReady = Platform.OS === 'ios' ? onChromeReady : undefined
+  const safeAreaScript =
+    appleLoginAvailable && WEB_ORIGIN
+      ? `(() => {
+          if (location.origin !== ${JSON.stringify(WEB_ORIGIN)}) return;
+          const apply = () => document.documentElement.style.setProperty(
+            '--app-ios-native-safe-area-bottom', ${JSON.stringify(`${bottom}px`)}
+          );
+          if (document.documentElement) apply();
+          else document.addEventListener('DOMContentLoaded', apply, { once: true });
+        })(); true;`
+      : undefined
+
+  useEffect(() => {
+    if (safeAreaScript) authView.current?.injectJavaScript(safeAreaScript)
+  }, [authView, safeAreaScript])
 
   return (
-    <SafeAreaProvider>
+    <>
       <SafeAreaView style={styles.screen}>
         <StatusBar barStyle="dark-content" />
         {!WEB_URL ? (
@@ -92,8 +128,9 @@ export const App = () => {
                   originWhitelist={['*']}
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
+                  injectedJavaScriptBeforeContentLoaded={safeAreaScript}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
                     onNavigationMessage(event)
@@ -193,7 +230,7 @@ export const App = () => {
         )}
       </SafeAreaView>
       <AppSplash />
-    </SafeAreaProvider>
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import { request } from '@/shared/api/request'
+import { requestOnboardingPreparation } from '@/features/auth/api/appleOnboarding'
 
 export type AvailabilityField = 'nickname' | 'phone' | 'email'
 
@@ -12,14 +12,9 @@ export const checkProfileAvailability = async (
   value: string,
   signal: AbortSignal,
 ): Promise<FieldAvailability> => {
-  const data = await request<
+  const data = await requestOnboardingPreparation<
     Partial<Record<AvailabilityField, FieldAvailability>>
-  >('api/v1/users/availability', {
-    method: 'post',
-    json: { [field]: value },
-    credentials: 'include',
-    signal,
-  })
+  >('availability', { [field]: value }, signal)
   const result = data?.[field]
   if (
     typeof result?.available !== 'boolean' ||

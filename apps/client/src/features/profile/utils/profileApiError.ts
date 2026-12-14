@@ -3,6 +3,8 @@ import { isApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import type { FieldError } from '@/shared/api/types'
 
+export const PROFILE_PHONE_DUPLICATE_MESSAGE = '이미 사용 중인 휴대폰 번호예요.'
+
 export interface ProfileApiErrorHandlers {
   setFieldError: (fieldName: ProfileFieldName, message: string) => void
   setFormError: (message: string) => void
@@ -73,7 +75,12 @@ export const applyProfileApiError = (
   const duplicatedFieldName = getDuplicatedFieldName(error.code)
 
   if (duplicatedFieldName) {
-    handlers.setFieldError(duplicatedFieldName, error.message)
+    handlers.setFieldError(
+      duplicatedFieldName,
+      duplicatedFieldName === 'phoneNumber'
+        ? PROFILE_PHONE_DUPLICATE_MESSAGE
+        : error.message,
+    )
     return true
   }
 

@@ -38,6 +38,7 @@ import { captureError } from '@/shared/lib/sentry'
 export const useProfileEditMutation = (
   initial: MyInfo,
   handlers: ProfileApiErrorHandlers,
+  invalidatePhoneVerification: () => void,
 ) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -158,6 +159,11 @@ export const useProfileEditMutation = (
         queryClient.clear()
         clearAuthSession()
         navigate(ROUTES.loginRequired, { replace: true })
+        return
+      }
+      if (isApiError(error) && error.code === 'USER-020') {
+        invalidatePhoneVerification()
+        handlers.setFormError('')
         return
       }
       captureError(error)

@@ -2499,6 +2499,8 @@ export interface components {
             email?: string;
             profileImageUrl?: string;
             profileImage?: components["schemas"]["MediaImage"];
+            phoneVerified?: boolean;
+            phoneVerificationEnabled?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseMyInfoResponse: {
@@ -3550,6 +3552,16 @@ export interface components {
             restaurantName?: string;
             restaurantNameJa?: string;
             restaurantAddress?: string;
+            /**
+             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 도쿄
+             */
+            restaurantArea?: string | null;
+            /**
+             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 교자
+             */
+            restaurantFoodCategory?: string | null;
             restaurantImageUrl?: string;
             restaurantThumbnailImage?: components["schemas"]["MediaImage"];
             /** Format: date-time */

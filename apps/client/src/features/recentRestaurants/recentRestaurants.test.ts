@@ -3,6 +3,7 @@ import {
   getRecentRestaurants,
   saveRecentRestaurant,
   removeRecentRestaurants,
+  removeMergedRecentRestaurants,
 } from '@/features/recentRestaurants/recentRestaurants'
 
 afterEach(() => {
@@ -36,4 +37,22 @@ it('ignores malformed stored values and does not throw when storage is unavailab
   expect(() => saveRecentRestaurant({ id: 1, name: '식당' })).not.toThrow()
   expect(() => removeRecentRestaurants([1])).not.toThrow()
   expect(getRecentRestaurants()).toEqual([])
+})
+
+it('records viewing time and only clears unchanged device visits after a successful merge', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-12-08T00:00:00Z'))
+    saveRecentRestaurant({ id: 1, name: '식당' })
+    const sent = getRecentRestaurants()
+    expect(sent[0].viewedAt).toBe('2026-12-08T00:00:00.000Z')
+    vi.setSystemTime(new Date('2026-12-08T00:01:00Z'))
+    saveRecentRestaurant({ id: 1, name: '식당' })
+    removeMergedRecentRestaurants(sent)
+    expect(getRecentRestaurants()).toHaveLength(1)
+    removeMergedRecentRestaurants(getRecentRestaurants())
+    expect(getRecentRestaurants()).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })

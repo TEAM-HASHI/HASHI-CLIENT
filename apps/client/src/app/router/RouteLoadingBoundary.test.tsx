@@ -106,7 +106,9 @@ describe('route loading boundary', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
 
-    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(screen.queryByText('홈')).not.toBeInTheDocument()
     expect(screen.queryByText('마이')).not.toBeInTheDocument()
 
@@ -114,7 +116,9 @@ describe('route loading boundary', () => {
       await vi.advanceTimersByTimeAsync(299)
     })
 
-    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(screen.queryByText('로그인 필요 페이지')).not.toBeInTheDocument()
 
     await act(async () => {
@@ -161,7 +165,9 @@ describe('route loading boundary', () => {
       await vi.advanceTimersByTimeAsync(150)
     })
 
-    expect(screen.queryByText('로딩 중이에요')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('맛있는 예약을 준비하고 있어요.'),
+    ).not.toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50)

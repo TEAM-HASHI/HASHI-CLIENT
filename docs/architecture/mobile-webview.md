@@ -49,6 +49,18 @@ pnpm dev:mobile
 - 인증 브리지는 WebView 최상위 프레임의 메시지만 처리합니다. Android에서 발신 프레임을 확인할 수 없는 구형 System WebView는 앱 인증을 지원하지 않으므로 업데이트가 필요합니다. WebView 네이티브 패치 변경은 새 앱 빌드를 설치해야 반영됩니다.
 - iOS·Android에서 로그인과 취소, 앱 재실행 후 복원, WebView 계정 조회, 로그아웃 후 재실행을 확인합니다. 코드 교환의 CORS가 성공해도 WebView가 교차 사이트 쿠키를 저장·전송하는지는 실기기에서 별도로 확인합니다.
 
+## iOS Apple Login QA
+
+- `development`과 `ios-qa`의 iOS 빌드에서만 Apple 로그인을 활성화합니다. 로컬 Metro 개발은 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=1`로 직접 켜고 dev API를 사용합니다. Android, 일반 웹, TestFlight, 운영에서는 Apple 로그인 버튼이 표시되지 않습니다.
+- 개발·QA 앱의 비로그인 화면에서 Apple 인증을 시작합니다. 앱은 `POST /api/v1/auth/app/apple/login`에 일회용 `authorizationCode`만 보냅니다. 기존 회원은 앱 세션을 저장한 뒤 기존 WebView 코드 교환·재발급·로그아웃을 사용합니다. 미가입자는 유효한 가입 토큰을 받았을 때만 기존 프로필 생성 화면(`/profile/new`)으로 이동합니다.
+- `HASHIAppleAuth/1`은 Apple 로그인 지원, `HASHIAppleOnboarding/1`은 가입 API 중계 지원을 나타냅니다. 로그인만 지원하는 기존 QA 앱은 기존 회원 로그인을 유지하고 미가입자에게는 업데이트를 안내합니다.
+- Apple 온보딩 토큰은 앱 메모리에만 보관합니다. 프로필 생성 WebView가 다시 로드되면 앱이 `GET /api/v1/auth/me`로 확인하고 온보딩 상태만 전달합니다. 가입 API가 만료를 반환하면 폼을 닫고 Apple 재인증을 안내합니다. 일시 오류에는 세션을 지우지 않고, 앱 프로세스 종료 뒤에는 Apple 인증부터 다시 시작합니다.
+- 사용 가능 여부, 초대 코드, 프로필 이미지 업로드 URL 발급 및 가입 완료 요청은 신뢰된 프로필 생성 WebView에서만 앱으로 전달합니다. 앱이 기존 API에 가입 토큰을 붙입니다. 입력 변경으로 취소된 사용 가능 여부·초대 코드 검사는 앱 요청도 취소하며 가입 완료를 기다리게 하지 않습니다. 가입 완료 뒤 첫 교환 코드 발급이나 WebView 교환만 실패하면 가입 요청을 다시 보내지 않고 저장된 앱 세션에서 새 교환 코드를 요청합니다. 자동 복구까지 실패하면 프로필 생성 화면에서 완료를 다시 눌러 WebView 연결을 재시도할 수 있습니다. 웹·카카오 가입과 휴대폰 인증은 변경하지 않으며, 휴대폰 인증 연동은 별도 작업입니다.
+- Apple 인가 코드는 공백이 아닌 최대 4096자의 문자열만 전송합니다. 인증 실패·기기 한도·엔드포인트 미활성화·서버 장애는 서버 코드에 맞는 안내를 표시합니다. WebView에는 정해진 실패 사유만 전달하며 서버 메시지나 인증 값은 전달하지 않습니다. 요청 타임아웃을 포함해 실패한 코드를 자동으로 재전송하지 않습니다.
+- Apple Developer의 `kr.hashi.app` App ID에서 Sign in with Apple을 활성화하고 필요한 프로비저닝 프로필을 갱신합니다. 같은 App ID의 capability가 EAS 빌드 간에 꺼지지 않도록 entitlement는 공통 iOS 설정에 두고 기능 노출만 프로필별로 제한합니다. 기존 개발 빌드에는 모듈이 없으므로 QA 검증에는 새 iOS 빌드가 필요합니다.
+- App ID에 연결된 Sign in with Apple 키의 Team ID·Key ID를 서버팀과 확인합니다. `.p8`은 서버팀이 지정한 비밀 전달 경로로만 전달하고 앱, EAS 환경변수, 저장소에는 넣지 않습니다. 웹 가입용 Services ID와 Return URL은 이 흐름에서 사용하지 않습니다.
+- 서버의 dev Apple API 활성화와 Apple 연동 기존 테스트 계정이 준비되면 iPhone에서 로그인 취소·재시도, WebView 세션 연결, 앱 재실행·재발급, 로그아웃 및 기존 카카오 로그인을 확인합니다. 일반 웹·Android에서 Apple 버튼이 표시되지 않는지도 확인합니다.
+
 ## iOS QA
 
 등록된 iPhone에서 Metro 없이 QA 웹을 확인할 때는 `apps/mobile`에서 `pnpm dlx eas-cli@latest build --platform ios --profile ios-qa`를 실행합니다. 빌드 완료 후 등록된 기기에서 EAS 설치 링크를 열면 됩니다. 이 빌드는 TestFlight나 App Store에 업로드하지 않습니다.
