@@ -22,6 +22,7 @@ import {
 import { NoticeBodyEditor } from '@/pages/notices/components/NoticeBodyEditor'
 import { NoticeImages } from '@/pages/notices/components/NoticeImages'
 import type { NoticeImageItem } from '@/pages/notices/components/NoticeImages'
+import { NoticePublicationDialog } from '@/pages/notices/components/NoticePublicationDialog'
 
 export const NoticeEditorPage = () => {
   const { noticeId } = useParams()
@@ -144,6 +145,21 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
     }
   }
 
+  const handlePublish = async () => {
+    if (!saved?.noticeId || submitting.current || dirty) return
+    submitting.current = true
+    setError('')
+    try {
+      setSaved(await publish.mutateAsync(saved.noticeId))
+      setConfirmPublish(false)
+    } catch (cause) {
+      setError(noticeErrorMessage(cause))
+      setConfirmPublish(false)
+    } finally {
+      submitting.current = false
+    }
+  }
+
   return (
     <div className="min-h-dvh bg-white">
       <PageHeader
@@ -246,53 +262,14 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
           <NoticeImages items={images} onChange={setImages} />
         </fieldset>
       </form>
-      <Dialog.Root
-        type="alertdialog"
+      <NoticePublicationDialog
         open={confirmPublish}
-        onOpenChange={(open) => {
-          if (!publish.isPending) setConfirmPublish(open)
-        }}
-      >
-        <Dialog.Content>
-          <Dialog.Header>
-            <Dialog.Title>공지사항을 게시할까요?</Dialog.Title>
-            <Dialog.Description>
-              게시하면 사용자 공지사항 목록에 표시됩니다.
-            </Dialog.Description>
-          </Dialog.Header>
-          <Dialog.Footer>
-            <Button
-              variant="neutral"
-              size="sm"
-              disabled={publish.isPending}
-              onClick={() => setConfirmPublish(false)}
-            >
-              취소
-            </Button>
-            <Button
-              size="sm"
-              disabled={publish.isPending || dirty}
-              loading={publish.isPending}
-              onClick={async () => {
-                if (!saved?.noticeId || submitting.current || dirty) return
-                submitting.current = true
-                setError('')
-                try {
-                  setSaved(await publish.mutateAsync(saved.noticeId))
-                  setConfirmPublish(false)
-                } catch (cause) {
-                  setError(noticeErrorMessage(cause))
-                  setConfirmPublish(false)
-                } finally {
-                  submitting.current = false
-                }
-              }}
-            >
-              게시
-            </Button>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Root>
+        noticeTitle={saved?.title ?? ''}
+        isPending={publish.isPending}
+        isBlocked={dirty}
+        onOpenChange={setConfirmPublish}
+        onPublish={() => void handlePublish()}
+      />
       <Dialog.Root
         type="alertdialog"
         open={blocker.state === 'blocked'}
