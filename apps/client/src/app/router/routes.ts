@@ -211,6 +211,10 @@ export const appRoutes: RouteObject[] = [
             element: withSilentLazyFallback(lazyPages.reservationDetail()),
           },
           {
+            path: ROUTES.reservationFailure,
+            element: withSilentLazyFallback(lazyPages.reservationDetail()),
+          },
+          {
             path: ROUTES.reservationComplete,
             element: lazyPages.reservationComplete(),
           },
