@@ -23,6 +23,7 @@ export interface RestaurantReview {
   date: string
   content: string
   images: string[]
+  previewImageIds?: (number | undefined)[]
   keywords: string[]
 }
 

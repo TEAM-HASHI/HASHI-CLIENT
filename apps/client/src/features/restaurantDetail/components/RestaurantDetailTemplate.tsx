@@ -14,10 +14,8 @@ import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSh
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
 import { RestaurantDetailHero } from '@/features/restaurantDetail/components/RestaurantDetailHero'
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
-import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
 import { ReviewUnavailableModal } from '@/features/restaurantDetail/components/ReviewUnavailableModal'
-import { RESTAURANT_DETAIL_HEADER_HEIGHT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
-import { useRestaurantDetailTabBarFixed } from '@/features/restaurantDetail/hooks/useRestaurantDetailTabBarFixed'
+import { useRestaurantDetailLayout } from '@/features/restaurantDetail/hooks/useRestaurantDetailLayout'
 import type { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import type { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
@@ -59,13 +57,9 @@ export const RestaurantDetailTemplate = ({
 }: RestaurantDetailTemplateProps) => {
   const {
     activeTab,
-    reviewImageViewerImageUrls,
-    reviewImageViewerInitialIndex,
-    isReviewImageViewerOpen,
     isReviewUnavailableModalOpen,
     restaurant,
     onTabChange,
-    onCloseReviewImageViewer,
     onCloseReviewUnavailableModal,
   } = content
   const {
@@ -74,7 +68,15 @@ export const RestaurantDetailTemplate = ({
     onPressReservation,
     onPressWriteReview,
   } = actions
-  const { isTabBarFixed, markerRef } = useRestaurantDetailTabBarFixed()
+  const {
+    getHeaderHeight,
+    headerRef,
+    headerHeight,
+    isTabBarFixed,
+    markerRef,
+    tabBarRef,
+    tabBarHeight,
+  } = useRestaurantDetailLayout()
   const hasScrolledToInitialTabRef = useRef(false)
   const handleShare = useShareLink(shareUrl)
   const saves = useRestaurantSaveSummary(Number(restaurant.id))
@@ -91,12 +93,10 @@ export const RestaurantDetailTemplate = ({
     }
 
     const nextScrollTop =
-      marker.getBoundingClientRect().top +
-      getPageScrollY() -
-      RESTAURANT_DETAIL_HEADER_HEIGHT
+      marker.getBoundingClientRect().top + getPageScrollY() - getHeaderHeight()
 
     scrollPageTo({ top: nextScrollTop, behavior: 'smooth' })
-  }, [markerRef])
+  }, [getHeaderHeight, markerRef])
 
   const handleTabChange = (tab: RestaurantDetailTab) => {
     hasScrolledToInitialTabRef.current = true
@@ -175,8 +175,11 @@ export const RestaurantDetailTemplate = ({
         <div
           className="z-fixed fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)]"
           data-testid="restaurant-detail-fixed-header"
+          ref={headerRef}
         >
           <Header
+            className="ios-large-text:h-auto ios-large-text:min-h-18.75"
+            contentClassName="ios-large-text:static ios-large-text:mx-[45px] ios-large-text:py-4 ios-large-text:[&>div]:overflow-visible ios-large-text:[&>div]:whitespace-normal ios-large-text:[&>div]:wrap-anywhere"
             leftAction={
               <IconButton aria-label="뒤로가기" onClick={onPressBack} size="xs">
                 <BackIcon className="size-6" />
@@ -188,15 +191,11 @@ export const RestaurantDetailTemplate = ({
               ariaLabel: '공유하기',
               onClick: handleShare,
             }}
-            variant="largeTitle"
             title={headerTitle}
           />
         </div>
       </PageFixedArea>
-      <div
-        aria-hidden="true"
-        style={{ height: RESTAURANT_DETAIL_HEADER_HEIGHT }}
-      />
+      <div aria-hidden="true" style={{ height: headerHeight }} />
 
       <RestaurantDetailHero imageUrls={restaurant.heroImages} />
 
@@ -267,16 +266,12 @@ export const RestaurantDetailTemplate = ({
         onPressWriteReview={onPressWriteReview}
         onResetPhotoScroll={scrollToTabBarTop}
         tabBarPosition={isTabBarFixed ? 'fixed' : 'relative'}
+        headerHeight={headerHeight}
+        tabBarHeight={tabBarHeight}
+        tabBarRef={tabBarRef}
         markerRef={markerRef}
       />
 
-      <ReviewImageViewer
-        review={content.reviewImageViewerReview}
-        imageUrls={reviewImageViewerImageUrls}
-        initialIndex={reviewImageViewerInitialIndex}
-        onClose={onCloseReviewImageViewer}
-        open={isReviewImageViewerOpen}
-      />
       <ReviewUnavailableModal
         onClose={onCloseReviewUnavailableModal}
         open={isReviewUnavailableModalOpen}

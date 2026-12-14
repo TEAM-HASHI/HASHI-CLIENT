@@ -21,6 +21,7 @@ HDS는 **월 헤더, 이전/다음 월 탐색 버튼, 날짜 grid, 선택/비활
 - month header: left `icon_back`, two-line year/month text, right `icon_next`
 - weekday row: 기본은 숨기며, `showWeekdays`로 일요일부터 토요일 순서의 요일 행을 표시할 수 있음
 - date grid: 7 columns, month days only
+- iOS 앱의 큰 글자 모드에서도 요일과 날짜의 7열 정렬은 유지합니다. 날짜 행 높이는 콘텐츠에 맞춰 늘리고, 두 자리 숫자의 글자 크기는 셀 너비를 기준으로 제한합니다.
 - selected date state: black rounded rectangle
 - unavailable date state: muted cool-gray text
 

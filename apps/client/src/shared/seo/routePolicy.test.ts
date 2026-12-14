@@ -41,6 +41,7 @@ describe('getRouteSeoFallback', () => {
     '/profile/new',
     '/restaurants/10/reservations/new',
     '/reservations/10/failure',
+    '/reservations/10/payment',
     '/reviews/20/edit',
     '/reviews/20/report',
     '/oauth/callback/kakao',

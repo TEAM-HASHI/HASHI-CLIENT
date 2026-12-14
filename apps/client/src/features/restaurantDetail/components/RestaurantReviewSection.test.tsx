@@ -190,6 +190,7 @@ describe('RestaurantReviewSection', () => {
         {
           ...createReviews(1)[0],
           images: ['https://example.com/review.webp'],
+          previewImageIds: [21],
         },
       ],
     })

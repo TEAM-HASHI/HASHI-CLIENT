@@ -98,6 +98,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,gif,woff,woff2}'],
           globIgnores: [
             'icons/pwa-*.png',
+            'assets/PretendardVariable*.woff2',
             '**/loading-animation-*.js',
             'restaurants/**/*.html',
             'magazines/index.html',
@@ -107,6 +108,25 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
             '404.html',
             'robots.txt',
             'sitemap.xml',
+          ],
+          runtimeCaching: [
+            {
+              urlPattern: ({ request, sameOrigin, url }) =>
+                sameOrigin &&
+                request.destination === 'font' &&
+                /^\/assets\/PretendardVariable(?:\.subset\.\d+)?-[\w-]+\.woff2$/.test(
+                  url.pathname,
+                ),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hashi-web-fonts',
+                cacheableResponse: { statuses: [200] },
+                expiration: {
+                  maxEntries: 96,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
           ],
         },
       }),

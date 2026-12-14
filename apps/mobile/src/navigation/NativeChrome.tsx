@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import {
-  Image,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
 import {
   HomeIcon,
   MapIcon,
@@ -22,6 +14,7 @@ import {
   type ChromeAction,
   type ChromeOffer,
 } from '@hashi/mobile-webview-protocol/chrome'
+import { AppText } from '../shared/AppText'
 
 const tabIcons = {
   home: HomeIcon,
@@ -31,21 +24,6 @@ const tabIcons = {
 }
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const logo = require('../../assets/navigation/hashi-logo.png')
-
-const SavedHeaderTitle = () => {
-  const { fontScale } = useWindowDimensions()
-
-  return (
-    <Text
-      accessibilityRole="header"
-      // Keep the web baseline on iOS without disabling larger accessibility text.
-      allowFontScaling={Platform.OS !== 'ios' || fontScale >= 1}
-      style={styles.savedTitle}
-    >
-      저장 컬렉션
-    </Text>
-  )
-}
 
 export const NativeChrome = ({
   offer,
@@ -116,9 +94,13 @@ export const NativeChrome = ({
               ) : (
                 <MyReservationIcon selected={selected} />
               )}
-              <Text numberOfLines={1} style={styles.tabLabel}>
+              <AppText
+                numberOfLines={1}
+                variant="caption5"
+                style={styles.tabLabel}
+              >
                 {label}
-              </Text>
+              </AppText>
             </Pressable>
           )
         })}
@@ -151,9 +133,9 @@ export const NativeChrome = ({
           ]}
         >
           <SearchIcon color="#4a5b63" />
-          <Text numberOfLines={1} style={styles.searchLabel}>
+          <AppText numberOfLines={1} variant="body4" style={styles.searchLabel}>
             식당 혹은 메뉴를 검색해보세요
-          </Text>
+          </AppText>
         </Pressable>
       </View>
     )
@@ -161,16 +143,26 @@ export const NativeChrome = ({
 
   return model.kind === 'saved' ? (
     <View pointerEvents="none" style={[styles.frame, bounds, styles.saved]}>
-      <SavedHeaderTitle />
+      <AppText
+        accessibilityRole="header"
+        variant="subHeader1"
+        style={styles.savedTitle}
+      >
+        저장 컬렉션
+      </AppText>
     </View>
   ) : (
     <View
       pointerEvents="none"
       style={[styles.frame, bounds, styles.reservations]}
     >
-      <Text accessibilityRole="header" style={styles.reservationTitle}>
+      <AppText
+        accessibilityRole="header"
+        variant="header1"
+        style={styles.reservationTitle}
+      >
         {model.title}
-      </Text>
+      </AppText>
     </View>
   )
 }
@@ -193,10 +185,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tabLabel: {
-    fontSize: 10,
     color: '#273033',
     textAlign: 'center',
-    includeFontPadding: false,
   },
   home: {
     backgroundColor: 'transparent',
@@ -217,9 +207,7 @@ const styles = StyleSheet.create({
   searchPressed: { backgroundColor: '#dcdde0' },
   searchLabel: {
     flex: 1,
-    fontSize: 16,
     color: '#b3b3b3',
-    includeFontPadding: false,
   },
   saved: {
     alignItems: 'center',
@@ -228,15 +216,9 @@ const styles = StyleSheet.create({
   },
   savedTitle: {
     color: '#4a4a4a',
-    fontSize: 18,
-    fontWeight: '600',
-    includeFontPadding: false,
   },
   reservations: { justifyContent: 'flex-start' },
   reservationTitle: {
     color: '#273033',
-    fontSize: 24,
-    fontWeight: '600',
-    includeFontPadding: false,
   },
 })

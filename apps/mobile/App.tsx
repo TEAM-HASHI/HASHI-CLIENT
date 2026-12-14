@@ -7,6 +7,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import {
@@ -45,6 +46,7 @@ import { useWebViewToast } from './src/webview/useWebViewToast'
 import { NOTIFICATION_USER_AGENT } from '@hashi/mobile-webview-protocol/notifications'
 import { useNativeNotifications } from './src/features/notifications/useNativeNotifications'
 import { useNotificationBridge } from './src/webview/useNotificationBridge'
+import { getWebViewTextScaleScript } from './src/webview/webviewTextScale'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
 const WEB_ORIGIN = WEB_URL ? new URL(WEB_URL).origin : null
@@ -66,6 +68,14 @@ const AppScreen = () => {
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
   useNativeNotifications()
   const onNotificationMessage = useNotificationBridge(WEB_URL, authView)
+  const { fontScale } = useWindowDimensions()
+  const textScaleScript =
+    Platform.OS === 'ios' && WEB_URL
+      ? getWebViewTextScaleScript(WEB_URL, fontScale)
+      : undefined
+  useEffect(() => {
+    if (textScaleScript) authView.current?.injectJavaScript(textScaleScript)
+  }, [authView, textScaleScript])
   const { request, hasError, retry, handlers } = useAppWebView(WEB_URL)
   const {
     reset,
@@ -97,6 +107,9 @@ const AppScreen = () => {
           else document.addEventListener('DOMContentLoaded', apply, { once: true });
         })(); true;`
       : undefined
+
+  const documentStartScript =
+    [safeAreaScript, textScaleScript].filter(Boolean).join('\n') || undefined
 
   useEffect(() => {
     if (safeAreaScript) authView.current?.injectJavaScript(safeAreaScript)
@@ -133,7 +146,7 @@ const AppScreen = () => {
                   originWhitelist={['*']}
                   contentInsetAdjustmentBehavior="never"
                   automaticallyAdjustContentInsets={false}
-                  injectedJavaScriptBeforeContentLoaded={safeAreaScript}
+                  injectedJavaScriptBeforeContentLoaded={documentStartScript}
                   mixedContentMode="never"
                   applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${NOTIFICATION_USER_AGENT} ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
                   onMessage={(event) => {
@@ -145,6 +158,12 @@ const AppScreen = () => {
                   }}
                   allowsBackForwardNavigationGestures={false}
                   {...handlers}
+                  onLoad={
+                    textScaleScript
+                      ? () =>
+                          authView.current?.injectJavaScript(textScaleScript)
+                      : undefined
+                  }
                   onLoadStart={() => {
                     chrome.reset()
                     webViewToast.reset()
