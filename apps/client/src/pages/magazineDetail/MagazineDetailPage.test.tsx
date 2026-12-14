@@ -71,26 +71,58 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('uses the magazine list fallback for app back from a direct entry', async () => {
-  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
-    'HASHINavigation/1',
-  )
-  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+it.each(['header', 'app'])(
+  'uses the magazine list fallback for %s back without previous history',
+  async (source) => {
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 })
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/magazines/1', key: 'replaced-entry' }]}
+        >
+          <Routes>
+            <Route path="/magazines/1" element={<MagazineDetailPage />} />
+            <Route path="/magazines" element={<p>Magazine list</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('서버 매거진')
+    if (source === 'header') {
+      fireEvent.click(
+        screen.getByRole('button', { name: '매거진 목록으로 돌아가기' }),
+      )
+    } else {
+      fireEvent(
+        window,
+        new CustomEvent(NATIVE_BACK_EVENT, { cancelable: true }),
+      )
+    }
+    expect(screen.getByText('Magazine list')).toBeInTheDocument()
+  },
+)
+
+it('returns to the real previous entry rather than the magazine list', async () => {
+  vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter
-        initialEntries={[{ pathname: '/magazines/1', key: 'default' }]}
-      >
+      <MemoryRouter initialEntries={['/', '/magazines/1']}>
         <Routes>
+          <Route path="/" element={<p>Previous home</p>} />
           <Route path="/magazines/1" element={<MagazineDetailPage />} />
           <Route path="/magazines" element={<p>Magazine list</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  await screen.findByText('서버 매거진')
-  fireEvent(window, new CustomEvent(NATIVE_BACK_EVENT, { cancelable: true }))
-  expect(screen.getByText('Magazine list')).toBeInTheDocument()
+  fireEvent.click(
+    await screen.findByRole('button', { name: '매거진 목록으로 돌아가기' }),
+  )
+  expect(screen.getByText('Previous home')).toBeInTheDocument()
 })
 
 it('restores the magazine scroll after opening a linked restaurant and going back', async () => {

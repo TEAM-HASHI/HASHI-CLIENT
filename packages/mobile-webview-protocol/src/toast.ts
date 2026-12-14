@@ -1,5 +1,6 @@
 export const TOAST_USER_AGENT = 'HASHIToast/1'
 export const TOAST_ARTWORK_USER_AGENT = 'HASHIToast/2'
+export const TOAST_DARK_WARNING_USER_AGENT = 'HASHIToast/3'
 export const TOAST_CHANNEL = 'hashi:toast:v1'
 
 const toastIcons = [
@@ -9,6 +10,7 @@ const toastIcons = [
   'note',
   'map-toast-warning',
   'search-toast-warning',
+  'warning-triangle-dark',
 ] as const
 export type ToastIcon = (typeof toastIcons)[number]
 

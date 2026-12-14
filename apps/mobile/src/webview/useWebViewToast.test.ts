@@ -3,6 +3,7 @@ import {
   CopyIcon,
   LinkIcon,
   MyReservationIcon,
+  WarningTriangleDarkIcon,
   WarningTriangleLegacyIcon,
   WarningTriangleLightIcon,
 } from '@hashi/hds-icons/native'
@@ -48,7 +49,7 @@ it('ignores a dismissal for a toast that has already been replaced', () => {
   ).toBeNull()
 })
 
-it('keeps copy tintable and accepts existing warning bridge IDs', () => {
+it('keeps copy tintable and accepts both legacy and current warning bridge IDs', () => {
   const copy = CopyIcon({ color: '#fff' })
   expect(copy.props.color).toBe('#fff')
   expect(copy.props.xml).toContain('fill="currentColor"')
@@ -59,6 +60,7 @@ it('keeps copy tintable and accepts existing warning bridge IDs', () => {
     'map-toast-warning',
     'search-toast-warning',
     'note',
+    'warning-triangle-dark',
   ] as const) {
     const message = { ...toast, icon }
     expect(
@@ -69,6 +71,11 @@ it('keeps copy tintable and accepts existing warning bridge IDs', () => {
   expect(warning.props.color).toBeUndefined()
   expect(warning.props.xml).toContain('fill="#F6F6F6"')
   expect(warning.props.xml).toContain('fill="#FF5D5D"')
+  const darkWarning = WarningTriangleDarkIcon({})
+  expect(darkWarning.props.width).toBe(26)
+  expect(darkWarning.props.height).toBe(26)
+  expect(darkWarning.props.xml).toContain('fill="#273033"')
+  expect(darkWarning.props.xml).toContain('fill="#FF5D5D"')
   expect(WarningTriangleLegacyIcon({}).props.xml).toContain(
     'viewBox="0 0 24 24"',
   )

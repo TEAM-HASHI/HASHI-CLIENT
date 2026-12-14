@@ -24,6 +24,7 @@ const NATIVE_ICONS = [
   'check',
   'warning-triangle-legacy',
   'warning-triangle-light',
+  'warning-triangle-dark',
 ]
 const WARNING_TRIANGLE_SOURCE = 'warning-triangle-26.svg'
 const LEGACY_WARNING_FILE = 'warning-triangle-legacy.svg'
