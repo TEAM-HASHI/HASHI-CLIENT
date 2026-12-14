@@ -1,3 +1,4 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { showToast, toastQueue } from '@hashi/hds-ui'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -24,6 +25,7 @@ const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
 
 export const TodayRestaurantPage = () => {
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuthStatus()
   const restoredState = useRestaurantDetailReturnState()
   const initialTab = restoredState.activeTab
   const [recommendedSummary, setRecommendedSummary] =
@@ -36,6 +38,7 @@ export const TodayRestaurantPage = () => {
   const restoredSummaryQuery = useQuery({
     ...restaurantSummaryQueryOptions(restoredState.restaurantId ?? 0),
     enabled: !!restoredState.restaurantId,
+    refetchOnMount: isAuthenticated ? 'always' : true,
   })
   const initialSummaryQuery = restoredState.restaurantId
     ? restoredSummaryQuery
@@ -43,6 +46,15 @@ export const TodayRestaurantPage = () => {
   const summary = recommendedSummary ?? initialSummaryQuery.data
   const restaurantId = summary?.restaurantId ?? 0
   const hasRestaurantId = restaurantId > 0
+  useQuery({
+    ...restaurantSummaryQueryOptions(restaurantId),
+    enabled:
+      isAuthenticated &&
+      hasRestaurantId &&
+      (!!recommendedSummary || !restoredState.restaurantId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
   const detailContent = useRestaurantDetailContent({
     enabled: hasRestaurantId,
     initialTab: initialTab ?? undefined,

@@ -23,8 +23,6 @@ export const ROUTES = {
   reviewReport: '/reviews/:reviewId/report',
   mypage: '/mypage',
   recentRestaurants: '/mypage/recent-restaurants',
-  mypageSaved: '/mypage/saved',
-  mypageCollectionDetail: '/mypage/saved/:collectionId',
   profileNew: '/profile/new',
   profileEdit: '/profile/edit',
   withdrawal: '/withdrawal',

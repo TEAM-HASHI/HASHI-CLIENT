@@ -1,3 +1,4 @@
+import { recentRestaurantQueryKeys } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -21,6 +22,9 @@ import { isApiError } from '@/shared/api/apiError'
 
 const refreshSaveSummaries = (queryClient: QueryClient) =>
   Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: recentRestaurantQueryKeys.list(),
+    }),
     queryClient.invalidateQueries({ queryKey: restaurantSaveQueryKeys.all() }),
     queryClient.invalidateQueries({ queryKey: mapSaveQueryKeys.allCounts() }),
     queryClient.invalidateQueries({ queryKey: mapSaveQueryKeys.allSaved() }),
