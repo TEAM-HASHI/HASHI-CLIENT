@@ -11,6 +11,7 @@ import {
 import { ROUTES } from '@/app/router/path'
 import {
   getReservationDetailPath,
+  getReservationFailurePath,
   getRestaurantReviewNewPath,
 } from '@/app/router/routePaths'
 import {
@@ -122,7 +123,12 @@ export const NotificationsPage = () => {
     }
     switch (destination.kind) {
       case 'reservationDetail':
-        navigate(getReservationDetailPath(destination.reservationId), { state })
+        navigate(
+          notification.kind === 'alternativeReservationUnavailable'
+            ? getReservationFailurePath(destination.reservationId)
+            : getReservationDetailPath(destination.reservationId),
+          { state },
+        )
         break
       case 'reviewWrite':
         navigate(
