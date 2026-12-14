@@ -1,4 +1,3 @@
-import { WarningTriangleLightIcon } from '@hashi/hds-icons'
 import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
 import { createMapSeoPage, PageSeo } from '@/shared/seo'
 import { Button, DragPanel, DRAG_PANEL_HEIGHTS, showToast } from '@hashi/hds-ui'
@@ -278,9 +277,7 @@ const MapMainPage = () => {
     if (!state.notice || lastNotice.current === state.notice.id) return
     lastNotice.current = state.notice.id
     showToast({
-      icon: (
-        <WarningTriangleLightIcon aria-hidden="true" className="size-6.5" />
-      ),
+      icon: <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
       children: state.notice.message,
     })
   }, [state.notice])
