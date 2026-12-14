@@ -20,6 +20,8 @@ export const restaurantDetailQueryKeys = {
       ...restaurantDetailQueryKeys.detail(restaurantId),
       'storeInformation',
     ] as const,
+  menuPrices: (restaurantId: number) =>
+    [...restaurantDetailQueryKeys.detail(restaurantId), 'menus'] as const,
   menus: (restaurantId: number, size: number, excludeMenuId?: number) =>
     [
       ...restaurantDetailQueryKeys.detail(restaurantId),

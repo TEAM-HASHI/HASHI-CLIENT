@@ -10,9 +10,8 @@ import {
   CheckIcon,
   CopyIcon,
   LinkIcon,
-  MapToastWarningIcon,
-  NoteIcon,
-  SearchToastWarningIcon,
+  WarningTriangleLegacyIcon,
+  WarningTriangleLightIcon,
 } from '@hashi/hds-icons/native'
 import type { ActiveToast } from '../webview/useWebViewToast'
 
@@ -20,9 +19,9 @@ const toastIcons = {
   copy: <CopyIcon color="#fff" />,
   link: <LinkIcon />,
   check: <CheckIcon size={26} color="#32df89" />,
-  note: <NoteIcon />,
-  'map-toast-warning': <MapToastWarningIcon />,
-  'search-toast-warning': <SearchToastWarningIcon />,
+  note: <WarningTriangleLegacyIcon />,
+  'map-toast-warning': <WarningTriangleLightIcon />,
+  'search-toast-warning': <WarningTriangleLightIcon />,
 }
 
 export const NativeToast = ({ toast }: { toast: ActiveToast }) => {

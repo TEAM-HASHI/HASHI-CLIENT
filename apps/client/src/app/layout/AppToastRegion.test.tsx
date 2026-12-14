@@ -2,9 +2,9 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import {
   CopyIcon,
   LinkIcon,
-  MapToastWarningIcon,
   SearchIcon,
-  SearchToastWarningIcon,
+  WarningTriangleDarkIcon,
+  WarningTriangleLightIcon,
 } from '@hashi/hds-icons'
 import { DEFAULT_TOAST_TIMEOUT, showToast, toastQueue } from '@hashi/hds-ui'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@hashi/mobile-webview-protocol/toast'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AppToastRegion } from '@/app/layout/AppToastRegion'
+import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
 
 afterEach(() => {
   cleanup()
@@ -75,7 +76,16 @@ it('sends the toast and its expiry to the app without displaying it in the WebVi
 it.each([
   ['unknown component', <SearchIcon />, TOAST_ARTWORK_USER_AGENT],
   ['unknown image', <img src="/other.svg" alt="" />, TOAST_ARTWORK_USER_AGENT],
-  ['warning on an older app', <MapToastWarningIcon />, ''],
+  [
+    'warning on an older app',
+    <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
+    '',
+  ],
+  [
+    'web-only warning',
+    <WarningTriangleLightIcon className="size-5" />,
+    TOAST_ARTWORK_USER_AGENT,
+  ],
   ['copy on an older app', <CopyIcon />, ''],
 ])('keeps the web toast for %s', (_, icon, capability) => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
@@ -94,8 +104,14 @@ it.each([
 it.each([
   [undefined, undefined],
   [<CopyIcon />, 'copy'],
-  [<MapToastWarningIcon />, 'map-toast-warning'],
-  [<SearchToastWarningIcon />, 'search-toast-warning'],
+  [
+    <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
+    'map-toast-warning',
+  ],
+  [
+    <WarningToastBridgeIcon bridgeId="search-toast-warning" />,
+    'search-toast-warning',
+  ],
 ])(
   'relays supported artwork or iconless text to current apps (%#)',
   (icon, id) => {
@@ -118,8 +134,8 @@ it.each([
 )
 
 it.each([
-  [MapToastWarningIcon, '#F6F6F6'],
-  [SearchToastWarningIcon, '#273033'],
+  [WarningTriangleLightIcon, '#F6F6F6'],
+  [WarningTriangleDarkIcon, '#273033'],
 ])('keeps the warning artwork in the web toast (%#)', (Icon, outline) => {
   render(<AppToastRegion />)
   act(() => {

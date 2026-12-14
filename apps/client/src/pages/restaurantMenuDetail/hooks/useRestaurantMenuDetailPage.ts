@@ -1,3 +1,4 @@
+import { useConsistentMenuEstimates } from '@/features/restaurantDetail/hooks/useConsistentMenuEstimates'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -94,13 +95,18 @@ export const useRestaurantMenuDetailPage = () => {
     isLoading: menusQuery.isFetchingNextPage,
     onIntersect: handleIntersectOtherMenu,
   })
-  const selectedMenu = createRestaurantMenuViewModel(menuQuery.data ?? null)
+  const consistentEstimates = useConsistentMenuEstimates(
+    parsedRestaurantId ?? 0,
+  )
+  const selectedMenu = createRestaurantMenuViewModel(
+    menuQuery.data ? consistentEstimates([menuQuery.data])[0] : null,
+  )
   const menus = useMemo(
     () =>
       menusQuery.data?.pages.flatMap((page: RestaurantMenuListData) =>
-        createRestaurantMenusViewModel(page.menus),
+        createRestaurantMenusViewModel(consistentEstimates(page.menus)),
       ) ?? [],
-    [menusQuery.data?.pages],
+    [menusQuery.data?.pages, consistentEstimates],
   )
 
   const otherMenuTotalCount = menuQuery.data?.otherMenuCount ?? menus.length
@@ -220,6 +226,8 @@ export const useRestaurantMenuDetailPage = () => {
   }
 
   return {
+    currentRestaurantId,
+    currentMenuId,
     error: requestError,
     isAuthGateOpen,
     isLoading,

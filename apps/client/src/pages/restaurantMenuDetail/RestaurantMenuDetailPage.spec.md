@@ -53,6 +53,9 @@
 
 - 서버 계약: `HASHI-SERVER/docs/contracts/menu-exchange-rate.md`. 일반 식당과 오늘의 식당은 같은 공개 메뉴 API를 사용한다.
 - 목록은 `GET /api/v1/restaurants/{restaurantId}/menus`와 기존 `restaurantDetailQueryKeys.menus(...)` 무한 조회를, 상세는 `GET /api/v1/restaurants/{restaurantId}/menus/{menuId}`와 `restaurantDetailQueryKeys.menu(...)`를 재사용한다.
+- 환산 응답의 `appliedDate`·`quotedDate`·`krwPer100Jpy`를 메뉴 캐시에 보존해 같은 식당의 목록·추가 페이지·상세 기준을 비교한다. 날짜가 같아도 환율 값이 다르면 변경으로 감지한다.
+- 가장 최근 조회된 기준과 다른 메뉴는 원본 가격으로 표시하고 해당 캐시를 무효화한다. 활성 목록·상세는 재조회하며, 비활성 캐시는 다음 진입 시 갱신한다. 재조회 실패 시 기준이 다른 원화 금액을 표시하거나 자동 재시도를 반복하지 않는다.
+- 환산 금액이 있어도 기준 메타데이터가 빠졌으면 원본 가격으로 표시한다.
 - 기존 `currency`·`price`는 원본 가격, `wonEstimate.amount`는 서버가 반올림한 원화 예상 가격이다. 프론트는 환율을 별도로 조회하거나 금액을 재계산·반올림하지 않는다.
 - 통화 선택은 추가 API 요청 없이 화면 상태만 변경한다. 기존 query key와 최초·추가 조회의 로딩·빈 상태·오류·재시도 계약을 유지한다.
 
@@ -166,3 +169,25 @@
 - [ ] `pnpm --filter @hashi/client typecheck`
 - [ ] `pnpm --filter @hashi/client exec vitest run src/pages/restaurantMenuDetail/RestaurantMenuDetailPage.test.tsx src/features/restaurantDetail/api/restaurantDetailApi.test.ts`
 - [ ] `pnpm --filter @hashi/client build`
+
+## SEO
+
+- 유효한 공개 메뉴 API 응답은 `noindex, follow`, 유효하지 않은 ID와 404는 `noindex, nofollow`입니다.
+- canonical: `https://www.hashi.kr/restaurants/{restaurantId}/menus/{menuId}`
+- 제목과 설명은 메뉴명, 식당명, 화면에 실제 노출되는 메뉴 정보를 사용합니다.
+- 정적 HTML에 `MenuItem`, `BreadcrumbList` 구조화 데이터를 제공합니다.
+- 메뉴 가격이 실제 숫자와 통화로 존재할 때만 `Offer`와 snapshot 가격 정보를 제공합니다. 표시용 빈 가격은 `0`으로 변환하지 않습니다.
+- 다른 메뉴 SEO 링크는 첫 조회 페이지로 고정하며 무한스크롤 추가 페이지가 head를 다시 만들지 않습니다.
+- 직접 진입한 정적 문서는 API loading 또는 일시적인 5xx 동안 `noindex, follow` 정책을 유지하고, API 성공 후 실제 메뉴 데이터로 교체합니다. 확인된 404는 `noindex, nofollow`로 전환합니다.
+- 상세 설계는 `docs/architecture/seo.md`를 따릅니다.
+
+## SEO 오류 구분 (HASHI-152, 2026-12-01)
+
+- 선택 메뉴와 식당의 필수 API 성공 시 canonical·MenuItem·BreadcrumbList를 등록한다. 추가 메뉴 목록 실패는 기존 부분 오류 UI를 유지한다.
+- 잘못된 param·식당 404는 NotFoundPage다. 확인된 메뉴 404·성공 응답의 빈 메뉴는 메뉴 없음 UI와 noindex/nofollow metadata를 표시하고 식당 정보·탐색·예약 액션을 유지한다. 메뉴 503·네트워크 오류는 메뉴 영역 재시도로 처리하며 기존 정적 SEO head를 보존한다.
+- 지도 복귀, 저장/공유, 사진 수, lazy list와 현재 HDS Header API를 유지한다.
+- Verification: 메뉴 재시도·기존 robots 보존, 메뉴 404의 액션 유지·비색인 metadata 및 성공·추가 조회 회귀 테스트.
+
+- 초기 SEO 범위에서 메뉴 상세를 sitemap에서 제외한다. 유효한 메뉴 ID만 비색인 HTML로 생성하여 기존 직접 접근과 잘못된 ID의 HTTP 404 계약을 유지한다.
+
+- SeoProvider는 유효한 메뉴의 비색인 metadata도 초기 로딩과 같은 경로 재조회 실패 시 보존한다. 다른 경로 이동이나 확인된 404는 이 보존을 해제한다.

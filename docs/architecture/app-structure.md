@@ -175,7 +175,7 @@ page 단위 구현, form/data fetching/mutation 흐름, HDS component, 여러 �
 - 새 shared component scaffold는 `pnpm gen:component`를 우선 사용합니다.
 - 새 shared hook scaffold는 `pnpm gen:hook`을 우선 사용합니다.
 - 제품 의미가 없는 UI primitive만 `packages/hds-ui`로 승격합니다.
-- 아이콘은 앱 한정이면 앱 내부에 두고, 공통 아이콘이면 `packages/hds-icons`로 승격합니다.
+- UI 아이콘과 앱 전용 그래픽의 위치는 [아이콘 배치 기준](./design-system-icons.md#placement-criteria)을 따릅니다.
 - 구조 변경만을 위해 관련 없는 기존 파일을 이동하지 않습니다.
 
 ## Routing Rules
