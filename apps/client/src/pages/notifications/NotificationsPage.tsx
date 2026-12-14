@@ -12,6 +12,7 @@ import { ROUTES } from '@/app/router/path'
 import {
   getReservationDetailPath,
   getReservationFailurePath,
+  getReservationPaymentInfoPath,
   getRestaurantReviewNewPath,
 } from '@/app/router/routePaths'
 import {
@@ -143,6 +144,10 @@ export const NotificationsPage = () => {
         navigate(ROUTES.mypage, { state })
         break
       case 'paymentInfo':
+        navigate(getReservationPaymentInfoPath(destination.reservationId), {
+          state,
+        })
+        break
       case 'reservationAlternatives':
         navigate(ROUTES.comingSoon, { state })
         break

@@ -3669,9 +3669,28 @@ export interface components {
             paymentWaitStartedAt?: string;
             /**
              * Format: date-time
-             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             * @description 입금 기한. 입금 대기 전환 시각 또는 입금 안내 알림이 처음 저장된 시각부터 24시간입니다. 입금 대기를 거치지 않은 예약은 null입니다.
              */
-            paymentDeadline?: string;
+            paymentDeadline?: string | null;
+            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
+            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
+        };
+        DepositAccountResponse: {
+            /**
+             * @description 은행명
+             * @example 하시은행
+             */
+            bankName?: string;
+            /**
+             * @description 계좌번호. 서버에 설정한 표기 그대로 내려줍니다.
+             * @example 000-0000-0000-00
+             */
+            accountNumber?: string;
+            /**
+             * @description 예금주
+             * @example 하시
+             */
+            accountHolder?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReservationDetailResponse: {

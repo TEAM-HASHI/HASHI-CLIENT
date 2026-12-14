@@ -39,6 +39,7 @@ export const ROUTES = {
   myReservations: '/my-reservations',
   reservationDetail: '/reservations/:reservationId',
   reservationFailure: '/reservations/:reservationId/failure',
+  reservationPaymentInfo: '/reservations/:reservationId/payment',
   reservationComplete: '/reservations/:reservationId/complete',
   loginRequired: '/login-required',
   kakaoOAuthCallback: '/oauth/callback/kakao',
