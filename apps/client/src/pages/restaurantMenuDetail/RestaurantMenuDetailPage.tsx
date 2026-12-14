@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import type { RestaurantMenuCurrency } from '@/features/restaurantDetail/types/restaurantDetail'
 import {
   createMenuDetailSeoPage,
   createNotFoundSeoPage,
@@ -60,6 +62,11 @@ export const RestaurantMenuDetailPage = () => {
     onTabChange,
   } = useRestaurantMenuDetailPage()
   const handleShare = useShareLink(shareUrl)
+  const [currency, setCurrency] = useState<RestaurantMenuCurrency>('JPY')
+  const canDisplayWon =
+    selectedMenu?.wonPrice !== undefined ||
+    otherMenus.some((menu) => menu.wonPrice !== undefined)
+  const displayCurrency = canDisplayWon ? currency : 'JPY'
 
   if (isNotFound) {
     return <NotFoundPage />
@@ -191,9 +198,15 @@ export const RestaurantMenuDetailPage = () => {
               src={selectedMenu.imageUrl}
             />
 
-            <RestaurantSelectedMenuSection menu={selectedMenu} />
+            <RestaurantSelectedMenuSection
+              menu={selectedMenu}
+              currency={displayCurrency}
+              onCurrencyChange={setCurrency}
+              canDisplayWon={canDisplayWon}
+            />
 
             <RestaurantOtherMenuSection
+              currency={displayCurrency}
               hasMoreMenus={hasMoreOtherMenus}
               isError={isOtherMenusError}
               isLoading={isOtherMenusLoading}

@@ -6,7 +6,11 @@ import type {
 } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import type { RestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
-import type { RestaurantDetail } from '@/features/restaurantDetail/types/restaurantDetail'
+import type {
+  RestaurantDetail,
+  RestaurantMenu,
+  RestaurantMenuCurrency,
+} from '@/features/restaurantDetail/types/restaurantDetail'
 import type { components } from '@/shared/api/generated/openapi'
 
 const DAY_LABEL_BY_API_DAY = {
@@ -159,12 +163,21 @@ export const createRestaurantMenusViewModel = (
       return []
     }
 
+    const wonAmount = menu.wonEstimate?.amount
+
     return {
       id: String(menu.menuId),
       name: menu.name,
       description: menu.description ?? '',
       priceCurrency: menu.currency ?? 'JPY',
       price: menu.price === undefined ? '' : formatNumber(menu.price),
+      wonPrice:
+        menu.currency === 'JPY' &&
+        typeof wonAmount === 'number' &&
+        Number.isSafeInteger(wonAmount) &&
+        wonAmount >= 0
+          ? formatNumber(wonAmount)
+          : undefined,
       isRepresentative: menu.main,
       imageUrl: getImageUrl(
         'detailImage' in menu
@@ -268,3 +281,11 @@ export const createRestaurantDetailViewModel = ({
     reviews: createReviews(reviews),
   }
 }
+
+export const getRestaurantMenuPrice = (
+  menu: RestaurantMenu,
+  currency: RestaurantMenuCurrency,
+) =>
+  currency === 'KRW' && menu.wonPrice !== undefined
+    ? { currency: 'KRW', amount: menu.wonPrice }
+    : { currency: menu.priceCurrency, amount: menu.price }
