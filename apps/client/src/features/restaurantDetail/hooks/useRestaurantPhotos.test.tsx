@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { restaurantPhotoQueryKeys } from '@/features/restaurantDetail/queries/restaurantPhotoQueryOptions'
 import { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
 
 const { getPage } = vi.hoisted(() => ({ getPage: vi.fn() }))
@@ -117,6 +118,44 @@ describe('useRestaurantPhotos', () => {
     await waitFor(() => expect(result.current.query.isSuccess).toBe(true))
     rerender({ id: 10 })
     expect(result.current.filter).toBe('all')
+  })
+
+  it('keeps refreshed counts while an inactive gallery still has old pages and on reentry', async () => {
+    const { result, rerender } = renderHook(
+      ({ active }) => useRestaurantPhotos(10, active),
+      { initialProps: { active: true }, wrapper },
+    )
+    await waitFor(() => expect(result.current.photos).toHaveLength(20))
+    rerender({ active: false })
+    getPage.mockResolvedValue({
+      photos: [],
+      counts: { all: 0, representative: 0, menu: 0, review: 0 },
+    })
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: restaurantPhotoQueryKeys.restaurant(10),
+      })
+    })
+    await waitFor(() => expect(result.current.counts?.all).toBe(0))
+    expect(result.current.photos).toHaveLength(20)
+    getPage.mockReturnValue(new Promise(() => {}))
+    rerender({ active: true })
+    expect(result.current.counts?.all).toBe(0)
+  })
+
+  it('uses the latest page counts when loading another page after a count refresh', async () => {
+    const { result } = renderHook(() => useRestaurantPhotos(10, true), {
+      wrapper,
+    })
+    await waitFor(() => expect(result.current.photos).toHaveLength(20))
+    getPage.mockResolvedValue({
+      photos: [photo('last')],
+      counts: { ...counts, all: 22, review: 21 },
+    })
+    await act(async () => {
+      await result.current.query.fetchNextPage()
+    })
+    await waitFor(() => expect(result.current.counts?.all).toBe(22))
   })
 
   it('does not request photos or expose counts for an invalid restaurant id', () => {

@@ -14,7 +14,6 @@ import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSh
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
 import { RestaurantDetailHero } from '@/features/restaurantDetail/components/RestaurantDetailHero'
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
-import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
 import { ReviewUnavailableModal } from '@/features/restaurantDetail/components/ReviewUnavailableModal'
 import { RESTAURANT_DETAIL_HEADER_HEIGHT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
 import { useRestaurantDetailTabBarFixed } from '@/features/restaurantDetail/hooks/useRestaurantDetailTabBarFixed'
@@ -59,13 +58,9 @@ export const RestaurantDetailTemplate = ({
 }: RestaurantDetailTemplateProps) => {
   const {
     activeTab,
-    reviewImageViewerImageUrls,
-    reviewImageViewerInitialIndex,
-    isReviewImageViewerOpen,
     isReviewUnavailableModalOpen,
     restaurant,
     onTabChange,
-    onCloseReviewImageViewer,
     onCloseReviewUnavailableModal,
   } = content
   const {
@@ -270,13 +265,6 @@ export const RestaurantDetailTemplate = ({
         markerRef={markerRef}
       />
 
-      <ReviewImageViewer
-        review={content.reviewImageViewerReview}
-        imageUrls={reviewImageViewerImageUrls}
-        initialIndex={reviewImageViewerInitialIndex}
-        onClose={onCloseReviewImageViewer}
-        open={isReviewImageViewerOpen}
-      />
       <ReviewUnavailableModal
         onClose={onCloseReviewUnavailableModal}
         open={isReviewUnavailableModalOpen}

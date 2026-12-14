@@ -49,7 +49,7 @@ interface RestaurantReviewSectionProps {
   isReviewListLoading: boolean
   loadMoreRef: Ref<HTMLDivElement>
   selectedSort: ReviewSortValue
-  onPressReviewImage: (reviewId: string, imageIndex: number) => void
+  onPressReviewImage: (reviewId: number, reviewImageId: number) => void
   onPressWriteReview: () => void
   onRetryReviewList?: () => void
   onSelectSort: (sort: ReviewSortValue) => void
@@ -323,20 +323,25 @@ export const RestaurantReviewSection = ({
 
                 <div className={cn('w-full', HORIZONTAL_SCROLL_CLASS_NAME)}>
                   {review.images.map((imageUrl, index) => {
-                    const handleClick = () => {
-                      onPressReviewImage(review.id, index)
-                    }
+                    const reviewImageId = review.previewImageIds?.[index]
+                    const Photo = reviewImageId ? 'button' : 'div'
 
                     return (
-                      <button
-                        aria-label={`리뷰 이미지 ${index + 1}`}
+                      <Photo
                         className="bg-primary-100 size-[135px] shrink-0 overflow-hidden"
                         key={`${review.id}-${index}`}
-                        onClick={handleClick}
-                        type="button"
+                        {...(reviewImageId && {
+                          'aria-label': `리뷰 이미지 ${index + 1}`,
+                          onClick: () =>
+                            onPressReviewImage(
+                              Number(review.id),
+                              reviewImageId,
+                            ),
+                          type: 'button' as const,
+                        })}
                       >
                         <Thumbnail alt="" size="lg" src={imageUrl} />
-                      </button>
+                      </Photo>
                     )
                   })}
                 </div>
