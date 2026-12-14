@@ -1,7 +1,6 @@
+import { WarningTriangleWideIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
 import type { ReactNode } from 'react'
-
-import warningIconUrl from '@/features/restaurantDetail/assets/review-moderation-warning.svg'
 
 interface ReviewModerationDialogProps {
   open: boolean
@@ -31,7 +30,7 @@ export const ReviewModerationDialog = ({
     <Dialog.Content className="min-h-[220px] justify-center rounded-[20px]">
       <Dialog.Header>
         <Dialog.Icon>
-          <img alt="" height={24} src={warningIconUrl} width={24} />
+          <WarningTriangleWideIcon height={24} width={24} />
         </Dialog.Icon>
         <div className="flex flex-col items-center gap-2">
           <Dialog.Title>{title}</Dialog.Title>

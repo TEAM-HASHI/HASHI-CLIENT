@@ -1,6 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { mergeAccountRecentRestaurants } from '@/features/recentRestaurants/api/recentRestaurantsApi'
-import { mergeDeviceRecentRestaurants } from '@/features/recentRestaurants/recentRestaurantsSync'
+import {
+  deleteAccountRecentRestaurants,
+  mergeAccountRecentRestaurants,
+} from '@/features/recentRestaurants/api/recentRestaurantsApi'
+import {
+  deleteRecentRestaurantHistory,
+  mergeDeviceRecentRestaurants,
+} from '@/features/recentRestaurants/recentRestaurantsSync'
 import {
   saveRecentRestaurant,
   getRecentRestaurants,
@@ -12,6 +18,7 @@ import {
 } from '@/shared/auth/authSession'
 vi.mock('@/features/recentRestaurants/api/recentRestaurantsApi', () => ({
   mergeAccountRecentRestaurants: vi.fn(),
+  deleteAccountRecentRestaurants: vi.fn(),
 }))
 afterEach(() => {
   localStorage.clear()
@@ -52,8 +59,72 @@ it('does not clear device history on a previous account response', async () => {
       }),
   )
   const pending = mergeDeviceRecentRestaurants(getAuthSessionVersion())
+  await vi.waitFor(() => expect(resolve).toBeTypeOf('function'))
   startAuthenticatedSession('second', 2)
   resolve(null)
   await expect(pending).rejects.toThrow('session changed')
+  expect(getRecentRestaurants()).toHaveLength(1)
+})
+
+it.each([1, undefined])(
+  'does not remerge a deleted history entry (%s) after a failed merge',
+  async (id) => {
+    saveRecentRestaurant({ id: 1, name: '스시' })
+    saveRecentRestaurant({ id: 2, name: '라멘' })
+    startAuthenticatedSession('session', 1)
+    const session = getAuthSessionVersion()
+    vi.mocked(mergeAccountRecentRestaurants).mockRejectedValueOnce(
+      new Error('offline'),
+    )
+    await expect(mergeDeviceRecentRestaurants(session)).rejects.toThrow(
+      'offline',
+    )
+    vi.mocked(deleteAccountRecentRestaurants).mockResolvedValue(null)
+    await deleteRecentRestaurantHistory(session, id)
+    expect(deleteAccountRecentRestaurants).toHaveBeenCalledWith(id)
+    expect(getRecentRestaurants().map((item) => item.id)).toEqual(
+      id === undefined ? [] : [2],
+    )
+    vi.mocked(mergeAccountRecentRestaurants).mockClear().mockResolvedValue(null)
+    await mergeDeviceRecentRestaurants(session)
+    if (id === undefined)
+      expect(mergeAccountRecentRestaurants).not.toHaveBeenCalled()
+    else
+      expect(mergeAccountRecentRestaurants).toHaveBeenCalledWith(
+        [{ restaurantId: 2, viewedAt: expect.any(String) }],
+        expect.any(AbortSignal),
+      )
+  },
+)
+it('orders an in-flight merge before deletion so a late response cannot resurrect the deleted history', async () => {
+  saveRecentRestaurant({ id: 1, name: '스시' })
+  startAuthenticatedSession('session', 1)
+  const session = getAuthSessionVersion()
+  let finish!: (value: null) => void
+  vi.mocked(mergeAccountRecentRestaurants).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  vi.mocked(deleteAccountRecentRestaurants).mockResolvedValue(null)
+  const merge = mergeDeviceRecentRestaurants(session)
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+  const deletion = deleteRecentRestaurantHistory(session, 1)
+  expect(deleteAccountRecentRestaurants).not.toHaveBeenCalled()
+  finish(null)
+  await Promise.all([merge, deletion])
+  expect(deleteAccountRecentRestaurants).toHaveBeenCalledWith(1)
+  expect(getRecentRestaurants()).toEqual([])
+})
+it('preserves unmerged device history when deletion fails', async () => {
+  saveRecentRestaurant({ id: 1, name: '스시' })
+  startAuthenticatedSession('session', 1)
+  vi.mocked(deleteAccountRecentRestaurants).mockRejectedValue(
+    new Error('offline'),
+  )
+  await expect(
+    deleteRecentRestaurantHistory(getAuthSessionVersion(), 1),
+  ).rejects.toThrow('offline')
   expect(getRecentRestaurants()).toHaveLength(1)
 })

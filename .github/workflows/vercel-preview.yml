@@ -96,7 +96,7 @@ jobs:
         id: deploy
         shell: bash
         run: |
-          url=$(pnpm exec vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          url=$(pnpm exec vercel deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN")
 
           node - "$url" <<'NODE'
             const { spawnSync } = require("node:child_process");

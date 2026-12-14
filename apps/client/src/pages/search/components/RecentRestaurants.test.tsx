@@ -210,6 +210,9 @@ it('uses account cards without detail reads and deletes the whole account histor
   expect(deleteAccountRecentRestaurants).toHaveBeenCalledWith(undefined)
 })
 it('does not fall back to device history when the account request fails', async () => {
+  vi.mocked(getAccountRecentRestaurants).mockRejectedValue(
+    new Error('account offline'),
+  )
   saveRecentRestaurant({ id: 99, name: '기기 이력' })
   startAuthenticatedSession('account', 1)
   vi.mocked(mergeAccountRecentRestaurants).mockRejectedValue(
@@ -232,4 +235,53 @@ it('does not fall back to device history when the account request fails', async 
     screen.queryByRole('link', { name: '기기 이력' }),
   ).not.toBeInTheDocument()
   expect(getRecentRestaurants()).toHaveLength(1)
+})
+
+it('can read and delete account history while the device merge fails', async () => {
+  saveRecentRestaurant({ id: 1, name: '기기 이력' })
+  startAuthenticatedSession('account', 1)
+  vi.mocked(mergeAccountRecentRestaurants).mockRejectedValue(
+    new Error('merge offline'),
+  )
+  const card = {
+    restaurantId: 1,
+    name: '계정 식당',
+    imageUrls: [],
+    saved: false,
+    saveCount: 0,
+  }
+  vi.mocked(getAccountRecentRestaurants).mockResolvedValue({
+    content: [card],
+    hasNext: false,
+  })
+  vi.mocked(deleteAccountRecentRestaurants).mockImplementation(async () => {
+    vi.mocked(getAccountRecentRestaurants).mockResolvedValue({
+      content: [],
+      hasNext: false,
+    })
+    return null
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <RecentRestaurants />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole('link', { name: '계정 식당' })).toBeVisible()
+  expect(getRecentRestaurants()).toHaveLength(1)
+  fireEvent.click(
+    screen.getByRole('button', { name: '계정 식당 최근 본 이력 삭제' }),
+  )
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: '계정 식당' }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(deleteAccountRecentRestaurants).toHaveBeenCalledWith(1)
+  expect(getRecentRestaurants()).toEqual([])
+  client.clear()
 })

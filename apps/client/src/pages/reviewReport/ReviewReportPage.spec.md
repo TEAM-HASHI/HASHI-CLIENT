@@ -9,3 +9,7 @@
 - `ReviewModerationContext`가 대상 상태와 신고 요청을 제공한다. 개발 Swagger 계약 확인 전에는 운영 앱에서 제공자가 연결되지 않는다. 테스트에서는 성공, 일반 실패, 중복 상태를 주입한다. 직접 진입하거나 대상 조회가 불가능하면 상태를 안내하고 돌아가기 버튼을 제공한다.
 - 기존 HDS 헤더, 버튼, Textarea, Dialog, Toast를 사용한다. 폼의 선택에는 네이티브 라디오와 Figma 아이콘을 사용한다.
 - 확인은 `pnpm --filter @hashi/client test src/pages/reviewReport/ReviewReportPage.test.tsx`로 수행한다.
+
+## SEO
+
+- `/reviews/:reviewId/report`는 사용자 전용 비색인 경로로 private noindex shell에 연결한다. SPA 이동에서도 noindex/nofollow를 유지하며 sitemap에는 포함하지 않는다.

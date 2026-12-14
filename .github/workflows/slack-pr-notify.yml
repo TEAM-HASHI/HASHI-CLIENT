@@ -1,7 +1,7 @@
 name: Slack PR Notifications
 
 on:
-  pull_request_target:
+  pull_request:
     types: [review_requested, closed]
   pull_request_review:
     types: [submitted]
@@ -14,6 +14,7 @@ jobs:
   notify:
     if: >-
       github.run_attempt == 1 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.user.type != 'Bot' &&
       ((github.event.action == 'review_requested' && github.event.sender.type != 'Bot') ||
@@ -23,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Checkout trusted base branch
+      - name: Checkout trusted base commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Send Slack notification

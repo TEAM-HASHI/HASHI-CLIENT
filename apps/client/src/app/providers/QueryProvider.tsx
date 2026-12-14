@@ -1,4 +1,4 @@
-import { useRecentRestaurantSessionSync } from '@/features/recentRestaurants/hooks/useRecentRestaurantActions'
+import { useRecentRestaurantSessionSync } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
 import type { ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'

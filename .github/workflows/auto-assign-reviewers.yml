@@ -1,7 +1,7 @@
 name: Auto Assign Reviewers
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, ready_for_review, reopened]
 
 permissions:
@@ -11,13 +11,15 @@ permissions:
 
 jobs:
   assign-reviewers:
-    if: github.event.pull_request.draft == false
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout base branch
+      - name: Checkout trusted base commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Assign reviewers

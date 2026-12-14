@@ -231,6 +231,7 @@ export const useRestaurantDetailContent = ({
     onTabChange: handleTabChange,
     resetDetailState,
     restaurant,
+    seoMenus: restaurant?.menus.slice(0, menuPageSize) ?? [],
     reviewImageViewerImageUrls: reviewImageViewerReview?.images ?? [],
     reviewImageViewerReview,
     reviewImageViewerInitialIndex,

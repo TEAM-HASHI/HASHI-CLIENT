@@ -1,36 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { deleteAccountRecentRestaurants } from '@/features/recentRestaurants/api/recentRestaurantsApi'
 import {
   assertRecentRestaurantSession,
-  mergeDeviceRecentRestaurants,
+  deleteRecentRestaurantHistory,
 } from '@/features/recentRestaurants/recentRestaurantsSync'
 import {
   recentRestaurantQueryKeys,
   useRecentRestaurantSessionVersion,
 } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
-import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
-import { captureError } from '@/shared/lib/sentry'
-
-export const useRecentRestaurantSessionSync = () => {
-  const session = useRecentRestaurantSessionVersion()
-  const { isAuthenticated } = useAuthStatus()
-  const client = useQueryClient()
-  useEffect(() => {
-    if (!isAuthenticated) return
-    void mergeDeviceRecentRestaurants(session)
-      .then((merged) => {
-        if (merged && session === getAuthSessionVersion())
-          return client.invalidateQueries({
-            queryKey: recentRestaurantQueryKeys.list(session),
-          })
-      })
-      .catch((error: unknown) => {
-        if (session === getAuthSessionVersion()) captureError(error)
-      })
-  }, [client, isAuthenticated, session])
-}
 
 export const useDeleteRecentRestaurant = () => {
   const client = useQueryClient()
@@ -39,9 +17,7 @@ export const useDeleteRecentRestaurant = () => {
   const mutation = useMutation({
     mutationFn: async (restaurantId: number | undefined) => {
       assertRecentRestaurantSession(session)
-      await mergeDeviceRecentRestaurants(session)
-      assertRecentRestaurantSession(session)
-      await deleteAccountRecentRestaurants(restaurantId)
+      await deleteRecentRestaurantHistory(session, restaurantId)
       assertRecentRestaurantSession(session)
     },
     onSuccess: async () => {

@@ -283,7 +283,7 @@ describe('MapPage API integration', () => {
     const user = userEvent.setup()
     render(mapView())
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )
@@ -400,7 +400,7 @@ describe('MapPage API integration', () => {
       await screen.findByRole('list', { name: '식당 검색 결과' })
       if (panel === 'detail')
         await user.click(
-          screen.getByRole('button', {
+          screen.getByRole('link', {
             name: '코코네 돈카츠 신도심점 상세 보기',
           }),
         )
@@ -537,7 +537,7 @@ describe('MapPage API integration', () => {
       </MemoryRouter>,
     )
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )
@@ -586,7 +586,7 @@ describe('MapPage API integration', () => {
     render(mapView())
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(
-      screen.queryByRole('button', {
+      screen.queryByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     ).not.toBeInTheDocument()
@@ -621,7 +621,7 @@ describe('MapPage API integration', () => {
       })
       const view = render(mapView())
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
@@ -656,7 +656,7 @@ describe('MapPage API integration', () => {
     sdkState.status = 'LOADING'
     const view = render(mapView())
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )
@@ -1072,10 +1072,10 @@ describe('MapPage API integration', () => {
     await user.keyboard('{ArrowUp}')
     expect(scroller.scrollTop).toBe(80)
     expect(
-      screen.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+      screen.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: '음식점' }))
-    await screen.findByRole('button', {
+    await screen.findByRole('link', {
       name: '코코네 돈카츠 신도심점 상세 보기',
     })
     expect(
@@ -1107,7 +1107,7 @@ describe('MapPage API integration', () => {
     const scroller = list.closest('[data-map-list]')!.parentElement!
     fireEvent.scroll(scroller, { target: { scrollTop: 180 } })
     await user.click(
-      screen.getByRole('button', { name: '야키니쿠 리키마루 상세 보기' }),
+      screen.getByRole('link', { name: '야키니쿠 리키마루 상세 보기' }),
     )
     const slider = screen.getByRole('slider', { name: '식당 상세 높이 조절' })
     slider.focus()
@@ -1125,14 +1125,14 @@ describe('MapPage API integration', () => {
     ).toBe(180)
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: '야키니쿠 리키마루 상세 보기' }),
+        screen.getByRole('link', { name: '야키니쿠 리키마루 상세 보기' }),
       ).toHaveFocus(),
     )
     expect(
-      screen.getByRole('button', { name: '야키니쿠 리키마루 상세 보기' }),
+      screen.getByRole('link', { name: '야키니쿠 리키마루 상세 보기' }),
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', {
+      screen.queryByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     ).not.toBeInTheDocument()
@@ -1143,14 +1143,14 @@ describe('MapPage API integration', () => {
     render(mapView())
     await screen.findByRole('list', { name: '식당 검색 결과' })
     await user.click(
-      screen.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
+      screen.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
     )
     await user.click(screen.getByRole('button', { name: '카페' }))
     expect(
       screen.queryByRole('slider', { name: '식당 상세 높이 조절' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+      screen.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeVisible()
   })
 
@@ -1179,7 +1179,7 @@ describe('MapPage API integration', () => {
       await screen.findByRole('list', { name: '식당 검색 결과' })
       await user.click(screen.getByRole('button', { name: '음식점' }))
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
@@ -1227,7 +1227,7 @@ describe('MapPage API integration', () => {
         'true',
       )
       expect(
-        screen.getByRole('button', {
+        screen.getByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       ).toBeVisible()
@@ -1280,7 +1280,7 @@ describe('MapPage API integration', () => {
       </MemoryRouter>,
     )
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )
@@ -1371,7 +1371,7 @@ describe('MapPage API integration', () => {
       )
 
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
@@ -1454,7 +1454,7 @@ describe('MapPage API integration', () => {
         </MemoryRouter>,
       )
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
@@ -1502,7 +1502,7 @@ describe('MapPage API integration', () => {
       </MemoryRouter>,
     )
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )
@@ -1527,7 +1527,7 @@ describe('MapPage API integration', () => {
       </MemoryRouter>,
     )
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('link', {
         name: '코코네 돈카츠 신도심점 상세 보기',
       }),
     )

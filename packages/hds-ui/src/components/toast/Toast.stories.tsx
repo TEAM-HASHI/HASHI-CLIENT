@@ -1,4 +1,4 @@
-import { CheckIcon, LinkIcon, NoteIcon } from '@hashi/hds-icons'
+import { CheckIcon, LinkIcon, WarningTriangleLightIcon } from '@hashi/hds-icons'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 
@@ -83,7 +83,7 @@ export const Error: Story = {
         잠시후 다시 시도해주세요.
       </>
     ),
-    icon: <NoteIcon className="text-primary-100 size-6.5" />,
+    icon: <WarningTriangleLightIcon className="size-6.5" />,
   },
   render: (args) => <ToastPreview {...args} />,
 }

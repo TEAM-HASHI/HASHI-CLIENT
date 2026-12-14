@@ -1,4 +1,6 @@
-import { MapToastWarningIcon, NoteIcon } from '@hashi/hds-icons'
+import { WarningTriangleLightIcon } from '@hashi/hds-icons'
+import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
+import { createMapSeoPage, PageSeo } from '@/shared/seo'
 import { Button, DragPanel, DRAG_PANEL_HEIGHTS, showToast } from '@hashi/hds-ui'
 import {
   useEffect,
@@ -53,15 +55,20 @@ import {
 export const MapPage = () => {
   const location = useLocation()
   const version = useCollectionSessionVersion()
-  return isCollectionMapState(location.state) ? (
-    <CollectionMapQueryPage
-      key={`${location.state.collectionId}:${version}`}
-      view={location.state}
-    />
-  ) : (
-    <MapMainPage
-      key={wasAuthSessionExpired(version - 1) ? version - 1 : version}
-    />
+  return (
+    <>
+      <PageSeo page={createMapSeoPage()} />
+      {isCollectionMapState(location.state) ? (
+        <CollectionMapQueryPage
+          key={`${location.state.collectionId}:${version}`}
+          view={location.state}
+        />
+      ) : (
+        <MapMainPage
+          key={wasAuthSessionExpired(version - 1) ? version - 1 : version}
+        />
+      )}
+    </>
   )
 }
 
@@ -261,7 +268,7 @@ const MapMainPage = () => {
     const isRegion = state.emptyEvent.kind === 'region'
     setStage(isRegion ? 'collapsed' : 'normal')
     showToast({
-      icon: <MapToastWarningIcon />,
+      icon: <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
       children: isRegion
         ? '이 지역에는 아직 등록된 맛집이 없어요.'
         : '조건에 맞는 맛집이 없어요.',
@@ -272,7 +279,7 @@ const MapMainPage = () => {
     lastNotice.current = state.notice.id
     showToast({
       icon: (
-        <NoteIcon aria-hidden="true" className="text-primary-100 size-6.5" />
+        <WarningTriangleLightIcon aria-hidden="true" className="size-6.5" />
       ),
       children: state.notice.message,
     })

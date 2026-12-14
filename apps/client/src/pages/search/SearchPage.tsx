@@ -1,4 +1,4 @@
-import { SearchToastWarningIcon } from '@hashi/hds-icons'
+import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -123,7 +123,7 @@ export const SearchPage = () => {
     if (error) {
       showToast({
         children: error,
-        icon: <SearchToastWarningIcon />,
+        icon: <WarningToastBridgeIcon bridgeId="search-toast-warning" />,
       })
       return
     }

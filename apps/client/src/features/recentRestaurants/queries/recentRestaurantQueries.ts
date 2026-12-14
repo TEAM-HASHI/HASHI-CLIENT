@@ -1,16 +1,18 @@
+import { captureError } from '@/shared/lib/sentry'
 import {
   infiniteQueryOptions,
   useInfiniteQuery,
+  useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import {
   getAccountRecentRestaurants,
   type RecentRestaurantPage,
 } from '@/features/recentRestaurants/api/recentRestaurantsApi'
 import {
-  assertRecentRestaurantSession,
   mergeDeviceRecentRestaurants,
+  assertRecentRestaurantSession,
 } from '@/features/recentRestaurants/recentRestaurantsSync'
 import {
   getAuthSessionVersion,
@@ -46,7 +48,6 @@ export const recentRestaurantsQueryOptions = (
   >({
     queryKey: recentRestaurantQueryKeys.list(session),
     queryFn: async ({ pageParam, signal }) => {
-      await mergeDeviceRecentRestaurants(session)
       assertRecentRestaurantSession(session)
       const data = await getAccountRecentRestaurants(pageParam, signal)
       assertRecentRestaurantSession(session)
@@ -60,14 +61,35 @@ export const recentRestaurantsQueryOptions = (
         : undefined,
     throwOnError: false,
   })
+export const useRecentRestaurantSessionSync = (dataUpdatedAt = 0) => {
+  const session = useRecentRestaurantSessionVersion()
+  const { isAuthenticated } = useAuthStatus()
+  const client = useQueryClient()
+  useEffect(() => {
+    if (!isAuthenticated) return
+    void mergeDeviceRecentRestaurants(session)
+      .then((merged) => {
+        if (merged && session === getAuthSessionVersion())
+          return client.invalidateQueries({
+            queryKey: recentRestaurantQueryKeys.list(session),
+          })
+      })
+      .catch((error: unknown) => {
+        if (session === getAuthSessionVersion()) captureError(error)
+      })
+  }, [client, isAuthenticated, session, dataUpdatedAt])
+}
+
 export const useAccountRecentRestaurants = (
   seed?: ListReturnQuerySeed<RecentRestaurantsData>,
 ) => {
   const session = useRecentRestaurantSessionVersion()
   const { isAuthenticated } = useAuthStatus()
-  return useInfiniteQuery({
+  const query = useInfiniteQuery({
     ...recentRestaurantsQueryOptions(session),
     ...seed,
     enabled: isAuthenticated,
   })
+  useRecentRestaurantSessionSync(query.dataUpdatedAt)
+  return query
 }
