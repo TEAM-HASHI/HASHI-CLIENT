@@ -19,6 +19,7 @@
     "@react-native-kakao/core": "3.2.0",
     "@react-native-kakao/user": "3.2.0",
     "expo": "~58.1.0",
+    "expo-apple-authentication": "~58.0.3",
     "expo-build-properties": "~58.0.12",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.22",
