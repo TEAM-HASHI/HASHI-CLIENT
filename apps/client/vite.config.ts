@@ -17,6 +17,8 @@ const getManualChunk = (id: string) => {
     return undefined
   }
 
+  if (id.includes('/lottie-web/')) return undefined
+
   if (id.includes('/react/') || id.includes('/react-dom/')) {
     return 'vendor-react'
   }
@@ -40,6 +42,10 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiBaseUrl =
     env.VITE_API_BASE_URL ?? process.env.VITE_API_BASE_URL ?? ''
+  const isPreviewBuild = process.env.HASHI_PREVIEW_BUILD === 'true'
+  const sentryAuthToken = isPreviewBuild
+    ? undefined
+    : process.env.SENTRY_AUTH_TOKEN
 
   return {
     define: {
@@ -49,7 +55,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(release),
     },
     build: {
-      sourcemap: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
+      sourcemap: sentryAuthToken ? 'hidden' : false,
       rollupOptions: {
         output: {
           manualChunks: getManualChunk,
@@ -92,6 +98,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,gif,woff,woff2}'],
           globIgnores: [
             'icons/pwa-*.png',
+            '**/loading-animation-*.js',
             'restaurants/**/*.html',
             'magazines/index.html',
             'map/index.html',
@@ -103,13 +110,15 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           ],
         },
       }),
-      ...(command === 'build' ? [seoPrerenderPlugin({ apiBaseUrl })] : []),
-      ...(process.env.SENTRY_AUTH_TOKEN
+      ...(command === 'build' && !isPreviewBuild
+        ? [seoPrerenderPlugin({ apiBaseUrl })]
+        : []),
+      ...(sentryAuthToken
         ? [
             sentryVitePlugin({
               org: process.env.SENTRY_ORG!,
               project: process.env.SENTRY_PROJECT!,
-              authToken: process.env.SENTRY_AUTH_TOKEN,
+              authToken: sentryAuthToken,
               release: { name: release },
               sourcemaps: {
                 filesToDeleteAfterUpload: ['./dist/**/*.map'],

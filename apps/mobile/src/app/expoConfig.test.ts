@@ -4,6 +4,7 @@ import createExpoConfig from '../../app.config'
 import firebaseConfig from '../../firebase.json'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { isAppleLoginEnabled } from '../features/auth/appleLoginConfig'
 
 const config = { name: 'HASHI', slug: 'hashi-mobile', version: '0.1.0' }
 const context = {
@@ -131,4 +132,15 @@ it('uses the release version only for the iOS production configuration', () => {
   expect(() => createExpoConfig(context)).toThrow(
     'EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY',
   )
+})
+
+it('enables Apple login only on opted-in iOS using the exact HTTPS dev API origin', () => {
+  const dev = 'https://dev-api.hashi.kr'
+  expect(isAppleLoginEnabled('ios', '1', dev)).toBe(true)
+  expect(isAppleLoginEnabled('android', '1', dev)).toBe(false)
+  expect(isAppleLoginEnabled('ios', '0', dev)).toBe(false)
+  expect(isAppleLoginEnabled('ios', '1', 'https://api.hashi.kr')).toBe(false)
+  expect(
+    isAppleLoginEnabled('ios', '1', 'https://dev-api.hashi.kr.example.com'),
+  ).toBe(false)
 })

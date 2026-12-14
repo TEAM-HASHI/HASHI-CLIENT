@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { useProfileAvailability } from '@/features/profile/hooks/useProfileAvailability'
+import { ApiError } from '@/shared/api/apiError'
 import { request } from '@/shared/api/request'
 import {
   clearAuthSession,
@@ -64,6 +65,41 @@ it('ignores an older duplicate result and blocks saving until the current value 
   expect(result.current.canSubmit).toBe(true)
   expect(request).toHaveBeenCalledTimes(2)
 })
+
+it.each(['unavailable response', 'duplicate error'] as const)(
+  'shows the same phone duplicate message for %s',
+  async (response) => {
+    if (response === 'unavailable response') {
+      vi.mocked(request).mockResolvedValueOnce({
+        phone: { available: false, message: '중복된 전화번호입니다.' },
+      })
+    } else {
+      vi.mocked(request).mockRejectedValueOnce(
+        new ApiError(
+          {
+            success: false,
+            code: 'USER-003',
+            message: '중복된 전화번호입니다.',
+            data: null,
+            timestamp: '2026-12-11T00:00:00.000Z',
+            path: '/api/v1/users/availability',
+          },
+          409,
+        ),
+      )
+    }
+    const { result, rerender } = setup()
+    rerender({ values: { ...initial, phoneNumber: '01087654321' } })
+    act(() => result.current.phoneNumber.onBlur())
+
+    await waitFor(() =>
+      expect(result.current.phoneNumber.errorMessage).toBe(
+        '이미 사용 중인 휴대폰 번호예요.',
+      ),
+    )
+    expect(result.current.canSubmit).toBe(false)
+  },
+)
 
 it('blocks saving on a failed check and retries on blur without losing the entered value', async () => {
   vi.mocked(request).mockRejectedValueOnce(new Error('network'))

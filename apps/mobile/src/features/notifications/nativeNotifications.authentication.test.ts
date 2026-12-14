@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   requests: [] as string[],
 }))
 
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }))
 vi.mock('react', () => ({
   useRef: (current: unknown) => ({ current }),
   useEffect: (effect: () => unknown) => mocks.effects.push(effect),

@@ -381,7 +381,7 @@ describe('통합 소식 알림', () => {
     ).toBeVisible()
     fireEvent.click(notification)
     expect(
-      screen.getByRole('heading', { name: '/reservations/preview-15' }),
+      screen.getByRole('heading', { name: '/reservations/preview-15/failure' }),
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
     expect(

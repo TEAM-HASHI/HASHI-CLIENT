@@ -1,4 +1,9 @@
 import {
+  getAuthSessionVersion,
+  getAuthSessionStatus,
+} from '@/shared/auth/authSession'
+import { recentRestaurantQueryKeys } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
+import {
   type InfiniteData,
   infiniteQueryOptions,
   queryOptions,
@@ -40,7 +45,18 @@ export const restaurantMainQueryOptions = (restaurantId: number) =>
 
 export const restaurantSummaryQueryOptions = (restaurantId: number) =>
   queryOptions({
-    queryFn: () => getRestaurantSummary(restaurantId),
+    queryFn: async ({ client }) => {
+      const session = getAuthSessionVersion()
+      const recordsHistory = getAuthSessionStatus() === 'authenticated'
+      const summary = await getRestaurantSummary(restaurantId)
+      if (recordsHistory && session === getAuthSessionVersion()) {
+        const queryKey = recentRestaurantQueryKeys.list(session)
+        await client.cancelQueries({ queryKey })
+        if (session === getAuthSessionVersion())
+          await client.invalidateQueries({ queryKey })
+      }
+      return summary
+    },
     queryKey: restaurantDetailQueryKeys.summary(restaurantId),
     retry: false,
     throwOnError: false,

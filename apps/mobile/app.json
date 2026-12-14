@@ -9,6 +9,7 @@
     "icon": "./assets/app-icon.png",
     "ios": {
       "bundleIdentifier": "kr.hashi.app",
+      "usesAppleSignIn": true,
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -22,6 +23,7 @@
       }
     },
     "plugins": [
+      "expo-apple-authentication",
       "./plugins/withAndroidLauncherInset.cjs",
       [
         "expo-build-properties",

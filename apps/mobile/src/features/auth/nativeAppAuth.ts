@@ -7,7 +7,7 @@ import {
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 import type { NotificationDeviceState } from '@hashi/mobile-webview-protocol/notifications'
 
-import { createAppAuthApi } from './appAuthApi'
+import { AppAppleLoginError, createAppAuthApi } from './appAuthApi'
 import {
   AppSessionExpired,
   createAppAuthSession,
@@ -23,8 +23,38 @@ import {
   getInstallationId,
   nativeNotifications,
 } from '../notifications/nativeNotifications'
+import { requireOptionalNativeModule } from 'expo'
+import { Platform } from 'react-native'
+
+import { isAppleLoginEnabled } from './appleLoginConfig'
 
 const api = createAppAuthApi(process.env.EXPO_PUBLIC_API_URL)
+
+export const appleLoginAvailable =
+  isAppleLoginEnabled(
+    Platform.OS,
+    process.env.EXPO_PUBLIC_APPLE_LOGIN_ENABLED,
+    process.env.EXPO_PUBLIC_API_URL,
+  ) && requireOptionalNativeModule('ExpoAppleAuthentication') !== null
+
+const getAppleAuthorizationCode = async (signal: AbortSignal) => {
+  const apple = await import('expo-apple-authentication')
+  if (signal.aborted) return null
+  try {
+    const { authorizationCode } = await apple.signInAsync()
+    if (!authorizationCode) throw new AppAppleLoginError('invalid-code')
+    return authorizationCode
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ERR_REQUEST_CANCELED'
+    )
+      return null
+    throw error
+  }
+}
 
 const isKakaoCancellation = (error: unknown) =>
   typeof error === 'object' &&
@@ -89,6 +119,14 @@ const session = createAppAuthSession({
       (await getInstallationId())
     await writePendingAppLogout({ ...pending, installationId })
   },
+  apple: appleLoginAvailable
+    ? {
+        getAuthorizationCode: getAppleAuthorizationCode,
+        login: api.loginWithApple,
+        canRestoreOnboarding: api.canRestoreAppleOnboarding,
+        requestOnboarding: api.requestOnboarding,
+      }
+    : undefined,
   async readLogoutIntent() {
     const intent = await getItemAsync(APP_LOGOUT_INTENT_KEY)
     return intent !== null && intent !== '0'
@@ -187,7 +225,9 @@ const logout = () => {
 }
 
 let logoutVersion = 0
-let pendingNativeLogin: Promise<AppAuthResult> | undefined
+let pendingNativeLogin:
+  | { provider: 'Kakao' | 'Apple'; result: Promise<AppAuthResult> }
+  | undefined
 let pendingExplicitLogout: Promise<AppAuthResult> | undefined
 let pendingLogoutRetry: Promise<AppAuthResult | null> | undefined
 export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
@@ -212,23 +252,31 @@ export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
   return pendingLogoutRetry
 }
 
+const startNativeLogin = (provider: 'Kakao' | 'Apple') => {
+  if (pendingNativeLogin)
+    return pendingNativeLogin.provider === provider
+      ? pendingNativeLogin.result
+      : Promise.resolve({ status: 'cancelled' } as const)
+  const version = logoutVersion
+  const result = retryPendingLogout()
+    .then((pending) => {
+      if (version !== logoutVersion) return { status: 'signed-out' } as const
+      if (pending && pending.status !== 'signed-out')
+        throw new Error('App logout must be confirmed before login')
+      return provider === 'Apple' ? session.loginWithApple() : session.login()
+    })
+    .finally(() => {
+      if (pendingNativeLogin?.result === result) pendingNativeLogin = undefined
+    })
+  pendingNativeLogin = { provider, result }
+  return result
+}
+
 export const nativeAppAuth = {
-  login: () => {
-    if (pendingNativeLogin) return pendingNativeLogin
-    const version = logoutVersion
-    const result = retryPendingLogout()
-      .then((pending) => {
-        if (version !== logoutVersion) return { status: 'signed-out' } as const
-        if (pending && pending.status !== 'signed-out')
-          throw new Error('App logout must be confirmed before login')
-        return session.login()
-      })
-      .finally(() => {
-        if (pendingNativeLogin === result) pendingNativeLogin = undefined
-      })
-    pendingNativeLogin = result
-    return result
-  },
+  login: () => startNativeLogin('Kakao'),
+  loginWithApple: () => startNativeLogin('Apple'),
+  restoreAppleOnboarding: session.restoreAppleOnboarding,
+  requestAppleOnboarding: session.requestAppleOnboarding,
   restore: async () => (await retryPendingLogout()) ?? session.restore(),
   logout: () => {
     logoutVersion += 1

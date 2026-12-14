@@ -13,7 +13,6 @@ import { ROUTES } from '@/app/router/path'
 import {
   getCollectionDetailPath,
   getRestaurantDetailPath,
-  isMypageSavedPath,
 } from '@/app/router/routePaths'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import { CollectionDropdown } from '@/pages/saved/components/CollectionDropdown'
@@ -37,10 +36,7 @@ import type {
   SavedRestaurantReadModelTypes,
 } from '@/features/collection/types/collectionReadModels'
 import { isCollectionMapState } from '@/features/collection/utils/collectionMapState'
-import {
-  consumeCollectionMapFilters,
-  getMypageSavedBackSteps,
-} from '@/features/collection/utils/collectionNavigation'
+import { consumeCollectionMapFilters } from '@/features/collection/utils/collectionNavigation'
 import {
   mapCollectionDetail,
   mapCollectionSummary,
@@ -93,9 +89,7 @@ export const SavedQueryPage = ({
   const navigate = useNavigate()
   const location = useLocation()
   const locationKey = getSessionListReturnKey(location.key)
-  const fromMypage = isMypageSavedPath(location.pathname)
-  const backSteps = fromMypage ? getMypageSavedBackSteps(location.state) : null
-  const listPath = fromMypage ? ROUTES.mypageSaved : ROUTES.saved
+  const listPath = ROUTES.saved
   const { collectionId: paramId } = useParams<{ collectionId: string }>()
   const mapState =
     location.pathname === ROUTES.map && isCollectionMapState(location.state)
@@ -274,17 +268,13 @@ export const SavedQueryPage = ({
           />
         )
       }
-      backLabel={fromMypage && !detail ? '마이로 돌아가기' : undefined}
       onBack={() => {
-        if (backSteps) navigate(-backSteps)
-        else if (
+        if (
           detail &&
           location.state?.fromCollectionList === true &&
           hasInAppBackEntry()
         )
           navigate(-1)
-        else if (fromMypage)
-          navigate(detail ? listPath : ROUTES.mypage, { replace: true })
         else navigate(listPath)
         setMenu(null)
       }}
@@ -380,10 +370,8 @@ export const SavedQueryPage = ({
                         }
                         navigate(ROUTES.map, { state })
                       } else {
-                        navigate(getCollectionDetailPath(item.id, fromMypage), {
-                          state: fromMypage
-                            ? { mypageSavedBackSteps: 1 }
-                            : { fromCollectionList: true },
+                        navigate(getCollectionDetailPath(item.id), {
+                          state: { fromCollectionList: true },
                         })
                       }
                     }}
@@ -418,8 +406,6 @@ export const SavedQueryPage = ({
                       sort,
                       category,
                       collectionDetailReturnKey: location.key,
-                      ...(fromMypage && { origin: 'mypage' }),
-                      ...(backSteps && { mypageSavedBackSteps: backSteps }),
                     }
                     navigate(ROUTES.map, { state })
                   }}

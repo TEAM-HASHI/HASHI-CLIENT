@@ -1,3 +1,4 @@
+import { useConsistentMenuEstimates } from '@/features/restaurantDetail/hooks/useConsistentMenuEstimates'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 
@@ -101,13 +102,14 @@ export const useRestaurantDetailListQueries = ({
 
   const menuPages = menusQuery.data?.pages ?? []
   const reviewPages = reviewsQuery.data?.pages ?? []
-  const menus = [
+  const consistentEstimates = useConsistentMenuEstimates(restaurantId)
+  const menus = consistentEstimates([
     ...new Map(
       menuPages
         .flatMap((page: RestaurantMenuListData) => page.menus)
         .map((menu) => [menu.menuId, menu]),
     ).values(),
-  ]
+  ])
   const reviews = [
     ...new Map(
       reviewPages

@@ -8,6 +8,11 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import {
+  APPLE_AUTH_USER_AGENT,
+  APPLE_LOGIN_ACTION,
+} from '@hashi/mobile-webview-protocol/auth'
 
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet/AuthGateBottomSheet'
 import {
@@ -22,6 +27,10 @@ const motion = vi.hoisted(() => ({
   destroy: vi.fn(),
   goToAndStop: vi.fn(),
   load: vi.fn(),
+}))
+const startAppLogin = vi.hoisted(() => vi.fn())
+vi.mock('@/features/auth/hooks/useAppLogin', () => ({
+  useAppLogin: () => startAppLogin,
 }))
 vi.mock('lottie-web/build/player/lottie_light', () => ({
   default: { loadAnimation: motion.load },
@@ -48,6 +57,7 @@ describe('AuthGateBottomSheet', () => {
     delete (Element.prototype as unknown as { getAnimations?: unknown })
       .getAnimations
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     vi.clearAllMocks()
     clearAuthSession()
     document.body.style.overflow = ''
@@ -67,6 +77,37 @@ describe('AuthGateBottomSheet', () => {
     expect(
       screen.getByRole('button', { name: '카카오로 로그인하기' }),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apple로 로그인' })).toBeNull()
+  })
+
+  it('starts Apple for the intended destination and keeps the Kakao action on supported iOS', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `HASHIApp/1 ${APPLE_AUTH_USER_AGENT}`,
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    const onKakaoPress = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <MemoryRouter initialEntries={['/map']}>
+        <AuthGateBottomSheet
+          open
+          appleRedirectTo="/reservations/anywhere"
+          onKakaoPress={onKakaoPress}
+          onOpenChange={onOpenChange}
+        />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apple로 로그인' }))
+    expect(startAppLogin).toHaveBeenCalledExactlyOnceWith(
+      APPLE_LOGIN_ACTION,
+      '/reservations/anywhere',
+    )
+    expect(onKakaoPress).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '카카오로 로그인' }))
+    expect(onKakaoPress).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it('hides a restored login prompt when the session becomes authenticated without losing the draft', async () => {

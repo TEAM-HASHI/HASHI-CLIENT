@@ -1,3 +1,4 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import {
   createRestaurantDetailSeoPage,
   PageSeo,
@@ -44,11 +45,15 @@ const RestaurantDetailContent = ({
     menuReturnPageCount,
   } = useRestaurantDetailReturnState()
 
-  const summaryQuery = useQuery(restaurantSummaryQueryOptions(restaurantId))
+  const { isAuthenticated } = useAuthStatus()
+  const summaryQuery = useQuery({
+    ...restaurantSummaryQueryOptions(restaurantId),
+    refetchOnMount: isAuthenticated ? 'always' : true,
+  })
   useEffect(() => {
-    if (checkIsNotFoundError(summaryQuery.error))
+    if (!isAuthenticated && checkIsNotFoundError(summaryQuery.error))
       removeRecentRestaurants([restaurantId])
-  }, [restaurantId, summaryQuery.error])
+  }, [isAuthenticated, restaurantId, summaryQuery.error])
   const detailContent = useRestaurantDetailContent({
     initialTab: initialTab ?? undefined,
     preserveInitialTabPages: menuReturnScrollTop !== undefined,

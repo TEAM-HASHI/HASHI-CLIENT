@@ -1,8 +1,11 @@
+import { CancelIcon } from '@hashi/hds-icons'
 import { BottomSheet } from '@hashi/hds-ui'
 import type { AnimationItem } from 'lottie-web'
 import { useEffect, useRef, useState } from 'react'
 
+import { AppLoginButtons } from '@/features/auth/components/appLoginButtons/AppLoginButtons'
 import loginImage from '@/shared/assets/images/login-redesign.svg'
+import { supportsAppAppleLogin } from '@/shared/auth/appAuthChannel'
 import { KakaoStartButton } from '@/shared/components/kakaoStartButton'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 
@@ -10,47 +13,91 @@ type AuthGateBottomSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onKakaoPress: () => void
+  appleRedirectTo?: string
 }
 
 export const AuthGateBottomSheet = ({
   open,
   onOpenChange,
   onKakaoPress,
+  appleRedirectTo,
 }: AuthGateBottomSheetProps) => {
   const { isAuthenticated } = useAuthStatus()
   const isOpen = open && !isAuthenticated
+  const supportsApple = supportsAppAppleLogin()
   return (
     <BottomSheet
       aria-label="로그인 안내"
-      className="rounded-t-[20px]"
+      className={
+        supportsApple
+          ? 'max-h-dvh overflow-y-auto rounded-t-[10px] pb-0'
+          : 'rounded-t-[20px]'
+      }
       overlayClassName="bg-[#1d1d1d]/[0.69]"
       open={isOpen}
       onOpenChange={onOpenChange}
       showCloseButton={false}
       showHandle={false}
     >
-      <div className="relative h-96.75">
-        <p className="absolute inset-x-1 top-[31px] text-black">
-          <span className="typo-body-1 block leading-[29px] font-normal">
-            간편하게 로그인하고
-          </span>
-          <span className="typo-header-3 block leading-[1.5]">
-            일본 미식 여행을 즐겨보세요!
-          </span>
-        </p>
-        <LoginGraphic play={isOpen} />
-        <KakaoStartButton
-          className="absolute top-[300px] left-1/2 -translate-x-1/2"
-          onPress={onKakaoPress}
-        >
-          카카오로 로그인하기
-        </KakaoStartButton>
-      </div>
+      {supportsApple ? (
+        <div className="flex flex-col items-center pt-[26px] pb-[max(var(--safe-area-bottom,0px),calc(52px-var(--app-ios-native-safe-area-bottom,0px)))]">
+          <div className="relative z-10 mx-[5px] flex min-h-16 items-start self-stretch">
+            <p className="min-w-0 flex-1 self-center break-keep text-[#000]">
+              <span className="typo-body-1 block leading-[29px] font-normal">
+                간편하게 로그인하고
+              </span>
+              <span className="typo-header-3 block leading-[1.5]">
+                Hashi와 일본 미식 여행을 즐겨보세요!
+              </span>
+            </p>
+            <button
+              aria-label="닫기"
+              className="text-cool-gray-900 relative size-6 shrink-0 rounded before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2"
+              onClick={() => onOpenChange(false)}
+              type="button"
+            >
+              <CancelIcon aria-hidden="true" className="size-6" />
+            </button>
+          </div>
+          {/* The transparent top of the canvas can sit behind the title. */}
+          <div className="relative -mx-5 -mt-4 mb-7 h-50 self-stretch overflow-hidden">
+            <LoginGraphic inFlow play={isOpen} />
+          </div>
+          <AppLoginButtons
+            appleRedirectTo={appleRedirectTo}
+            onKakaoPress={onKakaoPress}
+          />
+        </div>
+      ) : (
+        <div className="relative h-96.75">
+          <p className="absolute inset-x-1 top-[31px] text-black">
+            <span className="typo-body-1 block leading-[29px] font-normal">
+              간편하게 로그인하고
+            </span>
+            <span className="typo-header-3 block leading-[1.5]">
+              일본 미식 여행을 즐겨보세요!
+            </span>
+          </p>
+          <LoginGraphic play={isOpen} />
+          <KakaoStartButton
+            className="absolute top-[300px] left-1/2 -translate-x-1/2"
+            onPress={onKakaoPress}
+          >
+            카카오로 로그인하기
+          </KakaoStartButton>
+        </div>
+      )}
     </BottomSheet>
   )
 }
 
-const LoginGraphic = ({ play }: { play: boolean }) => {
+const LoginGraphic = ({
+  play,
+  inFlow = false,
+}: {
+  play: boolean
+  inFlow?: boolean
+}) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
   const animationRef = useRef<AnimationItem | undefined>(undefined)
@@ -131,7 +178,7 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
         <img
           alt=""
           aria-hidden="true"
-          className="absolute top-20 left-[calc(50%-5.5px)] h-[181px] w-[244px] -translate-x-1/2"
+          className={`absolute left-[calc(50%-5.5px)] h-[181px] w-[244px] -translate-x-1/2 ${inFlow ? 'top-[15px]' : 'top-20'}`}
           width={244}
           height={181}
           src={loginImage}
@@ -140,7 +187,9 @@ const LoginGraphic = ({ play }: { play: boolean }) => {
       <div
         ref={containerRef}
         aria-hidden="true"
-        className="absolute -inset-x-5 top-[65px] h-50"
+        className={
+          inFlow ? 'absolute inset-0' : 'absolute -inset-x-5 top-[65px] h-50'
+        }
         style={{ visibility: ready ? 'visible' : 'hidden' }}
       />
     </>

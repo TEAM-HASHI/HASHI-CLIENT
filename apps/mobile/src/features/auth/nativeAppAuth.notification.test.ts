@@ -4,18 +4,25 @@ const mocks = vi.hoisted(() => ({
   storage: new Map<string, string>(),
   api: {
     login: vi.fn(),
+    loginWithApple: vi.fn(),
+    canRestoreAppleOnboarding: vi.fn(),
+    requestOnboarding: vi.fn(),
     reissue: vi.fn(),
     logout: vi.fn(),
     issueCode: vi.fn(),
   },
   device: { bind: vi.fn(), prepareLogout: vi.fn(), finishLogout: vi.fn() },
   kakaoLogin: vi.fn(),
+  appleSignIn: vi.fn(),
   getId: vi.fn(),
   read: vi.fn<(key: string) => Promise<string | null>>(),
   write:
     vi.fn<(key: string, value: string, options?: unknown) => Promise<void>>(),
   remove: vi.fn<(key: string) => Promise<void>>(),
 }))
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => ({}) }))
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
+vi.mock('expo-apple-authentication', () => ({ signInAsync: mocks.appleSignIn }))
 vi.mock('expo-crypto', () => ({
   CryptoDigestAlgorithm: { SHA256: 'SHA256' },
   CryptoEncoding: { BASE64: 'BASE64' },
@@ -38,6 +45,8 @@ vi.mock('../notifications/nativeNotifications', () => ({
 beforeEach(() => {
   vi.resetModules()
   vi.resetAllMocks()
+  vi.stubEnv('EXPO_PUBLIC_APPLE_LOGIN_ENABLED', '1')
+  vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://dev-api.hashi.kr')
   mocks.storage.clear()
   mocks.read.mockImplementation(async (key) => mocks.storage.get(key) ?? null)
   mocks.write.mockImplementation(async (key, value) => {
@@ -50,6 +59,11 @@ beforeEach(() => {
   mocks.api.login.mockResolvedValue({
     registered: true,
     tokens: { accessToken: 'new-member', refreshToken: 'new-refresh' },
+  })
+  mocks.appleSignIn.mockResolvedValue({ authorizationCode: 'apple-code' })
+  mocks.api.loginWithApple.mockResolvedValue({
+    registered: true,
+    tokens: { accessToken: 'apple-member', refreshToken: 'apple-refresh' },
   })
   mocks.api.reissue.mockResolvedValue({
     accessToken: 'member',
@@ -469,4 +483,97 @@ it('never confirms an unverified intent without proof or lets a new login replac
   expect(mocks.api.login).not.toHaveBeenCalled()
   expect(mocks.device.bind).not.toHaveBeenCalled()
   expect(mocks.storage.get('hashi.app.logout-intent.v1')).toBe('pending')
+})
+
+it('holds Apple authentication behind durable logout cleanup, then binds the new Apple member', async () => {
+  const revocation = Promise.withResolvers<void>()
+  mocks.storage.set(
+    'hashi.app.pending-logout.v1',
+    JSON.stringify({
+      refreshToken: 'old-member',
+      installationId: '0e2bea9b-9727-48b7-9a5e-acbd890d85e9',
+    }),
+  )
+  mocks.api.logout.mockReturnValueOnce(revocation.promise)
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+  const login = nativeAppAuth.loginWithApple()
+  expect(nativeAppAuth.loginWithApple()).toBe(login)
+  await vi.waitFor(() => expect(mocks.api.logout).toHaveBeenCalledOnce())
+  expect(mocks.appleSignIn).not.toHaveBeenCalled()
+  expect(await nativeAppAuth.login()).toEqual({ status: 'cancelled' })
+  revocation.resolve()
+  expect((await login).status).toBe('exchange')
+  expect(mocks.api.loginWithApple).toHaveBeenCalledExactlyOnceWith('apple-code')
+  await vi.waitFor(() =>
+    expect(mocks.device.bind).toHaveBeenCalledWith('apple-member'),
+  )
+  expect(mocks.storage.get('hashi.app.refresh.v1')).toBe('apple-refresh')
+})
+
+it('blocks Apple authentication while logout remains unconfirmed', async () => {
+  mocks.api.logout.mockRejectedValue(new Error('offline'))
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+  expect((await nativeAppAuth.logout()).status).toBe('logout-unconfirmed')
+  await expect(nativeAppAuth.loginWithApple()).rejects.toThrow(
+    'App logout must be confirmed',
+  )
+  expect(mocks.appleSignIn).not.toHaveBeenCalled()
+  expect(mocks.api.loginWithApple).not.toHaveBeenCalled()
+  expect(mocks.device.bind).not.toHaveBeenCalled()
+})
+
+it('cancels a pending Apple credential on logout before it can register a device', async () => {
+  mocks.storage.clear()
+  const credential = Promise.withResolvers<{ authorizationCode: string }>()
+  mocks.appleSignIn.mockReturnValueOnce(credential.promise)
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+  const login = nativeAppAuth.loginWithApple()
+  await vi.waitFor(() => expect(mocks.appleSignIn).toHaveBeenCalledOnce())
+  const logout = nativeAppAuth.logout()
+  credential.resolve({ authorizationCode: 'late-apple-code' })
+  expect((await login).status).toBe('signed-out')
+  expect((await logout).status).toBe('signed-out')
+  expect(mocks.api.loginWithApple).not.toHaveBeenCalled()
+  expect(mocks.device.bind).not.toHaveBeenCalled()
+})
+
+it('binds an Apple member only after onboarding completes and discards onboarding on logout', async () => {
+  mocks.storage.clear()
+  mocks.api.loginWithApple.mockResolvedValueOnce({
+    registered: false,
+    onboardingToken: 'apple-onboarding-token',
+  })
+  mocks.api.canRestoreAppleOnboarding.mockResolvedValue(true)
+  mocks.api.requestOnboarding.mockResolvedValue({
+    status: 'completed',
+    tokens: {
+      accessToken: 'apple-new-member',
+      refreshToken: 'apple-new-refresh',
+    },
+  })
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+  expect((await nativeAppAuth.loginWithApple()).status).toBe('unregistered')
+  expect(mocks.device.bind).not.toHaveBeenCalled()
+  expect(await nativeAppAuth.restoreAppleOnboarding()).toEqual({
+    status: 'apple-onboarding',
+  })
+  const request = { operation: 'complete' as const, body: {} }
+  expect((await nativeAppAuth.requestAppleOnboarding(request)).status).toBe(
+    'exchange',
+  )
+  expect(mocks.api.requestOnboarding).toHaveBeenCalledExactlyOnceWith(
+    request,
+    'apple-onboarding-token',
+    undefined,
+  )
+  await vi.waitFor(() =>
+    expect(mocks.device.bind).toHaveBeenCalledWith('apple-new-member'),
+  )
+  expect(mocks.storage.get('hashi.app.refresh.v1')).toBe('apple-new-refresh')
+  expect((await nativeAppAuth.logout()).status).toBe('signed-out')
+  expect(await nativeAppAuth.restoreAppleOnboarding()).toBeNull()
+  expect((await nativeAppAuth.requestAppleOnboarding(request)).status).toBe(
+    'apple-onboarding-expired',
+  )
+  expect(mocks.api.requestOnboarding).toHaveBeenCalledOnce()
 })
