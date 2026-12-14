@@ -64,6 +64,8 @@ interface RestaurantDetailBodyProps {
   menuEmptyDescription?: string
   tabBarPosition: 'relative' | 'fixed' | 'sticky'
   headerHeight?: number
+  tabBarHeight?: number
+  tabBarRef?: Ref<HTMLDivElement>
   markerRef?: Ref<HTMLDivElement>
   panelRef?: Ref<HTMLDivElement>
 }
@@ -78,6 +80,8 @@ export const RestaurantDetailBody = ({
   menuEmptyDescription,
   tabBarPosition,
   headerHeight = RESTAURANT_DETAIL_HEADER_HEIGHT,
+  tabBarHeight = RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
+  tabBarRef,
   markerRef,
   panelRef,
 }: RestaurantDetailBodyProps) => {
@@ -139,12 +143,14 @@ export const RestaurantDetailBody = ({
       target: nextTarget,
     })
   }
-  const menuEmptyHeight = `max(220px, calc(100dvh - ${headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px - var(--app-mobile-bottom-action-compact-height, 82px) - var(--safe-area-bottom, 0px)))`
+
+  const contentOffset = headerHeight + tabBarHeight
+  const menuEmptyHeight = `max(220px, calc(100dvh - ${contentOffset}px - var(--app-mobile-bottom-action-compact-height, 82px) - var(--safe-area-bottom, 0px)))`
   const sectionStyle: CSSProperties & {
     '--restaurant-menu-empty-height': string
   } = {
     '--restaurant-menu-empty-height': menuEmptyHeight,
-    scrollMarginTop: headerHeight + RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
+    scrollMarginTop: contentOffset,
   }
   const section =
     activeTab === 'info' ? (
@@ -216,8 +222,10 @@ export const RestaurantDetailBody = ({
           data-fixed={tabBarPosition === 'fixed'}
           data-page-scroll-top={tabBarPosition === 'fixed' ? '' : undefined}
           data-testid="restaurant-detail-tab-sticky-container"
+          ref={tabBarRef}
         >
           <RestaurantDetailTabs
+            adaptiveHeight={tabBarRef !== undefined}
             activeTab={activeTab}
             onTabChange={(tab) => {
               if (tab !== activeTab) setSelection(undefined)
@@ -229,10 +237,7 @@ export const RestaurantDetailBody = ({
         </div>
       </PageFixedArea>
       {tabBarPosition === 'fixed' && (
-        <div
-          aria-hidden="true"
-          style={{ height: RESTAURANT_DETAIL_TAB_BAR_HEIGHT }}
-        />
+        <div aria-hidden="true" style={{ height: tabBarHeight }} />
       )}
       <div
         ref={panelRef}

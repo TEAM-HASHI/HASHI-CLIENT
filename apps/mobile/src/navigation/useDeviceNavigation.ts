@@ -30,6 +30,7 @@ import {
 } from './deviceBack'
 import { useBackPreview } from './useBackPreview'
 import { getNavigationTarget } from '../webview/webviewNavigation'
+import { normalizeWebViewTextScale } from '../webview/webviewTextScale'
 
 const injectNavigation = (
   view: WebView,
@@ -58,7 +59,9 @@ export const useDeviceNavigation = (
   const barTop = useRef(1)
   const laidOutChrome = useRef(new Set<ChromeSlot>())
   const [layout, setLayout] = useState({ y: 0, height: 0 })
-  const { width } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
+  const previewTextScale = normalizeWebViewTextScale(fontScale)
+  const previousPreviewTextScale = useRef(previewTextScale)
   const { surface, scene, holding, offset, visibility, ...preview } =
     useBackPreview()
   const clearHistory = preview.clearHistory
@@ -77,14 +80,24 @@ export const useDeviceNavigation = (
     preview.reset()
   }
 
-  const clearPreviewHistory = () => {
+  const clearPreviewHistory = useCallback(() => {
     if (Platform.OS !== 'ios') return
     if (handoff.isActive()) backRequest.cancel()
     handoff.cancel()
     touchStart.current = null
     gestureKey.current = undefined
-    preview.clearHistory()
-  }
+    clearHistory()
+  }, [backRequest, clearHistory, handoff])
+
+  useEffect(() => {
+    if (
+      Platform.OS !== 'ios' ||
+      previousPreviewTextScale.current === previewTextScale
+    )
+      return
+    previousPreviewTextScale.current = previewTextScale
+    clearPreviewHistory()
+  }, [clearPreviewHistory, previewTextScale])
 
   const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
     try {
