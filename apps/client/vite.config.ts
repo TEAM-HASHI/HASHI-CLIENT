@@ -17,6 +17,8 @@ const getManualChunk = (id: string) => {
     return undefined
   }
 
+  if (id.includes('/lottie-web/')) return undefined
+
   if (id.includes('/react/') || id.includes('/react-dom/')) {
     return 'vendor-react'
   }
@@ -92,6 +94,7 @@ export const createViteConfig = ({ command, mode }: ConfigEnv): UserConfig => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,gif,woff,woff2}'],
           globIgnores: [
             'icons/pwa-*.png',
+            '**/loading-animation-*.js',
             'restaurants/**/*.html',
             'magazines/index.html',
             'map/index.html',
