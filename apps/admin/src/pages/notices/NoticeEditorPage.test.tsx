@@ -545,6 +545,31 @@ describe('notice push API recovery', () => {
     expect(noticeApi.sendPush).toHaveBeenCalledTimes(2)
   })
 
+  it.each([502, 504])(
+    'keeps a JSON %i gateway outcome uncertain after the cooldown',
+    async (status) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.mocked(noticeApi.sendPush).mockRejectedValueOnce(
+        rejectedPush(status, `COMMON-${status}`, '게이트웨이 오류'),
+      )
+      const dialog = await openPush(true)
+      const button = dialog.getByRole('button', { name: '푸시 발송' })
+      fireEvent.click(button)
+      await screen.findByText(/이미 접수되었을 수 있습니다/)
+      expect(button).toBeDisabled()
+      fireEvent.submit(button.closest('form')!)
+      expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+      await act(async () => vi.advanceTimersByTimeAsync(59_000))
+      expect(button).toBeDisabled()
+      await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      expect(button).toBeEnabled()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '대기 시간이 끝나도 첫 요청의 실패가 확인된 것은 아닙니다',
+      )
+      expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('keeps uncertain network outcomes on cooldown and never retries automatically', async () => {
     vi.mocked(noticeApi.sendPush).mockRejectedValueOnce(
       new TypeError('Failed to fetch'),

@@ -9,10 +9,14 @@ export const validateNoticePushBody = (body: string): string | undefined => {
 }
 
 export const getNoticePushError = (error: unknown) => {
-  if (!(error instanceof AdminApiRequestError)) {
+  if (
+    !(error instanceof AdminApiRequestError) ||
+    error.status === 502 ||
+    error.status === 504
+  ) {
     return {
       message:
-        '푸시 발송 요청 결과를 확인하지 못했습니다. 이미 접수되었을 수 있습니다. 1분 뒤 확인 후 다시 요청해주세요.',
+        '푸시 발송 요청 결과를 확인하지 못했습니다. 이미 접수되었을 수 있습니다. 1분 동안 재발송을 기다려주세요. 대기 시간이 끝나도 첫 요청의 실패가 확인된 것은 아닙니다. 발송 여부를 확인한 뒤 재요청 여부를 판단해주세요.',
       shouldWait: true,
     }
   }

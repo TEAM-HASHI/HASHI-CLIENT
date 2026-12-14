@@ -22,6 +22,8 @@ describe('notice push errors', () => {
     [409, 'SUPPORT-013', false, '게시된 공지'],
     [404, 'SUPPORT-001', false, '찾을 수 없습니다'],
     [500, 'COMMON-500', false, '서버 오류'],
+    [502, 'COMMON-502', true, '이미 접수되었을 수 있습니다'],
+    [504, 'COMMON-504', true, '이미 접수되었을 수 있습니다'],
   ] as const)(
     'maps %s/%s to a local recovery message',
     (status, code, wait, text) => {
