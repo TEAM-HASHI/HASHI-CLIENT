@@ -168,9 +168,9 @@
 - query keys: source/restaurant ID를 공유하고 finite counts와 infinite filter/revision을 분리; 필터 변경은 새 revision으로 첫 페이지부터 시작, AbortSignal 전달
 - pagination: 최초 및 추가 조회 각각 20장, `hasNext`이면 opaque `nextCursor`, 필터 변경 시 목록과 스크롤 초기화
 - loading/empty/error: Photo Policy 기준으로 구분하며 공통 빈 상태·버튼·이미지 fallback 재사용
-- count: `counts.all/representative/menu/review` 서버 값 유지; 상단 사진 N은 필터와 무관하게 all 사용
+- count: `counts.all/representative/menu/review` 서버 값 유지; 상단 사진 N은 필터와 무관하게 all 사용. 개수 조회와 마지막 목록 페이지 응답 중 더 최근에 갱신된 개수를 표시합니다.
 
-- 리뷰 사진 상세: 사진 탭의 `reviewId`·`reviewImageId` 또는 리뷰 카드의 `reviewId`·`previewImages[].reviewImageId`로 `GET /api/v1/restaurants/{restaurantId}/reviews/{reviewId}/photos`를 호출합니다. 선택 ID는 `selectedReviewImageId`로 보내고, 응답의 `selectedIndex`와 `photos` 순서를 사용합니다. 대상을 찾을 수 없으면 기존 목록을 유지하며, 개별 사진 URL이 없으면 사진 슬롯에 공통 기본 이미지를 표시합니다.
+- 리뷰 사진 상세: 사진 탭의 `reviewId`·`reviewImageId` 또는 리뷰 카드의 `reviewId`·`previewImages[].reviewImageId`로 `GET /api/v1/restaurants/{restaurantId}/reviews/{reviewId}/photos`를 호출합니다. 선택 ID는 `selectedReviewImageId`로 보내고, 응답의 `selectedIndex`와 `photos` 순서를 사용합니다. 다른 사진을 선택하면 이전 리뷰 사진 요청을 취소하고 마지막 선택만 표시합니다. 상세 조회가 404이면 토스트로 더 이상 볼 수 없는 사진임을 안내하고, 스크롤을 초기화하지 않은 채 사진 목록·개수와 리뷰 목록을 갱신합니다. 개별 사진 URL이 없으면 사진 슬롯에 공통 기본 이미지를 표시합니다.
 
 - query: restaurant save summary (`useRestaurantSaveSummary`)
 - endpoints: 공개 `GET /api/v1/restaurants/save-counts`, 로그인 전용 `GET /api/v1/users/me/restaurant-saves`; query `restaurantIds`

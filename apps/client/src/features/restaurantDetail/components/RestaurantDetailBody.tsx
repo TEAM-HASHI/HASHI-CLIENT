@@ -1,5 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { showToast } from '@hashi/hds-ui'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  useEffect,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -17,6 +19,8 @@ import { RestaurantMenuListSection } from '@/features/restaurantDetail/component
 import { RestaurantPhotoSection } from '@/features/restaurantDetail/components/RestaurantPhotoSection'
 import { RestaurantReviewSection } from '@/features/restaurantDetail/components/RestaurantReviewSection'
 import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
+import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
+import { restaurantPhotoQueryKeys } from '@/features/restaurantDetail/queries/restaurantPhotoQueryOptions'
 import { restaurantReviewPhotosQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import type { ReviewPhotoTarget } from '@/features/restaurantDetail/types/restaurantPhoto'
 import { checkIsNotFoundError } from '@/shared/api/apiError'
@@ -77,6 +81,7 @@ export const RestaurantDetailBody = ({
   markerRef,
   panelRef,
 }: RestaurantDetailBodyProps) => {
+  const client = useQueryClient()
   const { restaurant, activeTab } = content
   const sessionVersion = useSyncExternalStore(
     subscribeAuthSession,
@@ -102,7 +107,24 @@ export const RestaurantDetailBody = ({
       sessionVersion,
     ),
   )
-  const openReviewPhoto = (nextTarget: ReviewPhotoTarget) => {
+  const isPhotoUnavailable =
+    !!target && reviewPhotos.isError && checkIsNotFoundError(reviewPhotos.error)
+  useEffect(() => {
+    if (!isPhotoUnavailable) return
+    showToast({ children: '더 이상 볼 수 없는 사진이에요.' })
+    void client.invalidateQueries({
+      queryKey: restaurantPhotoQueryKeys.restaurant(Number(restaurant.id)),
+    })
+    void client.invalidateQueries({
+      queryKey: restaurantDetailQueryKeys.reviewLists(Number(restaurant.id)),
+    })
+  }, [client, isPhotoUnavailable, restaurant.id, reviewPhotos.errorUpdatedAt])
+
+  const openReviewPhoto = (nextTarget?: ReviewPhotoTarget) => {
+    if (!nextTarget) {
+      setSelection(undefined)
+      return
+    }
     if (
       target?.reviewId === nextTarget.reviewId &&
       target.reviewImageId === nextTarget.reviewImageId

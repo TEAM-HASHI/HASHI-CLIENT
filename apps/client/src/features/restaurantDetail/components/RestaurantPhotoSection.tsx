@@ -21,7 +21,7 @@ const FILTERS: { value: RestaurantPhotoFilter; label: string }[] = [
 interface RestaurantPhotoSectionProps {
   model: ReturnType<typeof useRestaurantPhotos>
   onResetScroll: () => void
-  onPressReviewPhoto: (target: ReviewPhotoTarget) => void
+  onPressReviewPhoto: (target?: ReviewPhotoTarget) => void
 }
 
 export const RestaurantPhotoSection = ({
@@ -91,7 +91,10 @@ export const RestaurantPhotoSection = ({
 
                 const { reviewId, reviewImageId } = photo.review ?? {}
                 const openPhoto = !photo.review
-                  ? () => setViewerIndex(index)
+                  ? () => {
+                      onPressReviewPhoto()
+                      setViewerIndex(index)
+                    }
                   : reviewId && reviewImageId
                     ? () => onPressReviewPhoto({ reviewId, reviewImageId })
                     : undefined

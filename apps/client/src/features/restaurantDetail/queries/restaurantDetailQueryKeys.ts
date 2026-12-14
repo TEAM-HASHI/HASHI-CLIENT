@@ -33,10 +33,11 @@ export const restaurantDetailQueryKeys = {
       'menus',
       menuId,
     ] as const,
+  reviewLists: (restaurantId: number) =>
+    [...restaurantDetailQueryKeys.detail(restaurantId), 'reviews'] as const,
   reviews: (restaurantId: number, size: number, sort: ReviewSortValue) =>
     [
-      ...restaurantDetailQueryKeys.detail(restaurantId),
-      'reviews',
+      ...restaurantDetailQueryKeys.reviewLists(restaurantId),
       { size, sort },
     ] as const,
   reviewPhotos: (
