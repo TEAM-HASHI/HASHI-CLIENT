@@ -20,6 +20,7 @@ import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
+import { goBackOr } from '@/shared/navigation/nativeNavigation'
 
 const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
 
@@ -109,7 +110,7 @@ export const TodayRestaurantPage = () => {
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigate(ROUTES.home, { replace: true })
+    goBackOr(navigate, ROUTES.home)
   }
 
   const handlePressRecommendAgain = () => {
