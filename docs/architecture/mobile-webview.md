@@ -92,6 +92,7 @@ iOS·Android 서명은 EAS에서 관리합니다. 별도로 내려받은 서명 
 
 ## Verify
 
+- 설치형 QA 앱의 홈·탭·식당 상세 뒤로가기는 [모바일 스모크 테스트](../../apps/mobile/e2e/README.md)로 별도 검증합니다.
 - `pnpm verify`는 모바일 lint, 타입 검사, URL 처리 테스트 및 iOS/Android JS 번들 생성을 포함합니다.
 - Expo Go에서는 같은 네트워크에서 QR을 열거나, Android 에뮬레이터가 켜져 있을 때 개발 서버에서 `a`를 눌러 웹 첫 화면을 확인합니다. SDK 호환 Expo Go가 필요합니다.
 - 스플래시 이미지, 유지 시간과 페이드아웃은 Expo Go에서 확인하지 않고 iOS/Android 릴리스 빌드의 최초 실행에서 확인합니다.
