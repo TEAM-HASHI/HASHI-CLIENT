@@ -38,6 +38,7 @@ pnpm dev:mobile
 ## App Login QA
 
 - EAS 개발 빌드와 iOS·Android 내부 QA 빌드는 `https://mobile-qa.hashi.kr`을 사용합니다. 이 주소는 기존 Vercel QA 프로젝트에 직접 연결하고 기존 `vercel.app` 주소로 리다이렉트하지 않습니다. 도메인 연결, QA 웹 코드 반영, dev API Origin 허용이 완료된 뒤 사용합니다.
+- 일반 PR 및 `develop` Preview는 모바일 QA 주소를 갱신하지 않습니다. 실기기 QA를 시작할 때 앱 빌드와 호환되는 client Preview의 고유 URL을 확인하고, Vercel에서 `mobile-qa.hashi.kr`을 그 배포에 연결합니다. 이후 해당 주소에서 dev API와 로그인·설정 같은 검증 대상 코드가 제공되는지 확인하고, 사용한 앱 빌드 번호와 웹 배포 URL을 함께 기록합니다.
 - 기존 회원의 RN SDK 로그인에는 웹 OAuth 리다이렉트 URI 변경이 필요하지 않습니다. 일반 브라우저 로그인과 신규 가입은 이 QA 범위에서 제외합니다.
 - EAS의 `preview` 환경과 로컬 설정에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정합니다. `development`, `ios-qa`, `android-qa`는 키가 비어 있으면 빌드를 중단합니다. 로컬에서 빌드 설정을 읽을 때 키를 찾지 못하면 `eas env:exec preview '<빌드 명령>'`으로 Preview 환경변수를 빌드 명령에 전달합니다. 네이티브 앱 키만 사용하고 카카오 Admin 키나 client secret은 넣지 않습니다.
 - `EXPO_PUBLIC_API_URL`과 WebView 웹의 API 설정이 같은 QA 서버를 가리키는지 확인합니다. QA 웹에도 앱 로그인 연동 코드가 배포되어야 합니다.

@@ -49,7 +49,7 @@ jobs:
   deploy-preview:
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
-    # All PRs share the QA aliases. Serialize deployments, not Lighthouse runs.
+    # All PRs share the browser QA alias. Serialize alias updates.
     concurrency:
       group: client-preview-shared-alias
       cancel-in-progress: false
@@ -61,7 +61,6 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PREVIEW_HOST: hashi-client-qa-gyeongbinmins-projects.vercel.app
-      MOBILE_PREVIEW_HOST: mobile-qa.hashi.kr
       VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
 
     steps:
@@ -109,8 +108,7 @@ jobs:
           node - "$url" <<'NODE'
             const { spawnSync } = require("node:child_process");
             const { appendFileSync } = require("node:fs");
-            const { MOBILE_PREVIEW_HOST, PREVIEW_HOST, VERCEL_ORG_ID, VERCEL_TOKEN, GITHUB_OUTPUT } = process.env;
-            const hosts = [MOBILE_PREVIEW_HOST, PREVIEW_HOST];
+            const { PREVIEW_HOST, VERCEL_ORG_ID, VERCEL_TOKEN, GITHUB_OUTPUT } = process.env;
             const url = process.argv[2];
             const deploymentId = /^dpl_[a-z0-9]+$/i;
             if (!VERCEL_ORG_ID || !VERCEL_TOKEN) throw new Error("Missing Vercel scope or token");
@@ -133,8 +131,7 @@ jobs:
               }
             }
 
-            function lookup(wanted) {
-              const targets = new Map();
+            function lookup() {
               let cursor;
               while (true) {
                 const args = ["alias", "ls", "--limit=100"];
@@ -145,15 +142,14 @@ jobs:
                     (next !== null && (!Number.isSafeInteger(next) || next <= 0 || (cursor !== undefined && next >= cursor)))) {
                   throw new Error("Inconclusive QA alias lookup");
                 }
-                for (const alias of aliases) {
-                  if (!wanted.includes(alias.alias)) continue;
-                  if (typeof alias.deploymentId !== "string" || !deploymentId.test(alias.deploymentId) || targets.has(alias.alias)) {
-                    throw new Error(`Unexpected target for ${alias.alias}`);
-                  }
-                  targets.set(alias.alias, alias.deploymentId);
+                const matches = aliases.filter(alias => alias.alias === PREVIEW_HOST);
+                if (matches.length > 1 ||
+                    (matches.length === 1 && (typeof matches[0].deploymentId !== "string" ||
+                    !deploymentId.test(matches[0].deploymentId)))) {
+                  throw new Error(`Unexpected target for ${PREVIEW_HOST}`);
                 }
-                // Absence is trustworthy only after the final page.
-                if (targets.size === wanted.length || next === null) return targets;
+                if (matches.length === 1) return matches[0].deploymentId;
+                if (next === null) return undefined;
                 cursor = next;
               }
             }
@@ -169,50 +165,41 @@ jobs:
               return d.id;
             }
 
-            function write(args, host) {
+            function write(args) {
               const result = vercel(["alias", ...args]);
               if (result.status !== 0) {
-                console.log(`::warning::Vercel alias ${args[0]} reported failure for ${host}; checking actual target`);
+                console.log(`::warning::Vercel alias ${args[0]} reported failure for ${PREVIEW_HOST}; checking actual target`);
               }
             }
 
-            if (!/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(url) || hosts.includes(url.slice(8))) {
+            if (!/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(url) || url === `https://${PREVIEW_HOST}`) {
               throw new Error("Deploy did not return an immutable Preview URL");
             }
-            const previous = lookup(hosts);
+            const previous = lookup();
             const newId = inspect(url);
-            for (const id of new Set(previous.values())) {
-              if (id !== newId) inspect(id);
-            }
+            if (previous && previous !== newId) inspect(previous);
 
-            const attempted = [];
+            let attempted = false;
             try {
-              let current = previous;
-              for (const host of hosts) {
-                if (current.get(host) !== previous.get(host)) throw new Error(`Target changed before updating ${host}`);
-                if (current.get(host) !== newId) {
-                  attempted.push(host);
-                  write(["set", newId, host], host);
-                }
-                current = lookup(hosts);
-                if (current.get(host) !== newId) throw new Error(`Could not confirm new target for ${host}`);
+              if (lookup() !== previous) throw new Error("Target changed before updating the QA alias");
+              if (previous !== newId) {
+                attempted = true;
+                write(["set", newId, PREVIEW_HOST]);
               }
-              if (!hosts.every(host => current.get(host) === newId)) {
-                throw new Error("Both QA aliases must point to the new Preview");
-              }
+              if (lookup() !== newId) throw new Error("Could not confirm new target for the QA alias");
             } catch (error) {
               console.log(`::error::QA alias promotion failed: ${error.message}`);
-              for (const host of attempted.reverse()) {
+              if (attempted) {
                 try {
-                  const before = previous.get(host);
-                  const current = lookup([host]).get(host);
-                  if (current === before) continue;
-                  // Never overwrite or remove an alias whose target has changed elsewhere.
-                  if (current !== newId) throw new Error("target changed after promotion");
-                  write(before ? ["set", before, host] : ["rm", host, "--yes"], host);
-                  if (lookup([host]).get(host) !== before) throw new Error("rollback target not confirmed");
+                  const current = lookup();
+                  if (current !== previous) {
+                    // Never overwrite or remove an alias whose target has changed elsewhere.
+                    if (current !== newId) throw new Error("target changed after promotion");
+                    write(previous ? ["set", previous, PREVIEW_HOST] : ["rm", PREVIEW_HOST, "--yes"]);
+                    if (lookup() !== previous) throw new Error("rollback target not confirmed");
+                  }
                 } catch (error) {
-                  console.log(`::error::Could not restore ${host}: ${error.message}`);
+                  console.log(`::error::Could not restore ${PREVIEW_HOST}: ${error.message}`);
                 }
               }
               process.exitCode = 1;

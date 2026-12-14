@@ -107,11 +107,11 @@ if (args.includes('deploy')) {
 if (args.includes('inspect')) {
   const ref = args[3];
   const id = ['${deploymentUrl}', '${deploymentUrl.slice(8)}'].includes(ref) ? '${newId}' : ref;
-  if (process.env.FAIL_INSPECT && id === '${previousId}') process.exit(1);
+  if (process.env.FAIL_INSPECT && id === '${previousWebId}') process.exit(1);
   const url = { '${newId}': '${deploymentUrl}', '${previousId}': '${previousUrl}', '${previousWebId}': '${previousWebUrl}' }[id];
   if (!url) process.exit(1);
   const response = { id, url: url.slice(8), name: 'hashi-client', target: 'preview', readyState: 'READY', ...fixture.inspect?.[id] };
-  console.log((id === '${previousId}' && process.env.INSPECT_RESPONSE) || JSON.stringify(response));
+  console.log((id === '${previousWebId}' && process.env.INSPECT_RESPONSE) || JSON.stringify(response));
 }
 if (args.includes('ls')) {
   if (process.env.LOOKUP_ERROR) {
@@ -238,7 +238,7 @@ function aliasWrites(result) {
     .map(({ args }) => args.slice(3, 6))
 }
 
-test('points both QA aliases at the same immutable URL used by Lighthouse', () => {
+test('promotes the browser preview for Lighthouse and preserves the selected TestFlight deployment', () => {
   const result = runStep('Deploy Preview')
   assert.equal(result.status, 0, result.stderr)
   const [deployment, lookup, inspect] = result.calls
@@ -258,11 +258,11 @@ test('points both QA aliases at the same immutable URL used by Lighthouse', () =
     deploymentUrl,
     '--format=json',
   ])
-  assert.deepEqual(aliasWrites(result), [
-    ['set', newId, mobileHost],
-    ['set', newId, webHost],
-  ])
-  assert.deepEqual(result.aliases, { [mobileHost]: newId, [webHost]: newId })
+  assert.deepEqual(aliasWrites(result), [['set', newId, webHost]])
+  assert.deepEqual(result.aliases, {
+    [mobileHost]: previousId,
+    [webHost]: newId,
+  })
   assert.deepEqual(result.calls.at(-1).args.slice(2, 4), ['alias', 'ls'])
   assert.equal(
     result.output,
@@ -284,29 +284,7 @@ test('failed deployment never updates the shared alias or publishes success outp
   assert.equal(result.output, '')
 })
 
-test('mobile alias failure leaves the existing QA alias untouched', () => {
-  const result = runStep('Deploy Preview', { FAIL_ALIAS: 'mobile-qa.hashi.kr' })
-  assert.notEqual(result.status, 0)
-  assert.deepEqual(
-    result.calls
-      .filter(({ args }) => args[2] === 'alias' && args[3] !== 'ls')
-      .map(({ args }) => args[5]),
-    [mobileHost],
-  )
-  assert.equal(result.output, '')
-})
-
-test('existing QA alias failure restores the previous mobile deployment', () => {
-  const result = runStep('Deploy Preview', {
-    FAIL_ALIAS: 'hashi-client-qa-gyeongbinmins-projects.vercel.app',
-  })
-  assert.notEqual(result.status, 0)
-  assert.deepEqual(aliasWrites(result).at(-1), ['set', previousId, mobileHost])
-  assert.deepEqual(result.aliases, initialAliases)
-  assert.equal(result.output, '')
-})
-
-test('does not update either alias without a known rollback deployment', () => {
+test('does not update the web alias without a known rollback deployment', () => {
   const result = runStep('Deploy Preview', { FAIL_INSPECT: '1' })
   assert.notEqual(result.status, 0)
   assert.deepEqual(
@@ -321,27 +299,24 @@ const emptyAliases = JSON.stringify({
   pagination: { count: 0, next: null, prev: null },
 })
 
-test('bootstraps both QA aliases when the mobile alias is confirmed absent', () => {
+test('bootstraps only the web QA alias when no aliases exist', () => {
   const result = runStep('Deploy Preview', {}, { initial: {} })
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.calls[0].args[2], 'deploy')
   assert.deepEqual(result.calls[1].args.slice(2, 4), ['alias', 'ls'])
-  assert.deepEqual(aliasWrites(result), [
-    ['set', newId, mobileHost],
-    ['set', newId, webHost],
-  ])
+  assert.deepEqual(aliasWrites(result), [['set', newId, webHost]])
   assert.match(result.output, /^url=https:\/\/hashi-client-abc123-/)
   assert.ok(result.output.includes(`preview_url=https://${webHost}\n`))
 })
 
-test('finds the existing mobile alias on a later page before changing either alias', () => {
+test('finds the existing web alias on a later page before promoting it', () => {
   const result = runStep('Deploy Preview', {
     ALIAS_RESPONSE: JSON.stringify({
-      aliases: [{ alias: webHost, deploymentId: previousWebId }],
+      aliases: [{ alias: mobileHost, deploymentId: previousId }],
       pagination: { next: 123 },
     }),
     ALIAS_NEXT_RESPONSE: JSON.stringify({
-      aliases: [{ alias: mobileHost, deploymentId: previousId }],
+      aliases: [{ alias: webHost, deploymentId: previousWebId }],
       pagination: { next: null },
     }),
   })
@@ -357,34 +332,18 @@ test('finds the existing mobile alias on a later page before changing either ali
   assert.ok(result.calls[2].args.includes('--next=123'))
 })
 
-test('restores absence after a failed web QA update during bootstrap', () => {
+test('removes a newly created web alias when its promotion cannot be verified', () => {
   const result = runStep(
     'Deploy Preview',
-    { FAIL_ALIAS: webHost },
+    {},
     {
-      initial: { [webHost]: previousWebId },
+      initial: { [mobileHost]: previousId },
+      reads: { 2: { error: 'HTTP 503' } },
     },
   )
   assert.notEqual(result.status, 0)
-  assert.deepEqual(aliasWrites(result).at(-1), ['rm', mobileHost, '--yes'])
-  assert.deepEqual(result.aliases, { [webHost]: previousWebId })
-  assert.equal(result.output, '')
-})
-
-test('reports failed bootstrap cleanup without publishing success outputs', () => {
-  const result = runStep(
-    'Deploy Preview',
-    {
-      FAIL_ALIAS: webHost,
-      FAIL_ROLLBACK: '1',
-    },
-    { initial: {} },
-  )
-  assert.notEqual(result.status, 0)
-  assert.match(
-    result.stdout,
-    /::error::Could not restore mobile-qa\.hashi\.kr: rollback target not confirmed/,
-  )
+  assert.deepEqual(aliasWrites(result).at(-1), ['rm', webHost, '--yes'])
+  assert.deepEqual(result.aliases, { [mobileHost]: previousId })
   assert.equal(result.output, '')
 })
 
@@ -400,7 +359,7 @@ test('fails closed on lookup errors or an inconclusive alias response', () => {
       ALIAS_RESPONSE: JSON.stringify({
         aliases: [
           {
-            alias: mobileHost,
+            alias: webHost,
             deploymentId: null,
           },
         ],
@@ -423,14 +382,14 @@ test('fails closed on lookup errors or an inconclusive alias response', () => {
   }
 })
 
-test('does not replace a mobile alias pointing at production or an unready deployment', () => {
+test('does not replace a web alias pointing at production or an unready deployment', () => {
   for (const overrides of [
     { target: 'production' },
     { readyState: 'BUILDING' },
   ]) {
     const result = runStep('Deploy Preview', {
       INSPECT_RESPONSE: JSON.stringify({
-        id: previousId,
+        id: previousWebId,
         name: 'hashi-client',
         target: 'preview',
         readyState: 'READY',
@@ -446,31 +405,43 @@ test('does not replace a mobile alias pointing at production or an unready deplo
   }
 })
 
-test('reports when alias rollback also fails', () => {
-  const result = runStep('Deploy Preview', {
-    FAIL_ALIAS: 'hashi-client-qa-gyeongbinmins-projects.vercel.app',
-    FAIL_ROLLBACK: '1',
-  })
-  assert.notEqual(result.status, 0)
-  assert.match(result.stdout, /::error::Could not restore mobile-qa\.hashi\.kr/)
-  assert.equal(result.output, '')
-})
-
-test('accepts nonzero promotion responses only when both writes are confirmed', () => {
+test('reports an unconfirmed web rollback without publishing success outputs', () => {
   const result = runStep(
     'Deploy Preview',
     {},
     {
-      promote: { [mobileHost]: { status: 1 }, [webHost]: { status: 1 } },
+      reads: { 2: { error: 'HTTP 503' } },
+      restore: { [webHost]: { apply: false, status: 1 } },
+    },
+  )
+  assert.notEqual(result.status, 0)
+  assert.ok(
+    result.stdout.includes(
+      `::error::Could not restore ${webHost}: rollback target not confirmed`,
+    ),
+  )
+  assert.equal(result.aliases[mobileHost], previousId)
+  assert.equal(result.output, '')
+})
+
+test('accepts nonzero promotion responses only when the web alias write is confirmed', () => {
+  const result = runStep(
+    'Deploy Preview',
+    {},
+    {
+      promote: { [webHost]: { status: 1 } },
     },
   )
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(result.aliases, { [mobileHost]: newId, [webHost]: newId })
+  assert.deepEqual(result.aliases, {
+    [mobileHost]: previousId,
+    [webHost]: newId,
+  })
   assert.match(result.stdout, /::warning::Vercel alias set reported failure/)
   assert.match(result.output, /^url=https:/)
 })
 
-test('a zero exit without a web alias write fails and restores mobile', () => {
+test('a zero exit without a web alias write fails and preserves both aliases', () => {
   const result = runStep(
     'Deploy Preview',
     {},
@@ -483,7 +454,7 @@ test('a zero exit without a web alias write fails and restores mobile', () => {
   assert.equal(result.output, '')
 })
 
-test('compensates both applied writes after an inconclusive final verification', () => {
+test('restores the previous web deployment after an inconclusive final verification', () => {
   const result = runStep(
     'Deploy Preview',
     {},
@@ -503,32 +474,13 @@ test('does not undo an outside alias change during compensation', () => {
     'Deploy Preview',
     {},
     {
-      reads: { 2: { change: { [mobileHost]: 'dpl_external' } } },
+      reads: { 2: { change: { [webHost]: 'dpl_external' } } },
     },
   )
   assert.notEqual(result.status, 0)
   assert.deepEqual(result.aliases, {
     ...initialAliases,
-    [mobileHost]: 'dpl_external',
+    [webHost]: 'dpl_external',
   })
-  assert.equal(result.output, '')
-})
-
-test('skips an unverified rollback and still restores the other alias', () => {
-  const result = runStep(
-    'Deploy Preview',
-    {},
-    {
-      reads: { 2: { error: 'HTTP 503' }, 3: { error: 'HTTP 403' } },
-    },
-  )
-  assert.notEqual(result.status, 0)
-  assert.deepEqual(aliasWrites(result), [
-    ['set', newId, mobileHost],
-    ['set', newId, webHost],
-    ['set', previousId, mobileHost],
-  ])
-  assert.deepEqual(result.aliases, { ...initialAliases, [webHost]: newId })
-  assert.ok(result.stdout.includes(`::error::Could not restore ${webHost}`))
   assert.equal(result.output, '')
 })
