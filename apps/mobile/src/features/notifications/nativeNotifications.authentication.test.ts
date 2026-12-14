@@ -168,13 +168,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('registers a post-login permission grant with fresh app authentication', async () => {
+it('registers a post-login permission grant with the current app session', async () => {
   await restoreMember()
   const bridge = await setupBridge()
   bridge.receive(bridgeRequest('request-permission'))
   await vi.waitFor(() => expect(bridge.injectJavaScript).toHaveBeenCalledOnce())
   expect(mocks.savedToken).toBe('initial-token')
-  expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-2')
+  expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-1')
   expect(bridge.injectJavaScript.mock.calls[0][0]).not.toContain('a-access')
   expect(bridge.injectJavaScript.mock.calls[0][0]).not.toContain(
     'initial-token',
@@ -182,7 +182,7 @@ it('registers a post-login permission grant with fresh app authentication', asyn
 })
 
 it.each(['token refresh', 'foreground', 'get-state'] as const)(
-  'updates a linked member token with fresh authentication on %s',
+  'updates a linked member token without rotating valid authentication on %s',
   async (trigger) => {
     mocks.permission = 'granted'
     await restoreMember()
@@ -197,7 +197,8 @@ it.each(['token refresh', 'foreground', 'get-state'] as const)(
     else if (trigger === 'foreground') mocks.onForeground?.('active')
     else (await setupBridge()).receive(bridgeRequest('get-state'))
     await vi.waitFor(() => expect(mocks.savedToken).toBe('rotated-token'))
-    expect(mocks.writes.at(-1)?.access).toMatch(/^Bearer a-access-/)
+    expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-1')
+    expect(mocks.reissues).toBe(1)
   },
 )
 
@@ -221,7 +222,7 @@ it('acquires authentication after an open OS dialog without blocking logout or c
   expect(mocks.linkedAccount).toBe('b')
 })
 
-it('rotates authentication only after the OS permission dialog completes', async () => {
+it('reuses the current session after the OS permission dialog completes', async () => {
   await restoreMember()
   const dialog = Promise.withResolvers<void>()
   mocks.requestPermission.mockReturnValueOnce(dialog.promise)
@@ -233,8 +234,8 @@ it('rotates authentication only after the OS permission dialog completes', async
   dialog.resolve()
   await vi.waitFor(() => expect(bridge.injectJavaScript).toHaveBeenCalledOnce())
   expect(mocks.savedToken).toBe('initial-token')
-  expect(mocks.reissues).toBe(2)
-  expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-2')
+  expect(mocks.reissues).toBe(1)
+  expect(mocks.writes.at(-1)?.access).toBe('Bearer a-access-1')
 })
 
 it('does not block a WebView handoff behind a notification token lookup', async () => {
@@ -259,6 +260,10 @@ it('does not block a WebView handoff behind a notification token lookup', async 
 })
 
 it('does not register a stale refresh result after logout and a new account login', async () => {
+  mocks.reissueResponse = Promise.resolve({
+    accessToken: `a.${btoa(JSON.stringify({ exp: 1 }))}.sig`,
+    refreshToken: 'expired-refresh',
+  })
   const nativeAppAuth = await restoreMember()
   const reissue = Promise.withResolvers<{
     accessToken: string
@@ -312,4 +317,20 @@ it('registers a guest without opening authentication', async () => {
   expect(mocks.savedToken).toBe('initial-token')
   expect(mocks.requests).toEqual(['/api/v1/notification-devices/me'])
   expect(mocks.writes[0].access).toBeNull()
+})
+
+it('allows fresh login after updating from a completed legacy logout, including restart', async () => {
+  mocks.storage.set('hashi.app.logout-intent.v1', '1')
+  mocks.storage.delete('hashi.app.refresh.v1')
+  const first = await import('../auth/nativeAppAuth')
+  expect(await first.nativeAppAuth.restore()).toEqual({ status: 'signed-out' })
+  vi.resetModules()
+  const restarted = await import('../auth/nativeAppAuth')
+  expect((await restarted.nativeAppAuth.login()).status).toBe('exchange')
+  expect(mocks.requests.some((path) => path.endsWith('/app/kakao/login'))).toBe(
+    true,
+  )
+  expect(mocks.requests.some((path) => path.endsWith('/app/logout'))).toBe(
+    false,
+  )
 })

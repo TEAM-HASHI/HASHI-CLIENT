@@ -1,3 +1,4 @@
+import { accessTokenExpiry } from './accessTokenExpiry'
 import type { PendingAppLogout } from './pendingAppLogout'
 
 export type AppTokens = { accessToken: string; refreshToken: string }
@@ -14,6 +15,10 @@ export type AppAuthResult =
 
 export class AppSessionExpired extends Error {}
 export class AppSessionRestoreRejected extends Error {}
+
+const isAccessRejected = (error: unknown) =>
+  error instanceof AppSessionExpired ||
+  (error instanceof Error && error.cause instanceof AppSessionExpired)
 
 const KAKAO_LOGIN_TIMEOUT_MS = 120_000
 const MAX_REFRESH_LENGTH = 4096
@@ -40,6 +45,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let generation = 0
   let restoreAllowed = true
   let refreshForLogout: string | undefined
+  let cachedAccess: { token: string; expiresAt: number } | undefined
   let unknownRevocation = false
   let pendingRestore: Promise<AppAuthResult> | undefined
   let pendingLogin:
@@ -102,6 +108,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
 
   const saveTokens = async (tokens: AppTokens, version: number) => {
     // Rotation invalidates the persisted token even if SecureStore cannot save its replacement.
+    cachedAccess = undefined
     refreshForLogout = tokens.refreshToken
     unknownRevocation = false
     if (version !== generation) return false
@@ -111,11 +118,18 @@ export const createAppAuthSession = (deps: Dependencies) => {
     if (!restoreAllowed) {
       await deps.writeLogoutIntent(false)
     }
-    if (version === generation) restoreAllowed = true
+    if (version === generation) {
+      restoreAllowed = true
+      cachedAccess = {
+        token: tokens.accessToken,
+        expiresAt: accessTokenExpiry(tokens.accessToken),
+      }
+    }
     return version === generation
   }
 
   const retireSavedSession = async (refresh: string) => {
+    cachedAccess = undefined
     restoreAllowed = false
     unknownRevocation = true
     refreshForLogout = refresh
@@ -276,6 +290,9 @@ export const createAppAuthSession = (deps: Dependencies) => {
   }
 
   return {
+    invalidateAccessToken(token: string) {
+      if (cachedAccess?.token === token) cachedAccess = undefined
+    },
     withAccessToken(action: (accessToken: string) => Promise<unknown>) {
       const version = generation
       return enqueue(async () => {
@@ -286,6 +303,17 @@ export const createAppAuthSession = (deps: Dependencies) => {
           (await deps.readPendingLogout())
         )
           return false
+        if (version !== generation) return false
+        if (cachedAccess && cachedAccess.expiresAt > Date.now() + 30_000) {
+          try {
+            await action(cachedAccess.token)
+            return version === generation
+          } catch (error) {
+            if (!isAccessRejected(error)) throw error
+            if (version !== generation) return false
+          }
+        }
+        cachedAccess = undefined
         const refresh = refreshForLogout ?? (await deps.readRefresh())
         if (
           !refresh?.trim() ||
@@ -304,7 +332,12 @@ export const createAppAuthSession = (deps: Dependencies) => {
           return false
         }
         if (!(await saveTokens(tokens, version))) return false
-        await action(tokens.accessToken)
+        try {
+          await action(tokens.accessToken)
+        } catch (error) {
+          if (isAccessRejected(error)) cachedAccess = undefined
+          throw error
+        }
         return version === generation
       })
     },
@@ -353,6 +386,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       return result
     },
     logout() {
+      cachedAccess = undefined
       generation += 1
       restoreAllowed = false
       pendingRestore = undefined

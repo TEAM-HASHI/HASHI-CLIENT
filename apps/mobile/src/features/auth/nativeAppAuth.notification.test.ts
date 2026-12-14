@@ -48,7 +48,7 @@ beforeEach(() => {
   mocks.getId.mockResolvedValue('0e2bea9b-9727-48b7-9a5e-acbd890d85e9')
 })
 
-it('preserves login on registration failure, then retries with fresh authentication', async () => {
+it('preserves login on registration failure, then retries with the same valid access token', async () => {
   mocks.device.bind.mockRejectedValueOnce(new Error('offline'))
   const { nativeAppAuth, retryPendingDeviceBinding } =
     await import('./nativeAppAuth')
@@ -62,8 +62,9 @@ it('preserves login on registration failure, then retries with fresh authenticat
   await retry
   expect(mocks.device.bind.mock.calls.map((call) => call[0])).toEqual([
     'member',
-    'fresh-member',
+    'member',
   ])
+  expect(mocks.api.reissue).toHaveBeenCalledOnce()
   expect(mocks.api.issueCode).toHaveBeenCalledOnce()
 })
 

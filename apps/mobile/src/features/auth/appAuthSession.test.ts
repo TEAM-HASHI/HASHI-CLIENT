@@ -820,3 +820,84 @@ describe('app auth session', () => {
     expect(login).toHaveBeenCalledExactlyOnceWith('replacement-access')
   })
 })
+
+it('reuses a restored access token for consecutive and concurrent device actions', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi.fn(async () => {})
+  await Promise.all([
+    auth.session.withAccessToken(action),
+    auth.session.withAccessToken(action),
+  ])
+  expect(auth.reissue).toHaveBeenCalledTimes(1)
+  expect(action.mock.calls).toEqual([['app-access'], ['app-access']])
+})
+
+it('refreshes an expired access token once for concurrent device actions', async () => {
+  const auth = setup()
+  const token = (exp: number) =>
+    `header.${btoa(JSON.stringify({ exp }))}.signature`
+  auth.reissue.mockResolvedValueOnce({
+    accessToken: token(1),
+    refreshToken: 'expired-refresh',
+  })
+  await auth.session.restore()
+  const action = vi.fn(async () => {})
+  await Promise.all([
+    auth.session.withAccessToken(action),
+    auth.session.withAccessToken(action),
+  ])
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenLastCalledWith('expired-refresh')
+})
+
+it('refreshes once after access rejection and does not rotate again for network failure', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi
+    .fn<(access: string) => Promise<void>>()
+    .mockRejectedValueOnce(
+      new Error('registration failed', { cause: new AppSessionExpired() }),
+    )
+    .mockResolvedValueOnce(undefined)
+  expect(await auth.session.withAccessToken(action)).toBe(true)
+  expect(action).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+  await expect(
+    auth.session.withAccessToken(async () => {
+      throw new Error('offline')
+    }),
+  ).rejects.toThrow('offline')
+  await auth.session.withAccessToken(async () => {})
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+})
+
+it('does not loop if a refreshed bearer is also rejected', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi.fn(async () => {
+    throw new AppSessionExpired()
+  })
+  await expect(auth.session.withAccessToken(action)).rejects.toBeInstanceOf(
+    AppSessionExpired,
+  )
+  expect(action).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+})
+
+it('does not use cached access after logout while checking persisted state', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const pendingRead = deferred<null>()
+  auth.readPendingLogout.mockReturnValueOnce(pendingRead.promise)
+  const action = vi.fn(async () => {})
+  const registration = auth.session.withAccessToken(action)
+  await vi.waitFor(() =>
+    expect(auth.readPendingLogout).toHaveBeenCalledTimes(2),
+  )
+  const logout = auth.session.logout()
+  pendingRead.resolve(null)
+  expect(await registration).toBe(false)
+  await logout
+  expect(action).not.toHaveBeenCalled()
+})

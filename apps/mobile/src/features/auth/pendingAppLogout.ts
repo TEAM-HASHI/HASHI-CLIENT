@@ -21,6 +21,9 @@ export const readPendingAppLogout =
       if (intent === null || intent === '0' || intent === 'confirmed')
         return null
       const refresh = await SecureStore.getItemAsync(APP_REFRESH_KEY)
+      // Legacy logout left '1' after successful refresh deletion.
+      // New incomplete operations use 'pending' and remain blocked without proof.
+      if (intent === '1' && refresh === null) return null
       return {
         refreshToken:
           refresh?.trim() && refresh.length <= 4096 ? refresh : null,

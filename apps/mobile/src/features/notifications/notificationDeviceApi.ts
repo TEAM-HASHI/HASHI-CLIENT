@@ -1,3 +1,4 @@
+import { AppSessionExpired } from '../auth/appAuthSession'
 import { getHttpsUrl } from '../../shared/getHttpsUrl'
 import { isInstallationId } from './installationId'
 
@@ -41,6 +42,8 @@ export const createNotificationDeviceApi = (apiUrl: string | undefined) => {
             signal: controller.signal,
           },
         )
+        if (response.status === 401 && accessToken)
+          throw new AppSessionExpired()
         if (!response.ok) throw new Error('Notification device request failed')
         const result: unknown = await response.json()
         if (

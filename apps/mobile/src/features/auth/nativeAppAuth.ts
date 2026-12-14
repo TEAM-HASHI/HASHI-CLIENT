@@ -8,7 +8,7 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 import type { NotificationDeviceState } from '@hashi/mobile-webview-protocol/notifications'
 
 import { createAppAuthApi } from './appAuthApi'
-import { createAppAuthSession } from './appAuthSession'
+import { AppSessionExpired, createAppAuthSession } from './appAuthSession'
 import {
   APP_LOGOUT_INTENT_KEY,
   APP_REFRESH_KEY,
@@ -46,6 +46,8 @@ const bindDevice = async (access: string, isCurrent: () => boolean) => {
     if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = false
     return state
   } catch (error) {
+    if (error instanceof Error && error.cause instanceof AppSessionExpired)
+      session.invalidateAccessToken(access)
     if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = true
     throw error
   }
@@ -88,7 +90,7 @@ const session = createAppAuthSession({
     return intent !== null && intent !== '0'
   },
   writeLogoutIntent: (pending) =>
-    setItemAsync(APP_LOGOUT_INTENT_KEY, pending ? '1' : '0'),
+    setItemAsync(APP_LOGOUT_INTENT_KEY, pending ? 'pending' : '0'),
   async getKakaoAccessToken(signal) {
     const nativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim()
     if (!nativeAppKey) {
