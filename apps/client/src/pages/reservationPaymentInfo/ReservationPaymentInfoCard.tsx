@@ -20,7 +20,7 @@ const deadlineFormatter = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
   hour: 'numeric',
   minute: 'numeric',
-  hourCycle: 'h12',
+  hourCycle: 'h23',
   timeZone: 'Asia/Seoul',
 })
 const amountFormatter = new Intl.NumberFormat('ko-KR')
@@ -30,9 +30,11 @@ const formatDeadline = (deadline: number) => {
   const parts = deadlineFormatter.formatToParts(deadline)
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value
+  const hour = Number(get('hour'))
+  const dayPeriod = hour < 12 ? '오전' : '오후'
   const minute = Number(get('minute'))
   const minuteLabel = minute ? ` ${minute}분` : ''
-  return `${get('month')} ${get('day')}일 ${get('dayPeriod')} ${get('hour')}시${minuteLabel}까지`
+  return `${get('month')} ${get('day')}일 ${dayPeriod} ${hour % 12 || 12}시${minuteLabel}까지`
 }
 
 const formatVisit = (value?: string) => {

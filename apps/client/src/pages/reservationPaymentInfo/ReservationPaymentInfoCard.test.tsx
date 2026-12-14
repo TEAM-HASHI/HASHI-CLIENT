@@ -32,6 +32,20 @@ afterEach(() => {
   vi.mocked(copyTextToClipboard).mockReset()
 })
 
+it.each([
+  ['2026-11-07T15:00:00Z', '11월 8일 오전 12시까지'],
+  ['2026-11-08T03:05:00Z', '11월 8일 오후 12시 5분까지'],
+])('입금 기한 %s를 서울 시각 %s로 표시한다', (deadline, expected) => {
+  render(
+    <ReservationPaymentInfoCard
+      deadline={Date.parse(deadline)}
+      reservation={{}}
+    />,
+  )
+
+  expect(screen.getByText(expected)).toBeVisible()
+})
+
 describe('ReservationPaymentInfoCard 입금 계좌 복사', () => {
   it('은행명과 예금주를 제외한 계좌번호만 복사하고 성공 토스트를 띄운다', async () => {
     vi.mocked(copyTextToClipboard).mockResolvedValue(true)
