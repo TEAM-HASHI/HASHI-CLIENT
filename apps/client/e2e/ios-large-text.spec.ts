@@ -8,6 +8,12 @@ const restaurant = {
   reservationFee: 4000,
   reviewCount: 120,
 }
+const menus = Array.from({ length: 10 }, (_, index) => ({
+  menuId: index + 1,
+  name: `메뉴 ${index + 1}`,
+  currency: 'JPY',
+  price: 1000,
+}))
 
 const mockApi = async (page: Page) => {
   const fixtures: Record<string, unknown> = {
@@ -31,6 +37,9 @@ const mockApi = async (page: Page) => {
         closed: false,
       })),
     },
+    '/api/v1/restaurants/10/menus': { content: menus, hasNext: false },
+    '/api/v1/restaurants/10/menus/6': menus[5],
+    '/api/v1/restaurants/recommendations/random': restaurant,
     '/api/v1/restaurants/save-counts': { restaurants: [] },
     '/api/v1/users/me/restaurant-saves': { restaurants: [] },
   }
@@ -114,5 +123,80 @@ for (const [path, width] of [
     const selectableDay = days.filter({ hasText: /^20$/ })
     await selectableDay.click()
     await expect(selectableDay).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+for (const path of ['/restaurants/10', '/restaurants/today']) {
+  test(`큰 글자에서도 ${path}의 고정 헤더·탭이 겹치지 않고 메뉴 복귀 위치가 유지된다`, async ({
+    page,
+  }) => {
+    await mockApi(page)
+    await page.setViewportSize({ width: 393, height: 852 })
+    await page.goto(path)
+
+    const header = page.getByTestId('restaurant-detail-fixed-header')
+    const tabs = page.getByTestId('restaurant-detail-tab-sticky-container')
+    await expect(header).toBeVisible()
+    expect((await header.boundingBox())?.height).toBe(75)
+    expect((await tabs.boundingBox())?.height).toBe(50)
+
+    await setTextScale(page, 3.143)
+    await expect
+      .poll(async () => (await header.boundingBox())?.height)
+      .toBeGreaterThan(75)
+    await tabs.getByRole('tab', { name: '메뉴', exact: true }).click()
+    const panel = page.getByRole('tabpanel', { name: '메뉴' })
+    await expect(panel.getByRole('button', { name: /메뉴 1\b/ })).toBeVisible()
+    await tabs.evaluate((element) => {
+      const scrollTarget =
+        document.querySelector<HTMLElement>('[data-page-scroll]') ?? window
+      scrollTarget.scrollBy({
+        top: Math.max(0, element.getBoundingClientRect().top) + 40,
+        behavior: 'instant',
+      })
+    })
+    await expect(tabs).toHaveAttribute('data-fixed', 'true')
+
+    const assertOffsets = () =>
+      expect
+        .poll(async () => {
+          const headerBox = await header.boundingBox()
+          const tabsBox = await tabs.boundingBox()
+          if (!headerBox || !tabsBox) return null
+          const panelOffset = await panel.evaluate((element) =>
+            parseFloat(getComputedStyle(element).scrollMarginTop),
+          )
+          return {
+            aligned: Math.abs(tabsBox.y - (headerBox.y + headerBox.height)) < 1,
+            panelAligned:
+              Math.abs(panelOffset - (headerBox.height + tabsBox.height)) < 1,
+            tabsExpanded: tabsBox.height > 50,
+          }
+        })
+        .toEqual({ aligned: true, panelAligned: true, tabsExpanded: true })
+    await assertOffsets()
+
+    const menu = panel.getByRole('button', { name: /메뉴 6/ })
+    const readScroll = () =>
+      page.evaluate(
+        () =>
+          document.querySelector('[data-page-scroll]')?.scrollTop ??
+          window.scrollY,
+      )
+    await menu.scrollIntoViewIfNeeded()
+    const scrollBefore = await readScroll()
+    expect(scrollBefore).toBeGreaterThan(0)
+    await menu.click()
+    await expect(page).toHaveURL(/\/restaurants\/10\/menus\/6$/)
+    await page
+      .getByTestId('restaurant-menu-detail-fixed-header')
+      .getByRole('button', { name: '뒤로가기', exact: true })
+      .click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path)
+    await expect(
+      tabs.getByRole('tab', { name: '메뉴', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(readScroll).toBe(scrollBefore)
+    await assertOffsets()
   })
 }
