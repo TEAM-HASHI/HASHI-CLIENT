@@ -18,6 +18,7 @@ const otherBlockedPaths = [
   ROUTES.profileEdit,
   ROUTES.withdrawal,
   ROUTES.reservationComplete,
+  ROUTES.reservationPaymentInfo,
 ]
 
 export const canPreviewBackRoute = (pathname: string) =>
