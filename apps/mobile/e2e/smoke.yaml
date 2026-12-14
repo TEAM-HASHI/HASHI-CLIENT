@@ -3,7 +3,7 @@ name: HASHI guest navigation smoke
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: '^(로그인 안내|맛집 큐레이션을 둘러보세요!)$'
+    visible: '^(로그인 안내|식당 또는 메뉴 검색하기)$'
     timeout: 30000
 - runFlow:
     when:
@@ -13,7 +13,7 @@ name: HASHI guest navigation smoke
           point: '50%, 18%'
       - assertNotVisible: '^로그인 안내$'
 - extendedWaitUntil:
-    visible: '맛집 큐레이션을 둘러보세요!'
+    visible: '^식당 또는 메뉴 검색하기$'
     timeout: 15000
 - tapOn: '^내 예약$'
 - extendedWaitUntil:
@@ -21,7 +21,7 @@ name: HASHI guest navigation smoke
     timeout: 20000
 - tapOn: '^홈$'
 - extendedWaitUntil:
-    visible: '맛집 큐레이션을 둘러보세요!'
+    visible: '^식당 또는 메뉴 검색하기$'
     timeout: 15000
 - scrollUntilVisible:
     element:
