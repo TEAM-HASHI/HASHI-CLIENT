@@ -1,3 +1,4 @@
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   act,
@@ -495,19 +496,22 @@ it('requests only a new first page when returning directly to the review tab', a
     nextCursor: 1,
     reviews: [review],
   }
-  client.setQueryData(restaurantDetailQueryKeys.reviews(10, 5, 'latest'), {
-    pages: [
-      cachedPage,
-      {
-        ...cachedPage,
-        reviews: [
-          { ...review, reviewId: 2, content: '복원되면 안 되는 다음 페이지' },
-        ],
-        hasNext: false,
-      },
-    ],
-    pageParams: [undefined, 1],
-  })
+  client.setQueryData(
+    restaurantDetailQueryKeys.reviews(10, 5, 'latest', getAuthSessionVersion()),
+    {
+      pages: [
+        cachedPage,
+        {
+          ...cachedPage,
+          reviews: [
+            { ...review, reviewId: 2, content: '복원되면 안 되는 다음 페이지' },
+          ],
+          hasNext: false,
+        },
+      ],
+      pageParams: [undefined, 1],
+    },
+  )
   render(
     <MemoryRouter>
       <QueryClientProvider client={client}>

@@ -184,6 +184,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{reviewId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 리뷰 신고
+         * @description 로그인 회원(USER 토큰)만 다른 회원의 리뷰를 신고할 수 있습니다. 비회원은 401, 온보딩·어드민 토큰은 403입니다.
+         *     reason은 7개 코드 중 하나가 필수이며 detail은 선택(최대 1000자)입니다.
+         *     같은 리뷰는 한 번만 신고할 수 있고 다시 요청하면 409 REVIEW-011입니다.
+         *     앱은 리뷰 목록의 reported=true인 리뷰에서 신고하기를 선택하면 화면 이동 없이 안내 토스트를 표시합니다.
+         *     본인 리뷰는 403 REVIEW-010, 없거나 삭제된 리뷰는 404 REVIEW-006입니다. 신고한 리뷰는 목록에 그대로 남습니다.
+         */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{reviewId}/author-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 리뷰 작성자 차단
+         * @description 로그인 회원(USER 토큰)만 다른 회원의 리뷰 작성자를 차단할 수 있습니다. 비회원은 401, 온보딩·어드민 토큰은 403입니다.
+         *     차단하면 서로의 리뷰와 리뷰 사진이 리뷰 목록·사진 탭·리뷰 사진 상세에서 보이지 않습니다. 해제 기능은 없습니다.
+         *     이미 차단한 작성자를 다시 요청해도 200입니다. 성공하면 앱은 응답의 hiddenReviewIds(같은 식당에서 그 작성자가 쓴
+         *     리뷰)를 현재 목록에서 모두 제거합니다. 작성자 회원 ID는 노출하지 않습니다.
+         *     본인 리뷰는 403 REVIEW-013, 없거나 삭제된 리뷰는 404 REVIEW-006입니다.
+         *     평점·리뷰 수 집계는 차단과 무관하게 전체 기준을 유지합니다.
+         */
+        post: operations["blockAuthor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -1884,6 +1933,45 @@ export interface components {
             message?: string;
             data?: components["schemas"]["PresignedUrlsResponse"];
         };
+        /** @description 리뷰 신고 요청. 신고자는 인증 컨텍스트에서 확인하므로 요청에 포함하지 않는다. */
+        ReportReviewRequest: {
+            /**
+             * @description 신고 사유 코드(필수, 하나만 선택).
+             *     GROUNDLESS_MALICIOUS=근거 없이 악의적인 내용,
+             *     OBSCENE_OR_ABUSIVE=음란성 또는 욕설 등 부적절한 내용,
+             *     DEFAMATION_OR_COPYRIGHT=명예훼손 및 저작권 침해,
+             *     OTHER_STORE_REVIEW=다른 매장 리뷰,
+             *     PORTRAIT_OR_PRIVACY=초상권 침해 또는 개인정보 노출,
+             *     PAID_REVIEW=서비스나 메뉴 등 대가를 목적으로 작성된 리뷰,
+             *     FAKE_REVIEW_AGENCY=리뷰 작성 대행 업체를 통해 게재된 허위 리뷰
+             * @example GROUNDLESS_MALICIOUS
+             * @enum {string}
+             */
+            reason: "GROUNDLESS_MALICIOUS" | "OBSCENE_OR_ABUSIVE" | "DEFAMATION_OR_COPYRIGHT" | "OTHER_STORE_REVIEW" | "PORTRAIT_OR_PRIVACY" | "PAID_REVIEW" | "FAKE_REVIEW_AGENCY";
+            /**
+             * @description 상세 내용(선택, 최대 1000자). 공백만 입력하면 입력하지 않은 것으로 처리합니다
+             * @example 사실과 다른 내용으로 매장을 비방하고 있어요.
+             */
+            detail?: string;
+        };
+        /** @description 차단 후 앱이 현재 리뷰 목록에서 바로 제거할 리뷰. 작성자 회원 ID는 노출하지 않는다. */
+        BlockReviewAuthorResponse: {
+            /**
+             * @description 같은 식당에서 차단한 작성자가 쓴 리뷰 ID(최신순). 현재 목록에서 이 ID의 리뷰를 모두 제거합니다
+             * @example [
+             *       123,
+             *       98
+             *     ]
+             */
+            hiddenReviewIds?: number[];
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseBlockReviewAuthorResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["BlockReviewAuthorResponse"];
+        };
         /** @description 리뷰 작성 요청. 작성자는 인증 컨텍스트에서 확인하므로 요청에 포함하지 않는다. */
         CreateReviewRequest: {
             /**
@@ -3070,6 +3158,10 @@ export interface components {
             imageCount?: number;
             /** Format: date-time */
             createdAt?: string;
+            /** @description 조회자 본인이 작성한 리뷰인지. 비회원은 항상 false. true면 차단·신고 메뉴를 표시하지 않습니다 */
+            mine?: boolean;
+            /** @description 조회자가 이미 신고한 리뷰인지. 비회원은 항상 false. true면 신고하기 선택 시 안내 토스트를 표시합니다 */
+            reported?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRestaurantReviewResponse: {
@@ -4526,6 +4618,137 @@ export interface operations {
             };
             /** @description 에러 응답 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description 생성에 성공했습니다 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    blockAuthor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseBlockReviewAuthorResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

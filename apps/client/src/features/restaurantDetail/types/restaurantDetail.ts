@@ -14,6 +14,8 @@ export interface RestaurantMenu {
 
 export interface RestaurantReview {
   id: string
+  mine?: boolean
+  reported?: boolean
   reviewerName: string
   reviewerProfileImageUrl?: string
   rating: number

@@ -1,29 +1,30 @@
 import { Button, Textarea, showToast } from '@hashi/hds-ui'
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { ReviewModerationDialog } from '@/features/restaurantDetail/components/ReviewModerationDialog'
 import { showReviewModerationSuccess } from '@/features/restaurantDetail/components/ReviewModerationToast'
-import {
-  REVIEW_REPORT_DUPLICATE_MESSAGE,
-  ReviewModerationContext,
-} from '@/features/restaurantDetail/reviewModeration'
+import { REVIEW_REPORT_DUPLICATE_MESSAGE } from '@/features/restaurantDetail/constants/restaurantReview'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
+import type { ReviewReportReason } from '@/pages/reviewReport/api/reportReview'
+import { useReportReviewMutation } from '@/pages/reviewReport/mutations/useReportReviewMutation'
 import { ReviewHeader } from '@/features/review/components'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
 import defaultRadioUrl from '@/pages/reviewReport/assets/radio-default.svg'
 import selectedRadioUrl from '@/pages/reviewReport/assets/radio-selected.svg'
 
-const reasons = [
-  '근거 없이 악의적인 내용',
-  '음란성 또는 욕설 등 부적절한 내용',
-  '명예훼손 및 저작권 침해',
-  '다른 매장 리뷰',
-  '초상권 침해 또는 개인정보 노출',
-  '서비스나 메뉴 등 대가를 목적으로 작성된 리뷰',
-  '리뷰 작성 대행 업체를 통한 게재된 허위 리뷰',
-] as const
+const reportReasonLabels: Record<ReviewReportReason, string> = {
+  GROUNDLESS_MALICIOUS: '근거 없이 악의적인 내용',
+  OBSCENE_OR_ABUSIVE: '음란성 또는 욕설 등 부적절한 내용',
+  DEFAMATION_OR_COPYRIGHT: '명예훼손 및 저작권 침해',
+  OTHER_STORE_REVIEW: '다른 매장 리뷰',
+  PORTRAIT_OR_PRIVACY: '초상권 침해 또는 개인정보 노출',
+  PAID_REVIEW: '서비스나 메뉴 등 대가를 목적으로 작성된 리뷰',
+  FAKE_REVIEW_AGENCY: '리뷰 작성 대행 업체를 통해 게재된 허위 리뷰',
+}
+const reasons = Object.keys(reportReasonLabels) as ReviewReportReason[]
 
 const MAX_DETAILS_LENGTH = 1000
 const MAX_DETAILS_ROWS = 3
@@ -56,11 +57,11 @@ export const ReviewReportPage = () => {
 const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
   const location = useLocation()
   const navigate = useNavigate()
-  const moderation = useContext(ReviewModerationContext)
-  const [reason, setReason] = useState('')
+  const { mutateAsync, isPending: pending } = useReportReviewMutation()
+  const sessionVersion = useAuthSessionVersion()
+  const [reason, setReason] = useState<ReviewReportReason>()
   const [details, setDetails] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [pending, setPending] = useState(false)
   const detailsRef = useRef<HTMLTextAreaElement>(null)
   const submitting = useRef(false)
   const active = useRef(false)
@@ -72,14 +73,20 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
     }
   }, [])
 
-  const status =
-    reviewId && /^[1-9]\d*$/.test(reviewId)
-      ? moderation?.getReviewStatus(reviewId)
-      : undefined
+  const restaurantId = location.state?.restaurantId
+  const numericReviewId = Number(reviewId)
+  const canReport =
+    location.state?.fromReviewList === true &&
+    location.state?.sessionVersion === sessionVersion &&
+    typeof restaurantId === 'number' &&
+    Number.isSafeInteger(restaurantId) &&
+    restaurantId > 0 &&
+    /^[1-9]\d*$/.test(reviewId ?? '') &&
+    Number.isSafeInteger(numericReviewId)
 
   useLayoutEffect(() => {
     if (detailsRef.current) fitDetailsTextarea(detailsRef.current)
-  }, [details, status])
+  }, [details, canReport])
 
   useEffect(() => {
     const textarea = detailsRef.current
@@ -87,7 +94,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
     const resize = () => fitDetailsTextarea(textarea)
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
-  }, [status])
+  }, [canReport])
 
   const goBack = () => {
     if (location.state?.fromReviewList === true) void navigate(-1)
@@ -97,37 +104,35 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
   const submitReport = async () => {
     if (
       submitting.current ||
-      !reviewId ||
-      !moderation ||
       !reason ||
-      status !== 'available'
+      !canReport ||
+      getAuthSessionVersion() !== sessionVersion
     )
       return
 
     submitting.current = true
-    const session = getAuthSessionVersion()
-    setPending(true)
     try {
-      const result = await moderation.reportReview({
-        reviewId,
+      const result = await mutateAsync({
+        reviewId: numericReviewId,
+        restaurantId,
+        sessionVersion,
         reason,
-        details,
+        detail: details,
       })
-      if (!active.current || getAuthSessionVersion() !== session) return
+      if (!active.current || getAuthSessionVersion() !== sessionVersion) return
 
       if (result === 'already-reported') {
         showToast({ children: REVIEW_REPORT_DUPLICATE_MESSAGE })
       } else {
-        showReviewModerationSuccess('신고가 정상적으로 접수되었어요.')
+        showReviewModerationSuccess('신고가 접수되었어요.')
       }
       goBack()
     } catch {
-      if (!active.current || getAuthSessionVersion() !== session) return
+      if (!active.current || getAuthSessionVersion() !== sessionVersion) return
       setConfirmOpen(false)
       showToast({ children: REPORT_FAILURE_MESSAGE })
     } finally {
       submitting.current = false
-      if (active.current) setPending(false)
     }
   }
 
@@ -142,7 +147,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
           onBackClick={pending ? undefined : goBack}
         />
       </div>
-      {status === 'available' ? (
+      {canReport ? (
         <form
           className="flex flex-1 flex-col"
           onSubmit={(event) => {
@@ -179,7 +184,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
                       height={20}
                       alt=""
                     />
-                    {option}
+                    {reportReasonLabels[option]}
                   </label>
                 ))}
               </div>
@@ -223,9 +228,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
         </form>
       ) : (
         <p className="typo-body-4 text-primary-200 flex flex-1 items-center justify-center px-5 text-center">
-          {status === 'reported'
-            ? REVIEW_REPORT_DUPLICATE_MESSAGE
-            : '신고할 리뷰 정보를 확인할 수 없어요.'}
+          신고할 리뷰 정보를 확인할 수 없어요.
         </p>
       )}
       <ReviewModerationDialog
@@ -239,7 +242,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
         }
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => void submitReport()}
-        open={confirmOpen}
+        open={canReport && confirmOpen}
         pending={pending}
         title="이 리뷰를 신고할까요?"
       />

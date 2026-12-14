@@ -6,6 +6,7 @@ import {
   removeRecentRestaurants,
 } from '@/features/recentRestaurants/recentRestaurants'
 import { checkIsNotFoundError } from '@/shared/api'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import { useRestaurantDetailListQueries } from '@/features/restaurantDetail/hooks/useRestaurantDetailListQueries'
@@ -57,6 +58,7 @@ export const useRestaurantDetailContent = ({
     useState(0)
   const [isReviewUnavailableModalOpen, setIsReviewUnavailableModalOpen] =
     useState(false)
+  const sessionVersion = useAuthSessionVersion()
   const client = useQueryClient()
   const sortRequest = useRef(0)
   const [isSortPending, setIsSortPending] = useState(false)
@@ -76,13 +78,14 @@ export const useRestaurantDetailContent = ({
                 restaurantId,
                 REVIEW_PAGE_SIZE,
                 'latest',
+                sessionVersion,
               )
             : undefined
       if (queryKey && client.getQueryData(queryKey)) {
         void client.resetQueries({ queryKey, exact: true })
       }
     },
-    [client, restaurantId, menuPageSize],
+    [client, restaurantId, menuPageSize, sessionVersion],
   )
 
   useEffect(() => {
@@ -187,6 +190,7 @@ export const useRestaurantDetailContent = ({
           restaurantId,
           size: REVIEW_PAGE_SIZE,
           sort,
+          sessionVersion,
         }),
         staleTime: 0,
         pages: 1,

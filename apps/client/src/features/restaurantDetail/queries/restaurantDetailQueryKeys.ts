@@ -32,10 +32,20 @@ export const restaurantDetailQueryKeys = {
       'menus',
       menuId,
     ] as const,
-  reviews: (restaurantId: number, size: number, sort: ReviewSortValue) =>
+  reviewLists: (restaurantId: number, sessionVersion: number) =>
     [
       ...restaurantDetailQueryKeys.detail(restaurantId),
       'reviews',
+      sessionVersion,
+    ] as const,
+  reviews: (
+    restaurantId: number,
+    size: number,
+    sort: ReviewSortValue,
+    sessionVersion: number,
+  ) =>
+    [
+      ...restaurantDetailQueryKeys.reviewLists(restaurantId, sessionVersion),
       { size, sort },
     ] as const,
 }

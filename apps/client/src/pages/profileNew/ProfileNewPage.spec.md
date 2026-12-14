@@ -142,7 +142,7 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동)
   - `USER-201` 성공 응답의 `data.userId`가 number인지 검증한다.
   - response `Authorization` header의 bearer token을 추출해 `startAuthenticatedSession()`으로 새 인증 세션을 시작한다.
   - `redirectTo` search param이 허용된 내부 경로이면 해당 경로로 이동한다.
-  - 허용된 `redirectTo`에 query string 또는 hash가 포함되어 있으면 `pathname`만 allowlist 기준으로 검증하고, 실제 이동 시에는 query string과 hash를 보존한다.
+  - 허용된 `redirectTo`에 query string 또는 hash가 포함되어 있으면 허용 경로와 리뷰 메뉴 복귀에 필요한 식당 ID를 검증하고, 실제 이동 시에는 query string과 hash를 보존한다.
   - `redirectTo`가 없으면 `ROUTES.home`으로 이동한다.
 - failure handling:
   - `COMMON-400`의 `errors[]` 중 `nickname`, `birthDate`, `phone`, `nameEng`, `email`은 field error로 표시한다.
@@ -319,7 +319,7 @@ ProfileNewPage
   - 이미지가 아닌 파일은 선택해도 preview로 반영하지 않고, 프로필 이미지 영역 근처에 오류를 표시한다.
   - 5MB를 초과하는 이미지는 선택해도 preview로 반영하지 않고, 프로필 이미지 영역 근처에 오류를 표시한다.
   - file input `accept`와 handler/API 검증은 같은 `image/jpeg`, `image/png`, `image/webp` allowlist 상수를 사용한다.
-  - `redirectTo`에 query string 또는 hash가 붙어도 허용 여부는 `pathname` 기준으로 판단한다.
+  - `redirectTo`에 query string 또는 hash가 붙어도 허용 여부는 `pathname`과 리뷰 메뉴 복귀 시 필요한 `reviewRestaurantId`로 판단한다.
   - `redirectTo`가 외부 URL이거나 허용되지 않은 내부 경로이면 무시하고 `ROUTES.home`으로 이동한다.
 - user-facing message:
   - field error는 해당 input 바로 아래 빨간 텍스트로 표시한다.
@@ -371,7 +371,7 @@ ProfileNewPage
 - presigned URL의 `uploadUrl`은 S3 업로드에만 사용하고, 온보딩 API에는 `fileKey`만 `profileImageKey`로 보낸다.
 - 프로필 이미지 MIME allowlist와 file input `accept` 값은 `features/profile/constants/profileImage.ts`에서 단일 관리한다.
 - 하단 CTA는 `form` attribute와 `PROFILE_NEW_FORM_ID`를 연결해 submit한다.
-- `redirectTo`는 리뷰 작성/예약 플로우 복귀에 필요한 내부 route만 허용한다.
+- `redirectTo`는 리뷰 작성·예약 경로와 리뷰 메뉴에서 로그인한 사용자의 복귀 경로만 허용한다. 리뷰 메뉴 복귀 시 `/restaurants/today`, `/map`, `/restaurants/:restaurantId`에는 양의 안전한 정수 `reviewRestaurantId`가 필요하며, 상세 경로의 경우 두 식당 ID가 일치해야 한다.
 - 공통 프로필 UI는 `@/features/profile/...`, 온보딩 전용 로직은 `@/pages/profileNew/...` alias를 사용한다.
 - HDS 컴포넌트에는 route, API, submit, tracking, 제품 검증 정책을 넣지 않는다.
 - `InputField`는 error UI를 소유하지 않으므로 프로필 폼에서 공유하는 `FieldError`를 `features/profile`에 둔다.

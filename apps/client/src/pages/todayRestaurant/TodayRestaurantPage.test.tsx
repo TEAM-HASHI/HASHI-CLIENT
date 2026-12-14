@@ -34,6 +34,7 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
+    search: '',
     state: undefined as
       | { activeTab?: string; restaurantId?: number; menuReturnKey?: string }
       | undefined,
@@ -70,7 +71,7 @@ vi.mock('react-router-dom', async () => {
     useLocation: () => ({
       hash: '',
       pathname: '/restaurants/today',
-      search: '',
+      search: mockLocationStore.search,
       state: mockLocationStore.state,
     }),
     useNavigate: () => mockNavigate,
@@ -290,6 +291,7 @@ describe('TodayRestaurantPage', () => {
     mockExecCommand.mockReset()
     mockRequestAnimationFrame.mockClear()
     mockScrollTo.mockClear()
+    mockLocationStore.search = ''
     mockLocationStore.state = undefined
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
@@ -453,6 +455,18 @@ describe('TodayRestaurantPage', () => {
         '/restaurants/10/reviews/new?reservationId=23',
       )
     })
+  })
+
+  it('restores the original restaurant and its review tab after login', async () => {
+    mockLocationStore.search = '?reviewRestaurantId=10'
+    vi.mocked(getRestaurantSummary).mockResolvedValue(todayRestaurantSummary)
+    renderTodayRestaurantPage()
+    expect(await screen.findByRole('tab', { name: /리뷰/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(getRestaurantSummary).toHaveBeenCalledWith(10)
+    expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
   it('uses route state to select the initial active tab', async () => {

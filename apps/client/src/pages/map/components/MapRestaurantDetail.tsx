@@ -21,6 +21,7 @@ import { MapRestaurantImages } from '@/pages/map/components/MapRestaurantImages'
 import { MapRestaurantMeta } from '@/pages/map/components/MapRestaurantMeta'
 import { MapSaveAction } from '@/pages/map/components/MapSaveAction'
 import { MapStatusView } from '@/pages/map/components/MapStatusView'
+import { persistMapSessionForOAuth } from '@/pages/map/utils/mapSession'
 import { useMapPanelLayout } from '@/pages/map/hooks/useMapPanelLayout'
 import { useMapRestaurantDetail } from '@/pages/map/hooks/useMapRestaurantDetail'
 import type { MapPanelStage, MapRestaurant } from '@/pages/map/types'
@@ -288,6 +289,7 @@ const MapDetailPanel = ({
               </div>
               {isExpanded && model.detail && !model.hasLoadError && (
                 <RestaurantDetailBody
+                  onBeforeReviewLogin={persistMapSessionForOAuth}
                   content={{
                     ...model,
                     restaurant: model.detail,

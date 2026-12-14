@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 
 import { getRestaurantPhotoDataSource } from '@/features/restaurantDetail/api/restaurantPhotoSource'
 import {
@@ -19,6 +20,7 @@ const unavailableSource: RestaurantPhotoSource = {
 }
 
 export const useRestaurantPhotos = (restaurantId: number, active: boolean) => {
+  const sessionVersion = useAuthSessionVersion()
   const dataSource = getRestaurantPhotoDataSource()
   const source = dataSource?.source ?? unavailableSource
   const sourceKey = dataSource?.key ?? 'unavailable'
@@ -38,7 +40,12 @@ export const useRestaurantPhotos = (restaurantId: number, active: boolean) => {
     selection.restaurantId === restaurantId ? selection.filter : 'all'
   const enabled = dataSource !== null && restaurantId > 0
   const countsQuery = useQuery({
-    ...restaurantPhotoCountsQueryOptions(source, sourceKey, restaurantId),
+    ...restaurantPhotoCountsQueryOptions(
+      source,
+      sourceKey,
+      restaurantId,
+      sessionVersion,
+    ),
     enabled,
   })
   const query = useInfiniteQuery({
@@ -48,6 +55,7 @@ export const useRestaurantPhotos = (restaurantId: number, active: boolean) => {
       restaurantId,
       filter,
       selection.revision,
+      sessionVersion,
     ),
     enabled: enabled && active,
   })

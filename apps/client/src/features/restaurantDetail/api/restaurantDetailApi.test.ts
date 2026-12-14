@@ -185,6 +185,7 @@ describe('restaurant detail API', () => {
     })
     expect(mockedRequest).toHaveBeenCalledWith(
       '/api/v1/restaurants/10/reviews?size=10&sort=rating-high&cursor=5',
+      { refreshExpiringToken: true, cache: 'no-store', signal: undefined },
     )
   })
 })

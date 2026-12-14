@@ -41,6 +41,7 @@ interface RestaurantDetailBodyProps {
   content: TabContent
   photos: ReturnType<typeof useRestaurantPhotos>
   onPressMenuItem: (id: string) => void
+  onBeforeReviewLogin?: () => void
   onPressWriteReview: () => void
   onResetPhotoScroll: () => void
   isInfoLoading?: boolean
@@ -55,6 +56,7 @@ export const RestaurantDetailBody = ({
   content,
   photos,
   onPressMenuItem,
+  onBeforeReviewLogin,
   onPressWriteReview,
   onResetPhotoScroll,
   isInfoLoading = false,
@@ -101,6 +103,7 @@ export const RestaurantDetailBody = ({
       />
     ) : (
       <RestaurantReviewSection
+        onBeforeReviewLogin={onBeforeReviewLogin}
         restaurantId={restaurant.id}
         restaurantName={restaurant.name}
         rating={restaurant.rating}

@@ -51,6 +51,7 @@ it('loads real photos in production without a size parameter and preserves serve
   expect(mockedRequest).toHaveBeenCalledWith('/api/v1/restaurants/10/photos', {
     searchParams: { filter: 'ALL' },
     signal,
+    refreshExpiringToken: true,
     cache: 'no-store',
   })
   expect(page.counts).toEqual(counts)

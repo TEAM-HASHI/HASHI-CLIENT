@@ -5,14 +5,22 @@ import {
   clearRestaurantMenuReturn,
   getRestaurantDetailTabState,
   getRestaurantMenuReturn,
+  getReviewReturnRestaurantId,
 } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 
 export const useRestaurantDetailReturnState = () => {
-  const { state } = useLocation()
+  const location = useLocation()
+  const { state } = location
   const [initial] = useState(() => {
     const key: unknown = state?.menuReturnKey
     const menu = getRestaurantMenuReturn(key)
-    return { key, menu, detail: getRestaurantDetailTabState(state) }
+    const detail = getRestaurantDetailTabState(state)
+    const reviewRestaurantId = getReviewReturnRestaurantId(location)
+    if (reviewRestaurantId && !detail.activeTab) {
+      detail.activeTab = 'review'
+      detail.restaurantId = reviewRestaurantId
+    }
+    return { key, menu, detail }
   })
   useEffect(() => {
     if (initial.menu) clearRestaurantMenuReturn(initial.key)
