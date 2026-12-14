@@ -96,7 +96,10 @@ export const Calendar = ({
   return (
     <section
       aria-label={ariaLabel}
-      className={cn('w-full font-sans', className)}
+      className={cn(
+        'ios-large-text:[container-type:inline-size] w-full font-sans',
+        className,
+      )}
       {...props}
     >
       <div
@@ -133,7 +136,7 @@ export const Calendar = ({
         </button>
       </div>
       {showWeekdays && (
-        <div className="bg-primary-100 mb-5 grid grid-cols-[repeat(7,auto)] justify-between rounded-[5px]">
+        <div className="bg-primary-100 ios-large-text:grid-cols-7 mb-5 grid grid-cols-[repeat(7,auto)] justify-between rounded-[5px]">
           {[
             'Sunday',
             'Monday',
@@ -145,7 +148,7 @@ export const Calendar = ({
           ].map((day, index) => (
             <abbr
               className={cn(
-                'typo-body-5 flex h-7 w-9 items-center justify-center text-black no-underline',
+                'typo-body-5 ios-large-text:h-auto ios-large-text:min-h-7 ios-large-text:w-full ios-large-text:text-[min(calc(var(--typo-body-5)*var(--hashi-ios-webview-text-scale,1)),11cqw)] flex h-7 w-9 items-center justify-center text-black no-underline',
                 index === 0 && 'typo-sub-header-3 text-primary-400',
                 index === 6 && 'typo-sub-header-3 text-point-300',
               )}
@@ -157,7 +160,7 @@ export const Calendar = ({
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[repeat(7,auto)] justify-between gap-y-1.5">
+      <div className="ios-large-text:grid-cols-7 grid grid-cols-[repeat(7,auto)] justify-between gap-y-1.5">
         {Array.from({ length: firstWeekday }, (_, index) => (
           <span aria-hidden="true" key={`empty-${index}`} />
         ))}
@@ -170,14 +173,14 @@ export const Calendar = ({
 
           return (
             <div
-              className="flex size-9 items-center justify-center"
+              className="ios-large-text:h-auto ios-large-text:w-full flex size-9 items-center justify-center"
               key={date.getTime()}
             >
               <button
                 aria-label={getDateAriaLabel(date)}
                 aria-pressed={isSelected}
                 className={cn(
-                  'typo-body-4 focus-visible:outline-cool-gray-900 disabled:text-cool-gray-400 flex w-8.5 shrink-0 appearance-none items-center justify-center rounded-[5px] border-0 bg-transparent px-1.5 py-1.25 text-black focus-visible:outline-2 focus-visible:outline-offset-2',
+                  'typo-body-4 focus-visible:outline-cool-gray-900 disabled:text-cool-gray-400 ios-large-text:h-auto ios-large-text:min-h-9 ios-large-text:w-full ios-large-text:px-0 ios-large-text:text-[min(calc(var(--typo-body-4)*var(--hashi-ios-webview-text-scale,1)),11cqw)] flex w-8.5 shrink-0 appearance-none items-center justify-center rounded-[5px] border-0 bg-transparent px-1.5 py-1.25 text-black focus-visible:outline-2 focus-visible:outline-offset-2',
                   isSelected &&
                     'typo-sub-header-2 size-9 bg-black px-1.75 py-1 text-white',
                 )}
