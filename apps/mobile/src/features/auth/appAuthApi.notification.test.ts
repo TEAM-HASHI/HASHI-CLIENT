@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { AppSessionExpired } from './appAuthSession'
 import { createAppAuthApi } from './appAuthApi'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -19,4 +20,17 @@ it('includes the installation header when revoking an app session', async () => 
       credentials: 'omit',
     }),
   )
+})
+
+it('rejects a logout 401 instead of confirming device unlink', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+  )
+  await expect(
+    createAppAuthApi('https://api.example.test').logout(
+      'refresh',
+      '0e2bea9b-9727-48b7-9a5e-acbd890d85e9',
+    ),
+  ).rejects.toBeInstanceOf(AppSessionExpired)
 })

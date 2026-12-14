@@ -8,7 +8,11 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
 import type { NotificationDeviceState } from '@hashi/mobile-webview-protocol/notifications'
 
 import { createAppAuthApi } from './appAuthApi'
-import { AppSessionExpired, createAppAuthSession } from './appAuthSession'
+import {
+  AppSessionExpired,
+  createAppAuthSession,
+  type AppAuthResult,
+} from './appAuthSession'
 import {
   APP_LOGOUT_INTENT_KEY,
   APP_REFRESH_KEY,
@@ -171,17 +175,69 @@ export const refreshNotificationDevice = async () => {
 export const requestNotificationPermission = () =>
   nativeNotifications.requestPermission(refreshNotificationDevice)
 
+const logout = () => {
+  notificationAuthGeneration += 1
+  bindingAttempt += 1
+  pendingDeviceBinding = false
+  notificationWrites = nativeNotifications.prepareLogout()
+  return session.logout().then((result) => {
+    if (result.status === 'signed-out') nativeNotifications.finishLogout()
+    return result
+  })
+}
+
+let logoutVersion = 0
+let pendingNativeLogin: Promise<AppAuthResult> | undefined
+let pendingExplicitLogout: Promise<AppAuthResult> | undefined
+let pendingLogoutRetry: Promise<AppAuthResult | null> | undefined
+export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
+  if (pendingExplicitLogout) return pendingExplicitLogout
+  if (pendingNativeLogin) return Promise.resolve(null)
+  if (!pendingLogoutRetry) {
+    const version = logoutVersion
+    const result = readPendingAppLogout()
+      .then(async (pending) => {
+        if (version !== logoutVersion)
+          return (
+            pendingExplicitLogout ?? ({ status: 'logout-unconfirmed' } as const)
+          )
+        if (!pending) return null
+        return logout()
+      })
+      .finally(() => {
+        if (pendingLogoutRetry === result) pendingLogoutRetry = undefined
+      })
+    pendingLogoutRetry = result
+  }
+  return pendingLogoutRetry
+}
+
 export const nativeAppAuth = {
-  login: session.login,
-  restore: session.restore,
+  login: () => {
+    if (pendingNativeLogin) return pendingNativeLogin
+    const version = logoutVersion
+    const result = retryPendingLogout()
+      .then((pending) => {
+        if (version !== logoutVersion) return { status: 'signed-out' } as const
+        if (pending && pending.status !== 'signed-out')
+          throw new Error('App logout must be confirmed before login')
+        return session.login()
+      })
+      .finally(() => {
+        if (pendingNativeLogin === result) pendingNativeLogin = undefined
+      })
+    pendingNativeLogin = result
+    return result
+  },
+  restore: async () => (await retryPendingLogout()) ?? session.restore(),
   logout: () => {
-    notificationAuthGeneration += 1
-    bindingAttempt += 1
-    pendingDeviceBinding = false
-    notificationWrites = nativeNotifications.prepareLogout()
-    return session.logout().then((result) => {
-      if (result.status === 'signed-out') nativeNotifications.finishLogout()
-      return result
+    logoutVersion += 1
+    pendingLogoutRetry = undefined
+    pendingNativeLogin = undefined
+    const result = logout().finally(() => {
+      if (pendingExplicitLogout === result) pendingExplicitLogout = undefined
     })
+    pendingExplicitLogout = result
+    return result
   },
 }

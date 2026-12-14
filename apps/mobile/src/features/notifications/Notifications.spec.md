@@ -66,3 +66,8 @@ Firebase files and APNs credentials are external setup. Never commit them. Actua
 
 - Device lifecycle registration reuses the in-memory app access token until its JWT expiry (30s safety margin). Serialized callers share any necessary rotation. Logout and session retirement discard cached access. HTTP 401 invalidates only the rejected cached bearer; an awaited device action retries once with refreshed authentication. Other network errors retain the access token.
 - Regression coverage includes completed legacy logout followed by restart and fresh Kakao login, new pending intent without proof, concurrent reuse and expiry, and rejected access recovery.
+
+## Auth coordinator ownership (HASHI-302)
+
+- Authentication owns persistent logout retry, explicit-login preflight, shared in-flight logout and generation checks. App restore and foreground reuse that coordinator before device registration. The push-reception feature only clears queued deliveries on logout; it does not own another logout state machine.
+- Regression coverage includes restart retry with original installation metadata, failed logout blocking a new account, shared explicit logout during login/restore, and stale preflight reads.

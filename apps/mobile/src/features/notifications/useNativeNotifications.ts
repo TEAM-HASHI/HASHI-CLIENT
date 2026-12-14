@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
-import { refreshNotificationDevice } from '../auth/nativeAppAuth'
+import {
+  retryPendingLogout,
+  refreshNotificationDevice,
+} from '../auth/nativeAppAuth'
 import { subscribeFcmRefresh } from './nativePushProvider'
 
 export const useNativeNotifications = () => {
@@ -8,7 +11,12 @@ export const useNativeNotifications = () => {
     let active = true
     let unsubscribe: (() => void) | undefined
     const refresh = () => {
-      if (active) void refreshNotificationDevice().catch(() => undefined)
+      void retryPendingLogout()
+        .then((result) => {
+          if (!active || result?.status === 'logout-unconfirmed') return
+          return refreshNotificationDevice()
+        })
+        .catch(() => undefined)
     }
     refresh()
     const appState = AppState.addEventListener('change', (state) => {
