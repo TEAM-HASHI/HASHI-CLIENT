@@ -3,12 +3,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useNativeNavigation } from '@/app/layout/useNativeNavigation'
 import {
   getReservationDetail,
   type ReservationDetailResponse,
 } from '@/features/reservation/api/getReservationDetail'
 import { ReservationPaymentInfoPage } from '@/pages/reservationPaymentInfo/ReservationPaymentInfoPage'
 import { HASHI_KAKAO_CHANNEL_URL } from '@/shared/constants/contact'
+import { NATIVE_NAVIGATION_CHANNEL } from '@/shared/navigation/nativeNavigation'
 
 vi.mock('@/features/reservation/api/getReservationDetail')
 
@@ -37,13 +39,31 @@ const Detail = () => {
   )
 }
 
+const NativeNavigation = () => {
+  useNativeNavigation()
+  return null
+}
+
 const renderPage = ({
   fromNotifications = false,
   id = '12',
-}: { fromNotifications?: boolean; id?: string } = {}) => {
+  native = false,
+}: { fromNotifications?: boolean; id?: string; native?: boolean } = {}) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  const paymentPath = `/reservations/${id}/payment`
+  if (native) {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHIApp/1 HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    window.history.replaceState(
+      { idx: fromNotifications ? 1 : 0 },
+      '',
+      paymentPath,
+    )
+  }
 
   return render(
     <QueryClientProvider client={client}>
@@ -51,11 +71,12 @@ const renderPage = ({
         initialEntries={[
           ...(fromNotifications ? ['/notifications'] : []),
           {
-            pathname: `/reservations/${id}/payment`,
+            pathname: paymentPath,
             state: fromNotifications ? { fromNotifications: true } : null,
           },
         ]}
       >
+        {native && <NativeNavigation />}
         <Routes>
           <Route path="/" element={<h1>홈</h1>} />
           <Route path="/notifications" element={<h1>알림 목록</h1>} />
@@ -73,11 +94,35 @@ const renderPage = ({
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  window.history.replaceState({}, '', '/')
   vi.mocked(getReservationDetail).mockReset()
 })
 
 describe('ReservationPaymentInfoPage', () => {
+  it.each([
+    { fromNotifications: false, expected: '기존 예약 상세' },
+    { fromNotifications: true, expected: '알림 목록' },
+  ])(
+    '앱 뒤로가기는 진입 경로에 따라 $expected 화면으로 이동한다',
+    async ({ fromNotifications, expected }) => {
+      vi.setSystemTime(new Date(now))
+      vi.mocked(getReservationDetail).mockResolvedValue(reservation)
+      renderPage({ native: true, fromNotifications })
+      await screen.findByText('4,000원')
+
+      fireEvent(
+        window,
+        new CustomEvent(NATIVE_NAVIGATION_CHANNEL, {
+          detail: { type: 'back', id: 1, expiresAt: Date.now() + 1_000 },
+        }),
+      )
+
+      expect(screen.getByRole('heading', { name: expected })).toBeVisible()
+    },
+  )
+
   it('예약 상세 응답의 입금 계좌와 예금주를 표시하고 복사 버튼을 제공한다', async () => {
     vi.setSystemTime(new Date(now))
     vi.mocked(getReservationDetail).mockResolvedValue({

@@ -13,6 +13,7 @@ import { checkHasHttpStatus, checkIsNotFoundError } from '@/shared/api/apiError'
 import { BottomActionBar } from '@/shared/components/bottomActionBar'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { HASHI_KAKAO_CHANNEL_URL } from '@/shared/constants/contact'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const usePaymentDeadlinePassed = (deadline: number) => {
   const [now, setNow] = useState(Date.now)
@@ -37,9 +38,30 @@ export const ReservationPaymentInfoPage = () => {
   const { data: reservation, error } = useReservationDetailQuery(reservationId)
   const deadline = Date.parse(reservation?.paymentDeadline ?? '')
   const deadlinePassed = usePaymentDeadlinePassed(deadline)
+  const detailPath =
+    reservationId === null
+      ? null
+      : getReservationDetailPath(String(reservationId))
+  const fromNotifications = location.state?.fromNotifications === true
+  const shouldRedirect = Boolean(
+    reservation &&
+    (reservation.reservationStatus !== 'AWAITING_PAYMENT' || deadlinePassed),
+  )
+
+  const returnToDetail = () => {
+    if (detailPath === null) return
+    void navigate(detailPath, { replace: true })
+    return 'navigating' as const
+  }
+  useNativeBack(
+    returnToDetail,
+    detailPath !== null && !error && !shouldRedirect && !fromNotifications,
+    'page',
+    true,
+  )
 
   if (
-    reservationId === null ||
+    detailPath === null ||
     checkIsNotFoundError(error) ||
     (checkHasHttpStatus(error) && error.status === 403)
   ) {
@@ -48,21 +70,8 @@ export const ReservationPaymentInfoPage = () => {
 
   if (error) throw error
 
-  const detailPath = getReservationDetailPath(String(reservationId))
-  if (
-    reservation &&
-    (reservation.reservationStatus !== 'AWAITING_PAYMENT' || deadlinePassed)
-  ) {
+  if (shouldRedirect) {
     return <Navigate to={detailPath} replace state={location.state} />
-  }
-
-  const handleBack = () => {
-    if (location.state?.fromNotifications === true) {
-      navigate(-1)
-      return
-    }
-
-    navigate(detailPath, { replace: true })
   }
 
   return (
@@ -72,7 +81,9 @@ export const ReservationPaymentInfoPage = () => {
           leftAction={
             <IconButton
               aria-label="이전 페이지로 이동"
-              onClick={handleBack}
+              onClick={() =>
+                fromNotifications ? navigate(-1) : returnToDetail()
+              }
               size="xs"
             >
               <BackIcon className="size-6" />
