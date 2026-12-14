@@ -42,6 +42,7 @@ name: HASHI guest navigation smoke
 - extendedWaitUntil:
     visible: '식당 상세 정보'
     timeout: 20000
+- assertVisible: '^${RESTAURANT_NAME}$'
 - runFlow:
     when:
       platform: Android
