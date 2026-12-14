@@ -10,10 +10,13 @@ import { ROUTES } from '@/app/router/path'
 import { PageHeader } from '@/shared/components/PageHeader'
 import {
   noticeDetailOptions,
-  usePublishNoticeMutation,
   useSaveNoticeMutation,
 } from '@/pages/notices/queries/noticeQueries'
-import type { AdminNotice } from '@/pages/notices/api/noticeApi'
+import type {
+  AdminNotice,
+  SendNoticePushBody,
+} from '@/pages/notices/api/noticeApi'
+import { useNoticePublication } from '@/pages/notices/hooks/useNoticePublication'
 import {
   createNoticeDraft,
   noticeErrorMessage,
@@ -85,7 +88,7 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
   const [error, setError] = useState('')
   const [confirmPublish, setConfirmPublish] = useState(false)
   const save = useSaveNoticeMutation()
-  const publish = usePublishNoticeMutation()
+  const publication = useNoticePublication(setSaved)
   const submitting = useRef(false)
   const mounted = useRef(false)
   const allowNavigation = useRef(false)
@@ -104,7 +107,7 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
   const imagesBlocked = images.some((image) => image.status !== 'ready')
   const dirty =
     imagesBlocked || JSON.stringify(body) !== JSON.stringify(baseline)
-  const busy = save.isPending || publish.isPending
+  const busy = save.isPending || publication.isPending
   const blocker = useBlocker(
     () => !allowNavigation.current && (dirty || submitting.current),
   )
@@ -145,16 +148,17 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
     }
   }
 
-  const handlePublish = async () => {
+  const handlePublish = async (push?: SendNoticePushBody) => {
     if (!saved?.noticeId || submitting.current || dirty) return
     submitting.current = true
     setError('')
     try {
-      setSaved(await publish.mutateAsync(saved.noticeId))
-      setConfirmPublish(false)
-    } catch (cause) {
-      setError(noticeErrorMessage(cause))
-      setConfirmPublish(false)
+      const success = await publication.submit({
+        id: saved.noticeId,
+        isPublished: saved.status === 'PUBLISHED',
+        push,
+      })
+      if (success) setConfirmPublish(false)
     } finally {
       submitting.current = false
     }
@@ -194,14 +198,14 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
             >
               {saved?.status === 'PUBLISHED' ? '수정 저장' : '임시 저장'}
             </Button>
-            {saved?.noticeId && saved.status !== 'PUBLISHED' && (
+            {saved?.noticeId && (
               <Button
                 size="sm"
                 type="button"
                 disabled={busy || dirty}
                 onClick={() => setConfirmPublish(true)}
               >
-                게시
+                {saved.status === 'PUBLISHED' ? '푸시 발송' : '게시'}
               </Button>
             )}
           </div>
@@ -212,6 +216,14 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
             className="text-error bg-error/5 rounded-md p-3 text-sm"
           >
             {error}
+          </p>
+        )}
+        {publication.message && (
+          <p
+            role="status"
+            className="text-cool-gray-700 bg-cool-gray-50 rounded-md p-3 text-sm"
+          >
+            {publication.message}
           </p>
         )}
         <fieldset disabled={busy} className="min-w-0 space-y-6">
@@ -265,10 +277,13 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
       <NoticePublicationDialog
         open={confirmPublish}
         noticeTitle={saved?.title ?? ''}
-        isPending={publish.isPending}
+        isPublished={saved?.status === 'PUBLISHED'}
+        isPending={publication.isPending}
         isBlocked={dirty}
+        error={publication.error}
+        retryAfterSeconds={publication.retryAfterSeconds}
         onOpenChange={setConfirmPublish}
-        onPublish={() => void handlePublish()}
+        onPublish={(push) => void handlePublish(push)}
       />
       <Dialog.Root
         type="alertdialog"

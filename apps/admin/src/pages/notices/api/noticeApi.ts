@@ -21,6 +21,12 @@ export type SaveNotice =
     type: NoticeType
   }
 
+// 서버 #377 SendNoticePushRequest. schema 재생성 시 생성 타입으로 통합한다.
+export interface SendNoticePushBody {
+  body: string
+  advertising: boolean
+}
+
 const endpoint = '/api/v1/admin/notices'
 
 export const noticeApi = {
@@ -35,6 +41,8 @@ export const noticeApi = {
     }),
   publish: (id: number) =>
     request<AdminNotice>(`${endpoint}/${id}/publication`, { method: 'post' }),
+  sendPush: (id: number, body: SendNoticePushBody) =>
+    request<null>(`${endpoint}/${id}/push`, { method: 'post', json: body }),
   delete: (id: number) =>
     request<null>(`${endpoint}/${id}`, { method: 'delete' }),
 }

@@ -21,9 +21,26 @@ it.each([null, 7])(
   },
 )
 
-it('does not add unconfirmed push options to publication', async () => {
+it('keeps publication separate from push delivery', async () => {
   await noticeApi.publish(7)
   expect(request).toHaveBeenCalledWith('/api/v1/admin/notices/7/publication', {
     method: 'post',
   })
 })
+
+it.each([false, true])(
+  'sends only the confirmed push fields (advertising=%s)',
+  async (advertising) => {
+    await noticeApi.sendPush(7, {
+      body: '새 소식을 확인해주세요.',
+      advertising,
+    })
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/admin/notices/7/push',
+      {
+        method: 'post',
+        json: { body: '새 소식을 확인해주세요.', advertising },
+      },
+    )
+  },
+)

@@ -8,9 +8,11 @@ import {
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NoticeEditorPage } from '@/pages/notices/NoticeEditorPage'
 import { noticeApi } from '@/pages/notices/api/noticeApi'
+import { AdminApiRequestError } from '@/shared/api/apiResponse'
+import { noticeKeys } from '@/pages/notices/queries/noticeQueries'
 
 vi.mock('@/pages/notices/api/noticeApi', () => ({
   noticeApi: {
@@ -18,6 +20,7 @@ vi.mock('@/pages/notices/api/noticeApi', () => ({
     list: vi.fn(),
     save: vi.fn(),
     publish: vi.fn(),
+    sendPush: vi.fn(),
     delete: vi.fn(),
   },
 }))
@@ -34,10 +37,12 @@ const notice = {
   images: [{ assetId: 'second' }, { assetId: 'first' }],
 }
 
-const openEditor = (path = '/admin/notices/7') => {
-  const client = new QueryClient({
+const openEditor = (
+  path = '/admin/notices/7',
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+  }),
+) => {
   const router = createMemoryRouter(
     [
       { path: '/admin/notices/new', element: <NoticeEditorPage /> },
@@ -59,6 +64,7 @@ describe('notice save and publication', () => {
     vi.mocked(noticeApi.detail).mockReset().mockResolvedValue(notice)
     vi.mocked(noticeApi.save).mockReset()
     vi.mocked(noticeApi.publish).mockReset()
+    vi.mocked(noticeApi.sendPush).mockReset().mockResolvedValue(null)
   })
 
   it('keeps edited text, formatting and existing attachment order after save failure', async () => {
@@ -124,10 +130,9 @@ describe('notice save and publication', () => {
       }),
     )
     await screen.findByText('게시 실패')
-    expect(screen.getByRole('textbox', { name: '공지사항 제목' })).toHaveValue(
-      '기존 공지',
-    )
-    fireEvent.click(screen.getByRole('button', { name: '게시' }))
+    expect(
+      screen.getByRole('textbox', { name: '공지사항 제목', hidden: true }),
+    ).toHaveValue('기존 공지')
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', {
         name: '게시',
@@ -157,6 +162,7 @@ describe('notice type selection', () => {
     vi.mocked(noticeApi.detail).mockReset().mockResolvedValue(notice)
     vi.mocked(noticeApi.save).mockReset()
     vi.mocked(noticeApi.publish).mockReset()
+    vi.mocked(noticeApi.sendPush).mockReset().mockResolvedValue(null)
   })
 
   it('creates a notice with the selected type', async () => {
@@ -212,6 +218,7 @@ describe('notice publication push options', () => {
     vi.mocked(noticeApi.detail).mockReset().mockResolvedValue(notice)
     vi.mocked(noticeApi.save).mockReset()
     vi.mocked(noticeApi.publish).mockReset()
+    vi.mocked(noticeApi.sendPush).mockReset().mockResolvedValue(null)
   })
 
   const openPublication = async () => {
@@ -220,7 +227,11 @@ describe('notice publication push options', () => {
     return within(screen.getByRole('alertdialog'))
   }
 
-  it('uses the saved notice title and accepts a separate body and advertising choice without sending an unsupported push', async () => {
+  it('publishes first and requests push with the entered body and advertising choice', async () => {
+    vi.mocked(noticeApi.publish).mockResolvedValue({
+      ...notice,
+      status: 'PUBLISHED',
+    })
     const dialog = await openPublication()
     const sendPush = dialog.getByRole('checkbox', { name: '푸시 알림 발송' })
     expect(sendPush).not.toBeChecked()
@@ -237,9 +248,17 @@ describe('notice publication push options', () => {
     fireEvent.click(advertising)
     expect(advertising).toBeChecked()
     const publish = dialog.getByRole('button', { name: '게시' })
-    expect(publish).toBeDisabled()
-    fireEvent.submit(publish.closest('form')!)
-    expect(noticeApi.publish).not.toHaveBeenCalled()
+    expect(publish).toBeEnabled()
+    fireEvent.click(publish)
+    await screen.findByText('푸시 발송 요청이 접수되었습니다.')
+    expect(noticeApi.publish).toHaveBeenCalledTimes(1)
+    expect(noticeApi.sendPush).toHaveBeenCalledExactlyOnceWith(7, {
+      body: '새로운 이벤트를 확인하세요.',
+      advertising: true,
+    })
+    expect(
+      vi.mocked(noticeApi.publish).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(noticeApi.sendPush).mock.invocationCallOrder[0])
   })
 
   it('publishes only the notice after push is deselected, even with a blank push body', async () => {
@@ -346,5 +365,215 @@ describe('notice publication push options', () => {
     expect(dialog.getByRole('button', { name: '취소' })).toBeDisabled()
     await act(async () => resolvePublish({ ...notice, status: 'PUBLISHED' }))
     await screen.findByText('게시됨')
+  })
+})
+
+const rejectedPush = (status: number, code: string, message: string) =>
+  new AdminApiRequestError(status, {
+    success: false,
+    code,
+    message,
+    data: null,
+    timestamp: '2026-12-14T00:00:00Z',
+    path: '/api/v1/admin/notices/7/push',
+  })
+
+describe('notice push API recovery', () => {
+  beforeEach(() => {
+    vi.mocked(noticeApi.detail).mockReset().mockResolvedValue(notice)
+    vi.mocked(noticeApi.publish)
+      .mockReset()
+      .mockResolvedValue({ ...notice, status: 'PUBLISHED' })
+    vi.mocked(noticeApi.sendPush).mockReset().mockResolvedValue(null)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const openPush = async (published = false, client?: QueryClient) => {
+    if (published)
+      vi.mocked(noticeApi.detail).mockResolvedValue({
+        ...notice,
+        status: 'PUBLISHED',
+      })
+    openEditor(undefined, client)
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: published ? '푸시 발송' : '게시',
+      }),
+    )
+    const dialog = within(screen.getByRole('alertdialog'))
+    if (!published)
+      fireEvent.click(dialog.getByRole('checkbox', { name: '푸시 알림 발송' }))
+    fireEvent.change(dialog.getByRole('textbox', { name: '푸시 본문' }), {
+      target: { value: '알림 본문' },
+    })
+    return dialog
+  }
+
+  it('does not request push if publication fails and retains the push inputs', async () => {
+    vi.mocked(noticeApi.publish).mockRejectedValueOnce(new Error('게시 실패'))
+    const dialog = await openPush()
+    fireEvent.click(dialog.getByRole('button', { name: '게시' }))
+    await screen.findByText('게시 실패')
+    expect(dialog.getByRole('textbox', { name: '푸시 본문' })).toHaveValue(
+      '알림 본문',
+    )
+    expect(noticeApi.sendPush).not.toHaveBeenCalled()
+    expect(dialog.getByRole('button', { name: '게시' })).toBeEnabled()
+  })
+
+  it('retains successful publication and retries only the failed push request', async () => {
+    vi.mocked(noticeApi.sendPush)
+      .mockRejectedValueOnce(rejectedPush(500, 'COMMON-500', '발송 요청 실패'))
+      .mockResolvedValueOnce(null)
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const dialog = await openPush(false, client)
+    fireEvent.click(dialog.getByRole('checkbox', { name: '광고성 푸시' }))
+    fireEvent.click(dialog.getByRole('button', { name: '게시' }))
+    await screen.findByText(/공지사항은 게시되었습니다.*발송 요청 실패/)
+    expect(screen.getByText('게시됨')).toBeInTheDocument()
+    expect(client.getQueryData(noticeKeys.detail(7))).toMatchObject({
+      noticeId: 7,
+      status: 'PUBLISHED',
+    })
+    expect(dialog.getByRole('textbox', { name: '푸시 본문' })).toHaveValue(
+      '알림 본문',
+    )
+    expect(dialog.getByRole('checkbox', { name: '광고성 푸시' })).toBeChecked()
+    fireEvent.click(dialog.getByRole('button', { name: '푸시 발송' }))
+    await screen.findByText('푸시 발송 요청이 접수되었습니다.')
+    expect(noticeApi.publish).toHaveBeenCalledTimes(1)
+    expect(noticeApi.sendPush).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not cache a mismatched publication response or request push', async () => {
+    vi.mocked(noticeApi.publish).mockResolvedValueOnce({
+      ...notice,
+      noticeId: 99,
+      status: 'PUBLISHED',
+    })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const dialog = await openPush(false, client)
+    fireEvent.click(dialog.getByRole('button', { name: '게시' }))
+    await screen.findByText(/게시 결과를 확인할 수 없습니다/)
+    expect(noticeApi.sendPush).not.toHaveBeenCalled()
+    expect(client.getQueryData(noticeKeys.detail(99))).toBeUndefined()
+    expect(client.getQueryData(noticeKeys.detail(7))).toMatchObject({
+      status: 'DRAFT',
+    })
+  })
+
+  it.each([
+    [409, 'SUPPORT-013', '게시된 공지만'],
+    [404, 'SUPPORT-001', '공지사항을 찾을 수 없습니다'],
+  ] as const)(
+    'keeps %s/%s errors inside the push dialog',
+    async (status, code, text) => {
+      vi.mocked(noticeApi.sendPush).mockRejectedValueOnce(
+        rejectedPush(status, code, '발송 오류'),
+      )
+      const dialog = await openPush(true)
+      fireEvent.click(dialog.getByRole('button', { name: '푸시 발송' }))
+      await waitFor(() =>
+        expect(dialog.getByRole('alert')).toHaveTextContent(text),
+      )
+      expect(dialog.getByRole('textbox', { name: '푸시 본문' })).toHaveValue(
+        '알림 본문',
+      )
+      expect(noticeApi.publish).not.toHaveBeenCalled()
+      expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each(['   ', '가'.repeat(201), '😀'.repeat(101)])(
+    'blocks invalid push text before publishing (%s)',
+    async (body) => {
+      const dialog = await openPush()
+      fireEvent.change(dialog.getByRole('textbox', { name: '푸시 본문' }), {
+        target: { value: body },
+      })
+      const button = dialog.getByRole('button', { name: '게시' })
+      expect(button).toBeDisabled()
+      fireEvent.submit(button.closest('form')!)
+      expect(noticeApi.publish).not.toHaveBeenCalled()
+      expect(noticeApi.sendPush).not.toHaveBeenCalled()
+    },
+  )
+
+  it('accepts 200 UTF-16 units and sends false advertising explicitly for an already published notice', async () => {
+    const dialog = await openPush(true)
+    fireEvent.change(dialog.getByRole('textbox', { name: '푸시 본문' }), {
+      target: { value: '😀'.repeat(100) },
+    })
+    fireEvent.click(dialog.getByRole('button', { name: '푸시 발송' }))
+    await screen.findByText('푸시 발송 요청이 접수되었습니다.')
+    expect(noticeApi.sendPush).toHaveBeenCalledExactlyOnceWith(7, {
+      body: '😀'.repeat(100),
+      advertising: false,
+    })
+    expect(noticeApi.publish).not.toHaveBeenCalled()
+  })
+
+  it('handles the one-minute conflict without automatic retry, then permits a manual request', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.mocked(noticeApi.sendPush)
+      .mockRejectedValueOnce(
+        rejectedPush(
+          409,
+          'SUPPORT-014',
+          '방금 푸시 발송을 요청한 공지입니다. 1분 뒤에 다시 시도해주세요',
+        ),
+      )
+      .mockResolvedValueOnce(null)
+    const dialog = await openPush(true)
+    fireEvent.click(dialog.getByRole('button', { name: '푸시 발송' }))
+    await screen.findByRole('alert')
+    const button = dialog.getByRole('button', { name: '푸시 발송' })
+    expect(button).toBeDisabled()
+    fireEvent.submit(button.closest('form')!)
+    expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+    await act(async () => vi.advanceTimersByTimeAsync(59_000))
+    expect(button).toBeDisabled()
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+    expect(button).toBeEnabled()
+    expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+    fireEvent.click(button)
+    await screen.findByText('푸시 발송 요청이 접수되었습니다.')
+    expect(noticeApi.sendPush).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps uncertain network outcomes on cooldown and never retries automatically', async () => {
+    vi.mocked(noticeApi.sendPush).mockRejectedValueOnce(
+      new TypeError('Failed to fetch'),
+    )
+    const dialog = await openPush(true)
+    fireEvent.click(dialog.getByRole('button', { name: '푸시 발송' }))
+    await screen.findByText(/이미 접수되었을 수 있습니다/)
+    expect(dialog.getByRole('button', { name: '푸시 발송' })).toBeDisabled()
+    expect(noticeApi.sendPush).toHaveBeenCalledTimes(1)
+  })
+
+  it('locks inputs and navigation while a push request is pending', async () => {
+    let resolvePush!: (value: null) => void
+    vi.mocked(noticeApi.sendPush).mockReturnValue(
+      new Promise((resolve) => {
+        resolvePush = resolve
+      }),
+    )
+    const dialog = await openPush(true)
+    const form = dialog
+      .getByRole('button', { name: '푸시 발송' })
+      .closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(() => expect(noticeApi.sendPush).toHaveBeenCalledTimes(1))
+    expect(dialog.getByRole('textbox', { name: '푸시 본문' })).toBeDisabled()
+    expect(dialog.getByRole('checkbox', { name: '광고성 푸시' })).toBeDisabled()
+    expect(dialog.getByRole('button', { name: '취소' })).toBeDisabled()
+    await act(async () => resolvePush(null))
+    await screen.findByText('푸시 발송 요청이 접수되었습니다.')
   })
 })
