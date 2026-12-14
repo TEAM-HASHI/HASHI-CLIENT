@@ -14,6 +14,10 @@ vi.mock('../features/notifications/nativeNotifications', () => ({
     getSnapshot: vi.fn(),
   },
 }))
+vi.mock('../features/auth/nativeAppAuth', () => ({
+  refreshNotificationDevice: () => nativeNotifications.refresh(),
+  requestNotificationPermission: () => nativeNotifications.requestPermission(),
+}))
 const state = {
   installationId: '0e2bea9b-9727-48b7-9a5e-acbd890d85e9',
   platform: 'IOS' as const,

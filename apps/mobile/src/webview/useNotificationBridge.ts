@@ -6,6 +6,10 @@ import {
   type NotificationReply,
 } from '@hashi/mobile-webview-protocol/notifications'
 import { nativeNotifications } from '../features/notifications/nativeNotifications'
+import {
+  refreshNotificationDevice,
+  requestNotificationPermission,
+} from '../features/auth/nativeAppAuth'
 import { NotificationRegistrationError } from '../features/notifications/notificationDevice'
 import { getNavigationTarget } from './webviewNavigation'
 
@@ -42,8 +46,8 @@ export const useNotificationBridge = (
         await nativeNotifications.openSettings()
       const state =
         value.action === 'request-permission'
-          ? await nativeNotifications.requestPermission()
-          : await nativeNotifications.refresh()
+          ? await requestNotificationPermission()
+          : await refreshNotificationDevice()
       const identity = { id: value.id, documentId: value.documentId }
       respond(
         state

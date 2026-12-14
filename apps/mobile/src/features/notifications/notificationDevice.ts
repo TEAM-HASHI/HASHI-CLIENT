@@ -110,12 +110,15 @@ export const createNotificationDevice = (deps: Dependencies) => {
       const version = generation
       return enqueue(() => refresh(accessToken, version))
     },
-    requestPermission: async () => {
+    requestPermission: async (
+      refreshCurrent?: () => Promise<NotificationDeviceState | null>,
+    ) => {
       const version = generation
       if (!(await canRefresh(version))) return null
       // A system permission prompt may remain open indefinitely; it is not a write.
       await deps.requestPermission()
       if (paused || version !== generation) return null
+      if (refreshCurrent) return refreshCurrent()
       return enqueue(() => refresh(undefined, version))
     },
     openSettings: () => deps.openSettings(),

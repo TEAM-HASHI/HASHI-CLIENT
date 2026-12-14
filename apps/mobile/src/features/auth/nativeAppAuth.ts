@@ -5,6 +5,7 @@ import {
   getRandomBytesAsync,
 } from 'expo-crypto'
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store'
+import type { NotificationDeviceState } from '@hashi/mobile-webview-protocol/notifications'
 
 import { createAppAuthApi } from './appAuthApi'
 import { createAppAuthSession } from './appAuthSession'
@@ -36,21 +37,25 @@ let deviceBindingRetry: Promise<void> | undefined
 let notificationWrites = Promise.resolve()
 
 const bindDevice = async (access: string, isCurrent: () => boolean) => {
-  if (!isCurrent()) return
+  if (!isCurrent()) return null
   const attempt = ++bindingAttempt
   nativeNotifications.finishLogout()
   pendingDeviceBinding = true
   try {
-    await nativeNotifications.bind(access)
+    const state = await nativeNotifications.bind(access)
     if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = false
-  } catch {
+    return state
+  } catch (error) {
     if (isCurrent() && attempt === bindingAttempt) pendingDeviceBinding = true
+    throw error
   }
 }
 
 const session = createAppAuthSession({
   ...api,
-  onAuthenticated: bindDevice,
+  async onAuthenticated(access, isCurrent) {
+    await bindDevice(access, isCurrent)
+  },
   async logout(refresh) {
     await notificationWrites
     let id: string | undefined
@@ -145,6 +150,24 @@ export const retryPendingDeviceBinding = () => {
     })
   return deviceBindingRetry
 }
+
+export const refreshNotificationDevice = async () => {
+  const generation = notificationAuthGeneration
+  let registration: Promise<NotificationDeviceState | null> | undefined
+  const authenticated = await session.withAccessToken(async (access) => {
+    registration = bindDevice(
+      access,
+      () => generation === notificationAuthGeneration,
+    )
+    // Keep token lookup and device HTTP work outside the auth/handoff queue.
+    void registration.catch(() => undefined)
+  })
+  if (generation !== notificationAuthGeneration) return null
+  return authenticated ? (registration ?? null) : nativeNotifications.refresh()
+}
+
+export const requestNotificationPermission = () =>
+  nativeNotifications.requestPermission(refreshNotificationDevice)
 
 export const nativeAppAuth = {
   login: session.login,
