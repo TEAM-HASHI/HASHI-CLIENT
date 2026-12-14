@@ -1,3 +1,4 @@
+import { toastQueue } from '@hashi/hds-ui'
 import '@testing-library/jest-dom/vitest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -121,6 +122,7 @@ describe('ProfileNewPage', () => {
 
   afterEach(() => {
     cleanup()
+    toastQueue.clear()
     mockNavigate.mockClear()
     mockedRequestOnboarding.mockReset()
     mockedUploadProfileImage.mockReset()
@@ -261,6 +263,46 @@ describe('ProfileNewPage', () => {
       expect(screen.getByRole('button', { name: '다시 인증' })).toBeEnabled()
       expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
     })
+
+    it.each(['phone number', 'auth session'] as const)(
+      'does not show an error toast when confirmation is cancelled by a change of %s',
+      async (changed) => {
+        const addToast = vi.spyOn(toastQueue, 'add')
+        const implementation = vi.mocked(request).getMockImplementation()!
+        let confirmSignal: AbortSignal | undefined
+        let rejectConfirmation!: (error: Error) => void
+        vi.mocked(request).mockImplementation((path, options) => {
+          if (!path.endsWith('/phone/confirm'))
+            return implementation(path, options)
+          confirmSignal = options?.signal ?? undefined
+          return new Promise((_resolve, reject) => {
+            rejectConfirmation = reject
+          })
+        })
+
+        setOnboardingSession()
+        renderProfileNewPage()
+        fireEvent.click(await issueChallenge())
+        await waitFor(() => expect(confirmSignal).toBeDefined())
+
+        if (changed === 'phone number') {
+          fireEvent.change(screen.getByLabelText('휴대폰 번호'), {
+            target: { value: '01098765432' },
+          })
+        } else {
+          act(() => setOnboardingSession())
+        }
+
+        expect(confirmSignal?.aborted).toBe(true)
+        await act(async () => {
+          rejectConfirmation(
+            new DOMException('Request was aborted', 'AbortError'),
+          )
+        })
+
+        expect(addToast).not.toHaveBeenCalled()
+      },
+    )
 
     it('ignores a late confirmation after the phone number changes', async () => {
       const implementation = vi.mocked(request).getMockImplementation()!

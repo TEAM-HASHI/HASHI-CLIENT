@@ -13,6 +13,7 @@ import {
   getAuthSessionVersion,
   subscribeAuthSession,
 } from '@/shared/auth/authSession'
+import { captureError } from '@/shared/lib/sentry'
 
 interface Challenge {
   challengeId: string
@@ -28,6 +29,9 @@ export const checkIsVerifiablePhoneNumber = (phone: string) =>
 
 const INSTRUCTIONS = '문자를 보낸 후 인증확인을 눌러주세요'
 const EXPIRED_MESSAGE = '인증 시간이 만료되었어요. 다시 시도해주세요.'
+
+const isCurrentVerification = (signal: AbortSignal, sessionVersion: number) =>
+  !signal.aborted && getAuthSessionVersion() === sessionVersion
 
 const openSmsComposer = (href: string) => {
   const link = document.createElement('a')
@@ -58,10 +62,15 @@ export const usePhoneVerification = ({
       challenge?: Challenge
       phone: string
       signal: AbortSignal
+      sessionVersion: number
     }) =>
       challenge
         ? confirmPhoneChallenge(scope, phone, challenge.challengeId, signal)
         : issuePhoneChallenge(scope, phone, signal),
+    // The verification field handles errors without the default mutation toast.
+    onError: (error, { signal, sessionVersion }) => {
+      if (isCurrentVerification(signal, sessionVersion)) captureError(error)
+    },
     retry: false,
   })
 
@@ -122,7 +131,7 @@ export const usePhoneVerification = ({
     const sessionVersion = getAuthSessionVersion()
     const startedAt = Date.now()
     const isCurrent = () =>
-      !controller.signal.aborted && getAuthSessionVersion() === sessionVersion
+      isCurrentVerification(controller.signal, sessionVersion)
     pending.current = controller
     setErrorMessage('')
 
@@ -131,6 +140,7 @@ export const usePhoneVerification = ({
         challenge,
         phone,
         signal: controller.signal,
+        sessionVersion,
       })
       if (!isCurrent()) return
       if (typeof result === 'boolean') {
