@@ -48,7 +48,7 @@ const args = process.argv.slice(2);
 const fixture = JSON.parse(process.env.TEST_FIXTURE);
 const state = JSON.parse(fs.readFileSync(process.env.TEST_STATE, 'utf8'));
 const calls = fs.readFileSync(process.env.TEST_LOG, 'utf8').trim().split('\\n').filter(Boolean).map(JSON.parse);
-fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI }) + '\\n');
+fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI, onboardingPhone: process.env.VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED }) + '\\n');
 if (args.includes('deploy')) {
   if (process.env.FAIL_DEPLOY) process.exit(1);
   console.log(fixture.deployOutput ?? '${deploymentUrl}');
@@ -158,6 +158,25 @@ test('preview build uses the fixed callback rather than a changing deployment or
     result.calls[0].redirect,
     'https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao',
   )
+})
+
+test('enables onboarding phone verification only for the selected QA preview', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(
+    build.env.ENABLE_OCTOMO_SIGNUP_QA,
+    "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 314 }}",
+  )
+
+  for (const enabled of ['true', 'false']) {
+    const result = runStep('Build Vercel Output', {
+      ENABLE_OCTOMO_SIGNUP_QA: enabled,
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(
+      result.calls[0].onboardingPhone,
+      enabled === 'true' ? 'true' : undefined,
+    )
+  }
 })
 
 function aliasWrites(result) {

@@ -11,6 +11,7 @@ import {
   checkProfileAvailability,
   type AvailabilityField,
 } from '@/features/profile/api/checkProfileAvailability'
+import { PROFILE_PHONE_DUPLICATE_MESSAGE } from '@/features/profile/utils/profileApiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { isApiError } from '@/shared/api/apiError'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
@@ -68,6 +69,12 @@ const useFieldAvailability = (
     isApiError(query.error) && query.error.code === 'COMMON-400'
       ? query.error.fieldErrors.find((error) => error.field === field)?.reason
       : undefined
+  const isDuplicatePhone =
+    field === 'phone' &&
+    (query.isError
+      ? isApiError(query.error) && query.error.code === 'USER-003'
+      : query.data?.available === false)
+
   return {
     canSubmit:
       !needsCheck ||
@@ -78,9 +85,11 @@ const useFieldAvailability = (
     errorMessage:
       !needsCheck || readyValue !== value
         ? ''
-        : query.isError
-          ? (validationMessage ?? getErrorPresentation(query.error).message)
-          : (query.data?.message ?? ''),
+        : isDuplicatePhone
+          ? PROFILE_PHONE_DUPLICATE_MESSAGE
+          : query.isError
+            ? (validationMessage ?? getErrorPresentation(query.error).message)
+            : (query.data?.message ?? ''),
     onBlur: () => {
       if (!needsCheck) return
       setReadyValue(value)

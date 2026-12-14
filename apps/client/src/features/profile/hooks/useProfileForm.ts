@@ -37,6 +37,7 @@ interface UseProfileFormOptions {
     email: string
   }>
   requireChanges?: boolean
+  validatePhoneNumber?: (phone: string) => boolean
 }
 
 export type ProfileFieldName = Exclude<keyof ProfileDraft, 'profileImageChange'>
@@ -49,6 +50,7 @@ const PROFILE_IMAGE_MAX_FILE_SIZE_ERROR_MESSAGE =
 export const useProfileForm = ({
   initialValues = {},
   requireChanges = false,
+  validatePhoneNumber = checkIsValidPhoneNumber,
 }: UseProfileFormOptions = {}) => {
   const [initialProfile] = useState(() => ({ ...initialValues }))
   const [profileImageChange, setProfileImageChange] =
@@ -86,7 +88,7 @@ export const useProfileForm = ({
 
   const isNicknameValid = trimmedNickname.length > 0
   const isBirthDateValid = checkIsValidBirthDate(normalizedBirthDate)
-  const isPhoneNumberValid = checkIsValidPhoneNumber(normalizedPhoneNumber)
+  const isPhoneNumberValid = validatePhoneNumber(normalizedPhoneNumber)
   const isEmailValid = checkIsValidEmail(trimmedEmail)
   const hasChanges =
     profileImageChange.type !== 'keep' ||
@@ -121,7 +123,7 @@ export const useProfileForm = ({
     phoneNumber:
       serverFieldErrors.phoneNumber ??
       (!isPhoneNumberValid && checkShouldShowError('phoneNumber')
-        ? '올바른 휴대폰 번호를 입력해주세요.'
+        ? '올바른 휴대폰 번호를 입력해 주세요.'
         : ''),
     englishName: serverFieldErrors.englishName ?? '',
     email:

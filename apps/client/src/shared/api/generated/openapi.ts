@@ -2499,6 +2499,8 @@ export interface components {
             email?: string;
             profileImageUrl?: string;
             profileImage?: components["schemas"]["MediaImage"];
+            phoneVerified?: boolean;
+            phoneVerificationEnabled?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseMyInfoResponse: {

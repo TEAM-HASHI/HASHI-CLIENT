@@ -24,25 +24,30 @@ const createErrorResponse = (
   )
 
 describe('profileApiError', () => {
-  it('maps duplicated field errors to profile form fields', () => {
-    const setFieldError = vi.fn()
-    const setFormError = vi.fn()
+  it.each([
+    ['USER-001', 'nickname', '중복된 닉네임입니다', '중복된 닉네임입니다'],
+    [
+      'USER-003',
+      'phoneNumber',
+      '중복된 전화번호입니다.',
+      '이미 사용 중인 휴대폰 번호예요.',
+    ],
+  ])(
+    'maps %s to the profile form',
+    (code, field, serverMessage, expectedMessage) => {
+      const setFieldError = vi.fn()
+      const setFormError = vi.fn()
 
-    const handled = applyProfileApiError(
-      createErrorResponse('USER-001', 409, '중복된 닉네임입니다'),
-      {
-        setFieldError,
-        setFormError,
-      },
-    )
+      const handled = applyProfileApiError(
+        createErrorResponse(code, 409, serverMessage),
+        { setFieldError, setFormError },
+      )
 
-    expect(handled).toBe(true)
-    expect(setFieldError).toHaveBeenCalledWith(
-      'nickname',
-      '중복된 닉네임입니다',
-    )
-    expect(setFormError).not.toHaveBeenCalled()
-  })
+      expect(handled).toBe(true)
+      expect(setFieldError).toHaveBeenCalledWith(field, expectedMessage)
+      expect(setFormError).not.toHaveBeenCalled()
+    },
+  )
 
   it('maps COMMON-400 field errors to profile form fields', () => {
     const setFieldError = vi.fn()

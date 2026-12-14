@@ -22,6 +22,8 @@ describe('WebView navigation boundaries', () => {
       'https://maps.google.com',
       'tel:0312345678',
       'mailto:help@hashi.kr',
+      'sms:16663538?body=code%201234',
+      'sms:16663538&body=code%201234',
     ]) {
       expect(getNavigationTarget(url, origin)).toBe('external')
     }
@@ -29,6 +31,8 @@ describe('WebView navigation boundaries', () => {
       'javascript:alert(1)',
       'file:///etc/passwd',
       'intent://example',
+      'sms:somewhere?body=code',
+      'sms:16663538?body=code&other=detail',
       'http://qa.hashi.kr',
       'invalid',
     ]) {
