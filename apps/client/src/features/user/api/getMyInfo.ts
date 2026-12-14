@@ -8,6 +8,7 @@ export type MyInfo = {
   englishName?: string
   birthDate: string
   phoneNumber: string
+  phoneVerificationEnabled?: boolean
   email: string
   profileImageUrl?: string | null
 }
@@ -29,6 +30,7 @@ export const getMyInfo = async (): Promise<MyInfo> => {
     englishName: response.nameEng,
     birthDate: response.birthDate,
     phoneNumber: response.phone,
+    phoneVerificationEnabled: response.phoneVerificationEnabled,
     email: response.email,
     profileImageUrl: response.profileImageUrl ?? null,
   }

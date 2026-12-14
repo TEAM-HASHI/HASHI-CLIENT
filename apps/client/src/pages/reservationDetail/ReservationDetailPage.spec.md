@@ -6,6 +6,12 @@
 - 예약 진행 단계, 예약 접수 정보, 예약 안내 문구, 하단 액션을 한 화면에서 제공합니다.
 - `reservationId` route param을 기반으로 예약 상세 API를 조회해 화면 데이터를 구성합니다.
 
+## HASHI-307 예약 실패 결과
+
+- [handoff (2차) 예약 실패 결과](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=13086-33061&m=dev) 기준. 로그인 전용 경로 `/reservations/:reservationId/failure`에서는 예약 상세 API가 `FAILED`를 응답할 때만 결과를 표시한다. 대안 식당까지 거절됐다는 알림만 이 경로로 이동하며, 기본 상세나 일반 대안 안내의 경로는 변경하지 않는다.
+- 기존 `GET /api/v1/reservations/{reservationId}`와 상세 query를 재사용한다. 식당명·사진·지역·음식 종류·방문 일시·인원에는 응답을 사용하며, 이전 API의 누락된 지역·음식 종류는 숨긴다. 문의하기는 기존 채널, 다른 식당 찾아보기는 홈, 뒤로가기는 소식 알림으로 연결한다.
+- 취소·권한 없음·예약 없음 처리와 일반 대안 알림 흐름은 유지한다. 테스트는 알림 진입 표시, 실제 응답 데이터, 홈 이동·문의·뒤로가기와 기존 취소 차단을 확인한다.
+
 ## Route
 
 - HASHI-266: `location.state.fromNotifications === true`로 진입한 경우 뒤로가기는 `navigate(-1)`로 알림 목록에 복귀한다. 기존 예약 목록/예약 요청 진입 정책과 auth guard는 유지한다.

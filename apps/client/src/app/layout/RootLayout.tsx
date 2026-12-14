@@ -1,3 +1,5 @@
+import { SeoProvider } from '@/shared/seo'
+import { PrerenderSnapshotCleanup } from '@/app/providers/PrerenderSnapshotCleanup'
 import { useEffect, useRef, useState } from 'react'
 import type { FallbackProps } from 'react-error-boundary'
 import {
@@ -103,29 +105,32 @@ export const RootLayout = () => {
   }, [pagePath])
 
   return (
-    <PageFixedAreaProvider container={fixedArea}>
-      <div ref={frameRef}>
-        <main
-          data-page-scroll
-          aria-label="페이지 콘텐츠"
-          tabIndex={0}
-          className="app-page-scroll bg-white"
-        >
-          <div className="app-page-scroll-content">
-            <AsyncBoundary
-              FallbackComponent={RouteErrorFallback}
-              resetKeys={[routeResetKey]}
-            >
-              <AuthSessionRestoreGate pathname={pathname}>
-                <Outlet />
-                <RestaurantCollectionSave key={pagePath} />
-              </AuthSessionRestoreGate>
-            </AsyncBoundary>
-          </div>
-        </main>
-        <div ref={setFixedArea} data-page-fixed-root />
-      </div>
-      <AppToastRegion compact={pathname === ROUTES.map} />
-    </PageFixedAreaProvider>
+    <SeoProvider>
+      <PageFixedAreaProvider container={fixedArea}>
+        <div ref={frameRef}>
+          <main
+            data-page-scroll
+            aria-label="페이지 콘텐츠"
+            tabIndex={0}
+            className="app-page-scroll bg-white"
+          >
+            <div className="app-page-scroll-content">
+              <AsyncBoundary
+                FallbackComponent={RouteErrorFallback}
+                resetKeys={[routeResetKey]}
+              >
+                <AuthSessionRestoreGate pathname={pathname}>
+                  <PrerenderSnapshotCleanup />
+                  <Outlet />
+                  <RestaurantCollectionSave key={pagePath} />
+                </AuthSessionRestoreGate>
+              </AsyncBoundary>
+            </div>
+          </main>
+          <div ref={setFixedArea} data-page-fixed-root />
+        </div>
+        <AppToastRegion compact={pathname === ROUTES.map} />
+      </PageFixedAreaProvider>
+    </SeoProvider>
   )
 }

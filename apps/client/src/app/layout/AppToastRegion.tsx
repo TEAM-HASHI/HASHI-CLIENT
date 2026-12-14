@@ -4,13 +4,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import {
-  CheckIcon,
-  CopyIcon,
-  LinkIcon,
-  MapToastWarningIcon,
-  SearchToastWarningIcon,
-} from '@hashi/hds-icons'
+import { CheckIcon, CopyIcon, LinkIcon } from '@hashi/hds-icons'
 import { ToastRegion, toastQueue } from '@hashi/hds-ui'
 import {
   isToastMessage,
@@ -20,6 +14,7 @@ import {
   type ToastIcon,
   type ToastMessage,
 } from '@hashi/mobile-webview-protocol/toast'
+import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
 import { getNativeNavigation } from '@/shared/navigation/nativeNavigation'
 
 const webPosition =
@@ -40,13 +35,16 @@ const getToastIcon = (
   icon: ReactNode,
   supportsArtwork: boolean,
 ): ToastIcon | undefined => {
-  if (!isValidElement(icon)) return
+  if (!isValidElement<{ bridgeId?: unknown }>(icon)) return
   if (icon.type === LinkIcon) return 'link'
   if (icon.type === CheckIcon) return 'check'
   if (!supportsArtwork) return
   if (icon.type === CopyIcon) return 'copy'
-  if (icon.type === MapToastWarningIcon) return 'map-toast-warning'
-  if (icon.type === SearchToastWarningIcon) return 'search-toast-warning'
+  if (icon.type === WarningToastBridgeIcon) {
+    const { bridgeId } = icon.props
+    if (bridgeId === 'map-toast-warning' || bridgeId === 'search-toast-warning')
+      return bridgeId
+  }
 }
 
 const subscribe = (callback: () => void) => toastQueue.subscribe(callback)

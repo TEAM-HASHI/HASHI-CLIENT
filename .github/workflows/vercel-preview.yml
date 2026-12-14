@@ -90,13 +90,18 @@ jobs:
       - name: Build Vercel Output
         env:
           VITE_KAKAO_REDIRECT_URI: https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao
-        run: pnpm exec vercel build --token="$VERCEL_TOKEN"
+          ENABLE_OCTOMO_SIGNUP_QA: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 314 }}
+        run: |
+          if [ "$ENABLE_OCTOMO_SIGNUP_QA" = "true" ]; then
+            export VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED=true
+          fi
+          pnpm exec vercel build --token="$VERCEL_TOKEN"
 
       - name: Deploy Preview
         id: deploy
         shell: bash
         run: |
-          url=$(pnpm exec vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          url=$(pnpm exec vercel deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN")
 
           node - "$url" <<'NODE'
             const { spawnSync } = require("node:child_process");

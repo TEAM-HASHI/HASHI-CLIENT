@@ -48,7 +48,7 @@ const args = process.argv.slice(2);
 const fixture = JSON.parse(process.env.TEST_FIXTURE);
 const state = JSON.parse(fs.readFileSync(process.env.TEST_STATE, 'utf8'));
 const calls = fs.readFileSync(process.env.TEST_LOG, 'utf8').trim().split('\\n').filter(Boolean).map(JSON.parse);
-fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI }) + '\\n');
+fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI, onboardingPhone: process.env.VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED }) + '\\n');
 if (args.includes('deploy')) {
   if (process.env.FAIL_DEPLOY) process.exit(1);
   console.log(fixture.deployOutput ?? '${deploymentUrl}');
@@ -160,6 +160,25 @@ test('preview build uses the fixed callback rather than a changing deployment or
   )
 })
 
+test('enables onboarding phone verification only for the selected QA preview', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(
+    build.env.ENABLE_OCTOMO_SIGNUP_QA,
+    "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 314 }}",
+  )
+
+  for (const enabled of ['true', 'false']) {
+    const result = runStep('Build Vercel Output', {
+      ENABLE_OCTOMO_SIGNUP_QA: enabled,
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(
+      result.calls[0].onboardingPhone,
+      enabled === 'true' ? 'true' : undefined,
+    )
+  }
+})
+
 function aliasWrites(result) {
   return result.calls
     .filter(
@@ -198,6 +217,13 @@ test('points both QA aliases at the same immutable URL used by Lighthouse', () =
     result.output,
     'url=https://hashi-client-abc123-gyeongbinmins-projects.vercel.app\npreview_url=https://hashi-client-qa-gyeongbinmins-projects.vercel.app\n',
   )
+})
+
+test('uploads prebuilt output as a tgz archive to avoid per-file upload limits', () => {
+  const result = runStep('Deploy Preview')
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.calls[0].args.includes('--prebuilt'))
+  assert.ok(result.calls[0].args.includes('--archive=tgz'))
 })
 
 test('failed deployment never updates the shared alias or publishes success outputs', () => {

@@ -253,6 +253,31 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible()
 })
 
+test('publishes map SEO and real restaurant links without changing panel selection', async ({
+  page,
+}) => {
+  await expect(page).toHaveTitle(
+    '도쿄 맛집 지도 | 지역별 식당 탐색·예약 | HASHI',
+  )
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://www.hashi.kr/map',
+  )
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'index, follow',
+  )
+  const link = page.getByRole('link', {
+    name: '코코네 돈카츠 신도심점 상세 보기',
+  })
+  await expect(link).toHaveAttribute('href', '/restaurants/1')
+  await link.click()
+  await expect(page).toHaveURL(/\/map$/)
+  await expect(
+    page.getByRole('button', { name: '선택한 식당 닫기' }),
+  ).toBeVisible()
+})
+
 test('exposed map, category and search receive real pointer clicks', async ({
   page,
 }) => {
@@ -263,7 +288,7 @@ test('exposed map, category and search receive real pointer clicks', async ({
   await page.getByRole('button', { name: '전체 지역 보기' }).click()
   await page.getByRole('button', { name: '카페', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+    page.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
   ).toBeVisible()
   await page.getByRole('searchbox').click()
   await expect(page).toHaveURL(/\/search$/)
@@ -292,7 +317,7 @@ test('exposed map, category and search receive real pointer clicks', async ({
   await page.getByRole('button', { name: '지도 검색어 지우기' }).click()
   await page.getByRole('button', { name: '전체', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
+    page.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
   ).toBeVisible()
 })
 
@@ -617,7 +642,7 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
     await route.fallback()
   })
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   const panel = page.getByRole('region', { name: '선택한 식당', exact: true })
   try {
@@ -709,7 +734,7 @@ test('next-page loading keeps loaded restaurants and announces progress', async 
     const loading = panel.getByRole('status')
     await expect(loading).toHaveText('식당 목록을 불러오고 있어요.')
     await expect(
-      panel.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
+      panel.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
     ).toBeVisible()
     await page.screenshot({
       path: test.info().outputPath('figma-next-page-loading.png'),
@@ -812,7 +837,7 @@ test('dragging the handle expands the sheet and body scroll survives collapse', 
 test('expanded detail contains focus, has sticky headings and restores the photo trigger', async ({
   page,
 }) => {
-  const trigger = page.getByRole('button', {
+  const trigger = page.getByRole('link', {
     name: '코코네 돈카츠 신도심점 상세 보기',
   })
   await trigger.click()
@@ -867,7 +892,7 @@ test('API photo gallery keeps the expanded sheet open after closing its viewer a
   page,
 }) => {
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   const detail = page.getByRole('dialog', {
@@ -950,7 +975,7 @@ for (const viewport of [
     ).toBeInViewport()
     await page.getByRole('button', { name: '카페', exact: true }).click()
     await expect(
-      page.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+      page.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeInViewport()
   })
 }
@@ -959,7 +984,7 @@ test('leaving expanded detail restores a keyboard entry into the summary', async
   page,
 }) => {
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   await page.keyboard.press('Escape')
@@ -978,7 +1003,7 @@ test('external login restores map filters and expanded detail after a fresh docu
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: '음식점', exact: true }).click()
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   await page.getByRole('tab', { name: '메뉴', exact: true }).click()
