@@ -19,6 +19,9 @@ export const getRestaurantReservationNewPath = (restaurantId: string) =>
 export const getReservationDetailPath = (reservationId: string) =>
   generatePath(ROUTES.reservationDetail, { reservationId })
 
+export const getReservationFailurePath = (reservationId: string) =>
+  generatePath(ROUTES.reservationFailure, { reservationId })
+
 export const getReservationPaymentInfoPath = (reservationId: string) =>
   generatePath(ROUTES.reservationPaymentInfo, { reservationId })
 

@@ -1,4 +1,9 @@
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import {
+  matchPath,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { useReservationDetailCancellation } from '@/pages/reservationDetail/hooks/useReservationDetailCancellation'
@@ -41,12 +46,21 @@ export const useReservationDetailPage = () => {
   const reservationId = parseReservationId(params.reservationId)
   const reservationDetailQuery = useReservationDetailQuery(reservationId)
   const reservationDetail = reservationDetailQuery.data
+  const isFailureRoute = !!matchPath(
+    ROUTES.reservationFailure,
+    location.pathname,
+  )
+  const failedReservation =
+    isFailureRoute && reservationDetail?.reservationStatus === 'FAILED'
+      ? reservationDetail
+      : null
   const isBlockedReservationStatus = reservationDetail
     ? checkIsReservationDetailBlockedStatus(reservationDetail.reservationStatus)
     : false
-  const viewModel = reservationDetail
-    ? createReservationDetailViewModel(reservationDetail)
-    : null
+  const viewModel =
+    reservationDetail && !failedReservation
+      ? createReservationDetailViewModel(reservationDetail)
+      : null
   const isReservationRequestEntry = checkIsReservationRequestEntryState(
     location.state,
   )
@@ -83,18 +97,21 @@ export const useReservationDetailPage = () => {
   }
 
   return {
+    failedReservation,
     error: reservationDetailQuery.error,
     isInvalidReservationId: reservationId === null,
     isLoading: reservationDetailQuery.isPending,
     canCancelReservation,
     isNotFound:
       isBlockedReservationStatus ||
+      (isFailureRoute && !!reservationDetail && !failedReservation) ||
       checkIsNotFoundError(reservationDetailQuery.error) ||
       (checkHasHttpStatus(reservationDetailQuery.error) &&
         reservationDetailQuery.error.status === 403),
     viewModel,
     handleBack,
     handleContact,
+    handleFindAnotherRestaurant: () => navigate(ROUTES.home),
     ...cancellation,
   }
 }
