@@ -27,12 +27,10 @@ import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNot
 import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
 import type { ServiceNoticeSummary } from '@/pages/notifications/types'
 import { useServiceNotices } from '@/pages/notifications/hooks/useServiceNotices'
-import { useNoticeSession } from '@/features/notice/hooks/useNoticeSession'
+import { useNotificationSession } from '@/features/notification/queries/useNotificationSession'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
-import type {
-  NewsNotificationTypes,
-  NotificationDestinationTypes,
-} from '@/pages/notifications/types'
+import { NotFoundPage } from '@/pages/notFound/NotFoundPage'
+import type { NewsNotificationTypes } from '@/pages/notifications/types'
 import {
   readNotificationHistory,
   saveNotificationHistory,
@@ -49,7 +47,13 @@ import {
 const PAGE_SIZE = 10
 
 export const NotificationsPage = () => {
-  const { version, isAuthenticated } = useNoticeSession()
+  const { version, isAuthenticated } = useNotificationSession()
+  const location = useLocation()
+  if (
+    (location.state as { notificationTargetUnavailable?: boolean } | null)
+      ?.notificationTargetUnavailable
+  )
+    return <NotFoundPage />
   return <NotificationsContent key={`${version}:${isAuthenticated}`} />
 }
 
@@ -59,19 +63,17 @@ const NotificationsContent = () => {
   const location = useLocation()
   const navigationType = useNavigationType()
   const { isAuthenticated } = useAuthStatus()
-  const isMember =
-    isAuthenticated ||
-    (import.meta.env.DEV && params.get('previewUser') === 'member')
+  const isMember = isAuthenticated
   const [restoration] = useState(() =>
     navigationType === 'POP'
       ? readNotificationHistory(location.key, getAuthSessionVersion(), isMember)
       : null,
   )
-  const news = useNotificationNews(isMember, restoration?.news)
   const newsScroll = useRef(restoration?.newsScroll ?? 0)
   const noticeParam = params.get('notice')
   const activeTab =
     noticeParam !== null || params.get('tab') === 'notice' ? 'notice' : 'news'
+  const news = useNotificationNews(activeTab === 'news', restoration?.news)
   const service = useServiceNotices(
     activeTab === 'notice',
     noticeParam,
@@ -82,9 +84,16 @@ const NotificationsContent = () => {
   const previousView = useRef<string | null>(null)
   const unavailableEntry = useRef<string | null>(null)
 
-  const saveHistory = (selectedNews?: NewsNotificationTypes) => {
-    if (activeTab === 'news') newsScroll.current = getPageScrollY()
+  const saveHistory = () => {
+    if (
+      activeTab === 'news' &&
+      !news.isRestoring &&
+      news.state.status === 'success' &&
+      previousView.current === 'news'
+    )
+      newsScroll.current = getPageScrollY()
     else if (
+      activeTab === 'notice' &&
       noticeParam === null &&
       !service.isLoading &&
       !service.isRestoring &&
@@ -95,29 +104,28 @@ const NotificationsContent = () => {
       entryKey: location.key,
       sessionVersion: getAuthSessionVersion(),
       isMember,
-      news: {
-        ...news.snapshot,
-        readIds: selectedNews
-          ? [...new Set([...news.snapshot.readIds, selectedNews.id])]
-          : news.snapshot.readIds,
-      },
+      news: news.snapshot,
       newsScroll: newsScroll.current,
       noticeScroll: listScroll.current,
       noticeVisibleCount: service.pageCount * PAGE_SIZE,
     })
   }
 
-  const handleNewsSelect = (
-    notification: NewsNotificationTypes,
-    destination: NotificationDestinationTypes,
-  ) => {
-    news.onSelect(notification)
-    saveHistory(notification)
+  const handleNewsSelect = async (notification: NewsNotificationTypes) => {
+    saveHistory()
+    const destination = await news.onSelect(notification)
+    if (!destination) return
     const state = {
       fromNotifications: true,
       notificationDestination: destination,
     }
     switch (destination.kind) {
+      case 'unavailable':
+        navigate(
+          { pathname: location.pathname, search: location.search },
+          { state: { ...state, notificationTargetUnavailable: true } },
+        )
+        break
       case 'reservationDetail':
         navigate(
           notification.kind === 'alternativeReservationUnavailable'
@@ -137,6 +145,12 @@ const NotificationsContent = () => {
         break
       case 'mypage':
         navigate(ROUTES.mypage, { state })
+        break
+      case 'canceledReservations':
+        navigate(
+          { pathname: ROUTES.myReservations, search: '?status=CANCELED' },
+          { state },
+        )
         break
       case 'paymentInfo':
         navigate(getReservationPaymentInfoPath(destination.reservationId), {
@@ -186,6 +200,16 @@ const NotificationsContent = () => {
     const view = noticeParam !== null ? `detail:${noticeParam}` : activeTab
     if (previousView.current === view) return
     if (
+      view === 'news' &&
+      (news.isRestoring ||
+        news.state.status === 'loading' ||
+        news.state.status === 'error')
+    ) {
+      // The pending view replaced the list, so returning still needs restoration.
+      previousView.current = null
+      return
+    }
+    if (
       view === 'notice' &&
       (service.isLoading || service.isRestoring || service.isError)
     )
@@ -206,6 +230,8 @@ const NotificationsContent = () => {
     service.isLoading,
     service.isRestoring,
     service.isError,
+    news.isRestoring,
+    news.state.status,
   ])
 
   useLayoutEffect(() => {
@@ -262,21 +288,20 @@ const NotificationsContent = () => {
         <LoadingScreen />
       )
     }
-    if (activeTab === 'news') {
-      if (news.state)
-        return (
-          <NotificationNewsPanel
-            {...news}
-            onSelect={handleNewsSelect}
-            state={news.state}
-          />
-        )
+    if (activeTab === 'news')
       return (
-        <p className="typo-body-7 text-warm-gray-300 px-5 pt-50 text-center">
-          소식 알림은 준비 중이에요.
-        </p>
+        <NotificationNewsPanel
+          state={news.state}
+          now={news.now}
+          onSelect={(notification) => {
+            void handleNewsSelect(notification)
+          }}
+          isSelecting={news.isSelecting}
+          onLogin={news.onLogin}
+          onRetry={news.onRetry}
+          onLoadMore={news.onLoadMore}
+        />
       )
-    }
     if (service.isError)
       return <NotificationLoadError className="pt-50" onRetry={service.retry} />
     if (service.isLoading) return <LoadingScreen />
@@ -300,7 +325,7 @@ const NotificationsContent = () => {
   }
 
   const handleTabChange = (tab: NotificationTabTypes) => {
-    if (activeTab === 'news') newsScroll.current = getPageScrollY()
+    saveHistory()
     const next = new URLSearchParams(params)
     next.set('tab', tab)
     setParams(next, { replace: true })

@@ -1,29 +1,22 @@
 import { useId } from 'react'
 
 import { NewsNotificationIcon } from '@/pages/notifications/components/NewsNotificationIcon'
-import type {
-  NewsNotificationTypes,
-  NotificationDestinationTypes,
-} from '@/pages/notifications/types'
-import {
-  formatNotificationTime,
-  getNotificationDestination,
-} from '@/pages/notifications/utils/notificationNews'
+import type { NewsNotificationTypes } from '@/pages/notifications/types'
+import { formatNotificationTime } from '@/pages/notifications/utils/notificationNews'
 import { cn } from '@/shared/utils'
 
 interface NewsNotificationItemProps {
   notification: NewsNotificationTypes
   now: number
-  onSelect: (
-    notification: NewsNotificationTypes,
-    destination: NotificationDestinationTypes,
-  ) => void
+  onSelect: (notification: NewsNotificationTypes) => void
+  isSelecting?: boolean
 }
 
 export const NewsNotificationItem = ({
   notification,
   now,
   onSelect,
+  isSelecting = false,
 }: NewsNotificationItemProps) => {
   const descriptionId = useId()
   const timeId = useId()
@@ -33,9 +26,8 @@ export const NewsNotificationItem = ({
         type="button"
         aria-label={`${notification.isRead ? '읽음' : '안 읽음'}: ${notification.title}`}
         aria-describedby={`${descriptionId} ${timeId}`}
-        onClick={() =>
-          onSelect(notification, getNotificationDestination(notification))
-        }
+        disabled={isSelecting}
+        onClick={() => onSelect(notification)}
         className="flex min-h-25.75 w-full items-center gap-3 py-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <NewsNotificationIcon

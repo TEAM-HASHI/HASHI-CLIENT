@@ -1,3 +1,18 @@
+vi.mock('@/features/notification/api/getNotificationUnread', () => ({
+  getNotificationUnread: vi.fn(),
+}))
+vi.mock('@/features/notification/api/getNotifications', () => ({
+  getNotifications: vi.fn(),
+}))
+vi.mock('@/features/notification/api/readNotification', () => ({
+  readNotification: vi.fn(),
+}))
+vi.mock('@/features/reservation/api/getReservationDetail', () => ({
+  getReservationDetail: vi.fn(),
+}))
+vi.mock('@/features/review/api/getReviewContext', () => ({
+  getReviewContext: vi.fn(),
+}))
 import { StrictMode } from 'react'
 import { saveNotificationHistory } from '@/pages/notifications/utils/notificationHistory'
 import userEvent from '@testing-library/user-event'
@@ -523,7 +538,7 @@ describe('service notice API integration', () => {
       entryKey: 'restore',
       sessionVersion: getAuthSessionVersion(),
       isMember: false,
-      news: { visibleCount: 10, readIds: [] },
+      news: { visibleCount: 10 },
       newsScroll: 0,
       noticeScroll: 1800,
       noticeVisibleCount: 30,
