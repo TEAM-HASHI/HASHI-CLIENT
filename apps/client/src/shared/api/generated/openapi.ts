@@ -135,8 +135,52 @@ export interface paths {
          * @description 로그인한 회원에게 최신순으로 최대 50건을 병합합니다. 시각은 ISO-8601이며 기기 시계가 최대 5분 빠른 경우 원래 시각을 유지합니다.
          *     1970년 이전이거나 허용 오차를 넘는 시각은 기록 시각이 없는 것으로 처리합니다.
          *     시각이 없는 이전 버전 기록은 기존 이력 뒤에 입력 순서로 추가합니다. 삭제되거나 없는 식당은 생략합니다.
+         *     병합은 새 가져오기로 처리하므로, 회원이 다른 화면이나 기기에서 삭제한 식당도 병합 요청에 있으면 다시 추가됩니다.
+         *     앱은 2xx 응답을 받은 뒤에만 기기 이력을 비웁니다. 응답을 받지 못하면 같은 이력을 그대로 다시 보냅니다.
+         *     이미 반영된 식당은 중복 추가되지 않고 더 최근 시각만 남습니다. 단, 첫 요청에서 허용 오차를 넘어 시각 없이 저장된 기록은
+         *     재전송 시점에 시각이 유효해지면 그 시각으로 순위가 바뀔 수 있습니다.
          */
         post: operations["merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/phone/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내 프로필 연락처 인증 확인
+         * @description 새 번호를 인증할 때는 발급에 사용한 phone을 함께 보낸다. 새 번호는 verified가 true여도 저장 전까지 프로필에 반영되지 않는다.
+         */
+        post: operations["confirm_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/phone/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내 프로필 연락처 인증 문자 발급
+         * @description 본문이 없으면 저장된 번호를 인증한다. 저장된 번호와 다른 phone을 보내면 변경할 새 번호의 인증을 발급하며, 프로필 번호는 인증을 마치고 내 정보 수정으로 저장할 때 바뀐다.
+         */
+        post: operations["issue_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -204,6 +248,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{reviewId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 리뷰 신고
+         * @description 로그인 회원(USER 토큰)만 다른 회원의 리뷰를 신고할 수 있습니다. 비회원은 401, 온보딩·어드민 토큰은 403입니다.
+         *     reason은 7개 코드 중 하나가 필수이며 detail은 선택(최대 1000자)입니다.
+         *     같은 리뷰는 한 번만 신고할 수 있고 다시 요청하면 409 REVIEW-011입니다.
+         *     앱은 리뷰 목록의 reported=true인 리뷰에서 신고하기를 선택하면 화면 이동 없이 안내 토스트를 표시합니다.
+         *     본인 리뷰는 403 REVIEW-010, 없거나 삭제된 리뷰는 404 REVIEW-006입니다. 신고한 리뷰는 목록에 그대로 남습니다.
+         */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{reviewId}/author-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 리뷰 작성자 차단
+         * @description 로그인 회원(USER 토큰)만 다른 회원의 리뷰 작성자를 차단할 수 있습니다. 비회원은 401, 온보딩·어드민 토큰은 403입니다.
+         *     차단하면 서로의 리뷰와 리뷰 사진이 리뷰 목록·사진 탭·리뷰 사진 상세에서 보이지 않습니다. 해제 기능은 없습니다.
+         *     이미 차단한 작성자를 다시 요청해도 200입니다. 성공하면 앱은 응답의 hiddenReviewIds(같은 식당에서 그 작성자가 쓴
+         *     리뷰)를 현재 목록에서 모두 제거합니다. 작성자 회원 ID는 노출하지 않습니다.
+         *     본인 리뷰는 403 REVIEW-013, 없거나 삭제된 리뷰는 404 REVIEW-006입니다.
+         *     평점·리뷰 수 집계는 차단과 무관하게 전체 기준을 유지합니다.
+         */
+        post: operations["blockAuthor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservations": {
         parameters: {
             query?: never;
@@ -234,10 +327,40 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 선택한 대안 시간과 포인트로 새 예약을 접수한다.
-         * @description 선택한 대안 시간과 포인트로 새 예약을 접수한다. 같은 조건을 재전송하면 이미 만든 예약을 반환한다.
+         * 같은 식당에 새 예약을 요청한다.
+         * @description 같은 식당에 새 예약을 요청한다. 유효기간 안이거나, 유효기간 안에 받은 작성 증명(rebookToken)을 보내야 하며, 같은 흐름에서 거절된 날짜·시간은
+         *      받지 않는다. 같은 내용을 재전송하면 이미 만든 예약을 반환한다. 새 예약이 다시 실패하면 그 예약으로 다시 요청한다.
+         *      고객이 재요청을 확정·입금 전에 직접 취소했으면, 취소 뒤 rebook/start로 받은 새 증명을 보낸 요청만 새 예약을 만든다. 증명이
+         *      없거나 이미 쓴 증명이면 취소 전 요청의 늦은 재전송으로 본다. 같은 내용이면 취소된 예약(reservationStatus=CANCELED)을 200으로
+         *      돌려주므로 앱은 "요청 완료"로 보이지 말고 rebook/start부터 다시 진행한다. 그 뒤 새 재요청이 생겼으면 새 재요청과
+         *      내용이 다를 때만 취소된 예약을 주고, 같은 내용이면 새 재요청 기준(진행 중이면 그 예약, 실패했으면 409 RESERVATION-012)이다. 다른 내용이면 유효기간 안에는
+         *      409(RESERVATION-015), 만료 뒤에는 410(RESERVATION-013)이다.
          */
         post: operations["rebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservationId}/rebook/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * `다른 시간으로 예약하기` — 같은 식당 재요청 작성을 시작한다.
+         * @description `다른 시간으로 예약하기` — 같은 식당 재요청 작성을 시작한다. 유효기간 안에서만 시작할 수 있고, 서버가 시작 시각을
+         *      기록하며 작성 증명(rebookToken)을 준다. 이 증명을 제출에 함께 보내면 작성 중 만료돼도 제출할 수 있다. 유효기간 안에
+         *      다시 호출하면 같은 기록과 증명을 준다. 재요청 자리를 차지한 예약이 있으면 만료 전후와 관계없이 200으로 증명 없이 그
+         *      예약 ID를 준다(새 작성 시작이 아니다). 그런 예약이 없는데 만료됐으면 이전 기록이 있어도 410(RESERVATION-013)이다. 고객이 재요청을 확정·입금 전에 직접 취소했으면 유효기간
+         *      안에서 새 시작 시각과 새 증명을 준다(24시간은 늘지 않는다).
+         */
+        post: operations["startRebook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -636,9 +759,29 @@ export interface paths {
         put?: never;
         /**
          * 카카오 SDK accessToken 확인 후 앱 세션을 발급한다.
-         * @description 카카오 SDK accessToken 확인 후 앱 세션을 발급한다. 미가입자는 registered=false이며 가입은 웹에서 진행한다.
+         * @description 카카오 SDK accessToken 확인 후 앱 세션을 발급한다. 미가입자는 registered=false와 가입 전용 Bearer 토큰을 받는다.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/apple/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apple 인증 코드로 앱 로그인을 진행한다.
+         * @description Apple 인증 코드로 앱 로그인을 진행한다. 미가입자에게는 가입 전용 Bearer 토큰을 발급한다.
+         */
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -669,7 +812,8 @@ export interface paths {
         head?: never;
         /**
          * 내 정보 부분 수정 — null 필드는 유지한다.
-         * @description 내 정보 부분 수정 — null 필드는 유지한다. 중복이면 필드별 409(USER-001·002·003), 저장 경합은 USER-004.
+         * @description 내 정보 부분 수정 — null 필드는 유지한다. 중복이면 필드별 409(USER-001·002·003), 필드를 특정할 수 없는 저장 경합은 USER-004.
+         *      회원 번호 인증이 켜져 있으면 저장된 번호와 다른 번호는 인증을 마친 뒤에만 저장한다(미인증 USER-020, 010 형식이 아니면 USER-024).
          */
         patch: operations["updateMyInfo"];
         trace?: never;
@@ -795,7 +939,12 @@ export interface paths {
         get: operations["list"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 최근 본 맛집 전체 삭제
+         * @description 로그인한 회원의 최근 본 맛집 이력을 모두 삭제합니다. 화면에 보인 10곳이 아니라 계정에 남은 이력 전체가 대상입니다.
+         *     이력이 없어도 성공으로 응답합니다. 식당과 저장 컬렉션은 변경하지 않습니다.
+         */
+        delete: operations["deleteAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1009,7 +1158,10 @@ export interface paths {
          *     keyword 생략·공백은 기존 전체 목록 조회입니다. 초기 검색 화면에서는 클라이언트가 검색 요청을 생략합니다.
          *     검색 basic: 일치 단어 수 → 식당명 일치 수 → 메뉴명 일치 수 → 해시태그 일치 수 → ID 내림차순.
          *     popular: 리뷰 수 → 별점 → ID 내림차순. 검색 rating: 별점 → 리뷰 수 → ID 내림차순.
-         *     keyword 없는 기존 목록의 basic(ID), rating(별점·ID) 순서는 유지합니다.
+         *     keyword 없는 목록 basic: ID 내림차순. rating: 별점 → 리뷰 수 → ID 내림차순.
+         *     카드 이미지(imageUrls, cardImages)는 식당이 등록한 표시 순서대로 최대 5장입니다.
+         *     리뷰 수 기준 추가 전에 받은 별점순 nextCursor도 다음 페이지를 조회합니다(기준 식당 행이 없으면 400).
+         *     다만 순서 기준이 바뀌어 같은 별점 구간에서 일부 식당이 한 번 빠지거나 중복될 수 있습니다.
          *     기본 10개, 최대 50개입니다. hasNext=true일 때 nextCursor를 그대로 보내세요.
          *     검색어·장르·유형·정렬 변경 시 cursor를 빼고 첫 페이지부터 요청하세요. 조건이 다른 검색 커서는 400입니다.
          *     이전 버전의 검색 커서도 400이므로 배포 후 첫 페이지를 다시 조회하세요.
@@ -1072,6 +1224,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * 식당 리뷰 목록 조회
+         * @description 비회원도 조회할 수 있습니다. 일반 식당과 오늘의 식당 리뷰 화면이 함께 사용합니다.
+         *     로그인 회원은 Authorization 헤더에 USER 토큰을 함께 보내야 content[].mine과 content[].reported가 채워집니다.
+         *     토큰이 없거나 만료·무효이면 비회원과 같이 두 값 모두 false입니다.
+         *     mine=true인 리뷰에는 차단·신고 메뉴를 표시하지 않고, reported=true인 리뷰에서 신고하기를 선택하면
+         *     신고 화면으로 이동하지 않고 이미 신고한 리뷰라는 토스트를 표시합니다.
+         *     로그인 회원 토큰을 보내면 조회자가 차단했거나 조회자를 차단한 작성자의 리뷰는 목록에서 제외합니다.
+         *     만료·무효 토큰은 비회원으로 처리되어 차단 제외도 적용되지 않으므로 토큰을 갱신한 뒤 호출하세요.
+         *     averageRating·reviewCount·ratingDistribution은 차단과 무관한 전체 기준이므로 목록 끝은 hasNext로 판단하세요.
+         *     응답이 조회자마다 달라 Cache-Control: no-store로 내려줍니다.
+         */
         get: operations["getRestaurantReviews"];
         put?: never;
         post?: never;
@@ -1137,7 +1301,9 @@ export interface paths {
          *     UNAVAILABLE은 재처리 전까지 사용할 파생본이 없다는 뜻이며 자동으로 준비 중이라는 뜻은 아닙니다.
          *     리뷰는 이미지 조회 결과가 없어도 슬롯을 개수와 cursor에 포함하며 image와 imageUrl이 모두 null입니다.
          *     이 경우 기본 이미지를 표시합니다. 대표·메뉴는 이미지 조회 결과가 없는 항목을 개수와 목록에서 제외합니다.
-         *     legacy 사진은 image=null이고 imageUrl을 사용합니다. 상세보기는 같은 필터의 목록과 다음 페이지를 재사용합니다.
+         *     legacy 사진은 image=null이고 imageUrl을 사용합니다. 대표·메뉴 사진 상세보기는 같은 필터의 목록과 다음 페이지를 재사용합니다.
+         *     리뷰 사진(type=REVIEW)은 reviewId·reviewImageId로 리뷰 사진 상세 API를 호출해 리뷰 정보와 함께 표시합니다.
+         *     로그인 회원 토큰을 보내면 차단 관계 작성자의 리뷰 사진은 개수와 목록에서 제외합니다. 차단 직후에는 처음부터 다시 조회하세요.
          *     하단 저장 수는 GET /api/v1/restaurants/save-counts, 내 저장 여부는 GET /api/v1/users/me/restaurant-saves를 사용합니다.
          */
         get: operations["getPhotos"];
@@ -1157,8 +1323,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 식당 메뉴 목록 조회(커서 페이지네이션).
-         * @description 식당 메뉴 목록 조회(커서 페이지네이션).
+         * 식당 메뉴 목록
+         * @description 대표 메뉴를 먼저, 대표·일반 메뉴 각 그룹 안에서는 메뉴명 오름차순(가나다순)으로 정렬합니다.
+         *     메뉴명이 같으면 메뉴 ID 내림차순입니다. 기본 10개, 최대 50개입니다.
+         *     hasNext=true일 때 nextCursor(마지막 메뉴 ID)를 cursor로 그대로 보내세요.
          */
         get: operations["getRestaurantMenus"];
         put?: never;
@@ -1383,8 +1551,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 실패한 내 예약 정보와 관리자가 확인한 시간·식당 목록을 조회한다.
-         * @description 실패한 내 예약 정보와 관리자가 확인한 시간·식당 목록을 조회한다.
+         * 실패한 내 예약의 대안 화면 정보 — 실패 정보, 대안 식당(0~3곳), 거절된 일시, 만료 여부.
+         * @description 실패한 내 예약의 대안 화면 정보 — 실패 정보, 대안 식당(0~3곳), 거절된 일시, 만료 여부. 실패 처리 후 24시간이 지나면
+         *      <code>expired=true</code>와 빈 대안 식당을 준다. 열람만으로는 재요청 작성 시작으로 보지 않는다.
          */
         get: operations["getAlternatives"];
         put?: never;
@@ -1567,6 +1736,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/event-banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collections/{collectionId}/map-markers": {
         parameters: {
             query?: never;
@@ -1607,6 +1792,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/recent-restaurants/{restaurantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 최근 본 맛집 개별 삭제
+         * @description 로그인한 회원의 이력에서 식당 하나를 삭제합니다. 검색과 마이가 같은 계정 이력을 사용하므로 두 화면에서 함께 사라집니다.
+         *     이력에 없는 식당이어도 성공으로 응답합니다. 식당과 저장 컬렉션은 변경하지 않습니다.
+         */
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1746,9 +1952,18 @@ export interface components {
             inviteCode?: string;
             profileImageSourceValid?: boolean;
         };
+        AppTokenResponse: {
+            accessToken?: string;
+            refreshToken?: string;
+            /** Format: int64 */
+            accessExpiresIn?: number;
+            /** Format: int64 */
+            refreshExpiresIn?: number;
+        };
         OnboardingResponse: {
             /** Format: int64 */
             userId?: number;
+            tokens?: components["schemas"]["AppTokenResponse"];
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseOnboardingResponse: {
@@ -1821,6 +2036,24 @@ export interface components {
             code?: string;
             message?: string;
             data?: unknown;
+        };
+        /** @description phone은 발급할 때 보낸 값과 같게 보낸다. 생략하면 프로필에 저장된 번호의 인증을 확인한다. */
+        ConfirmMemberPhoneRequest: {
+            /** Format: uuid */
+            challengeId: string;
+            /**
+             * @description 발급할 때 보낸 번호(선택). 새 번호를 인증할 때는 반드시 보낸다
+             * @example 01078757856
+             */
+            phone?: string;
+        };
+        /** @description 본문이나 phone이 없으면 프로필에 저장된 번호를, 저장된 번호와 다른 phone을 보내면 변경할 새 번호를 인증한다. */
+        IssueMemberPhoneChallengeRequest: {
+            /**
+             * @description 인증할 번호(선택). 생략하면 저장된 번호, 저장된 번호와 다르면 변경할 새 번호로 발급한다
+             * @example 01078757856
+             */
+            phone?: string;
         };
         /**
          * @description 닉네임·연락처·이메일 사용 가능 여부 확인 요청 — 모두 선택이며 전달된 필드만 검사한다(최소 1개).
@@ -1963,6 +2196,45 @@ export interface components {
             message?: string;
             data?: components["schemas"]["CreateReviewResponse"];
         };
+        /** @description 리뷰 신고 요청. 신고자는 인증 컨텍스트에서 확인하므로 요청에 포함하지 않는다. */
+        ReportReviewRequest: {
+            /**
+             * @description 신고 사유 코드(필수, 하나만 선택).
+             *     GROUNDLESS_MALICIOUS=근거 없이 악의적인 내용,
+             *     OBSCENE_OR_ABUSIVE=음란성 또는 욕설 등 부적절한 내용,
+             *     DEFAMATION_OR_COPYRIGHT=명예훼손 및 저작권 침해,
+             *     OTHER_STORE_REVIEW=다른 매장 리뷰,
+             *     PORTRAIT_OR_PRIVACY=초상권 침해 또는 개인정보 노출,
+             *     PAID_REVIEW=서비스나 메뉴 등 대가를 목적으로 작성된 리뷰,
+             *     FAKE_REVIEW_AGENCY=리뷰 작성 대행 업체를 통해 게재된 허위 리뷰
+             * @example GROUNDLESS_MALICIOUS
+             * @enum {string}
+             */
+            reason: "GROUNDLESS_MALICIOUS" | "OBSCENE_OR_ABUSIVE" | "DEFAMATION_OR_COPYRIGHT" | "OTHER_STORE_REVIEW" | "PORTRAIT_OR_PRIVACY" | "PAID_REVIEW" | "FAKE_REVIEW_AGENCY";
+            /**
+             * @description 상세 내용(선택, 최대 1000자). 공백만 입력하면 입력하지 않은 것으로 처리합니다
+             * @example 사실과 다른 내용으로 매장을 비방하고 있어요.
+             */
+            detail?: string;
+        };
+        /** @description 차단 후 앱이 현재 리뷰 목록에서 바로 제거할 리뷰. 작성자 회원 ID는 노출하지 않는다. */
+        BlockReviewAuthorResponse: {
+            /**
+             * @description 같은 식당에서 차단한 작성자가 쓴 리뷰 ID(최신순). 현재 목록에서 이 ID의 리뷰를 모두 제거합니다
+             * @example [
+             *       123,
+             *       98
+             *     ]
+             */
+            hiddenReviewIds?: number[];
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseBlockReviewAuthorResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["BlockReviewAuthorResponse"];
+        };
         /** @description 예약 생성 요청 — 인원 합계(성인+청소년+아동)는 최소 1명이어야 한다. */
         CreateReservationRequest: {
             /**
@@ -2069,7 +2341,7 @@ export interface components {
             paymentWaitStartedAt?: string;
             /**
              * Format: date-time
-             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             * @description 입금 기한. 입금 대기 전환 시각부터 24시간입니다. 알림 연동 후에는 입금 안내 앱 알림이 알림함에 처음 저장된 시각부터 24시간으로 한 번 확정될 수 있습니다. 이때 기한은 전환 시각과 저장 시각 사이의 지연만큼 늦춰지며, 저장이 늦을수록 그만큼 늦춰집니다(상한 없음). 확정 후에는 다시 바뀌지 않으며, 경과 후에도 입금 확인이 가능합니다. 입금 대기를 거치지 않은 예약은 null입니다.
              */
             paymentDeadline?: string;
         };
@@ -2092,11 +2364,99 @@ export interface components {
             message?: string;
             data?: components["schemas"]["ReservationResponse"];
         };
+        /**
+         * @description 실패한 예약과 같은 식당에 다시 요청한다. 예약자명·인원·요청사항을 함께 보내면 그 값으로 접수하고, 넷 다 생략하면
+         *      (이전 버전 앱) 실패한 예약의 값을 그대로 쓴다. 예약자명과 세 인원은 함께 보내거나 함께 생략해야 하고,
+         *      생략할 때는 요청사항도 보내지 않는다.
+         */
         RebookReservationRequest: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description 새 방문 일시(미래, 지난 일시는 RESERVATION-011). 같은 재요청 흐름에서 거절된 날짜·시간은 불가. 같은 내용 재전송은 일시가 지나도 기존 예약을 돌려준다
+             * @example 2030-08-01T19:00:00
+             */
             reservedAt: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 이번 요청에 사용할 포인트. 실패한 예약의 포인트는 자동 적용하지 않는다
+             * @example 0
+             */
             usedPoint: number;
+            /**
+             * Format: int64
+             * @description 최종 결제 금액(선택). 보내면 기본 수수료(4,000) − usedPoint와 일치해야 함
+             * @example 4000
+             */
+            amount?: number;
+            /**
+             * @description 예약자 이름(선택, 생략 시 실패한 예약의 값)
+             * @example 김하람
+             */
+            reserverName?: string;
+            /**
+             * Format: int32
+             * @description 성인 인원(선택)
+             * @example 2
+             */
+            adultCount?: number;
+            /**
+             * Format: int32
+             * @description 청소년 인원(선택)
+             * @example 0
+             */
+            teenCount?: number;
+            /**
+             * Format: int32
+             * @description 아동 인원(선택)
+             * @example 0
+             */
+            childCount?: number;
+            /**
+             * @description 요청사항. 예약자명과 인원을 보낸 요청에서는 생략·null이면 요청사항 없음
+             * @example 창가 자리 부탁드립니다
+             */
+            requestNote?: string;
+            /**
+             * @description 가장 최근 작성 시작(`rebook/start`) 응답의 rebookToken. 항상 보내는 것을 권장한다. 유효기간이 지난 뒤 제출할 때와, 재요청을 취소한 뒤 다시 요청할 때는 필수다
+             * @example 3f2b8c1e-6a7d-4e0f-9b1a-2c3d4e5f6a7b
+             */
+            rebookToken?: string;
+        };
+        /**
+         * @description 재요청 작성 시작 응답 — 예약하기 화면을 채울 실패 예약 정보(예약자명·인원·날짜·요청사항, 시간은 앱이 미선택으로 시작)와
+         *      선택할 수 없는 일시를 준다.
+         */
+        RebookStartResponse: {
+            reservation?: components["schemas"]["ReservationDetailResponse"];
+            /** @description 같은 재요청 흐름에서 거절된 방문 일시(정확한 날짜·시간 조합, 분 단위로 비교해 같은 분의 다른 초도 거절). 다른 날짜의 같은 시간은 포함하지 않는다 */
+            rejectedTimes?: string[];
+            /**
+             * Format: date-time
+             * @description 서버가 기록한 작성 시작 시각
+             */
+            startedAt?: string;
+            /**
+             * @description 작성 증명. 이 작성 화면의 재요청 제출(`rebook`)에 함께 보내면 유효기간이 지나도 제출할 수 있다. 재요청 한 건을 만들면 소진된다. 재요청을 취소한 뒤 다시 시작하면 새 값이 온다. 재요청 자리를 차지한 예약이 있으면 null
+             * @example 3f2b8c1e-6a7d-4e0f-9b1a-2c3d4e5f6a7b
+             */
+            rebookToken?: string;
+            /**
+             * Format: date-time
+             * @description 대안 안내 만료 시각(실패 처리 + 24시간)
+             */
+            expiresAt?: string;
+            /**
+             * Format: int64
+             * @description 재요청 자리를 차지한 예약 ID(진행 중·실패·관리자 취소 등). 있으면 새로 작성하지 않고 해당 예약으로 이동한다. 고객이 확정·입금 전에 직접 취소했으면 null이고 유효기간 안에서 새로 작성할 수 있다
+             */
+            rebookedReservationId?: number;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseRebookStartResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["RebookStartResponse"];
         };
         /** @description 어디든 예약(미등록 식당) 생성 요청 — 식당명·주소를 직접 입력한다. 인원 합계는 최소 1명이어야 한다. */
         CreateAnywhereReservationRequest: {
@@ -2106,12 +2466,12 @@ export interface components {
              */
             reserverName: string;
             /**
-             * @description 식당명(미등록 식당, 직접 입력)
+             * @description 식당명(미등록 식당, 직접 입력, 최대 200자 — UTF-16 단위로 센다)
              * @example 동네 골목 이자카야
              */
             restaurantName: string;
             /**
-             * @description 식당 주소(직접 입력)
+             * @description 식당 주소(직접 입력, 최대 200자 — UTF-16 단위로 센다)
              * @example 도쿄도 도시마구 히가시이케부쿠로 1-1-1
              */
             restaurantAddress: string;
@@ -2445,14 +2805,6 @@ export interface components {
         AppRefreshRequest: {
             refreshToken: string;
         };
-        AppTokenResponse: {
-            accessToken?: string;
-            refreshToken?: string;
-            /** Format: int64 */
-            accessExpiresIn?: number;
-            /** Format: int64 */
-            refreshExpiresIn?: number;
-        };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseAppTokenResponse: {
             success?: boolean;
@@ -2463,9 +2815,11 @@ export interface components {
         AppLoginRequest: {
             kakaoAccessToken: string;
         };
+        /** @description 미가입자는 onboardingToken으로 가입 API를 호출하고, 회원은 tokens로 앱 세션을 시작한다. */
         AppLoginResponse: {
             registered?: boolean;
             tokens?: components["schemas"]["AppTokenResponse"];
+            onboardingToken?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseAppLoginResponse: {
@@ -2473,6 +2827,9 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["AppLoginResponse"];
+        };
+        AppleLoginRequest: {
+            authorizationCode: string;
         };
         /**
          * @description 내 정보 부분 수정(PATCH) 요청 — null 필드는 변경하지 않는다(식당·매거진·컬렉션과 동일 정책).
@@ -2497,7 +2854,7 @@ export interface components {
              */
             birthDate?: string;
             /**
-             * @description 연락처(선택) — 하이픈 없이 숫자 10~11자리
+             * @description 연락처(선택) — 하이픈 없이 숫자 10~11자리. 회원 번호 인증이 켜져 있으면 저장된 번호와 다른 값은 인증을 마친 010 번호 11자리만 저장된다
              * @example 01078757856
              */
             phone?: string;
@@ -3101,6 +3458,10 @@ export interface components {
             imageCount?: number;
             /** Format: date-time */
             createdAt?: string;
+            /** @description 조회자 본인이 작성한 리뷰인지. 비회원은 항상 false. true면 차단·신고 메뉴를 표시하지 않습니다 */
+            mine?: boolean;
+            /** @description 조회자가 이미 신고한 리뷰인지. 비회원은 항상 false. true면 신고하기 선택 시 안내 토스트를 표시합니다 */
+            reported?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRestaurantReviewResponse: {
@@ -3119,6 +3480,7 @@ export interface components {
             /** @description asset의 상태·반응형 후보(REVIEW_DETAIL). legacy 사진은 null */
             image?: components["schemas"]["MediaImage"];
         };
+        /** @description 리뷰 사진 상세보기. 선택한 사진이 속한 리뷰의 정보와 그 리뷰의 모든 사진을 표시 순서대로 담는다. */
         ReviewPhotoDetailResponse: {
             /** Format: int64 */
             reviewId?: number;
@@ -3146,6 +3508,7 @@ export interface components {
             /** @description 같은 리뷰의 사진 전체. 리뷰에 등록한 순서 */
             photos?: components["schemas"]["PhotoResponse"][];
         };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReviewPhotoDetailResponse: {
             success?: boolean;
             code?: string;
@@ -3699,16 +4062,44 @@ export interface components {
             message?: string;
             data?: components["schemas"]["ReservationDetailResponse"];
         };
-        /** @description 확인한 대안 시간(일본 현지 시각), 대안 식당(등록 순서), 이미 접수한 재예약 ID. */
-        ReservationAlternativesInfo: {
+        Alternatives: {
+            /**
+             * @deprecated
+             * @description 사용 중단. 항상 빈 목록
+             */
             times?: string[];
             restaurants?: components["schemas"]["Restaurant"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 재요청 자리를 차지한 예약 ID. 있으면 expired보다 먼저 보고 그 예약으로 이동한다. 고객이 확정·입금 전에 직접 취소했으면 null
+             */
             rebookedReservationId?: number;
         };
+        /** @description 실패한 내 예약의 대안 화면 응답. <code>expired</code>가 true면 만료 안내 화면을 보여 주고 대안 식당은 비운다. */
         ReservationAlternativesResponse: {
             reservation?: components["schemas"]["ReservationDetailResponse"];
-            alternatives?: components["schemas"]["ReservationAlternativesInfo"];
+            alternatives?: components["schemas"]["Alternatives"];
+            /**
+             * Format: date-time
+             * @description 실패 처리 시각
+             */
+            failedAt?: string;
+            /**
+             * Format: date-time
+             * @description 대안 안내 만료 시각(실패 처리 + 24시간, 미포함). 실패 시각을 알 수 없으면 null
+             */
+            expiresAt?: string;
+            /** @description 대안 안내가 만료됐는지. true면 만료 안내 화면을 보여 준다(새 작성 시작 불가). 유효기간 안에 rebook/start로 받은, 아직 쓰지 않은 rebookToken을 가진 작성 화면만 만료 뒤에도 제출할 수 있다 */
+            expired?: boolean;
+            /**
+             * Format: date-time
+             * @description 유효기간 안에 재요청 작성을 가장 최근에 시작한 시각(참고용). 시작하지 않았으면 null. 화면 분기는 expired로 하며 이 값만으로 제출할 수 있는 것은 아니다
+             */
+            rebookStartedAt?: string;
+            /** @description 같은 식당에 다시 요청할 수 있는지. 등록 식당이 삭제·비활성화되면 false */
+            sameRestaurantAvailable?: boolean;
+            /** @description 같은 재요청 흐름에서 거절된 방문 일시(정확한 날짜·시간 조합, 분 단위로 비교). 예약하기 화면에서 비활성화한다 */
+            rejectedTimes?: string[];
         };
         Restaurant: {
             /** Format: int64 */
@@ -3818,9 +4209,16 @@ export interface components {
         Item: {
             /** Format: int64 */
             noticeId?: number;
+            /**
+             * @description 공지 유형. NOTICE(공지), EVENT(이벤트), UPDATE(업데이트)
+             * @enum {string}
+             */
+            type?: "NOTICE" | "EVENT" | "UPDATE";
             title?: string;
             /** Format: date-time */
             lastModifiedAt?: string;
+            /** @description 로그인 회원이 이 공지의 상세를 본 적이 있는지. 비로그인 조회는 항상 false입니다. */
+            read?: boolean;
         };
         NoticeListResponse: {
             notices?: components["schemas"]["Item"][];
@@ -3848,6 +4246,11 @@ export interface components {
         NoticeResponse: {
             /** Format: int64 */
             noticeId?: number;
+            /**
+             * @description 공지 유형. NOTICE(공지), EVENT(이벤트), UPDATE(업데이트)
+             * @enum {string}
+             */
+            type?: "NOTICE" | "EVENT" | "UPDATE";
             title?: string;
             body?: components["schemas"]["NoticeBlock"][];
             status?: string;
@@ -3971,6 +4374,17 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["MagazineBannerListResponse"];
+        };
+        /** @description 마이페이지에 노출할 활성 배너. 배열 순서가 노출 순서이며 최대 5개다. */
+        EventBannerListResponse: {
+            banners?: components["schemas"]["Item"][];
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseEventBannerListResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["EventBannerListResponse"];
         };
         /**
          * @description 내 컬렉션 목록 응답(SAVED-008 목록·SAVED-006 저장 모달·SAVED-004 이동 모달 공용) — 생성일 최신순 커서 페이지네이션.
@@ -4553,6 +4967,155 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    confirm_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMemberPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseResult"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    issue_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IssueMemberPhoneChallengeRequest"];
+            };
+        };
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseChallenge"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
         };
     };
     checkAvailability: {
@@ -4711,6 +5274,137 @@ export interface operations {
             };
         };
     };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description 생성에 성공했습니다 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    blockAuthor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseBlockReviewAuthorResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     create_1: {
         parameters: {
             query?: never;
@@ -4778,7 +5472,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 요청 형식, 선택한 대안 시간 또는 보유 포인트가 유효하지 않습니다. 잔액 부족 시 POINT-001을 반환합니다. */
+            /** @description 요청 형식, 방문 일시 또는 보유 포인트가 유효하지 않습니다. 잔액 부족 시 POINT-001을 반환합니다. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4808,6 +5502,74 @@ export interface operations {
             };
             /** @description 에러 응답 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    startRebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseRebookStartResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6016,6 +6778,76 @@ export interface operations {
             };
         };
     };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppleLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 회원가입이 필요합니다 / Apple 로그인에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseAppLoginResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     getMyInfo: {
         parameters: {
             query?: never;
@@ -6583,6 +7415,63 @@ export interface operations {
             };
             /** @description 에러 응답 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    deleteAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8010,6 +8899,45 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이벤트 배너 조회 완료 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseEventBannerListResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     getMarkers: {
         parameters: {
             query?: never;
@@ -8094,6 +9022,65 @@ export interface operations {
             };
             /** @description 에러 응답 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseVoid"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

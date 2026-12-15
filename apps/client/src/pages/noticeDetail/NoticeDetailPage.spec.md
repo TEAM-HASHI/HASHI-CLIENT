@@ -66,7 +66,7 @@ Jira: HASHI-208
 - query:
   - `GET /api/v1/notices/{noticeId}`
 - query key:
-  - `noticeQueryKeys.detail(noticeId)`
+  - `noticeQueryKeys.detail(noticeId, sessionVersion)`
 - enabled condition:
   - `noticeId`가 양의 정수일 때
 - loading state:
@@ -155,3 +155,10 @@ NoticeDetailPage
 - 393px 브라우저에서 수정된 스타일 확인. 로컬 API 테스트 응답을 사용했으며 실제 게시 데이터 검증과 배포는 별도다.
 
 - 공통 `NoticeImageViewer`는 HDS Dialog의 최상위 overlay, 내부 포커스 유지, Escape 닫기 및 첨부 버튼 포커스 복원을 사용한다.
+
+## HASHI-289 공지 읽음 동기화
+
+- 공지 API의 유형과 회원 읽음 필드를 포함한 최신 user 타입을 사용한다. 기존 화면 배치는 유지한다.
+- `features/notice`의 세션별 query hook을 재사용해 다른 계정·비회원의 캐시와 늦은 응답을 분리한다.
+- 상세 GET은 회원 읽음 저장을 수행하므로 선택 전 선조회하지 않고, 캐시가 있어도 진입 시 서버에 재조회한다. 새 상세 조회 성공 후 같은 세션의 목록 읽음을 갱신하고 목록을 stale 처리한다. 비회원 조회는 읽음을 저장하지 않는다.
+- 계약과 검증 범위는 `pages/notifications/Notifications.spec.md`를 따른다.

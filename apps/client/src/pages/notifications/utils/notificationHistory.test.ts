@@ -12,8 +12,6 @@ const snapshot = {
   newsScroll: 610,
   noticeScroll: 0,
   noticeVisibleCount: 10,
-  noticeReadIds: [2],
-  removedNoticeIds: [],
 }
 afterEach(() => {
   sessionStorage.clear()
@@ -44,7 +42,7 @@ describe('notification history', () => {
       JSON.stringify([
         { ...snapshot, news: { visibleCount: -1, readIds: [] } },
       ]),
-      JSON.stringify([{ ...snapshot, noticeReadIds: ['wrong'] }]),
+      JSON.stringify([{ ...snapshot, noticeVisibleCount: -1 }]),
     ]) {
       sessionStorage.setItem(key, value)
       expect(readNotificationHistory('entry', 0, true)).toBeNull()

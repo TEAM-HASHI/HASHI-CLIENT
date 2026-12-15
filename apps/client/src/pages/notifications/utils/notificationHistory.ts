@@ -11,8 +11,6 @@ export interface NotificationHistory {
   newsScroll: number
   noticeScroll: number
   noticeVisibleCount: number
-  noticeReadIds: number[]
-  removedNoticeIds: number[]
 }
 
 const STORAGE_KEY = 'hashi:notification-publishing-history'
@@ -23,11 +21,7 @@ const isCount = (value: unknown): value is number =>
   value <= 10000
 const isScroll = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
-const isIds = (value: unknown): value is number[] =>
-  Array.isArray(value) &&
-  value.every((id) => Number.isSafeInteger(id) && id > 0)
-
-/** 목 표시 상태만 보관한다. 원본 알림·인증 정보는 저장하지 않는다. */
+/** 스크롤·페이지 수와 소식 검수 상태만 보관한다. 서비스 공지 읽음은 서버 상태를 따른다. */
 export const saveNotificationHistory = (snapshot: NotificationHistory) => {
   try {
     let saved: unknown
@@ -73,9 +67,7 @@ export const readNotificationHistory = (
       !value.news.readIds.every((id: unknown) => typeof id === 'string') ||
       !isScroll(value.newsScroll) ||
       !isScroll(value.noticeScroll) ||
-      !isCount(value.noticeVisibleCount) ||
-      !isIds(value.noticeReadIds) ||
-      !isIds(value.removedNoticeIds)
+      !isCount(value.noticeVisibleCount)
     )
       return null
     return value as NotificationHistory

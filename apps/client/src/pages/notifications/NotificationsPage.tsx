@@ -25,8 +25,10 @@ import { NotificationNewsPanel } from '@/pages/notifications/components/Notifica
 import { useNotificationNews } from '@/pages/notifications/hooks/useNotificationNews'
 import { ServiceNoticeDetail } from '@/pages/notifications/components/ServiceNoticeDetail'
 import { ServiceNoticeList } from '@/pages/notifications/components/ServiceNoticeList'
-import { SERVICE_NOTICE_FIXTURES } from '@/pages/notifications/data/serviceNoticeFixtures'
-import type { ServiceNotice } from '@/pages/notifications/types'
+import type { ServiceNoticeSummary } from '@/pages/notifications/types'
+import { useServiceNotices } from '@/pages/notifications/hooks/useServiceNotices'
+import { useNoticeSession } from '@/features/notice/hooks/useNoticeSession'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import type {
   NewsNotificationTypes,
   NotificationDestinationTypes,
@@ -47,12 +49,16 @@ import {
 const PAGE_SIZE = 10
 
 export const NotificationsPage = () => {
+  const { version, isAuthenticated } = useNoticeSession()
+  return <NotificationsContent key={`${version}:${isAuthenticated}`} />
+}
+
+const NotificationsContent = () => {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
   const navigationType = useNavigationType()
   const { isAuthenticated } = useAuthStatus()
-  const preview = import.meta.env.DEV ? params.get('preview') : null
   const isMember =
     isAuthenticated ||
     (import.meta.env.DEV && params.get('previewUser') === 'member')
@@ -64,36 +70,27 @@ export const NotificationsPage = () => {
   const news = useNotificationNews(isMember, restoration?.news)
   const newsScroll = useRef(restoration?.newsScroll ?? 0)
   const noticeParam = params.get('notice')
-  const selectedNotice = SERVICE_NOTICE_FIXTURES.find(
-    (notice) => String(notice.id) === noticeParam,
-  )
   const activeTab =
-    noticeParam || params.get('tab') === 'notice' ? 'notice' : 'news'
-  const [visibleCount, setVisibleCount] = useState(
-    restoration?.noticeVisibleCount ?? PAGE_SIZE,
+    noticeParam !== null || params.get('tab') === 'notice' ? 'notice' : 'news'
+  const service = useServiceNotices(
+    activeTab === 'notice',
+    noticeParam,
+    (restoration?.noticeVisibleCount ?? PAGE_SIZE) / PAGE_SIZE,
   )
-  const [readIds, setReadIds] = useState(
-    () =>
-      new Set([
-        ...(restoration?.noticeReadIds ?? []),
-        ...SERVICE_NOTICE_FIXTURES.filter((notice) => notice.isRead).map(
-          (notice) => notice.id,
-        ),
-        ...(isMember && selectedNotice && preview !== 'detail-error'
-          ? [selectedNotice.id]
-          : []),
-      ]),
-  )
-  const [removedIds, setRemovedIds] = useState<number[]>(
-    restoration?.removedNoticeIds ?? [],
-  )
+  const { selectedNotice, isUnavailable, removeUnavailable } = service
   const listScroll = useRef(restoration?.noticeScroll ?? 0)
   const previousView = useRef<string | null>(null)
-  const isDetailError = !!selectedNotice && preview === 'detail-error'
+  const unavailableEntry = useRef<string | null>(null)
 
   const saveHistory = (selectedNews?: NewsNotificationTypes) => {
     if (activeTab === 'news') newsScroll.current = getPageScrollY()
-    else if (!noticeParam) listScroll.current = getPageScrollY()
+    else if (
+      noticeParam === null &&
+      !service.isLoading &&
+      !service.isRestoring &&
+      previousView.current === 'notice'
+    )
+      listScroll.current = getPageScrollY()
     saveNotificationHistory({
       entryKey: location.key,
       sessionVersion: getAuthSessionVersion(),
@@ -106,9 +103,7 @@ export const NotificationsPage = () => {
       },
       newsScroll: newsScroll.current,
       noticeScroll: listScroll.current,
-      noticeVisibleCount: visibleCount,
-      noticeReadIds: [...readIds],
-      removedNoticeIds: removedIds,
+      noticeVisibleCount: service.pageCount * PAGE_SIZE,
     })
   }
 
@@ -161,27 +156,57 @@ export const NotificationsPage = () => {
     })
 
   useEffect(() => {
-    if (!noticeParam || selectedNotice) return
-    showUnavailable()
-    const next = new URLSearchParams(params)
-    next.delete('notice')
-    next.set('tab', 'notice')
-    setParams(next, { replace: true })
-  }, [noticeParam, params, selectedNotice, setParams])
+    if (!isUnavailable) return
+    const entry = `${location.key}:${noticeParam}`
+    if (unavailableEntry.current === entry) return
+    const version = getAuthSessionVersion()
+    let active = true
+    void removeUnavailable().then(() => {
+      if (!active || getAuthSessionVersion() !== version) return
+      unavailableEntry.current = entry
+      showUnavailable()
+      const next = new URLSearchParams(params)
+      next.delete('notice')
+      next.set('tab', 'notice')
+      setParams(next, { replace: true })
+    })
+    return () => {
+      active = false
+    }
+  }, [
+    location.key,
+    noticeParam,
+    params,
+    isUnavailable,
+    removeUnavailable,
+    setParams,
+  ])
 
   useLayoutEffect(() => {
-    const view = noticeParam ? `detail:${noticeParam}` : activeTab
+    const view = noticeParam !== null ? `detail:${noticeParam}` : activeTab
     if (previousView.current === view) return
+    if (
+      view === 'notice' &&
+      (service.isLoading || service.isRestoring || service.isError)
+    )
+      return
     previousView.current = view
     scrollPageTo({
-      top: noticeParam
-        ? 0
-        : activeTab === 'news'
-          ? newsScroll.current
-          : listScroll.current,
+      top:
+        noticeParam !== null
+          ? 0
+          : activeTab === 'news'
+            ? newsScroll.current
+            : listScroll.current,
       behavior: 'auto',
     })
-  }, [activeTab, noticeParam])
+  }, [
+    activeTab,
+    noticeParam,
+    service.isLoading,
+    service.isRestoring,
+    service.isError,
+  ])
 
   useLayoutEffect(() => {
     // 각 commit의 표시 상태와 스크롤을 보관해 브라우저 뒤로/앞으로도 복원한다.
@@ -192,29 +217,8 @@ export const NotificationsPage = () => {
     return () => target.removeEventListener('scroll', persistHistory)
   })
 
-  const handleRetry = () => {
-    if (isDetailError && isMember && selectedNotice) {
-      setReadIds((ids) => new Set([...ids, selectedNotice.id]))
-    }
-    if (preview === 'more-error') {
-      setVisibleCount((count) =>
-        Math.min(count + PAGE_SIZE, SERVICE_NOTICE_FIXTURES.length),
-      )
-    }
-    const next = new URLSearchParams(params)
-    next.delete('preview')
-    setParams(next, { replace: true, state: location.state })
-  }
-
-  const handleSelect = (notice: ServiceNotice) => {
-    if (preview === 'unavailable' && notice.id === 1) {
-      setRemovedIds((ids) => [...ids, notice.id])
-      showUnavailable()
-      return
-    }
-    listScroll.current = getPageScrollY()
-    if (isMember && preview !== 'detail-error')
-      setReadIds((ids) => new Set([...ids, notice.id]))
+  const handleSelect = (notice: ServiceNoticeSummary) => {
+    saveHistory()
     const next = new URLSearchParams(params)
     next.set('tab', 'notice')
     next.set('notice', String(notice.id))
@@ -241,24 +245,21 @@ export const NotificationsPage = () => {
     }
   }
 
-  const notices = SERVICE_NOTICE_FIXTURES.filter(
-    (notice) => !removedIds.includes(notice.id),
-  )
-  const displayedNotices = notices.slice(0, visibleCount).map((notice) => ({
-    ...notice,
-    isRead: isMember && readIds.has(notice.id),
-  }))
-
   const renderContent = () => {
-    if (selectedNotice) {
-      return isDetailError ? (
-        <NotificationLoadError className="pt-50" onRetry={handleRetry} />
-      ) : (
+    if (service.isDetail) {
+      if (service.isUnavailable || service.isLoading) return <LoadingScreen />
+      if (service.isError)
+        return (
+          <NotificationLoadError className="pt-50" onRetry={service.retry} />
+        )
+      return selectedNotice ? (
         <ServiceNoticeDetail
           key={selectedNotice.id}
           notice={selectedNotice}
           onInternalNavigate={() => saveHistory()}
         />
+      ) : (
+        <LoadingScreen />
       )
     }
     if (activeTab === 'news') {
@@ -276,20 +277,23 @@ export const NotificationsPage = () => {
         </p>
       )
     }
-    if (preview === 'error') {
-      return <NotificationLoadError className="pt-50" onRetry={handleRetry} />
-    }
+    if (service.isError)
+      return <NotificationLoadError className="pt-50" onRetry={service.retry} />
+    if (service.isLoading) return <LoadingScreen />
+    if (service.notices.length === 0)
+      return (
+        <p className="typo-body-7 px-5 pt-10 text-center">
+          등록된 공지사항이 없어요.
+        </p>
+      )
     return (
       <ServiceNoticeList
-        hasNext={visibleCount < notices.length}
-        isNextError={preview === 'more-error'}
-        notices={displayedNotices}
-        onLoadMore={() =>
-          setVisibleCount((count) =>
-            Math.min(count + PAGE_SIZE, notices.length),
-          )
-        }
-        onRetry={handleRetry}
+        notices={service.notices}
+        hasNext={service.hasNext}
+        isNextError={service.isNextError}
+        isFetching={service.isFetching}
+        onLoadMore={() => void service.loadMore()}
+        onRetry={service.retry}
         onSelect={handleSelect}
       />
     )
@@ -302,7 +306,7 @@ export const NotificationsPage = () => {
     setParams(next, { replace: true })
   }
 
-  if (selectedNotice) {
+  if (service.isDetail) {
     return (
       <div className="min-h-dvh bg-white pt-18.75">
         <PageFixedArea>

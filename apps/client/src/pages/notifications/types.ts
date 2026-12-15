@@ -2,7 +2,7 @@ import type { NoticeBlock, NoticeImage } from '@/features/notice/types'
 
 export type ServiceNoticeTypes = 'notice' | 'event' | 'update'
 
-// 퍼블리싱 표시 모델이며, 아직 확정되지 않은 서버 응답 타입이 아니다.
+// 서비스 공지의 화면 표시 모델. 서버 DTO는 features/notice가 소유한다.
 export interface ServiceNotice {
   id: number
   type: ServiceNoticeTypes
@@ -12,6 +12,8 @@ export interface ServiceNotice {
   body: NoticeBlock[]
   images: NoticeImage[]
 }
+
+export type ServiceNoticeSummary = Omit<ServiceNotice, 'body' | 'images'>
 
 /** 퍼블리싱 표시 모델. 확정되지 않은 서버 DTO와 구분한다. */
 interface NewsNotificationBase {
