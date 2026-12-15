@@ -179,14 +179,14 @@ export const ReviewModerationMenu = ({
           ref={popupRef}
         >
           <button
-            className="typo-body-5 text-primary-200 border-secondary-200 block h-10 w-full border-b focus-visible:outline-2"
+            className="typo-sub-header-2 text-primary-200 border-secondary-200 block h-10 w-full border-b focus-visible:outline-2"
             onClick={() => handleAction('block')}
             type="button"
           >
             차단하기
           </button>
           <button
-            className="typo-body-5 text-primary-400 block h-10 w-full focus-visible:outline-2"
+            className="typo-sub-header-2 text-primary-400 block h-10 w-full focus-visible:outline-2"
             onClick={() => handleAction('report')}
             type="button"
           >
