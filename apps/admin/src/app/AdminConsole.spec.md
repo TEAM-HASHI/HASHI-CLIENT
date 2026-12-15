@@ -8,14 +8,15 @@
 
 ## Routes and Access
 
-| Route                 | Access     | Page                       |
-| --------------------- | ---------- | -------------------------- |
-| `/admin/login`        | guest only | 관리자 로그인              |
-| `/admin/dashboard`    | admin only | 예약 기반 대시보드         |
-| `/admin/reservations` | admin only | 예약 목록 및 상태 관리     |
-| `/admin/users`        | admin only | 회원 목록 조회             |
-| `/admin/restaurants`  | admin only | 공개 식당 및 관리자 쓰기   |
-| `/admin/magazines`    | admin only | 공개 매거진 및 관리자 쓰기 |
+| Route                  | Access     | Page                        |
+| ---------------------- | ---------- | --------------------------- |
+| `/admin/login`         | guest only | 관리자 로그인               |
+| `/admin/dashboard`     | admin only | 예약 기반 대시보드          |
+| `/admin/reservations`  | admin only | 예약 목록 및 상태 관리      |
+| `/admin/users`         | admin only | 회원 목록 조회              |
+| `/admin/restaurants`   | admin only | 공개 식당 및 관리자 쓰기    |
+| `/admin/event-banners` | admin only | 마이페이지 이벤트 배너 관리 |
+| `/admin/magazines`     | admin only | 공개 매거진 및 관리자 쓰기  |
 
 - 인증되지 않은 `/admin/*` 요청은 `/admin/login`으로 이동합니다.
 - 인증된 사용자가 로그인 페이지에 접근하면 `/admin/dashboard`로 이동합니다.

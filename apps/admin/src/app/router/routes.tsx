@@ -15,6 +15,7 @@ const {
   RestaurantLocationsPage,
   MapRegionsPage,
   ReservationsPage,
+  EventBannersPage,
   MagazinesPage,
   NoticesPage,
   NoticeEditorPage,
@@ -85,6 +86,10 @@ export const appRoutes = [
           {
             path: ROUTES.reservations,
             element: withSuspense(<ReservationsPage />),
+          },
+          {
+            path: ROUTES.eventBanners,
+            element: withSuspense(<EventBannersPage />),
           },
           {
             path: ROUTES.magazines,
