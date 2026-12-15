@@ -1,9 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import {
-  QueryClient,
-  QueryClientProvider,
-  useInfiniteQuery,
-} from '@tanstack/react-query'
+import { QueryClientProvider, useInfiniteQuery } from '@tanstack/react-query'
 import { ToastRegion, toastQueue } from '@hashi/hds-ui'
 import {
   cleanup,
@@ -19,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RestaurantReviewSection } from '@/features/restaurantDetail/components/RestaurantReviewSection'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { restaurantReviewsInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import { createQueryClient } from '@/shared/lib/queryClient'
 import { ApiError } from '@/shared/api/apiError'
 import { request } from '@/shared/api/request'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
@@ -42,9 +39,7 @@ vi.mock('@/features/restaurantDetail/api/getRestaurantReviews', () => ({
 }))
 
 const renderFlow = (status: 'available' | 'reported' | 'own' = 'available') => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+  const client = createQueryClient()
   let page = {
     averageRating: 3.8,
     reviewCount: 1,
@@ -146,6 +141,7 @@ const chooseReviewAction = (action: '차단하기' | '신고하기') => {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   toastQueue.clear()
   auth.isAuthenticated = true
@@ -178,6 +174,24 @@ describe('리뷰 차단·신고', () => {
     } finally {
       rect.mockRestore()
     }
+  })
+
+  it('차단 실패 시 토스트를 한 번만 표시하고 재시도할 수 있다', async () => {
+    const { apiRequest } = renderFlow()
+    const addToast = vi.spyOn(toastQueue, 'add')
+    apiRequest.mockRejectedValueOnce(new Error('network'))
+    chooseReviewAction('차단하기')
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: '차단하기',
+    })
+    fireEvent.click(confirm)
+    expect(await screen.findByText('사용자를 차단하지 못했어요.')).toBeVisible()
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('테스트 리뷰')).toBeInTheDocument()
+    toastQueue.clear()
+    fireEvent.click(confirm)
+    expect(await screen.findByText('사용자를 차단했어요.')).toBeVisible()
+    expect(apiRequest).toHaveBeenCalledTimes(2)
   })
 
   it('차단 취소 후 목록을 유지하고, 성공 후 작성자 리뷰를 숨긴다', async () => {
@@ -262,6 +276,7 @@ describe('리뷰 차단·신고', () => {
 
   it('신고 사유와 최대 1000자를 검증하고, 취소·실패 후 입력을 보존한다', async () => {
     const { apiRequest } = renderFlow()
+    const addToast = vi.spyOn(toastQueue, 'add')
     apiRequest.mockRejectedValueOnce(new Error('network'))
     chooseReviewAction('신고하기')
     const submit = await screen.findByRole('button', { name: '신고하기' })
@@ -297,6 +312,7 @@ describe('리뷰 차단·신고', () => {
       }),
     )
     expect(await screen.findByText('신고를 접수하지 못했어요.')).toBeVisible()
+    expect(addToast).toHaveBeenCalledTimes(1)
     toastQueue.clear()
     expect(details).toHaveValue('가'.repeat(1000))
     expect(screen.getByRole('radio', { name: '다른 매장 리뷰' })).toBeChecked()

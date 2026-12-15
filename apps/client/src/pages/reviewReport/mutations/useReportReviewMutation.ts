@@ -11,11 +11,13 @@ import {
   type ReviewReportReason,
 } from '@/pages/reviewReport/api/reportReview'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import { captureError } from '@/shared/lib/sentry'
 
 export const useReportReviewMutation = () => {
   const client = useQueryClient()
 
   return useMutation({
+    onError: (error) => captureError(error),
     mutationFn: ({
       reviewId,
       reason,

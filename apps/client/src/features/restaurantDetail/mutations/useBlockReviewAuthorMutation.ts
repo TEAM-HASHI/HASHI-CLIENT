@@ -9,11 +9,13 @@ import { blockReviewAuthor } from '@/features/restaurantDetail/api/blockReviewAu
 import type { RestaurantReviewListData } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import { captureError } from '@/shared/lib/sentry'
 
 export const useBlockReviewAuthorMutation = () => {
   const client = useQueryClient()
 
   return useMutation({
+    onError: (error) => captureError(error),
     mutationFn: ({
       reviewId,
     }: {

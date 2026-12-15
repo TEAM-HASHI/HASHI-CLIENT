@@ -13,10 +13,11 @@
 
 - `POST /api/v1/reviews/{reviewId}/reports`에 선택한 사유 코드 `reason`과 선택 입력인 `detail`을 전달한다. 공백만 입력하면 `detail`을 생략한다.
 - 201이면 `신고가 접수되었어요.` 토스트를, 409 `REVIEW-011`이면 중복 토스트를 표시하고 리뷰 탭으로 돌아간다. 두 경우 모두 같은 세션의 식당 리뷰 캐시에 `reported`를 반영한다. 다른 오류에서는 입력을 유지한다.
+- 차단·신고 요청이 실패하면 오류 기록은 유지하고 화면에서 실패 토스트를 한 번만 표시한다. 차단은 확인창에서 재시도할 수 있다.
 
 ## Verification
 
-- `pnpm --filter @hashi/client test src/pages/reviewReport/ReviewReportPage.test.tsx src/pages/map/MapPage.test.tsx`로 요청 본문, 차단·신고 결과, 리뷰 탭 복귀를 확인한다.
+- `pnpm --filter @hashi/client test src/pages/reviewReport/ReviewReportPage.test.tsx src/pages/map/MapPage.test.tsx`로 요청 본문, 차단·신고 결과, 앱 QueryClient 설정에서 실패 토스트 횟수와 재시도, 리뷰 탭 복귀를 확인한다.
 
 ## SEO
 
