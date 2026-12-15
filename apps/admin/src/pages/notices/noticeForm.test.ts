@@ -19,6 +19,7 @@ describe('notice input contract', () => {
       images: [{ assetId: 'second' }, { assetId: 'first' }],
     }
     expect(createNoticeDraft(notice)).toEqual({
+      type: 'NOTICE',
       title: '기존 공지',
       body: notice.body,
       imageAssetIds: ['second', 'first'],
@@ -34,6 +35,7 @@ describe('notice input contract', () => {
     '/path with space',
   ])('rejects unsafe links without rewriting the draft: %s', (href) => {
     const draft = {
+      type: 'NOTICE' as const,
       title: '공지',
       body: [{ type: 'PARAGRAPH' as const, items: [[{ text: '링크', href }]] }],
       imageAssetIds: [],
@@ -51,4 +53,26 @@ describe('notice input contract', () => {
     draft.imageAssetIds = ['same', 'same']
     expect(validateNotice(draft)).toMatch(/이미지/)
   })
+})
+
+it.each(['NOTICE', 'EVENT', 'UPDATE'] as const)(
+  'preserves the %s type while editing',
+  (type) => {
+    const draft = createNoticeDraft({
+      type,
+      title: '공지',
+      body: [{ type: 'PARAGRAPH', items: [[{ text: '내용' }]] }],
+    })
+    expect(draft.type).toBe(type)
+    expect(validateNotice(draft)).toBeUndefined()
+  },
+)
+
+it('blocks unknown types instead of silently replacing them', () => {
+  const draft = createNoticeDraft()
+  draft.title = '제목'
+  draft.body[0].items = [[{ text: '내용' }]]
+  expect(
+    validateNotice({ ...draft, type: 'OTHER' as typeof draft.type }),
+  ).toMatch(/유형/)
 })
