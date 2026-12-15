@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { appRoutes } from '@/app/router/routes'
 
 let isAuthenticated = false
@@ -92,7 +93,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/login-required'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
@@ -136,7 +141,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/restaurants/hashi-pick'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(150)
@@ -159,7 +168,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/reservations/12'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(150)
@@ -186,7 +199,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/mypage'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)

@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import {
-  retryPendingLogout,
   refreshNotificationDevice,
+  retryPendingLogout,
 } from '../auth/nativeAppAuth'
-import { subscribeFcmRefresh } from './nativePushProvider'
+import {
+  subscribeFcmRefresh,
+  subscribePushReception,
+} from './nativePushProvider'
+import { pushInbox } from './pushInbox'
 
 export const useNativeNotifications = () => {
   useEffect(() => {
@@ -19,7 +23,15 @@ export const useNativeNotifications = () => {
         .catch(() => undefined)
     }
     refresh()
+    pushInbox.setActive(AppState.currentState === 'active')
+    let stopReception: (() => void) | undefined
+    try {
+      stopReception = subscribePushReception()
+    } catch {
+      // Expo Go / an older binary may lack the configured Firebase native module.
+    }
     const appState = AppState.addEventListener('change', (state) => {
+      pushInbox.setActive(state === 'active')
       if (state === 'active') refresh()
     })
     void subscribeFcmRefresh(refresh)
@@ -32,6 +44,8 @@ export const useNativeNotifications = () => {
       active = false
       appState.remove()
       unsubscribe?.()
+      stopReception?.()
+      pushInbox.setActive(false)
     }
   }, [])
 }

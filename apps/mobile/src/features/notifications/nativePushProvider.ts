@@ -1,6 +1,8 @@
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
+import { pushInbox } from './pushInbox'
+import { subscribePushEvents } from './pushReception'
 
 type MessagingSdk = typeof import('@react-native-firebase/messaging')
 
@@ -71,6 +73,22 @@ export const subscribeFcmRefresh = async (onRefresh: () => void) => {
 export const registerBackgroundPush = () => {
   if (!pushConfigured) return
   const { sdk, instance } = messaging()
-  // Background notifications are displayed by the OS. Never persist private payloads.
-  sdk.setBackgroundMessageHandler(instance, async () => undefined)
+  // Background notifications are displayed by the OS; keep only validated invalidation metadata in memory.
+  sdk.setBackgroundMessageHandler(instance, async (message) => {
+    pushInbox.receive(message)
+  })
+}
+
+export const subscribePushReception = () => {
+  if (!pushConfigured) return () => undefined
+  const { sdk, instance } = messaging()
+  return subscribePushEvents(
+    {
+      onMessage: (listener) => sdk.onMessage(instance, listener),
+      onOpened: (listener) => sdk.onNotificationOpenedApp(instance, listener),
+      getInitial: () => sdk.getInitialNotification(instance),
+      readPermission: readNotificationPermission,
+    },
+    pushInbox,
+  )
 }

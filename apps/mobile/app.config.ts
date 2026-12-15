@@ -10,6 +10,7 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   if (
     (buildProfile === 'development' ||
       buildProfile === 'ios-qa' ||
+      buildProfile === 'ios-qa-testflight' ||
       buildProfile === 'android-qa' ||
       buildProfile === 'android-play-closed' ||
       buildProfile === 'ios-production') &&

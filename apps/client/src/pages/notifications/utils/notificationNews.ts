@@ -1,5 +1,5 @@
 import type {
-  NewsNotificationTypes,
+  NewsNotificationSelectionTypes,
   NotificationDestinationTypes,
 } from '@/pages/notifications/types'
 
@@ -36,7 +36,7 @@ export interface NotificationCurrentTarget {
 }
 
 export const getNotificationDestination = (
-  notification: NewsNotificationTypes,
+  notification: NewsNotificationSelectionTypes,
   target: NotificationCurrentTarget = {},
 ): NotificationDestinationTypes => {
   if (notification.kind === 'pointsGranted') return { kind: 'mypage' }
@@ -54,6 +54,8 @@ export const getNotificationDestination = (
   )
     return { kind: 'canceledReservations' }
   const id = String(reservationId)
+  if (notification.kind === 'alternativeReservationUnavailable')
+    return { kind: 'reservationFailure', reservationId: id }
   if (notification.kind === 'reservationUnavailable')
     return { kind: 'reservationAlternatives', reservationId: id }
   if (

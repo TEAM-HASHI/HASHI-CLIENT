@@ -7,7 +7,7 @@ import {
   type ReviewContextData,
 } from '@/features/review/api/getReviewContext'
 import type {
-  NewsNotificationTypes,
+  NewsNotificationSelectionTypes,
   NotificationDestinationTypes,
 } from '@/pages/notifications/types'
 import { getNotificationDestination } from '@/pages/notifications/utils/notificationNews'
@@ -20,7 +20,7 @@ export interface ResolvedNewsDestination {
 }
 
 export const resolveNewsDestination = async (
-  notification: NewsNotificationTypes,
+  notification: NewsNotificationSelectionTypes,
 ): Promise<ResolvedNewsDestination> => {
   if (notification.kind === 'pointsGranted')
     return { destination: getNotificationDestination(notification) }

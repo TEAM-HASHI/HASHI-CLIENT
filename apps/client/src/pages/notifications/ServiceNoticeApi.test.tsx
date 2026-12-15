@@ -43,6 +43,13 @@ import {
 import { noticeQueryKeys } from '@/features/notice/noticeQueryKeys'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
+import * as nativePushBridge from '@/shared/notifications/nativePush'
+import { getNavigationDocumentId } from '@/shared/navigation/nativeNavigation'
+import { readNotification } from '@/features/notification/api/readNotification'
+
+vi.mock('@/features/notification/api/readNotification', () => ({
+  readNotification: vi.fn(),
+}))
 
 vi.mock('@/features/notice/api/getNotices', () => ({ getNotices: vi.fn() }))
 vi.mock('@/features/notice/api/getNoticeDetail', () => ({
@@ -54,6 +61,13 @@ vi.mock('@/features/auth/hooks/useKakaoOAuthStart', () => ({
 
 const listApi = vi.mocked(getNotices)
 const detailApi = vi.mocked(getNoticeDetail)
+const createDeferred = <T,>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((onResolve) => {
+    resolve = onResolve
+  })
+  return { promise, resolve }
+}
 const readIds = new Set<number>()
 const summary = (
   id: number,
@@ -90,6 +104,22 @@ const History = () => {
       <button onClick={() => navigate(-1)}>브라우저 뒤로</button>
       <button onClick={() => navigate(1)}>브라우저 앞으로</button>
       <button onClick={() => navigate('/away')}>다른 화면</button>
+      <button
+        onClick={() => {
+          const entry = noticePushEntry(43, 'service-43')
+          navigate(entry, { state: entry.state })
+        }}
+      >
+        다른 공지 푸시
+      </button>
+      <button
+        onClick={() => {
+          const entry = noticePushEntry(42, 'service-42-new')
+          navigate(entry, { state: entry.state })
+        }}
+      >
+        같은 공지 새 푸시
+      </button>
     </>
   )
 }
@@ -100,12 +130,14 @@ const mount = (
         pathname: string
         search: string
         key: string
+        state?: unknown
       } = '/notifications?tab=notice',
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   }),
+  strict = false,
 ) => {
-  const view = render(
+  const content = (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
@@ -115,8 +147,9 @@ const mount = (
         <History />
         <ToastRegion />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(strict ? <StrictMode>{content}</StrictMode> : content)
   return { ...view, client }
 }
 
@@ -139,8 +172,151 @@ afterEach(() => {
   cleanup()
   toastQueue.clear()
   vi.resetAllMocks()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   clearAuthSession()
+})
+
+const noticePushEntry = (id = 42, deliveryId = 'service-42') => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHIApp/1 HASHIPush/1',
+  )
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+  const nativePush = {
+    channel: 'hashi:push:v1',
+    documentId: getNavigationDocumentId(),
+    kind: 'opened',
+    deliveryId,
+    target: { type: 'SERVICE_NOTICE', targetId: id },
+  }
+  const stop = nativePushBridge.connectNativePush(() => undefined)
+  window.dispatchEvent(new CustomEvent('hashi:push:v1', { detail: nativePush }))
+  stop()
+  return {
+    pathname: '/notifications',
+    search: `?tab=notice&notice=${id}`,
+    key: deliveryId,
+    state: { nativePush, nativePushSessionVersion: getAuthSessionVersion() },
+  }
+}
+
+it.each([false, true])(
+  '공지 푸시는 회원 여부 %s와 무관하게 상세 성공 후에만 ACK한다',
+  async (member) => {
+    if (member) startAuthenticatedSession('member', 1)
+    const response = createDeferred<NoticeDetail>()
+    detailApi.mockReturnValueOnce(response.promise)
+    const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+    mount(noticePushEntry())
+    await waitFor(() =>
+      expect(detailApi).toHaveBeenCalledWith(42, expect.any(AbortSignal)),
+    )
+    expect(acknowledge).not.toHaveBeenCalled()
+    response.resolve(detail(42))
+    expect(await screen.findByText('실제 API 본문')).toBeVisible()
+    await waitFor(() =>
+      expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-42'),
+    )
+    expect(readNotification).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: '카카오로 로그인하기' }),
+    ).not.toBeInTheDocument()
+  },
+)
+
+it('공지 푸시 조회 실패는 ACK하지 않고 상세 재시도가 성공하면 완료한다', async () => {
+  detailApi.mockRejectedValueOnce(new HttpStatusError(503))
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  mount(noticePushEntry())
+  const retry = await screen.findByRole('button', { name: '다시 시도하기' })
+  expect(acknowledge).not.toHaveBeenCalled()
+  fireEvent.click(retry)
+  expect(await screen.findByText('실제 API 본문')).toBeVisible()
+  await waitFor(() =>
+    expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-42'),
+  )
+  expect(readNotification).not.toHaveBeenCalled()
+})
+
+it('삭제된 공지 푸시는 공지 목록으로 복귀하며 보류 클릭을 완료한다', async () => {
+  detailApi.mockRejectedValueOnce(new HttpStatusError(404))
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  mount(noticePushEntry())
+  expect(await screen.findByText('확인할 수 없는 공지예요')).toBeVisible()
+  expect(await screen.findByText('서버 공지 1')).toBeVisible()
+  expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-42')
+})
+
+it('공지 조회 중 떠나거나 새 클릭이 대체하면 늦은 성공을 ACK하지 않는다', async () => {
+  const response = createDeferred<NoticeDetail>()
+  detailApi.mockReturnValueOnce(response.promise)
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  const view = mount(noticePushEntry())
+  await waitFor(() => expect(detailApi).toHaveBeenCalledOnce())
+  noticePushEntry(43, 'service-43')
+  response.resolve(detail(42))
+  await response.promise
+  await act(async () => {})
+  expect(acknowledge).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('공지 조회 실패에서 뒤로가기를 선택하면 보류 클릭을 닫고 공지 목록을 보여준다', async () => {
+  detailApi.mockRejectedValueOnce(new HttpStatusError(503))
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  mount(noticePushEntry())
+  await screen.findByRole('button', { name: '다시 시도하기' })
+  fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
+  expect(await screen.findByText('서버 공지 1')).toBeVisible()
+  expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-42')
+})
+
+it('새 공지로 이동한 뒤 이전 공지의 늦은 성공은 새 클릭이나 화면을 덮지 않는다', async () => {
+  const older = createDeferred<NoticeDetail>()
+  detailApi.mockImplementation((id) =>
+    id === 42 ? older.promise : Promise.resolve(detail(id)),
+  )
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  mount(noticePushEntry())
+  await waitFor(() => expect(detailApi).toHaveBeenCalledOnce())
+  fireEvent.click(screen.getByRole('button', { name: '다른 공지 푸시' }))
+  expect(
+    await screen.findByRole('heading', { name: '서버 공지 43' }),
+  ).toBeVisible()
+  await waitFor(() =>
+    expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-43'),
+  )
+  older.resolve(detail(42))
+  await act(async () => {
+    await older.promise
+  })
+  expect(screen.getByRole('heading', { name: '서버 공지 43' })).toBeVisible()
+  expect(acknowledge).toHaveBeenCalledOnce()
+})
+
+it('StrictMode와 같은 공지의 새 delivery에서도 최신 상세 확인 전에는 ACK하지 않는다', async () => {
+  const acknowledge = vi.spyOn(nativePushBridge, 'acknowledgeNativePush')
+  const initial = createDeferred<NoticeDetail>()
+  detailApi.mockReturnValue(initial.promise)
+  mount(noticePushEntry(), undefined, true)
+  await waitFor(() => expect(detailApi).toHaveBeenCalled())
+  initial.resolve(detail(42))
+  await waitFor(() =>
+    expect(acknowledge).toHaveBeenCalledExactlyOnceWith('service-42'),
+  )
+  const initialRequests = detailApi.mock.calls.length
+  const next = createDeferred<NoticeDetail>()
+  detailApi.mockReturnValueOnce(next.promise)
+  fireEvent.click(screen.getByRole('button', { name: '같은 공지 새 푸시' }))
+  await waitFor(() =>
+    expect(detailApi).toHaveBeenCalledTimes(initialRequests + 1),
+  )
+  expect(acknowledge).toHaveBeenCalledOnce()
+  next.resolve(detail(42))
+  await waitFor(() =>
+    expect(acknowledge).toHaveBeenLastCalledWith('service-42-new'),
+  )
+  expect(acknowledge).toHaveBeenCalledTimes(2)
 })
 
 describe('service notice API integration', () => {

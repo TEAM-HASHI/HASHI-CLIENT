@@ -108,6 +108,7 @@ it('rejects a missing Kakao key only when the build requires it', () => {
   for (const profile of [
     'development',
     'ios-qa',
+    'ios-qa-testflight',
     'android-qa',
     'android-play-closed',
     'ios-production',

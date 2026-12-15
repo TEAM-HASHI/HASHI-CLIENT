@@ -43,12 +43,22 @@ export interface NewsNotificationTypes {
 
 export type NotificationDestinationTypes =
   | {
-      kind: 'reservationDetail' | 'paymentInfo' | 'reservationAlternatives'
+      kind:
+        | 'reservationDetail'
+        | 'reservationFailure'
+        | 'paymentInfo'
+        | 'reservationAlternatives'
       reservationId: string
     }
   | { kind: 'reviewWrite'; reservationId: string; restaurantId: string }
   | { kind: 'mypage' | 'canceledReservations' }
   | { kind: 'unavailable' }
+  | { kind: 'newsList' }
+
+export type NewsNotificationSelectionTypes = Pick<
+  NewsNotificationTypes,
+  'id' | 'kind' | 'targetId' | 'isRead'
+>
 
 export type NotificationNewsStateTypes =
   | { status: 'guest' }

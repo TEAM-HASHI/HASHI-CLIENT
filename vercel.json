@@ -53,10 +53,6 @@
       "destination": "/private-noindex-shell.html"
     },
     {
-      "source": "/reservations/:reservationId/payment",
-      "destination": "/private-noindex-shell.html"
-    },
-    {
       "source": "/reservations/:reservationId/complete",
       "destination": "/private-noindex-shell.html"
     },

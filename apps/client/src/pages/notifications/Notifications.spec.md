@@ -80,6 +80,14 @@ API 모듈/공통 request 모킹으로 비회원 요청 차단, 목록 조회 �
 
 선택 시 받은 최신 예약 상세/리뷰 context는 이동 대상 query cache에도 전달한다. 같은 세션에서 해당 목적지의 이전 GET을 취소한 뒤 최신 응답을 저장하여, 30초 이내의 오래된 cache가 방금 확인한 입금/리뷰 상태를 되돌리지 않도록 한다. await 취소 중 세션/entry가 바뀌면 cache를 쓰거나 이동하지 않는다. 리뷰 context API와 reviewContextQueryKeys는 features/review가 공유하며 기존 key 값은 유지한다.
 
+## HASHI-306 푸시 선택
+
+NativePushListener가 인증 복원 후 전달한 검증된 nativePush state를 소비한다. NotificationPushSelection은 metadata-only 선택 모델을 만들어 기존 useNotificationNews.onSelect에 전달한다. 현재 예약/리뷰 판단·캐시 갱신·목적지는 앱 내 항목과 동일하다. onSelect는 기본 목록 모드와 명시적인 push 모드를 구분한다. 목록의 읽음 일시 오류는 미읽음을 유지하며 이동을 계속하지만, push 모드는 실패를 반환하여 ACK 없이 명시적 재시도를 기다린다. 성공/닫기 전 ACK하지 않고, 원래 entry의 의도를 제거하여 POP 복귀가 자동 선택을 반복하지 않는다. 수신만으로 읽음 처리하지 않는다. 상세 계약/검증은 features/notification/NotificationPush.spec.md를 따른다.
+
+SERVICE_NOTICE는 notificationId 없는 공지 targetId만 받고 기존 공개 상세 URL(`/notifications?tab=notice&notice={id}`)로 연결한다. 로그인 없이 상세를 볼 수 있고 회원 읽음 기록은 기존 상세 GET이 담당한다. 개인 소식 선택 컴포넌트·읽음 mutation은 실행하지 않는다. 상세 성공·명시적 뒤로가기·404 공지 목록 복귀에서 현재 delivery만 ACK하며 오류의 재시도 중에는 보류한다. 같은 공지에 새 delivery가 오면 상세를 다시 확인하고 늦은 이전 성공은 새 클릭을 완료하지 않는다.
+
+개인 푸시의 읽음 API가 404를 반환하면 삭제된 알림 안내 후 현재 delivery를 ACK하고 소식 목록으로 복귀한다. 목적지 조회를 실행하지 않고 history 의도를 제거한다. 네트워크·5xx 실패는 ACK하지 않고 기존 재시도 화면을 유지한다.
+
 ### 수수료 입금 안내 경로
 
 - `ROUTES.reservationPaymentInfo`: `/reservations/:reservationId/payment`. `getReservationPaymentInfoPath`로 URL을 생성한다.
