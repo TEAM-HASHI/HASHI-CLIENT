@@ -43,6 +43,8 @@ const createNotice = (
   overrides: Partial<NoticeSummary> = {},
 ): NoticeSummary => ({
   noticeId,
+  type: 'NOTICE',
+  read: false,
   title: `[공지 ${noticeId}]`,
   lastModifiedAt: '2026-09-01T10:00:00',
   ...overrides,

@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { myReservationsQueryKeys } from '@/features/reservation'
 import { createReservation } from '@/pages/reservationRequest/api/createReservation'
+import { rebookReservation } from '@/pages/reservationRequest/api/rebookReservation'
+import { ApiError } from '@/shared/api/apiError'
 import { useCreateReservationMutation } from '@/pages/reservationRequest/hooks/useCreateReservationMutation'
 import { createQueryClient } from '@/shared/lib/queryClient'
 import { captureError } from '@/shared/lib/sentry'
@@ -21,6 +23,11 @@ vi.mock('@/pages/reservationRequest/api/createReservation', () => ({
   createReservation: vi.fn(),
 }))
 
+vi.mock('@/pages/reservationRequest/api/rebookReservation', () => ({
+  rebookReservation: vi.fn(),
+}))
+
+const mockedRebookReservation = vi.mocked(rebookReservation)
 const mockedCreateReservation = vi.mocked(createReservation)
 
 const createReservationParams = {
@@ -128,4 +135,71 @@ describe('useCreateReservationMutation', () => {
       expect(captureError).toHaveBeenCalledExactlyOnceWith(error)
     },
   )
+
+  describe('rebook draft', () => {
+    const rebookParams = {
+      ...createReservationParams,
+      draft: {
+        ...createReservationParams.draft,
+        rebook: { reservationId: '31', rejectedTimes: [] },
+      },
+    }
+
+    it('uses rebookReservation only when the draft has a rebook context', async () => {
+      mockedRebookReservation.mockResolvedValue({ reservationId: 32 })
+      mockedCreateReservation.mockResolvedValue({ reservationId: 31 })
+      const { result } = renderHook(() => useCreateReservationMutation(), {
+        wrapper: createWrapper(new QueryClient()),
+      })
+
+      await act(async () => {
+        await result.current.mutateAsync(rebookParams)
+        await result.current.mutateAsync(createReservationParams)
+      })
+
+      expect(mockedRebookReservation).toHaveBeenCalledExactlyOnceWith({
+        draft: rebookParams.draft,
+        usedPoint: 1_000,
+      })
+      expect(mockedCreateReservation).toHaveBeenCalledExactlyOnceWith({
+        draft: createReservationParams.draft,
+        usedPoint: 1_000,
+      })
+    })
+
+    it.each([
+      ['RESERVATION-012', 409, '이미 다른 내용으로 다시 요청한 예약입니다'],
+      ['RESERVATION-013', 410, '다시 요청할 수 있는 시간이 지났습니다'],
+      [
+        'RESERVATION-014',
+        400,
+        '예약이 어려웠던 날짜와 시간은 다시 요청할 수 없습니다',
+      ],
+    ])('shows the catalog message for %s', async (code, status, message) => {
+      mockedRebookReservation.mockRejectedValue(
+        new ApiError(
+          {
+            success: false,
+            code,
+            message: 'server',
+            data: null,
+            timestamp: '',
+            path: '',
+          },
+          status,
+        ),
+      )
+      const { result } = renderHook(() => useCreateReservationMutation(), {
+        wrapper: createWrapper(createQueryClient()),
+      })
+
+      await act(async () => {
+        await expect(result.current.mutateAsync(rebookParams)).rejects.toThrow()
+      })
+
+      expect(showToast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ children: message, icon: expect.anything() }),
+      )
+    })
+  })
 })

@@ -2,7 +2,11 @@ import { useLocation } from 'react-router-dom'
 import { useCallback } from 'react'
 
 import type { ReservationGuestCounts } from '@/features/reservation/constants/guest'
-import { checkIsReservationRequestDraft } from '@/features/reservation/reservationDraft'
+import {
+  checkIsReservationRequestDraft,
+  getReservationFormPrefill,
+} from '@/features/reservation/reservationDraft'
+import type { ReservationRebookContext } from '@/features/reservation/reservationDraft'
 import { useReservationFormControls } from '@/features/reservation/hooks/useReservationFormControls'
 import { createReservationTimeSlots } from '@/features/reservation/utils/createReservationTimeSlots'
 import type { ReservationRestaurant } from '@/pages/restaurantReservationNew/hooks/useReservationRestaurant'
@@ -23,6 +27,7 @@ export interface ReservationDraft {
   date: string
   time: string
   requestNote?: string
+  rebook?: ReservationRebookContext
 }
 
 const DAY_OF_WEEK_NAMES = [
@@ -61,12 +66,17 @@ export const useRestaurantReservationForm = ({
   restaurant,
 }: UseRestaurantReservationFormParams) => {
   const location = useLocation()
-  const initialDraft =
+  const restoredDraft =
     checkIsReservationRequestDraft(location.state) &&
     location.state.source !== 'anywhere' &&
     location.state.restaurantId === restaurant.id
       ? location.state
       : null
+  const prefill = getReservationFormPrefill(location.state)
+  const restaurantPrefill =
+    !restoredDraft && prefill?.restaurantId === restaurant.id ? prefill : null
+  const initialDraft = restoredDraft ?? restaurantPrefill
+  const rebook = restoredDraft?.rebook ?? restaurantPrefill?.rebook
   const getTimeSlots = useCallback(
     (selectedDate: Date | undefined) => {
       const businessHours = selectedDate
@@ -104,6 +114,7 @@ export const useRestaurantReservationForm = ({
     checkIsDateReservable,
     getTimeSlots,
     initialDraft,
+    rejectedTimes: rebook?.rejectedTimes,
   })
   const { fields, guestCounters, calendar, timeSelector, validity, values } =
     formControls
@@ -135,6 +146,7 @@ export const useRestaurantReservationForm = ({
       ...(fields.requestNote.value.trim()
         ? { requestNote: fields.requestNote.value.trim() }
         : {}),
+      ...(rebook ? { rebook } : {}),
     }
   }
 

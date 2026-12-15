@@ -43,6 +43,7 @@ const mockedGetNoticeDetail = vi.mocked(getNoticeDetail)
 
 const noticeDetailFixture: NoticeDetail = {
   noticeId: 3,
+  type: 'NOTICE',
   title: '[Hashi 첫 공지사항]',
   publishedAt: '2026-09-01T10:00:00',
   lastModifiedAt: '2026-09-06T10:00:00',

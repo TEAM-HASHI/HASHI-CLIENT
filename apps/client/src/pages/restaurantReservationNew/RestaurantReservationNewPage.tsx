@@ -133,8 +133,14 @@ export const RestaurantReservationNewPage = () => {
             >
               시간
             </h2>
+            {timeSelector.disabledTimeSlots.length > 0 && (
+              <p className="typo-body-7 text-cool-gray-500 mb-2">
+                이전에 예약이 거절된 시간은 선택할 수 없어요.
+              </p>
+            )}
             <ReservationTimeSelector
               disabled={timeSelector.disabled}
+              disabledTimeSlots={timeSelector.disabledTimeSlots}
               onTimeSelect={timeSelector.onTimeSelect}
               selectedTime={timeSelector.selectedTime}
               timeSlots={timeSelector.timeSlots}

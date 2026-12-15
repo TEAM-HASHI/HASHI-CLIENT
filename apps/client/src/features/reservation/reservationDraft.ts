@@ -16,12 +16,33 @@ interface ReservationRequestDraftBase {
   requestNote?: string
 }
 
+// 실패한 예약을 같은 식당에 다시 요청할 때 폼과 요청 화면을 따라다니는 값.
+export interface ReservationRebookContext {
+  reservationId: string
+  // 서버가 준 값 그대로다. 예: '2030-08-01T18:00:00'
+  rejectedTimes: string[]
+  rebookToken?: string
+}
+
+// 예약 실패 대안 화면이 예약하기 화면에 미리 채워 넘기는 값.
+// location.state의 reservationPrefill 키에 담는다.
+export interface ReservationFormPrefill {
+  restaurantId: string
+  guests: ReservationGuestCounts
+  date: string
+  time?: string
+  guestName?: string
+  requestNote?: string
+  rebook?: ReservationRebookContext
+}
+
 export type RestaurantReservationRequestDraft = ReservationRequestDraftBase & {
   source?: 'restaurant'
   restaurantId: string
   restaurantAddress: string
   restaurantImageUrl: string | null
   reservationFee: number
+  rebook?: ReservationRebookContext
 }
 
 export type AnywhereReservationRequestDraft = ReservationRequestDraftBase & {
@@ -102,6 +123,45 @@ const checkIsNullableString = (value: unknown) => {
   return value === null || typeof value === 'string'
 }
 
+const checkIsPositiveIntegerText = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  Number.isSafeInteger(Number(value)) &&
+  Number(value) > 0
+
+const checkIsReservationRebookContext = (
+  value: unknown,
+): value is ReservationRebookContext =>
+  checkIsRecord(value) &&
+  checkIsPositiveIntegerText(value.reservationId) &&
+  Array.isArray(value.rejectedTimes) &&
+  value.rejectedTimes.every((time) => typeof time === 'string') &&
+  (value.rebookToken === undefined || typeof value.rebookToken === 'string')
+
+export const getReservationFormPrefill = (
+  state: unknown,
+): ReservationFormPrefill | null => {
+  const prefill = checkIsRecord(state) ? state.reservationPrefill : undefined
+
+  if (
+    !checkIsRecord(prefill) ||
+    !checkIsPositiveIntegerText(prefill.restaurantId) ||
+    !checkIsReservationGuestCounts(prefill.guests) ||
+    !checkIsDate(prefill.date) ||
+    (prefill.time !== undefined && !checkIsTime(prefill.time)) ||
+    (prefill.guestName !== undefined &&
+      !checkIsTextWithinLimit(prefill.guestName, 50)) ||
+    (prefill.requestNote !== undefined &&
+      (typeof prefill.requestNote !== 'string' ||
+        prefill.requestNote.length > 1_000)) ||
+    (prefill.rebook !== undefined &&
+      !checkIsReservationRebookContext(prefill.rebook))
+  ) {
+    return null
+  }
+
+  return prefill as unknown as ReservationFormPrefill
+}
+
 const checkIsRestaurantReservationRequestDraft = (
   value: unknown,
 ): value is RestaurantReservationRequestDraft => {
@@ -119,7 +179,9 @@ const checkIsRestaurantReservationRequestDraft = (
     typeof value.restaurantAddress === 'string' &&
     checkIsNullableString(value.restaurantImageUrl) &&
     checkIsNumber(value.reservationFee) &&
-    value.reservationFee >= 0
+    value.reservationFee >= 0 &&
+    (value.rebook === undefined ||
+      checkIsReservationRebookContext(value.rebook))
   )
 }
 

@@ -27,6 +27,7 @@ import {
 } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
 import { getRestaurantMenuDetailSourceState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { checkIsNotFoundError } from '@/shared/api'
+import { getReservationFormPrefill } from '@/features/reservation/reservationDraft'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
 import {
@@ -65,6 +66,12 @@ export const useRestaurantMenuDetailPage = () => {
   const currentRestaurantId = String(parsedRestaurantId ?? '')
   const currentMenuId = String(parsedMenuId ?? '')
   const sourceState = getRestaurantMenuDetailSourceState(location.state)
+  const locationPrefill = getReservationFormPrefill(location.state)
+  const reservationPrefill =
+    locationPrefill?.restaurantId === currentRestaurantId
+      ? locationPrefill
+      : undefined
+  const prefillState = reservationPrefill ? { reservationPrefill } : {}
   const summaryQuery = useQuery({
     ...restaurantSummaryQueryOptions(parsedRestaurantId ?? 0),
     enabled: hasValidParams,
@@ -182,7 +189,14 @@ export const useRestaurantMenuDetailPage = () => {
       return
     }
 
-    navigate(getRestaurantReservationNewPath(currentRestaurantId))
+    const reservationPath = getRestaurantReservationNewPath(currentRestaurantId)
+
+    if (reservationPrefill) {
+      navigate(reservationPath, { state: { reservationPrefill } })
+      return
+    }
+
+    navigate(reservationPath)
   }
 
   const handlePressMenuItem = (nextMenuId: string) => {
@@ -198,7 +212,7 @@ export const useRestaurantMenuDetailPage = () => {
 
     navigate(nextPath, {
       replace: true,
-      state: { source: sourceState.source },
+      state: { source: sourceState.source, ...prefillState },
     })
   }
 
@@ -221,6 +235,7 @@ export const useRestaurantMenuDetailPage = () => {
         ...(sourceState.source === 'today' && {
           restaurantId: parsedRestaurantId,
         }),
+        ...prefillState,
       },
     })
   }

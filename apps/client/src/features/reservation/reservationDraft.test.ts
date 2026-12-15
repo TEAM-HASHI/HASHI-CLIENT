@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { checkIsReservationRequestDraft } from '@/features/reservation/reservationDraft'
+import {
+  checkIsReservationRequestDraft,
+  getReservationFormPrefill,
+} from '@/features/reservation/reservationDraft'
 
 const draft = {
   source: 'anywhere',
@@ -55,5 +58,87 @@ describe('reservation draft validation', () => {
     expect(checkIsReservationRequestDraft({ ...draft, ...overrides })).toBe(
       false,
     )
+  })
+})
+
+describe('reservation form prefill', () => {
+  const prefill = {
+    restaurantId: '10',
+    guests: { adult: 2, teen: 0, child: 0 },
+    date: '2030-08-01',
+  }
+  const rebook = {
+    reservationId: '31',
+    rejectedTimes: ['2030-08-01T18:00:00'],
+    rebookToken: 'token-1',
+  }
+
+  it('accepts a prefill with and without optional fields', () => {
+    expect(getReservationFormPrefill({ reservationPrefill: prefill })).toEqual(
+      prefill,
+    )
+
+    const full = {
+      ...prefill,
+      time: '18:00',
+      guestName: '김하시',
+      requestNote: '창가',
+      rebook,
+    }
+
+    expect(getReservationFormPrefill({ reservationPrefill: full })).toEqual(
+      full,
+    )
+  })
+
+  it.each([
+    null,
+    {},
+    { reservationPrefill: null },
+    { reservationPrefill: { ...prefill, restaurantId: 'abc' } },
+    { reservationPrefill: { ...prefill, restaurantId: '0' } },
+    {
+      reservationPrefill: {
+        ...prefill,
+        guests: { adult: 0, teen: 0, child: 0 },
+      },
+    },
+    { reservationPrefill: { ...prefill, date: '2030-02-31' } },
+    { reservationPrefill: { ...prefill, time: '25:00' } },
+    { reservationPrefill: { ...prefill, guestName: ' ' } },
+    { reservationPrefill: { ...prefill, requestNote: '가'.repeat(1001) } },
+    {
+      reservationPrefill: {
+        ...prefill,
+        rebook: { ...rebook, reservationId: 'x' },
+      },
+    },
+    {
+      reservationPrefill: {
+        ...prefill,
+        rebook: { ...rebook, rejectedTimes: [1] },
+      },
+    },
+  ])('rejects an invalid prefill: %j', (state) => {
+    expect(getReservationFormPrefill(state)).toBeNull()
+  })
+
+  it('accepts a restaurant draft with a rebook context only when it is valid', () => {
+    const restaurantDraft = {
+      ...draft,
+      source: 'restaurant',
+      restaurantId: '1',
+      reservationFee: 4000,
+    }
+
+    expect(checkIsReservationRequestDraft({ ...restaurantDraft, rebook })).toBe(
+      true,
+    )
+    expect(
+      checkIsReservationRequestDraft({
+        ...restaurantDraft,
+        rebook: { ...rebook, reservationId: '0' },
+      }),
+    ).toBe(false)
   })
 })

@@ -82,6 +82,9 @@ const ReservationCompletePage = lazyRoute(
 const ReservationPaymentInfoPage = lazyRoute(
   () => import('@/pages/reservationPaymentInfo'),
 )
+const ReservationAlternativesPage = lazyRoute(
+  () => import('@/pages/reservationAlternatives'),
+)
 const LoginRequiredPage = lazyRoute(() => import('@/pages/loginRequired'))
 const KakaoOAuthCallbackPage = lazyRoute(
   () => import('@/pages/kakaoOAuthCallback'),
@@ -131,6 +134,7 @@ export const lazyPages = {
   reservationDetail: () => lazyPage(ReservationDetailPage),
   reservationPaymentInfo: () => lazyPage(ReservationPaymentInfoPage),
   reservationComplete: () => lazyPage(ReservationCompletePage),
+  reservationAlternatives: () => lazyPage(ReservationAlternativesPage),
   loginRequired: () => lazyPage(LoginRequiredPage),
   kakaoOAuthCallback: () => lazyPage(KakaoOAuthCallbackPage),
   notFound: () => lazyPage(NotFoundPage),

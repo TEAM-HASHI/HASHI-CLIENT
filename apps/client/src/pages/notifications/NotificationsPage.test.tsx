@@ -364,7 +364,11 @@ describe('통합 소식 알림', () => {
         name: '안 읽음: 요청하신 예약은 진행이 어려워요',
       }),
     )
-    expect(screen.getByRole('heading', { name: '/coming-soon' })).toBeVisible()
+    expect(
+      screen.getByRole('heading', {
+        name: '/reservations/preview-8/alternatives',
+      }),
+    ).toBeVisible()
   })
 
   it('대안 식당 예약 실패를 추가 조회하고 예약 상세에서 돌아오면 읽음을 유지한다', async () => {

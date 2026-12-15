@@ -8,15 +8,25 @@ import type {
   ReservationGuestCounts,
   ReservationGuestType,
 } from '@/features/reservation/constants/guest'
-import type { ReservationRequestDraft } from '@/features/reservation/reservationDraft'
 import {
   createDayStart,
   checkIsTodayOrBefore,
   createMonthStart,
+  formatDateToLocalDateString,
 } from '@/shared/utils/date'
 
+interface ReservationFormInitialValues {
+  guestName?: string
+  guests: ReservationGuestCounts
+  requestNote?: string
+  date: string
+  time?: string
+}
+
 interface UseReservationFormControlsParams {
-  initialDraft?: ReservationRequestDraft | null
+  initialDraft?: ReservationFormInitialValues | null
+  // 서버 형식('YYYY-MM-DDTHH:mm:ss') 그대로. 해당 날짜의 같은 시각만 막는다.
+  rejectedTimes?: readonly string[]
   checkIsDateReservable: (date: Date) => boolean
   getTimeSlots: (selectedDate: Date | undefined) => readonly string[]
 }
@@ -25,27 +35,8 @@ export const useReservationFormControls = ({
   checkIsDateReservable,
   getTimeSlots,
   initialDraft,
+  rejectedTimes = [],
 }: UseReservationFormControlsParams) => {
-  const [guestName, setGuestName] = useState(initialDraft?.guestName ?? '')
-  const [guestCounts, setGuestCounts] = useState<ReservationGuestCounts>(
-    initialDraft?.guests ?? INITIAL_RESERVATION_GUEST_COUNTS,
-  )
-  const [requestNote, setRequestNote] = useState(
-    initialDraft?.requestNote ?? '',
-  )
-  const [visibleMonth, setVisibleMonth] = useState(() =>
-    createMonthStart(
-      initialDraft ? new Date(`${initialDraft.date}T00:00:00`) : new Date(),
-    ),
-  )
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
-    initialDraft ? new Date(`${initialDraft.date}T00:00:00`) : undefined,
-  )
-  const [selectedTime, setSelectedTime] = useState<string | undefined>(
-    initialDraft?.time,
-  )
-  const minMonth = createMonthStart(new Date())
-
   const checkIsDateDisabled = useCallback(
     (date: Date) => {
       const today = new Date()
@@ -67,6 +58,44 @@ export const useReservationFormControls = ({
     },
     [checkIsDateReservable],
   )
+  const getDisabledTimes = (date: Date | undefined) => {
+    if (!date) return []
+    const dateText = formatDateToLocalDateString(date)
+
+    return rejectedTimes
+      .filter((time) => time.slice(0, 10) === dateText)
+      .map((time) => time.slice(11, 16))
+  }
+  // 선택할 수 없는 날짜는 날짜와 시간을 함께 비운다.
+  const [initialDate] = useState(() => {
+    const date = initialDraft
+      ? new Date(`${initialDraft.date}T00:00:00`)
+      : undefined
+
+    return date && !checkIsDateDisabled(date) ? date : undefined
+  })
+  const [guestName, setGuestName] = useState(initialDraft?.guestName ?? '')
+  const [guestCounts, setGuestCounts] = useState<ReservationGuestCounts>(
+    initialDraft?.guests ?? INITIAL_RESERVATION_GUEST_COUNTS,
+  )
+  const [requestNote, setRequestNote] = useState(
+    initialDraft?.requestNote ?? '',
+  )
+  const [visibleMonth, setVisibleMonth] = useState(() =>
+    createMonthStart(initialDate ?? new Date()),
+  )
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
+    initialDate,
+  )
+  const [selectedTime, setSelectedTime] = useState<string | undefined>(() =>
+    initialDate &&
+    initialDraft?.time &&
+    getTimeSlots(initialDate).includes(initialDraft.time) &&
+    !getDisabledTimes(initialDate).includes(initialDraft.time)
+      ? initialDraft.time
+      : undefined,
+  )
+  const minMonth = createMonthStart(new Date())
 
   const isSelectedDateValid =
     selectedDate !== undefined && !checkIsDateDisabled(selectedDate)
@@ -78,6 +107,8 @@ export const useReservationFormControls = ({
     () => getTimeSlots(selectedDate),
     [getTimeSlots, selectedDate],
   )
+
+  const disabledTimeSlots = getDisabledTimes(selectedDate)
 
   const handleGuestCountChange = (
     guestType: ReservationGuestType,
@@ -93,7 +124,11 @@ export const useReservationFormControls = ({
   }
 
   const handleTimeSelect = (time: string) => {
-    if (!isSelectedDateValid || !timeSlots.includes(time)) {
+    if (
+      !isSelectedDateValid ||
+      !timeSlots.includes(time) ||
+      disabledTimeSlots.includes(time)
+    ) {
       return
     }
 
@@ -158,6 +193,7 @@ export const useReservationFormControls = ({
     },
     timeSelector: {
       timeSlots,
+      disabledTimeSlots,
       selectedTime,
       disabled: !isSelectedDateValid,
       onTimeSelect: handleTimeSelect,

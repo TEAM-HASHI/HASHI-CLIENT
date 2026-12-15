@@ -12,7 +12,7 @@ import {
   TAB_LABELS,
   type TabId,
 } from '@hashi/mobile-webview-protocol/chrome'
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import {
   matchPath,
   Outlet,
@@ -66,7 +66,10 @@ const getBottomNavigationValue = (
       ? fallbackPathname
       : pathname
 
-  if (targetPathname === ROUTES.myReservations) {
+  if (
+    targetPathname === ROUTES.myReservations ||
+    matchPath(ROUTES.reservationAlternatives, targetPathname)
+  ) {
     return 'myReservations'
   }
 
@@ -96,7 +99,11 @@ const getBottomNavigationValue = (
   return undefined
 }
 
-export const BottomNavigationLayout = () => {
+export const BottomNavigationLayout = ({
+  children,
+}: {
+  children?: ReactNode
+}) => {
   const location = useLocation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -127,7 +134,12 @@ export const BottomNavigationLayout = () => {
   )
   const selectTab = (value: string) => {
     if (!isTabId(value)) return
-    if (value !== selected || isNotifications)
+    if (
+      value !== selected ||
+      isNotifications ||
+      (value === 'myReservations' &&
+        location.pathname !== ROUTES.myReservations)
+    )
       navigate(bottomNavigationPath[value])
     else if (location.pathname === ROUTES.map)
       navigate(ROUTES.map, { replace: true, state: { resetMap: true } })
@@ -146,7 +158,7 @@ export const BottomNavigationLayout = () => {
       <div
         className={isNotifications ? undefined : 'app-mobile-bottom-nav-layout'}
       >
-        <Outlet />
+        {children ?? <Outlet />}
       </div>
       {showNavigation ? (
         <PageFixedArea>

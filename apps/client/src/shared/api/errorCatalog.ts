@@ -108,6 +108,18 @@ export const ERROR_CATALOG = {
     status: 404,
     message: '예약자를 찾을 수 없습니다',
   },
+  'RESERVATION-012': {
+    status: 409,
+    message: '이미 다른 내용으로 다시 요청한 예약입니다',
+  },
+  'RESERVATION-013': {
+    status: 410,
+    message: '다시 요청할 수 있는 시간이 지났습니다',
+  },
+  'RESERVATION-014': {
+    status: 400,
+    message: '예약이 어려웠던 날짜와 시간은 다시 요청할 수 없습니다',
+  },
   'REVIEW-001': {
     status: 409,
     message: '이미 리뷰를 작성한 예약입니다.',

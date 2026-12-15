@@ -75,6 +75,12 @@ const { fields, guestCounters, validity, values, calendar, timeSelector } =
 - 날짜 상한은 오늘의 3개월 후이며 해당 날짜가 없는 달은 월말로 보정한다.
 - 선택 시간이 현재 날짜의 슬롯에 포함되어야 유효하다.
 
+## Prefill And Rejected Times
+
+- `initialDraft`는 `{ guestName?, guests, requestNote?, date, time? }`만 읽는다(초안 복원과 prefill 공용).
+- 초기 날짜가 선택 불가(`isDateDisabled`)이면 날짜와 시간을 비우고 달력은 이번 달로 시작한다. 초기 시간이 그 날짜의 슬롯이 아니거나 거절된 시간이면 시간만 비운다.
+- `rejectedTimes`(`YYYY-MM-DDTHH:mm:ss[]`)를 받으면 선택한 날짜와 같은 날의 시각을 `timeSelector.disabledTimeSlots`(`HH:mm[]`)로 노출하고 `onTimeSelect`는 이 시간을 무시한다.
+
 ## Side Effects
 
 - API 호출, cache update, storage, navigation, toast는 수행하지 않습니다.

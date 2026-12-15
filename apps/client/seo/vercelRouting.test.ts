@@ -57,6 +57,7 @@ const privateNoindexRoutes = [
   '/restaurants/:restaurantId/reservations/new',
   '/reservations/anywhere',
   '/reservations/request',
+  '/reservations/:reservationId/alternatives',
   '/reservations/:reservationId',
   '/reservations/:reservationId/failure',
   '/reservations/:reservationId/payment',

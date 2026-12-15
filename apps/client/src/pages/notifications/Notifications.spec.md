@@ -30,7 +30,7 @@ API·서버 읽음 저장·홈 미읽음 표시·푸시·알림 설정은 후속
 - 일반 예약 실패는 대안 화면으로, 대안으로 제시한 식당의 예약 실패는 `예약에 실패했어요`와 `[{식당명}] 요청하신 식당에 예약을 시도했지만, 예약이 어려워요`를 표시하고 예약 상세로 이동한다. 대안 식당 실패에는 기존 CalendarCancelIcon을 사용한다. `alternativeReservationUnavailable`은 퍼블리싱 표시 모델이며 서버 타입·실제 발송 조건을 확정하지 않는다.
 - 일반 비회원은 로그인 유도와 기존 카카오 로그인 시작 기능을 이용하고 `/notifications`로 복귀한다. 일반 회원은 API 미연결 준비 안내를 본다.
 - 개발 fixture 선택은 읽음 표시 후 기존 예약 상세·리뷰 작성·마이페이지 라우트로 이동한다. 목 ID는 실제 예약이 아니며, 유효하지 않은 예약은 기존 상세의 404로 처리한다.
-- 아직 없는 입금 안내·대안 추천 화면은 `ROUTES.comingSoon`으로 연결하고 `location.state.notificationDestination`에 원래 목적지 정보를 유지한다.
+- 일반 예약 실패는 `/reservations/:reservationId/alternatives`로 이동한다. 대안 조회 결과에 따라 같은 경로에서 만료 여부를 안내한다. 입금 안내는 기존 `/reservations/:reservationId/payment`를 유지한다.
 - 예약 상세는 `fromNotifications: true` 진입 시 알림으로 돌아간다.
 
 ### 서비스 공지
