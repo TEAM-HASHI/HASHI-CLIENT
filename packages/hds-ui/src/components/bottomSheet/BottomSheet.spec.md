@@ -45,6 +45,12 @@ HDS는 sheet shell, overlay, open/close interaction, title/header, footer slot, 
 - required: `true`
 - description: 바텀시트 open 상태 변경 요청을 호출부로 전달합니다.
 
+### `portalContainer`
+
+- type: `HTMLElement | null`
+- required: `false`
+- description: 상위 모달이 배경 접근을 제한하면 모달 내부 요소로 지정합니다. 기본값은 `document.body`입니다.
+
 ### `title`
 
 - type: `React.ReactNode`
@@ -99,7 +105,7 @@ HDS는 sheet shell, overlay, open/close interaction, title/header, footer slot, 
 ## Behavior
 
 1. `open`이 `false`이면 DOM에 렌더링하지 않습니다.
-2. `open`이 `true`이면 `document.body`에 portal로 렌더링합니다.
+2. `open`이 `true`이면 `portalContainer` 또는 `document.body`에 portal로 렌더링합니다.
 3. close button press, overlay press 시 `onOpenChange(false)`를 호출합니다.
 4. sheet 내부 press는 overlay press로 전파되지 않아야 합니다.
 5. sheet가 열려 있는 동안 `documentElement`와 `body`의 배경 스크롤을 잠그고, 닫힐 때 기존 inline style과 스크롤 위치를 복구합니다.

@@ -21,7 +21,6 @@ import { getMapRestaurants } from '@/pages/map/api/getMapRestaurants'
 import { getMapRestaurantLocation } from '@/pages/map/api/getMapRestaurantLocation'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
-import { ReviewModerationContext } from '@/features/restaurantDetail/reviewModeration'
 import type { MapRestaurantPage } from '@/pages/map/api/mapApiTypes'
 import {
   createMapLocationFixture,
@@ -54,6 +53,10 @@ import { getVisitedReservations } from '@/features/review/api/getVisitedReservat
 import { getRestaurantMain } from '@/features/restaurantDetail/api/getRestaurantMain'
 import { RestaurantReservationNewPage } from '@/pages/restaurantReservationNew/RestaurantReservationNewPage'
 import { ReviewReportPage } from '@/pages/reviewReport/ReviewReportPage'
+
+vi.mock('@/pages/reviewReport/api/reportReview', () => ({
+  reportReview: vi.fn(async () => 'submitted'),
+}))
 
 const { mockStartKakaoOAuth } = vi.hoisted(() => ({
   mockStartKakaoOAuth: vi.fn(),
@@ -1330,6 +1333,58 @@ describe('MapPage API integration', () => {
     )
   })
 
+  it('restores the selected restaurant review tab after guest moderation login', async () => {
+    vi.mocked(getRestaurantReviews).mockResolvedValue({
+      averageRating: 5,
+      reviewCount: 1,
+      reviews: [
+        {
+          reviewId: 1,
+          reviewerNickname: '테스트 작성자',
+          rating: 5,
+          content: '지도 리뷰',
+          keywords: [],
+          previewImageUrls: [],
+        },
+      ],
+      hasNext: false,
+    })
+    const user = userEvent.setup()
+    const guest = render(mapView({ initialEntries: ['/map'] }))
+    await user.click(
+      await screen.findByRole('link', {
+        name: '코코네 돈카츠 신도심점 상세 보기',
+      }),
+    )
+    screen.getByRole('slider', { name: '식당 상세 높이 조절' }).focus()
+    await user.keyboard('{End}')
+    await user.click(screen.getByRole('tab', { name: /리뷰/ }))
+    await user.click(
+      await screen.findByRole('button', { name: '테스트 작성자 리뷰 더보기' }),
+    )
+    await user.click(screen.getByRole('button', { name: '신고하기' }))
+    await user.click(
+      await screen.findByRole('button', { name: '카카오로 로그인하기' }),
+    )
+    const redirect = '/map?reviewRestaurantId=1'
+    expect(mockStartKakaoOAuth).toHaveBeenLastCalledWith(redirect)
+    guest.unmount()
+    const key = 'hashi:map:oauth-resume:v1'
+    const checkpoint = sessionStorage.getItem(key)
+    expect(checkpoint).not.toBeNull()
+    clearMapSession()
+    sessionStorage.setItem(key, checkpoint!)
+    startAuthenticatedSession('map-test-token', 1)
+    render(mapView({ initialEntries: [redirect] }))
+    const detail = await screen.findByRole('dialog', {
+      name: '코코네 돈카츠 신도심점 전체 상세',
+    })
+    expect(
+      await within(detail).findByRole('tab', { name: /리뷰/ }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(sessionStorage.getItem(key)).toBeNull()
+  })
+
   it.each(['form back', 'history back', 'report success'] as const)(
     'restores the map review sort and scroll after %s from the report screen',
     async (exit) => {
@@ -1358,17 +1413,7 @@ describe('MapPage API integration', () => {
         ],
         { initialEntries: ['/map'] },
       )
-      render(
-        <ReviewModerationContext.Provider
-          value={{
-            getReviewStatus: () => 'available',
-            blockReviewer: async () => {},
-            reportReview: async () => 'submitted',
-          }}
-        >
-          <RouterProvider router={router} />
-        </ReviewModerationContext.Provider>,
-      )
+      render(<RouterProvider router={router} />)
 
       await user.click(
         await screen.findByRole('link', {

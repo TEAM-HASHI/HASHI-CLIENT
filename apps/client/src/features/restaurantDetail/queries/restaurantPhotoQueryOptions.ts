@@ -11,22 +11,25 @@ export const restaurantPhotoQueryKeys = {
     ['restaurantPhotos', restaurantId] as const,
   root: (sourceKey: string, restaurantId: number) =>
     [...restaurantPhotoQueryKeys.restaurant(restaurantId), sourceKey] as const,
-  counts: (sourceKey: string, restaurantId: number) =>
+  counts: (sourceKey: string, restaurantId: number, sessionVersion: number) =>
     [
       ...restaurantPhotoQueryKeys.root(sourceKey, restaurantId),
       'counts',
+      sessionVersion,
     ] as const,
   list: (
     sourceKey: string,
     restaurantId: number,
     filter: RestaurantPhotoFilter,
     revision: number,
+    sessionVersion = 0,
   ) =>
     [
       ...restaurantPhotoQueryKeys.root(sourceKey, restaurantId),
       'infinite',
       filter,
       revision,
+      sessionVersion,
     ] as const,
 }
 
@@ -34,11 +37,17 @@ export const restaurantPhotoCountsQueryOptions = (
   { getPage }: RestaurantPhotoSource,
   sourceKey: string,
   restaurantId: number,
+  sessionVersion = 0,
 ) =>
   // sourceKey identifies the adapter; getPage itself is not a serializable key.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
   queryOptions({
-    queryKey: restaurantPhotoQueryKeys.counts(sourceKey, restaurantId),
+    queryKey: restaurantPhotoQueryKeys.counts(
+      sourceKey,
+      restaurantId,
+      sessionVersion,
+    ),
+    meta: { reviewViewerSession: sessionVersion },
     queryFn: async ({ signal }) =>
       (await getPage({ restaurantId, filter: 'all', signal })).counts,
     retry: checkShouldRetryQuery,
@@ -51,6 +60,7 @@ export const restaurantPhotosQueryOptions = (
   restaurantId: number,
   filter: RestaurantPhotoFilter,
   revision: number,
+  sessionVersion = 0,
 ) =>
   // sourceKey identifies the adapter; getPage itself is not a serializable key.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
@@ -60,7 +70,9 @@ export const restaurantPhotosQueryOptions = (
       restaurantId,
       filter,
       revision,
+      sessionVersion,
     ),
+    meta: { reviewViewerSession: sessionVersion },
     queryFn: ({ pageParam, signal }) =>
       getPage({ restaurantId, filter, cursor: pageParam, signal }),
     initialPageParam: undefined as string | undefined,

@@ -11,6 +11,7 @@ import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 
 type AuthGateBottomSheetProps = {
   open: boolean
+  portalContainer?: HTMLElement | null
   onOpenChange: (open: boolean) => void
   onKakaoPress: () => void
   appleRedirectTo?: string
@@ -18,6 +19,7 @@ type AuthGateBottomSheetProps = {
 
 export const AuthGateBottomSheet = ({
   open,
+  portalContainer,
   onOpenChange,
   onKakaoPress,
   appleRedirectTo,
@@ -28,6 +30,7 @@ export const AuthGateBottomSheet = ({
   return (
     <BottomSheet
       aria-label="로그인 안내"
+      portalContainer={portalContainer}
       className={
         supportsApple
           ? 'max-h-dvh overflow-y-auto rounded-t-[10px] pb-0'

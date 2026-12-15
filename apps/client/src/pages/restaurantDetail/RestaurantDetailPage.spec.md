@@ -331,4 +331,6 @@ RestaurantDetailPage
 ## 리뷰 차단·신고
 
 - HASHI-262·263에서 공통 리뷰 목록의 더보기 메뉴, 차단 확인 모달, 리뷰 신고 화면을 연결한다. 비회원이 액션을 선택하면 로그인 유도 바텀시트를 사용한다.
-- 사용자별 리뷰 상태와 차단·신고 요청은 `ReviewModerationContext`에서 받는다. 제공자가 없는 환경에서는 메뉴가 표시되지 않는다. 서버의 양방향 차단과 사진 필터링은 실제 계약 연동 후 확인한다.
+- 로그인 복귀 경로에 `reviewRestaurantId`를 포함한다. 로그인 후 해당 식당의 리뷰 탭을 다시 연다. 차단·신고 요청은 자동으로 전송하지 않는다.
+- `GET /api/v1/restaurants/{restaurantId}/reviews`의 `mine`이면 더보기 메뉴를 숨기고, `reported`이면 신고 선택 시 토스트를 표시한다. 리뷰·사진 조회 캐시는 인증 세션별로 분리한다.
+- `POST /api/v1/reviews/{reviewId}/author-blocks`가 성공하면 같은 식당의 모든 정렬 목록에서 `hiddenReviewIds`를 제거한다. 다른 식당의 리뷰와 사진 탭 캐시를 초기화해 다음 조회에서 서버의 양방향 차단 필터를 적용한다.

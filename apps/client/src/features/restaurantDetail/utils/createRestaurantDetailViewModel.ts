@@ -203,6 +203,8 @@ export const createRestaurantReviewViewModel = (
   return {
     id: String(review.reviewId),
     reviewerName,
+    mine: review.mine,
+    reported: review.reported,
     reviewerProfileImageUrl: getImageUrl(
       review.reviewerProfileImage,
       review.reviewerProfileImageUrl ?? review.profileImageUrl,

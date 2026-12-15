@@ -8,18 +8,17 @@ import { ROUTES } from '@/app/router/path'
 import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSheet'
 import { useKakaoOAuthStart } from '@/features/auth/hooks/useKakaoOAuthStart'
 import { getPathFromLocation } from '@/features/auth/utils/authRedirect'
-import {
-  REVIEW_REPORT_DUPLICATE_MESSAGE,
-  type ReviewModeration,
-} from '@/features/restaurantDetail/reviewModeration'
+import { REVIEW_REPORT_DUPLICATE_MESSAGE } from '@/features/restaurantDetail/constants/restaurantReview'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { cn } from '@/shared/utils'
 
 interface ReviewModerationMenuProps {
   reviewId: string
   reviewerName: string
-  restaurantId: string | undefined
-  moderation: ReviewModeration
+  restaurantId: string
+  onBeforeReviewLogin?: () => void
+  reported: boolean
   onBlock: () => void
 }
 
@@ -27,12 +26,14 @@ export const ReviewModerationMenu = ({
   reviewId,
   reviewerName,
   restaurantId,
-  moderation,
+  onBeforeReviewLogin,
+  reported,
   onBlock,
 }: ReviewModerationMenuProps) => {
   const [open, setOpen] = useState(false)
   const [opensAbove, setOpensAbove] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [loginContainer, setLoginContainer] = useState<HTMLElement | null>(null)
   const menuId = useId()
   const menuRef = useRef<HTMLDivElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
@@ -97,21 +98,29 @@ export const ReviewModerationMenu = ({
     triggerRef.current?.focus({ preventScroll: true })
   }
 
+  const loginFromReview = () => {
+    onBeforeReviewLogin?.()
+    const params = new URLSearchParams(location.search)
+    params.set('reviewRestaurantId', restaurantId)
+    startKakaoOAuth(`${location.pathname}?${params}${location.hash}`)
+  }
+
   const handleAction = (action: 'block' | 'report') => {
     closeMenu()
     if (!isAuthenticated) {
+      // Keep the sheet inside the fullscreen map dialog's focus boundary.
+      setLoginContainer(
+        menuRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null,
+      )
       setLoginOpen(true)
       return
     }
-
-    const status = moderation.getReviewStatus(reviewId)
-    if (status !== 'available' && status !== 'reported') return
 
     if (action === 'block') {
       onBlock()
       return
     }
-    if (status === 'reported') {
+    if (reported) {
       showToast({ children: REVIEW_REPORT_DUPLICATE_MESSAGE })
       return
     }
@@ -122,12 +131,16 @@ export const ReviewModerationMenu = ({
       state: {
         ...location.state,
         activeTab: 'review',
-        ...(restaurantId ? { restaurantId: Number(restaurantId) } : {}),
+        restaurantId: Number(restaurantId),
         ...(location.pathname === ROUTES.map ? { restoreMapDetail: true } : {}),
       },
     })
     void navigate(getReviewReportPath(reviewId), {
-      state: { fromReviewList: true },
+      state: {
+        fromReviewList: true,
+        restaurantId: Number(restaurantId),
+        sessionVersion: getAuthSessionVersion(),
+      },
     })
   }
 
@@ -166,14 +179,14 @@ export const ReviewModerationMenu = ({
           ref={popupRef}
         >
           <button
-            className="typo-body-5 text-primary-200 border-secondary-200 block h-10 w-full border-b focus-visible:outline-2"
+            className="typo-sub-header-2 text-primary-200 border-secondary-200 block h-10 w-full border-b focus-visible:outline-2"
             onClick={() => handleAction('block')}
             type="button"
           >
             차단하기
           </button>
           <button
-            className="typo-body-5 text-primary-400 block h-10 w-full focus-visible:outline-2"
+            className="typo-sub-header-2 text-primary-400 block h-10 w-full focus-visible:outline-2"
             onClick={() => handleAction('report')}
             type="button"
           >
@@ -182,9 +195,10 @@ export const ReviewModerationMenu = ({
         </div>
       )}
       <AuthGateBottomSheet
-        onKakaoPress={() => startKakaoOAuth(getPathFromLocation(location))}
+        portalContainer={loginContainer}
+        onKakaoPress={loginFromReview}
         onOpenChange={setLoginOpen}
-        open={loginOpen}
+        open={loginOpen && !isAuthenticated}
       />
     </div>
   )

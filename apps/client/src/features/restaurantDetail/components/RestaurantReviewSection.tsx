@@ -8,19 +8,14 @@ import {
   showToast,
   Thumbnail,
 } from '@hashi/hds-ui'
-import {
-  useContext,
-  useRef,
-  useState,
-  type CSSProperties,
-  type Ref,
-} from 'react'
+import { useRef, useState, type CSSProperties, type Ref } from 'react'
 
 import { ReviewKeywordBadge } from '@/features/review/components'
 import { ReviewModerationDialog } from '@/features/restaurantDetail/components/ReviewModerationDialog'
 import { ReviewModerationMenu } from '@/features/restaurantDetail/components/ReviewModerationMenu'
 import { showReviewModerationSuccess } from '@/features/restaurantDetail/components/ReviewModerationToast'
-import { ReviewModerationContext } from '@/features/restaurantDetail/reviewModeration'
+import { useBlockReviewAuthorMutation } from '@/features/restaurantDetail/mutations/useBlockReviewAuthorMutation'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import graphicBillUrl from '@/features/restaurantDetail/assets/graphic-bill.svg'
 import { RestaurantReviewListSkeleton } from '@/features/restaurantDetail/components/RestaurantReviewListSkeleton'
@@ -37,7 +32,7 @@ import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { cn } from '@/shared/utils'
 
 interface RestaurantReviewSectionProps {
-  restaurantId?: string
+  restaurantId: string
   rating: number
   restaurantName: string
   reviewCount: number
@@ -50,6 +45,7 @@ interface RestaurantReviewSectionProps {
   loadMoreRef: Ref<HTMLDivElement>
   selectedSort: ReviewSortValue
   onPressReviewImage: (reviewId: number, reviewImageId: number) => void
+  onBeforeReviewLogin?: () => void
   onPressWriteReview: () => void
   onRetryReviewList?: () => void
   onSelectSort: (sort: ReviewSortValue) => void
@@ -143,34 +139,43 @@ export const RestaurantReviewSection = ({
   loadMoreRef,
   selectedSort,
   onPressReviewImage,
+  onBeforeReviewLogin,
   onPressWriteReview,
   onRetryReviewList,
   onSelectSort,
 }: RestaurantReviewSectionProps) => {
-  const moderation = useContext(ReviewModerationContext)
-  const [blockTarget, setBlockTarget] = useState<string | null>(null)
-  const [isBlocking, setIsBlocking] = useState(false)
+  const sessionVersion = useAuthSessionVersion()
+  const [blockTarget, setBlockTarget] = useState<{
+    reviewId: string
+    sessionVersion: number
+  } | null>(null)
+  const { mutateAsync, isPending } = useBlockReviewAuthorMutation()
   const blocking = useRef(false)
-  const displayedReviews = moderation
-    ? reviews.filter(({ id }) => moderation.getReviewStatus(id) !== 'blocked')
-    : reviews
+  const activeBlockTarget =
+    blockTarget?.sessionVersion === sessionVersion ? blockTarget : null
 
   const blockReviewer = async () => {
-    if (!moderation || !blockTarget || blocking.current) return
+    if (
+      !activeBlockTarget ||
+      blocking.current ||
+      getAuthSessionVersion() !== sessionVersion
+    )
+      return
     blocking.current = true
-    const session = getAuthSessionVersion()
-    setIsBlocking(true)
     try {
-      await moderation.blockReviewer(blockTarget)
-      if (getAuthSessionVersion() !== session) return
+      await mutateAsync({
+        reviewId: Number(activeBlockTarget.reviewId),
+        restaurantId: Number(restaurantId),
+        sessionVersion,
+      })
+      if (getAuthSessionVersion() !== sessionVersion) return
       setBlockTarget(null)
       showReviewModerationSuccess('사용자를 차단했어요.')
     } catch {
-      if (getAuthSessionVersion() === session)
+      if (getAuthSessionVersion() === sessionVersion)
         showToast({ children: '사용자를 차단하지 못했어요.' })
     } finally {
       blocking.current = false
-      setIsBlocking(false)
     }
   }
 
@@ -270,15 +275,12 @@ export const RestaurantReviewSection = ({
                 </Button>
               ) : null}
             </div>
-          ) : displayedReviews.length === 0 ? (
+          ) : reviews.length === 0 ? (
             <ListEmptyState description="작성된 리뷰가 없습니다." />
           ) : (
-            displayedReviews.map((review) => (
+            reviews.map((review) => (
               <article
-                className={cn(
-                  'border-warm-gray-100 flex min-w-0 flex-col gap-4 border-b pt-5 pb-7 last:border-b-0 last:pb-0',
-                  !moderation && 'overflow-hidden',
-                )}
+                className="border-warm-gray-100 flex min-w-0 flex-col gap-4 border-b pt-5 pb-7 last:border-b-0 last:pb-0"
                 key={`${selectedSort}:${review.id}`}
               >
                 <div className="flex flex-col gap-2">
@@ -291,19 +293,22 @@ export const RestaurantReviewSection = ({
                     <h3 className="typo-sub-header-2 text-primary-200">
                       {review.reviewerName}
                     </h3>
-                    {moderation &&
-                      ['available', 'reported'].includes(
-                        moderation.getReviewStatus(review.id),
-                      ) && (
-                        <ReviewModerationMenu
-                          key={review.id}
-                          moderation={moderation}
-                          onBlock={() => setBlockTarget(review.id)}
-                          restaurantId={restaurantId}
-                          reviewId={review.id}
-                          reviewerName={review.reviewerName}
-                        />
-                      )}
+                    {!review.mine && (
+                      <ReviewModerationMenu
+                        onBeforeReviewLogin={onBeforeReviewLogin}
+                        key={review.id}
+                        reported={review.reported === true}
+                        onBlock={() =>
+                          setBlockTarget({
+                            reviewId: review.id,
+                            sessionVersion,
+                          })
+                        }
+                        restaurantId={restaurantId}
+                        reviewId={review.id}
+                        reviewerName={review.reviewerName}
+                      />
+                    )}
                   </div>
                   <div className="flex items-center justify-between">
                     <StarRating
@@ -375,7 +380,7 @@ export const RestaurantReviewSection = ({
           ) : null}
         </div>
       </div>
-      {blockTarget && (
+      {activeBlockTarget && (
         <ReviewModerationDialog
           confirmLabel="차단하기"
           description={
@@ -388,7 +393,7 @@ export const RestaurantReviewSection = ({
           onClose={() => setBlockTarget(null)}
           onConfirm={() => void blockReviewer()}
           open
-          pending={isBlocking}
+          pending={isPending}
           title="이 유저를 차단할까요?"
         />
       )}

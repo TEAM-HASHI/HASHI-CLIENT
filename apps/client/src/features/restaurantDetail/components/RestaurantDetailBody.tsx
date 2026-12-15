@@ -58,6 +58,7 @@ interface RestaurantDetailBodyProps {
   content: TabContent
   photos: ReturnType<typeof useRestaurantPhotos>
   onPressMenuItem: (id: string) => void
+  onBeforeReviewLogin?: () => void
   onPressWriteReview: () => void
   onResetPhotoScroll: () => void
   isInfoLoading?: boolean
@@ -74,6 +75,7 @@ export const RestaurantDetailBody = ({
   content,
   photos,
   onPressMenuItem,
+  onBeforeReviewLogin,
   onPressWriteReview,
   onResetPhotoScroll,
   isInfoLoading = false,
@@ -120,9 +122,18 @@ export const RestaurantDetailBody = ({
       queryKey: restaurantPhotoQueryKeys.restaurant(Number(restaurant.id)),
     })
     void client.invalidateQueries({
-      queryKey: restaurantDetailQueryKeys.reviewLists(Number(restaurant.id)),
+      queryKey: restaurantDetailQueryKeys.reviewLists(
+        Number(restaurant.id),
+        sessionVersion,
+      ),
     })
-  }, [client, isPhotoUnavailable, restaurant.id, reviewPhotos.errorUpdatedAt])
+  }, [
+    client,
+    isPhotoUnavailable,
+    restaurant.id,
+    reviewPhotos.errorUpdatedAt,
+    sessionVersion,
+  ])
 
   const openReviewPhoto = (nextTarget?: ReviewPhotoTarget) => {
     if (!nextTarget) {
@@ -185,6 +196,7 @@ export const RestaurantDetailBody = ({
       />
     ) : (
       <RestaurantReviewSection
+        onBeforeReviewLogin={onBeforeReviewLogin}
         restaurantId={restaurant.id}
         restaurantName={restaurant.name}
         rating={restaurant.rating}

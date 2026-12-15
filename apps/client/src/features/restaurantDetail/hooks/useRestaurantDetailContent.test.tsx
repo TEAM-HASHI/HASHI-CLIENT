@@ -1,3 +1,4 @@
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -128,7 +129,12 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
     defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
   })
   client.setQueryData(
-    restaurantDetailQueryKeys.reviews(10, REVIEW_PAGE_SIZE, 'latest'),
+    restaurantDetailQueryKeys.reviews(
+      10,
+      REVIEW_PAGE_SIZE,
+      'latest',
+      getAuthSessionVersion(),
+    ),
     {
       pages: [
         reviewPage,
@@ -156,7 +162,12 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
   )
   expect(
     client.getQueryData(
-      restaurantDetailQueryKeys.reviews(10, REVIEW_PAGE_SIZE, 'latest'),
+      restaurantDetailQueryKeys.reviews(
+        10,
+        REVIEW_PAGE_SIZE,
+        'latest',
+        getAuthSessionVersion(),
+      ),
     ),
   ).toMatchObject({ pageParams: [undefined] })
 })

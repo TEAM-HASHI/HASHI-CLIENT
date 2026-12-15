@@ -3,6 +3,7 @@ import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { showToast } from '@hashi/hds-ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
 import { useRestaurantDetailListQueries } from '@/features/restaurantDetail/hooks/useRestaurantDetailListQueries'
@@ -62,6 +63,7 @@ export const useMapRestaurantDetail = ({
   )
   const [isSortPending, setIsSortPending] = useState(false)
   const sortRequest = useRef(0)
+  const sessionVersion = useAuthSessionVersion()
   const client = useQueryClient()
   useEffect(() => {
     if (!summaryQuery.isSuccess || summaryQuery.isFetching) return
@@ -89,6 +91,7 @@ export const useMapRestaurantDetail = ({
           restaurantId,
           MAP_REVIEW_PAGE_SIZE,
           'latest',
+          sessionVersion,
         ),
         exact: true,
       })
@@ -98,7 +101,7 @@ export const useMapRestaurantDetail = ({
     return () => {
       active = false
     }
-  }, [client, restaurantId, isReviewEntryReady])
+  }, [client, restaurantId, isReviewEntryReady, sessionVersion])
   useEffect(
     () => () => {
       sortRequest.current += 1
@@ -173,6 +176,7 @@ export const useMapRestaurantDetail = ({
           restaurantId,
           size: MAP_REVIEW_PAGE_SIZE,
           sort,
+          sessionVersion,
         }),
         staleTime: 0,
         pages: 1,
@@ -198,6 +202,7 @@ export const useMapRestaurantDetail = ({
         restaurantId,
         MAP_REVIEW_PAGE_SIZE,
         'latest',
+        sessionVersion,
       )
       void client.resetQueries({ queryKey, exact: true })
       setSelectedReviewSort('latest')
