@@ -3,12 +3,19 @@ export const APPLE_ONBOARDING_USER_AGENT = 'HASHIAppleOnboarding/1'
 export const APPLE_LOGIN_ACTION = 'login-apple'
 export const APPLE_ONBOARDING_PATH = '/profile/new'
 export const APPLE_ONBOARDING_REQUEST = 'apple-onboarding-request'
+export const APPLE_ONBOARDING_RESUMED_EVENT = 'hashi:apple-onboarding-resumed'
 export const CANCEL_APPLE_ONBOARDING_REQUEST = 'cancel-apple-onboarding-request'
+
+const isPhoneChallengeId = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
 
 export const appleOnboardingEndpoints = {
   availability: 'api/v1/users/availability',
   invite: 'api/v1/users/onboarding/invite-code/validate',
   profileImage: 'api/v1/uploads/presigned-urls',
+  issuePhoneChallenge: 'api/v1/users/onboarding/phone/challenges',
+  confirmPhoneChallenge: 'api/v1/users/onboarding/phone/confirm',
   complete: 'api/v1/users/onboarding',
 } as const
 
@@ -26,6 +33,19 @@ export type AppleOnboardingResponse = {
 export const isAppleOnboardingRead = (operation: AppleOnboardingOperation) =>
   operation === 'availability' || operation === 'invite'
 
+const hasValidPhoneChallengeBody = (
+  operation: 'issuePhoneChallenge' | 'confirmPhoneChallenge',
+  body: object,
+) =>
+  'phone' in body &&
+  typeof body.phone === 'string' &&
+  /^010\d{8}$/.test(body.phone) &&
+  (operation === 'issuePhoneChallenge'
+    ? Object.keys(body).length === 1
+    : Object.keys(body).length === 2 &&
+      'challengeId' in body &&
+      isPhoneChallengeId(body.challengeId))
+
 export const isAppleOnboardingRequest = (
   value: unknown,
 ): value is AppleOnboardingRequest =>
@@ -39,7 +59,10 @@ export const isAppleOnboardingRequest = (
   value.body !== null &&
   !Array.isArray(value.body) &&
   (value.operation !== 'profileImage' ||
-    ('usage' in value.body && value.body.usage === 'profile'))
+    ('usage' in value.body && value.body.usage === 'profile')) &&
+  ((value.operation !== 'issuePhoneChallenge' &&
+    value.operation !== 'confirmPhoneChallenge') ||
+    hasValidPhoneChallengeBody(value.operation, value.body))
 
 const appleLoginFailureReasons = [
   'invalid-code',

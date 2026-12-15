@@ -337,6 +337,53 @@ describe('app auth session', () => {
     expect(auth.writeRefresh).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['issuePhoneChallenge', 'challenges', { phone: '01012345678' }],
+    [
+      'confirmPhoneChallenge',
+      'confirm',
+      {
+        phone: '01012345678',
+        challengeId: '12345678-1234-1234-1234-123456789abc',
+      },
+    ],
+  ] as const)(
+    'uses the Apple onboarding bearer token for %s',
+    async (operation, path, requestBody) => {
+      const auth = setup(null)
+      const body = { success: true }
+      const fetch = vi.fn(async () => Response.json(body))
+      vi.stubGlobal('fetch', fetch)
+      auth.loginWithApple.mockResolvedValueOnce({
+        registered: false,
+        onboardingToken: 'fresh-apple-signup',
+      })
+      await auth.session.loginWithApple()
+
+      await expect(
+        auth.session.requestAppleOnboarding({ operation, body: requestBody }),
+      ).resolves.toEqual({
+        status: 'onboarding-response',
+        httpStatus: 200,
+        body,
+      })
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        new URL(
+          `https://dev-api.hashi.kr/api/v1/users/onboarding/phone/${path}`,
+        ),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer fresh-apple-signup',
+          }),
+          credentials: 'omit',
+          body: JSON.stringify(requestBody),
+        }),
+      )
+      expect(auth.writeRefresh).not.toHaveBeenCalled()
+    },
+  )
+
   it('keeps signup completion app tokens native and returns only the WebView exchange proof', async () => {
     const auth = setup(null)
     vi.stubGlobal(

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { APPLE_ONBOARDING_RESUMED_EVENT } from '@hashi/mobile-webview-protocol/auth'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import {
   confirmPhoneChallenge,
@@ -11,6 +12,7 @@ import { isApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import {
   getAuthSessionVersion,
+  hasAppleOnboardingSession,
   subscribeAuthSession,
 } from '@/shared/auth/authSession'
 import { captureError } from '@/shared/lib/sentry'
@@ -53,6 +55,7 @@ export const usePhoneVerification = ({
   const [state, setState] = useState<PhoneVerificationState>({ phase: 'idle' })
   const [errorMessage, setErrorMessage] = useState('')
   const pending = useRef<AbortController | null>(null)
+  const lastAutoChecked = useRef<Challenge | null>(null)
   const { reset, mutateAsync, isPending } = useMutation({
     mutationFn: async ({
       challenge,
@@ -75,6 +78,8 @@ export const usePhoneVerification = ({
   })
 
   const challenge = 'challenge' in state ? state.challenge : undefined
+  const isAppleOnboarding =
+    scope === 'onboarding' && hasAppleOnboardingSession()
 
   useEffect(() => {
     let sessionVersion = getAuthSessionVersion()
@@ -201,6 +206,29 @@ export const usePhoneVerification = ({
     }
   }
 
+  const confirmOnAppReturn = useEffectEvent(() => {
+    if (
+      !isAppleOnboarding ||
+      !enabled ||
+      !canIssue ||
+      pending.current ||
+      state.phase !== 'issued' ||
+      lastAutoChecked.current === state.challenge
+    )
+      return
+
+    lastAutoChecked.current = state.challenge
+    void submitVerification()
+  })
+
+  useEffect(() => {
+    if (scope !== 'onboarding' || !enabled) return
+    const onResume = () => confirmOnAppReturn()
+    window.addEventListener(APPLE_ONBOARDING_RESUMED_EVENT, onResume)
+    return () =>
+      window.removeEventListener(APPLE_ONBOARDING_RESUMED_EVENT, onResume)
+  }, [scope, enabled])
+
   const labels = {
     idle: '인증하기',
     issued: '인증 확인',
@@ -209,13 +237,14 @@ export const usePhoneVerification = ({
     changed: '다시 인증',
     verified: '인증완료',
   }
-  const initialInstructions =
-    scope === 'onboarding'
+  const initialInstructions = isAppleOnboarding
+    ? '문자를 보낸 뒤 앱으로 돌아오면 인증을 확인해요.'
+    : scope === 'onboarding'
       ? '문자를 보낸 후 인증하기를 눌러주세요'
       : INSTRUCTIONS
   const messages = {
     idle: phone ? initialInstructions : '',
-    issued: INSTRUCTIONS,
+    issued: isAppleOnboarding ? initialInstructions : INSTRUCTIONS,
     unconfirmed: '문자를 확인하지 못했어요. 다시 확인해주세요.',
     expired: EXPIRED_MESSAGE,
     changed: '번호를 변경했어요. 다시 인증해주세요.',

@@ -1,9 +1,11 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
+import { AppState } from 'react-native'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import {
   APPLE_LOGIN_ACTION,
   APPLE_ONBOARDING_PATH,
   APPLE_ONBOARDING_REQUEST,
+  APPLE_ONBOARDING_RESUMED_EVENT,
   CANCEL_APPLE_ONBOARDING_REQUEST,
   isAppleOnboardingRead,
   isAppleOnboardingRequest,
@@ -83,6 +85,20 @@ export const useAppAuthBridge = (webUrl: string | null) => {
   const ref = useRef<WebView>(null)
   const onboardingReads = useRef(new Map<string, AbortController>())
   const origin = webUrl ? new URL(webUrl).origin : ''
+
+  useEffect(() => {
+    if (!origin || !appleLoginAvailable) return
+    let wasBackgrounded = false
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') wasBackgrounded = true
+      if (state !== 'active' || !wasBackgrounded) return
+      wasBackgrounded = false
+      ref.current?.injectJavaScript(
+        `if (window.top === window && location.origin === ${JSON.stringify(origin)} && location.pathname === ${JSON.stringify(APPLE_ONBOARDING_PATH)}) { window.dispatchEvent(new Event(${JSON.stringify(APPLE_ONBOARDING_RESUMED_EVENT)})); } true;`,
+      )
+    })
+    return () => subscription.remove()
+  }, [origin])
 
   const onMessage = (
     { nativeEvent }: WebViewMessageEvent,

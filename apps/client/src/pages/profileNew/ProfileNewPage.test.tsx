@@ -1,4 +1,5 @@
 import { toastQueue } from '@hashi/hds-ui'
+import { APPLE_ONBOARDING_RESUMED_EVENT } from '@hashi/mobile-webview-protocol/auth'
 import '@testing-library/jest-dom/vitest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -163,6 +164,75 @@ describe('ProfileNewPage', () => {
       return screen.findByRole('button', { name: '인증 확인' })
     }
 
+    const resumeApp = () =>
+      window.dispatchEvent(new Event(APPLE_ONBOARDING_RESUMED_EVENT))
+
+    it.each([true, false])(
+      'checks Apple SMS once on return (received: %s)',
+      async (verified) => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'iPhone HASHIApp/1 HASHIAppleAuth/1 HASHIAppleOnboarding/1',
+        )
+        setOnboardingSession('apple')
+        const operations: string[] = []
+        const postMessage = vi.fn((message: string) => {
+          const { id, request } = JSON.parse(message)
+          operations.push(request.operation)
+          const data =
+            request.operation === 'issuePhoneChallenge'
+              ? challenge
+              : request.operation === 'confirmPhoneChallenge'
+                ? { verified }
+                : Object.fromEntries(
+                    Object.keys(request.body).map((field) => [
+                      field,
+                      { available: true },
+                    ]),
+                  )
+          window.dispatchEvent(
+            new CustomEvent('hashi-app-auth-v1', {
+              detail: {
+                id,
+                status: 'onboarding-response',
+                httpStatus: 200,
+                body: { success: true, code: 'OK', message: 'ok', data },
+              },
+            }),
+          )
+        })
+        vi.stubGlobal('ReactNativeWebView', { postMessage })
+
+        renderProfileNewPage()
+        await issueChallenge()
+        expect(operations).not.toContain('confirmPhoneChallenge')
+        act(() => {
+          resumeApp()
+          resumeApp()
+        })
+
+        if (verified) {
+          expect(
+            await screen.findByText('휴대폰 번호 인증이 완료되었어요.'),
+          ).toBeVisible()
+        } else {
+          expect(
+            await screen.findByRole('button', { name: '다시 확인' }),
+          ).toBeEnabled()
+        }
+        act(() => {
+          resumeApp()
+        })
+        expect(
+          operations.filter(
+            (operation) => operation === 'confirmPhoneChallenge',
+          ),
+        ).toHaveLength(1)
+        expect(screen.getByLabelText('휴대폰 번호')).toHaveValue(
+          '010-1234-5678',
+        )
+      },
+    )
+
     it('enables signup only after the server confirms the current number', async () => {
       renderProfileNewPage()
       const confirm = await issueChallenge()
@@ -179,6 +249,13 @@ describe('ProfileNewPage', () => {
           credentials: 'include',
           json: { phone: '01012345678' },
         }),
+      )
+      act(() => {
+        resumeApp()
+      })
+      expect(request).not.toHaveBeenCalledWith(
+        'api/v1/users/onboarding/phone/confirm',
+        expect.anything(),
       )
       fireEvent.click(confirm)
       expect(
