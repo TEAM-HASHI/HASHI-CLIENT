@@ -1,6 +1,5 @@
 export interface NotificationNewsSnapshot {
   visibleCount: number
-  readIds: string[]
 }
 
 export interface NotificationHistory {
@@ -17,6 +16,7 @@ const STORAGE_KEY = 'hashi:notification-publishing-history'
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' &&
   Number.isInteger(value) &&
+  value % 10 === 0 &&
   value >= 10 &&
   value <= 10000
 const isScroll = (value: unknown): value is number =>
@@ -40,7 +40,10 @@ export const saveNotificationHistory = (snapshot: NotificationHistory) => {
       : []
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify([...entries.slice(-19), snapshot]),
+      JSON.stringify([
+        ...entries.slice(-19),
+        { ...snapshot, news: { visibleCount: snapshot.news.visibleCount } },
+      ]),
     )
   } catch {
     // 저장소가 막혀도 화면 이동은 계속한다.
@@ -63,8 +66,6 @@ export const readNotificationHistory = (
       value.sessionVersion !== sessionVersion ||
       value.isMember !== isMember ||
       !isCount(value.news?.visibleCount) ||
-      !Array.isArray(value.news?.readIds) ||
-      !value.news.readIds.every((id: unknown) => typeof id === 'string') ||
       !isScroll(value.newsScroll) ||
       !isScroll(value.noticeScroll) ||
       !isCount(value.noticeVisibleCount)

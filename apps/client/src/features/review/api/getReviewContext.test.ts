@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getReviewContext } from '@/pages/reviewNew/api/getReviewContext'
+import { getReviewContext } from '@/features/review/api/getReviewContext'
 
 const { requestMock } = vi.hoisted(() => ({
   requestMock: vi.fn(),

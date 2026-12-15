@@ -15,44 +15,31 @@ export interface ServiceNotice {
 
 export type ServiceNoticeSummary = Omit<ServiceNotice, 'body' | 'images'>
 
-/** 퍼블리싱 표시 모델. 확정되지 않은 서버 DTO와 구분한다. */
-interface NewsNotificationBase {
+/** 서버 상태를 표시하는 모델. 목적지는 선택 시 현재 대상 상태로 확인한다. */
+export interface NewsNotificationTypes {
   id: string
+  kind:
+    | 'reservationRequested'
+    | 'newTimeRequested'
+    | 'reservationChecking'
+    | 'paymentRequested'
+    | 'paymentReminder'
+    | 'feeRefunded'
+    | 'reservationConfirmed'
+    | 'reservationUnavailable'
+    | 'alternativeReservationUnavailable'
+    | 'visitReminder'
+    | 'canceledByUser'
+    | 'canceledByRestaurant'
+    | 'paymentExpired'
+    | 'reviewRequested'
+    | 'pointsGranted'
   title: string
   description: string
   createdAt: string
   isRead: boolean
+  targetId: number | null
 }
-
-type ReservationNewsKindTypes =
-  | 'reservationRequested'
-  | 'newTimeRequested'
-  | 'reservationChecking'
-  | 'feeRefunded'
-  | 'reservationConfirmed'
-  | 'reservationUnavailable'
-  | 'alternativeReservationUnavailable'
-  | 'visitReminder'
-  | 'canceledByUser'
-  | 'canceledByRestaurant'
-  | 'paymentExpired'
-
-export type NewsNotificationTypes = NewsNotificationBase &
-  (
-    | { kind: ReservationNewsKindTypes; reservationId: string }
-    | {
-        kind: 'paymentRequested' | 'paymentReminder'
-        reservationId: string
-        paymentState: 'awaiting' | 'paid' | 'expired'
-      }
-    | {
-        kind: 'reviewRequested'
-        reservationId: string
-        restaurantId: string
-        isReviewWritten: boolean
-      }
-    | { kind: 'pointsGranted' }
-  )
 
 export type NotificationDestinationTypes =
   | {
@@ -60,7 +47,8 @@ export type NotificationDestinationTypes =
       reservationId: string
     }
   | { kind: 'reviewWrite'; reservationId: string; restaurantId: string }
-  | { kind: 'mypage' }
+  | { kind: 'mypage' | 'canceledReservations' }
+  | { kind: 'unavailable' }
 
 export type NotificationNewsStateTypes =
   | { status: 'guest' }
@@ -71,5 +59,6 @@ export type NotificationNewsStateTypes =
       notifications: NewsNotificationTypes[]
       hasNextPage: boolean
       isFetchingNextPage: boolean
+      isFetching?: boolean
       isFetchNextPageError: boolean
     }

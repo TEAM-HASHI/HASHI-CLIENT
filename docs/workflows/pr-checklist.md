@@ -202,3 +202,11 @@ UI 변경:
 - `apps/client/**` PR은 [Client Code Review Policy](./code-review.md)에 따라 지정된 리뷰어 1명이 리뷰했는지 확인합니다.
 - 필요한 경우 Jira 상태가 `QA` 또는 `CODE REVIEW`에 있는지 확인합니다.
 - PR 병합 후 브랜치를 삭제합니다.
+
+### 네이티브 스택 PR의 CI 미생성 확인
+
+GitHub 네이티브 스택에 등록된 PR은 직접 부모 브랜치가 아닌 스택의 기준 브랜치(trunk)를 대상으로 CI와 branch filter를 평가한다. 예를 들어 `develop ← 공지 PR ← 소식 PR`에서는 소식 PR도 develop 기준으로 테스트 merge와 Preview를 생성한다. 일반적으로 부모 브랜치를 base로 지정한 PR과 네이티브 스택 등록 상태를 구분한다. [GitHub 공식 스택 동작](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)을 따른다.
+
+새 커밋의 CI가 생성되지 않고 `mergeable: null` 또는 `mergeable_state: unknown`이면 PR의 `stack.base`와 테스트 merge ref의 부모 SHA를 확인한다. 직접 부모와 충돌이 없더라도 trunk와의 충돌을 `git merge-tree --write-tree <trunk> <head>`로 확인해야 한다. trunk 충돌을 해결하고 검증한 뒤 푸시하여 최신 head의 CI가 실제 생성·통과했는지 확인한다. 과거 커밋의 CI 재실행은 현재 커밋의 검증으로 간주하지 않는다.
+
+상단 PR의 head가 trunk와 충돌 없이 병합되더라도 하단 PR에 충돌이 남아 있으면 GitHub가 `Downstack merge conflicts`로 상단 테스트 merge와 CI 생성을 중단할 수 있다. 스택 전체의 각 PR 상태를 확인하고, 하단부터 trunk 충돌을 해결한 다음 상단이 갱신된 하단 브랜치를 포함하도록 동기화한다. 최종적으로 각 하단 branch가 상단 head의 조상인지와 새 head의 원격 CI 생성을 함께 확인한다.

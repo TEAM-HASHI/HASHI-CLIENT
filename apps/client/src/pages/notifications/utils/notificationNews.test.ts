@@ -54,66 +54,74 @@ describe('소식 알림 선택 목적지', () => {
     'reservationConfirmed',
     'alternativeReservationUnavailable',
     'visitReminder',
+  ] as const)('%s는 예약 상세', (kind) => {
+    expect(getNotificationDestination({ ...base, kind, targetId: 42 })).toEqual(
+      { kind: 'reservationDetail', reservationId: '42' },
+    )
+  })
+  it.each([
     'canceledByUser',
     'canceledByRestaurant',
     'paymentExpired',
-  ] as const)('%s 알림은 예약 상세를 연다', (kind) => {
-    expect(
-      getNotificationDestination({ ...base, kind, reservationId: '42' }),
-    ).toEqual({ kind: 'reservationDetail', reservationId: '42' })
+  ] as const)('%s는 예약 취소 목록', (kind) => {
+    expect(getNotificationDestination({ ...base, kind, targetId: 42 })).toEqual(
+      { kind: 'canceledReservations' },
+    )
   })
   it.each(['paymentRequested', 'paymentReminder'] as const)(
-    '%s: 입금 대기 중에만 입금 안내로 이동한다',
+    '%s는 현재 입금 상태와 기한을 사용한다',
     (kind) => {
+      const n: NewsNotificationTypes = { ...base, kind, targetId: 42 }
       expect(
-        getNotificationDestination({
-          ...base,
-          kind,
-          reservationId: '42',
-          paymentState: 'awaiting',
+        getNotificationDestination(n, {
+          reservationStatus: 'AWAITING_PAYMENT',
+          paymentDeadline: '2026-12-13T12:00:00Z',
+          now: Date.parse('2026-12-13T11:00:00Z'),
         }),
       ).toEqual({ kind: 'paymentInfo', reservationId: '42' })
-      for (const paymentState of ['paid', 'expired'] as const) {
-        expect(
-          getNotificationDestination({
-            ...base,
-            kind,
-            reservationId: '42',
-            paymentState,
-          }),
-        ).toEqual({ kind: 'reservationDetail', reservationId: '42' })
-      }
+      for (const reservationStatus of ['CONFIRMED', 'CANCELED', 'VISITED'])
+        expect(getNotificationDestination(n, { reservationStatus })).toEqual({
+          kind: 'reservationDetail',
+          reservationId: '42',
+        })
+      expect(
+        getNotificationDestination(n, {
+          reservationStatus: 'AWAITING_PAYMENT',
+          paymentDeadline: '2026-12-13T12:00:00Z',
+          now: Date.parse('2026-12-13T12:00:00Z'),
+        }),
+      ).toEqual({ kind: 'reservationDetail', reservationId: '42' })
     },
   )
-  it('예약 진행 불가는 대안 추천으로 연결한다', () => {
+  it('예약 실패는 대안 화면 계약을 유지한다', () => {
     expect(
       getNotificationDestination({
         ...base,
         kind: 'reservationUnavailable',
-        reservationId: '42',
+        targetId: 42,
       }),
     ).toEqual({ kind: 'reservationAlternatives', reservationId: '42' })
   })
-  it('리뷰 요청은 해당 예약과 식당의 리뷰 작성으로 연결한다', () => {
-    const notification: NewsNotificationTypes = {
+  it('리뷰 가능 여부와 현재 식당을 사용한다', () => {
+    const n: NewsNotificationTypes = {
       ...base,
       kind: 'reviewRequested',
-      reservationId: '42',
-      restaurantId: '7',
-      isReviewWritten: false,
+      targetId: 42,
     }
-    expect(getNotificationDestination(notification)).toEqual({
-      kind: 'reviewWrite',
-      restaurantId: '7',
-      reservationId: '42',
-    })
     expect(
-      getNotificationDestination({ ...notification, isReviewWritten: true }),
+      getNotificationDestination(n, { reviewable: true, restaurantId: 7 }),
+    ).toEqual({ kind: 'reviewWrite', restaurantId: '7', reservationId: '42' })
+    expect(
+      getNotificationDestination(n, { reviewable: false, restaurantId: 7 }),
     ).toEqual({ kind: 'reservationDetail', reservationId: '42' })
   })
-  it('포인트 지급은 마이페이지로 연결한다', () => {
+  it('포인트는 대상 ID 없이 마이페이지', () => {
     expect(
-      getNotificationDestination({ ...base, kind: 'pointsGranted' }),
+      getNotificationDestination({
+        ...base,
+        kind: 'pointsGranted',
+        targetId: null,
+      }),
     ).toEqual({ kind: 'mypage' })
   })
 })

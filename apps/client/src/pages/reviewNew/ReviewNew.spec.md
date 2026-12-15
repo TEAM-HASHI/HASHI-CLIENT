@@ -92,3 +92,7 @@
 - `corepack pnpm --filter @hashi/client typecheck`
 - `corepack pnpm --filter @hashi/client test`
 - `corepack pnpm --filter @hashi/client build`
+
+### HASHI-301 context endpoint 공유
+
+GET /api/v1/reviews/context endpoint와 generated 타입 alias는 features/review/api/getReviewContext.ts에 둔다. reviewContextQueryKeys는 features/review/queries에서 공유하되 기존 key 값을 유지한다. 리뷰 작성 화면의 query/UI 정책은 유지하며, 소식 알림도 같은 endpoint로 현재 reviewable·restaurantId를 확인한다.

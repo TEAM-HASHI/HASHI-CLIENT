@@ -1,6 +1,7 @@
+import { useNotificationUnreadQuery } from '@/features/notification/queries/useNotificationUnreadQuery'
 import { createHomeSeoPage, PageSeo } from '@/shared/seo'
 
-import { NotificationBellIcon } from '@hashi/hds-icons'
+import { BellIcon, NotificationBellIcon } from '@hashi/hds-icons'
 import { HOME_HEADER_PASSTHROUGH_USER_AGENT } from '@hashi/mobile-webview-protocol/chrome'
 import { lazy, Suspense } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -27,6 +28,7 @@ const NotificationConsentPreview = import.meta.env.DEV
 const homeHeader = { kind: 'home' } as const
 
 export const HomePage = () => {
+  const { hasUnread } = useNotificationUnreadQuery()
   const [params] = useSearchParams()
   const requestedConsentPreview = import.meta.env.DEV
     ? params.get('previewNotificationConsent')
@@ -106,14 +108,24 @@ export const HomePage = () => {
                 <HomeLogo />
               </div>
               <Link
-                aria-label="알림 보기"
+                aria-label={
+                  hasUnread ? '알림 보기 (읽지 않은 소식 있음)' : '알림 보기'
+                }
                 className="absolute -top-2.5 -right-1.5 flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
                 to={ROUTES.notifications}
               >
-                <NotificationBellIcon
-                  aria-hidden="true"
-                  className="text-cool-gray-900 size-6"
-                />
+                {hasUnread ? (
+                  <NotificationBellIcon
+                    role="img"
+                    aria-label="읽지 않은 소식 알림"
+                    className="text-cool-gray-900 size-6"
+                  />
+                ) : (
+                  <BellIcon
+                    aria-hidden="true"
+                    className="text-cool-gray-900 size-6"
+                  />
+                )}
               </Link>
             </div>
             <div style={nativeReplacementStyle}>

@@ -4,7 +4,7 @@
 
 - 기준: Figma [홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799), [로그인 안내](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12793-66037). 404의 동작은 [NotFoundPage 명세](../notFound/NotFoundPage.spec.md)를 따른다.
 - 기획 기준: HASHI-PLAN 원격 main `9d8d493`의 `HOME_MAIN`, `AUTH_LOGIN_REQUIRED`, `COMMON_NOT_FOUND`를 2026-12-02 확인했다. 아래 기존 승인 범위는 유지한다.
-- 홈 헤더의 알림 진입점은 HASHI-266에서 `NotificationBellIcon`과 public `/notifications` 링크로 연결한다. 리디자인의 종 아이콘 위치와 44px 클릭 영역은 유지하며, 기존 준비 중 다이얼로그를 대체한다. 미확인 알림 표시와 신규 API는 후속 범위다.
+- 홈 헤더의 알림 진입점은 HASHI-266에서 `NotificationBellIcon`과 public `/notifications` 링크로 연결한다. 리디자인의 종 아이콘 위치와 44px 클릭 영역은 유지하며, 기존 준비 중 다이얼로그를 대체한다. HASHI-301에서 회원의 소식 미읽음 API를 연결해 빨간 점을 표시한다.
 - 로그인 안내의 재생·모션 감소·실패 처리는 공용 [AuthGateBottomSheet 명세](../../features/auth/components/authGateBottomSheet/AuthGateBottomSheet.spec.md)를 따른다.
 - 로그인 시트만의 배경 표시는 HDS BottomSheet의 선택적 `overlayClassName`으로 적용한다. 다른 바텀시트의 기본 표시와 동작은 유지한다.
 - 로그인 여부에 따른 노출, 세션당 최초 안내, 바깥 영역·Escape 닫기, 카카오 로그인 시작과 목적지 전달, 홈의 기존 탐색·예약 진입은 유지한다. 신규 라우트·API는 추가하지 않는다.
@@ -103,7 +103,7 @@
 
 ## Requirements
 
-- 홈 로고 오른쪽의 `@hashi/hds-icons`의 `NotificationBellIcon`를 public `ROUTES.notifications` 링크로 연결한다. [Figma 홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799)의 `icon_bell` (`11320:170406`) 24 × 24px 형태를 React 아이콘 컴포넌트로 사용한다. 별도 SVG 이미지 파일은 추가하지 않는다. 실제 미읽음 조회와 빨간 점은 후속 범위다. 기존 로고/검색바 높이는 유지한다.
+- 홈 로고 오른쪽의 `@hashi/hds-icons`의 `BellIcon`/`NotificationBellIcon`를 public `ROUTES.notifications` 링크로 연결한다. [Figma 홈](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=12105-52799)의 `icon_bell` (`11320:170406`) 24 × 24px 형태를 React 아이콘 컴포넌트로 사용한다. 별도 SVG 이미지 파일은 추가하지 않는다. HASHI-301의 useNotificationUnreadQuery가 실제 회원 미읽음 여부로 빨간 점을 제어한다. 기존 로고/검색바 높이는 유지한다.
 
 - [x] 상단 상태바 영역 아래에 Hashi 로고를 노출합니다.
 - [x] 검색 진입 영역을 노출하고, 탭 또는 클릭 시 `ROUTES.search`로 이동합니다.
@@ -548,3 +548,11 @@ BottomNavigationLayout
 동의 모달 검수 URL에서는 기존 자동 로그인 안내를 표시하거나 표시 이력을 저장하지 않는다. 검수 후 일반 홈에 진입하면 기존 세션 최초 노출 조건을 유지한다.
 
 검수 시나리오는 `HomePage`에서 한 번만 읽고 검증한다. 같은 값으로 로그인 안내 억제와 검수 컴포넌트 표시를 결정하고, 검수 컴포넌트에는 `permissionResult`로 전달한다. 시나리오가 바뀌면 모달 상태를 초기화한다. 검수 컴포넌트는 URL을 다시 해석하지 않는다.
+
+## HASHI-301 홈 소식 미읽음
+
+features/notification의 useNotificationUnreadQuery와 notificationQueryKeys.unread(sessionVersion)를 사용한다. 회원에서만 GET /api/v1/notifications/unread를 실행하며 서버 hasUnread가 true일 때 종 아이콘에 빨간 점을 표시한다. 비회원/온보딩 사용자는 조회하지 않는다. 새 페이지 진입·창 복귀 시 갱신하고 실패로 홈 콘텐츠를 중단하지 않는다. 목록 조회만으로 점을 지우지 않으며 서비스 공지·기기 알림 권한·수신 설정과 연동하지 않는다. 개별 소식 읽음 성공 후 서버 미읽음을 재조회하고, 일부 페이지만 보고 전체 읽음으로 추정하지 않는다. 로그아웃·계정 전환은 세션별 query key로 이전 값을 분리한다.
+
+검증: 회원/비회원, 홈 재진입, 읽음 후 서버 재조회, 부분 목록에 없는 미읽음 유지 및 기존 홈 헤더/네이티브 대체 회귀. 실제 회원 OAuth/RN은 별도 통합 검수다.
+
+빨간 점은 별도 overlay를 겹치지 않고 기존 HDS 일반 BellIcon과 점이 포함된 NotificationBellIcon을 서버 상태에 따라 전환한다. 링크의 접근 가능한 이름에도 미읽음 여부를 포함한다.
