@@ -2,7 +2,7 @@ import type { NoticeBlock, NoticeImage } from '@/features/notice/types'
 
 export type ServiceNoticeTypes = 'notice' | 'event' | 'update'
 
-// 퍼블리싱 표시 모델이며, 아직 확정되지 않은 서버 응답 타입이 아니다.
+// 서비스 공지의 화면 표시 모델. 서버 DTO는 features/notice가 소유한다.
 export interface ServiceNotice {
   id: number
   type: ServiceNoticeTypes
@@ -13,52 +13,52 @@ export interface ServiceNotice {
   images: NoticeImage[]
 }
 
-/** 퍼블리싱 표시 모델. 확정되지 않은 서버 DTO와 구분한다. */
-interface NewsNotificationBase {
+export type ServiceNoticeSummary = Omit<ServiceNotice, 'body' | 'images'>
+
+/** 서버 상태를 표시하는 모델. 목적지는 선택 시 현재 대상 상태로 확인한다. */
+export interface NewsNotificationTypes {
   id: string
+  kind:
+    | 'reservationRequested'
+    | 'newTimeRequested'
+    | 'reservationChecking'
+    | 'paymentRequested'
+    | 'paymentReminder'
+    | 'feeRefunded'
+    | 'reservationConfirmed'
+    | 'reservationUnavailable'
+    | 'alternativeReservationUnavailable'
+    | 'visitReminder'
+    | 'canceledByUser'
+    | 'canceledByRestaurant'
+    | 'paymentExpired'
+    | 'reviewRequested'
+    | 'pointsGranted'
   title: string
   description: string
   createdAt: string
   isRead: boolean
+  targetId: number | null
 }
-
-type ReservationNewsKindTypes =
-  | 'reservationRequested'
-  | 'newTimeRequested'
-  | 'reservationChecking'
-  | 'feeRefunded'
-  | 'reservationConfirmed'
-  | 'reservationUnavailable'
-  | 'alternativeReservationUnavailable'
-  | 'visitReminder'
-  | 'canceledByUser'
-  | 'canceledByRestaurant'
-  | 'paymentExpired'
-
-export type NewsNotificationTypes = NewsNotificationBase &
-  (
-    | { kind: ReservationNewsKindTypes; reservationId: string }
-    | {
-        kind: 'paymentRequested' | 'paymentReminder'
-        reservationId: string
-        paymentState: 'awaiting' | 'paid' | 'expired'
-      }
-    | {
-        kind: 'reviewRequested'
-        reservationId: string
-        restaurantId: string
-        isReviewWritten: boolean
-      }
-    | { kind: 'pointsGranted' }
-  )
 
 export type NotificationDestinationTypes =
   | {
-      kind: 'reservationDetail' | 'paymentInfo' | 'reservationAlternatives'
+      kind:
+        | 'reservationDetail'
+        | 'reservationFailure'
+        | 'paymentInfo'
+        | 'reservationAlternatives'
       reservationId: string
     }
   | { kind: 'reviewWrite'; reservationId: string; restaurantId: string }
-  | { kind: 'mypage' }
+  | { kind: 'mypage' | 'canceledReservations' }
+  | { kind: 'unavailable' }
+  | { kind: 'newsList' }
+
+export type NewsNotificationSelectionTypes = Pick<
+  NewsNotificationTypes,
+  'id' | 'kind' | 'targetId' | 'isRead'
+>
 
 export type NotificationNewsStateTypes =
   | { status: 'guest' }
@@ -69,5 +69,6 @@ export type NotificationNewsStateTypes =
       notifications: NewsNotificationTypes[]
       hasNextPage: boolean
       isFetchingNextPage: boolean
+      isFetching?: boolean
       isFetchNextPageError: boolean
     }

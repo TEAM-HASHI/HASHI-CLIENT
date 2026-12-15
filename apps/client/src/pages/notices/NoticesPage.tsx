@@ -1,13 +1,11 @@
 import { BackIcon, NextIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate, useNavigationType } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getNoticeDetailPath } from '@/app/router/routePaths'
-import { getNotices } from '@/features/notice/api/getNotices'
-import { noticeQueryKeys } from '@/features/notice/noticeQueryKeys'
+import { useNoticeInfiniteQuery } from '@/features/notice/hooks/useNoticeInfiniteQuery'
 import { formatNoticeLastUpdatedDate } from '@/features/notice/utils/formatNoticeDate'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { useInfiniteScrollTrigger } from '@/shared/hooks'
@@ -60,34 +58,44 @@ export const NoticesPage = () => {
     navigationType === 'POP' ? readNoticeListState() : null,
   )
   const isRestoring = Boolean(restoration)
-  const noticesQuery = useInfiniteQuery({
-    queryKey: noticeQueryKeys.infiniteList(),
-    queryFn: ({ pageParam }) => getNotices({ cursor: pageParam }),
-    initialPageParam: null as string | null,
-    throwOnError: false,
-    getNextPageParam: (lastPage) =>
-      lastPage.hasNext ? (lastPage.nextCursor ?? undefined) : undefined,
-  })
+  const noticesQuery = useNoticeInfiniteQuery()
   const loadMoreRef = useInfiniteScrollTrigger<HTMLLIElement>({
     enabled:
       !isRestoring &&
       noticesQuery.hasNextPage &&
-      !noticesQuery.isFetchNextPageError,
-    isLoading: noticesQuery.isFetchingNextPage,
-    onIntersect: noticesQuery.fetchNextPage,
+      !noticesQuery.isFetchNextPageError &&
+      !noticesQuery.isRefetchError,
+    isLoading: noticesQuery.isFetching,
+    onIntersect: () => {
+      if (noticesQuery.isFetching) return
+      return noticesQuery.fetchNextPage({ cancelRefetch: false })
+    },
   })
-  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
-    noticesQuery
+  const {
+    data,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isRefetchError,
+    fetchNextPage,
+  } = noticesQuery
   useEffect(() => {
     const target = restoration
-    if (!target || !data || isFetching || isFetchNextPageError) return
+    if (
+      !target ||
+      !data ||
+      isFetching ||
+      isFetchNextPageError ||
+      isRefetchError
+    )
+      return
     const frame = requestAnimationFrame(() => {
       const maxScrollY = getPageMaxScrollY()
       if (
         hasNextPage &&
         (data.pages.length < target.pageCount || maxScrollY < target.scrollY)
       ) {
-        void fetchNextPage()
+        void fetchNextPage({ cancelRefetch: false })
         return
       }
       scrollPageTo({ top: target.scrollY })
@@ -100,6 +108,7 @@ export const NoticesPage = () => {
     hasNextPage,
     isFetching,
     isFetchNextPageError,
+    isRefetchError,
     restoration,
   ])
 
@@ -108,6 +117,14 @@ export const NoticesPage = () => {
   }
 
   const notices = noticesQuery.data?.pages.flatMap((page) => page.notices) ?? []
+
+  const handleRetry = () => {
+    if (isFetchNextPageError) {
+      void fetchNextPage({ cancelRefetch: false })
+    } else {
+      void noticesQuery.refetch()
+    }
+  }
 
   const handleNoticeClick = (noticeId: number) => {
     saveNoticeListState(noticesQuery.data?.pages.length ?? 1)
@@ -131,6 +148,22 @@ export const NoticesPage = () => {
       </PageFixedArea>
       {noticesQuery.isPending ? (
         <LoadingScreen className="min-h-[calc(100dvh-159px)]" />
+      ) : notices.length === 0 && noticesQuery.isError ? (
+        <div
+          className="flex flex-col items-center gap-3 px-5 py-7"
+          role="alert"
+        >
+          <p className="typo-body-6">공지사항을 불러오지 못했어요.</p>
+          <button
+            aria-label="공지사항 다시 불러오기"
+            className="typo-body-6 text-primary-200"
+            disabled={noticesQuery.isFetching}
+            onClick={handleRetry}
+            type="button"
+          >
+            다시 시도
+          </button>
+        </div>
       ) : notices.length === 0 ? (
         <p className="typo-body-6 px-5 py-7">등록된 공지사항이 없어요.</p>
       ) : (
@@ -157,12 +190,17 @@ export const NoticesPage = () => {
               </button>
             </li>
           ))}
-          {noticesQuery.isFetchNextPageError ? (
+          {noticesQuery.isFetchNextPageError || noticesQuery.isRefetchError ? (
             <li className="flex justify-center py-6">
               <button
-                aria-label="다음 공지 다시 불러오기"
+                aria-label={
+                  isFetchNextPageError
+                    ? '다음 공지 다시 불러오기'
+                    : '공지사항 다시 불러오기'
+                }
                 className="typo-body-6 text-primary-200"
-                onClick={() => void noticesQuery.fetchNextPage()}
+                disabled={noticesQuery.isFetching}
+                onClick={handleRetry}
                 type="button"
               >
                 다시 시도

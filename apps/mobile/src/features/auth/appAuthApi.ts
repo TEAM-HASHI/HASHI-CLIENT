@@ -51,7 +51,12 @@ export class AppAppleLoginError extends Error {
 export const createAppAuthApi = (apiUrl: string | undefined) => {
   const base = getHttpsUrl(apiUrl)
 
-  const request = async (path: string, body?: object, access?: string) => {
+  const request = async (
+    path: string,
+    body?: object,
+    access?: string,
+    installationId?: string,
+  ) => {
     if (!base) throw new Error('Missing HTTPS app API URL')
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10_000)
@@ -61,6 +66,7 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         headers: {
           'Content-Type': 'application/json',
           ...(access ? { Authorization: `Bearer ${access}` } : {}),
+          ...(installationId ? { 'X-Installation-Id': installationId } : {}),
         },
         body: JSON.stringify(body),
         signal: controller.signal,
@@ -198,8 +204,8 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
     async reissue(refreshToken: string) {
       return tokens(await request('app/reissue', { refreshToken }))
     },
-    async logout(refreshToken: string) {
-      await request('app/logout', { refreshToken })
+    async logout(refreshToken: string, installationId?: string) {
+      await request('app/logout', { refreshToken }, undefined, installationId)
     },
     async issueCode(accessToken: string, codeChallenge: string) {
       const { code } = record(

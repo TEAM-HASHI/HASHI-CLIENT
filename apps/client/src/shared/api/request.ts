@@ -149,6 +149,22 @@ const requestSuccessResponseOnce = async <TData>(
   return response
 }
 
+const refreshForSession = async (
+  sessionVersion: number,
+  originalError?: unknown,
+) => {
+  try {
+    await reissueAccessToken()
+  } catch (error) {
+    if (getAuthSessionVersion() !== sessionVersion) throw originalError ?? error
+    if (checkIsAuthRequiredError(error)) {
+      clearAuthSession('expired')
+      throw originalError ?? error
+    }
+    throw error
+  }
+}
+
 export const requestSuccessResponse = async <TData>(
   path: string,
   options?: Options,
@@ -166,29 +182,39 @@ export const requestSuccessResponse = async <TData>(
       throw cause
     }
 
-    try {
-      await reissueAccessToken()
-    } catch (reissueCause) {
-      if (checkIsAuthRequiredError(reissueCause)) {
-        if (getAuthSessionVersion() === sessionVersion) {
-          clearAuthSession('expired')
-        }
-        throw cause
-      }
-      if (getAuthSessionVersion() !== sessionVersion) throw cause
-      throw reissueCause
-    }
-
+    await refreshForSession(sessionVersion, cause)
     if (getAuthSessionVersion() !== sessionVersion) throw cause
     return requestSuccessResponseOnce<TData>(normalizedPath, options)
   }
 }
 
+// Viewer-specific public endpoints return guest data instead of 401 for expired JWTs.
+const expiresSoon = (token: string) => {
+  const payload = token.split('.')[1]
+  if (!payload) return false
+  try {
+    const { exp } = JSON.parse(
+      atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
+    )
+    return typeof exp === 'number' && exp * 1000 <= Date.now() + 30_000
+  } catch {
+    return false
+  }
+}
+
 export const request = async <TData>(
   path: string,
-  options?: Options,
+  options?: Options & { refreshExpiringToken?: boolean },
 ): Promise<TData | null> => {
-  const response = await requestSuccessResponse<TData>(path, options)
-
-  return response.data
+  if (!options) return (await requestSuccessResponse<TData>(path)).data
+  const { refreshExpiringToken, ...httpOptions } = options
+  const token = getAccessToken()
+  if (refreshExpiringToken && token && expiresSoon(token)) {
+    const sessionVersion = getAuthSessionVersion()
+    await refreshForSession(sessionVersion)
+    if (getAuthSessionVersion() !== sessionVersion) {
+      throw new Error('Auth session ended during token reissue')
+    }
+  }
+  return (await requestSuccessResponse<TData>(path, httpOptions)).data
 }

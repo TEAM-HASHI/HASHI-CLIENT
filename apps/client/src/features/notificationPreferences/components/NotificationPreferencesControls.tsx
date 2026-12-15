@@ -8,11 +8,13 @@ export interface NotificationPreferences {
 interface NotificationPreferencesControlsProps {
   value: NotificationPreferences
   onChange: (next: NotificationPreferences) => void
+  disabled?: boolean
 }
 
 export const NotificationPreferencesControls = ({
   value,
   onChange,
+  disabled = false,
 }: NotificationPreferencesControlsProps) => (
   <section aria-label="푸시 알림 설정">
     <h2 className="typo-sub-header-2 text-primary-200 mb-1.75 leading-[normal]">
@@ -47,6 +49,7 @@ export const NotificationPreferencesControls = ({
         <button
           type="button"
           role="switch"
+          disabled={disabled}
           aria-label={label}
           aria-checked={value[key]}
           onClick={() => onChange({ ...value, [key]: !value[key] })}

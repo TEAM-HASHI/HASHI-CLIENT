@@ -27,6 +27,8 @@ import {
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
+import { NativePushListener } from '@/features/notification/components/NativePushListener'
+import { parseNativePushEvent } from '@hashi/mobile-webview-protocol/push'
 import { PageFixedAreaProvider } from '@/shared/components/pageFixedArea/PageFixedArea'
 import {
   getNativeNavigation,
@@ -77,10 +79,14 @@ export const RootLayout = () => {
   useNativeNavigation()
   const frameRef = usePageScrollLayout()
   const [fixedArea, setFixedArea] = useState<HTMLDivElement | null>(null)
-  const { hash = '', pathname, search = '' } = useLocation()
+  const { hash = '', pathname, search = '', state } = useLocation()
   const navigationType = useNavigationType()
   const pagePath = `${pathname}${search}${hash}`
   const routeResetKey = `${pathname}${search}`
+  const push = parseNativePushEvent(
+    (state as { nativePush?: unknown } | null)?.nativePush,
+  )
+  const pushResetKey = push?.kind === 'opened' ? push.deliveryId : null
   const previousPathnameRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -121,8 +127,14 @@ export const RootLayout = () => {
               >
                 <AuthSessionRestoreGate pathname={pathname}>
                   <PrerenderSnapshotCleanup />
-                  <Outlet />
-                  <RestaurantCollectionSave key={pagePath} />
+                  <NativePushListener />
+                  <AsyncBoundary
+                    FallbackComponent={RouteErrorFallback}
+                    resetKeys={[routeResetKey, pushResetKey]}
+                  >
+                    <Outlet />
+                    <RestaurantCollectionSave key={pagePath} />
+                  </AsyncBoundary>
                 </AuthSessionRestoreGate>
               </AsyncBoundary>
             </div>

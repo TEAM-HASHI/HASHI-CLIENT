@@ -7,7 +7,6 @@ import { NewsEmptyState } from '@/pages/notifications/components/NewsEmptyState'
 import { NewsNotificationItem } from '@/pages/notifications/components/NewsNotificationItem'
 import type {
   NewsNotificationTypes,
-  NotificationDestinationTypes,
   NotificationNewsStateTypes,
 } from '@/pages/notifications/types'
 import emptyBook from '@/shared/assets/images/empty.webp'
@@ -17,10 +16,8 @@ import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigge
 interface NotificationNewsPanelProps {
   state: NotificationNewsStateTypes
   now: number
-  onSelect: (
-    notification: NewsNotificationTypes,
-    destination: NotificationDestinationTypes,
-  ) => void
+  onSelect: (notification: NewsNotificationTypes) => void
+  isSelecting?: boolean
   onLogin: () => void
   onRetry: () => void
   onLoadMore: () => void | Promise<unknown>
@@ -30,6 +27,7 @@ export const NotificationNewsPanel = ({
   state,
   now,
   onSelect,
+  isSelecting = false,
   onLogin,
   onRetry,
   onLoadMore,
@@ -63,7 +61,9 @@ export const NotificationNewsPanel = ({
       state.status === 'success' &&
       state.hasNextPage &&
       !state.isFetchNextPageError,
-    isLoading: state.status === 'success' && state.isFetchingNextPage,
+    isLoading:
+      state.status === 'success' &&
+      (state.isFetching ?? state.isFetchingNextPage),
     onIntersect: onLoadMore,
   })
 
@@ -115,16 +115,14 @@ export const NotificationNewsPanel = ({
             notification={notification}
             now={now}
             onSelect={onSelect}
+            isSelecting={isSelecting}
           />
         ))}
       </ul>
-      {state.isFetchNextPageError && !state.isFetchingNextPage ? (
+      {state.isFetchNextPageError &&
+      !(state.isFetching ?? state.isFetchingNextPage) ? (
         <div className="pt-25 pb-10">
-          <NotificationLoadError
-            onRetry={() => {
-              void onLoadMore()
-            }}
-          />
+          <NotificationLoadError onRetry={onRetry} />
         </div>
       ) : null}
       {state.isFetchingNextPage ? (

@@ -41,6 +41,16 @@ describe('BottomSheet', () => {
     expect(dialog).toHaveFocus()
   })
 
+  it('renders inside the provided modal container', () => {
+    const { container } = render(<div />)
+    render(
+      <BottomSheet open onOpenChange={vi.fn()} portalContainer={container}>
+        콘텐츠
+      </BottomSheet>,
+    )
+    expect(container).toContainElement(screen.getByRole('dialog'))
+  })
+
   it('does not render when open is false', () => {
     render(
       <BottomSheet open={false} onOpenChange={vi.fn()} title="정렬 순서">

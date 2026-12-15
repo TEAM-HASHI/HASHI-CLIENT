@@ -78,6 +78,64 @@ describe('request', () => {
     vi.unstubAllEnvs()
   })
 
+  it('refreshes once before concurrent viewer-specific reads can return anonymous data', async () => {
+    const expired = `header.${btoa(JSON.stringify({ exp: 1 }))}.signature`
+    startAuthenticatedSession(expired)
+    mockedRequestTokenReissue.mockResolvedValue({ accessToken: 'fresh' })
+    mockedApiClient.mockResolvedValue(
+      createHttpResponse({
+        ok: true,
+        status: 200,
+        body: { success: true, code: 'OK', message: 'ok', data: null },
+      }) as never,
+    )
+    await Promise.all(
+      ['reviews', 'photos'].map((path) =>
+        request(path, { refreshExpiringToken: true }),
+      ),
+    )
+    expect(mockedRequestTokenReissue).toHaveBeenCalledTimes(1)
+    expect(mockedApiClient).toHaveBeenCalledTimes(2)
+    for (const [, options] of mockedApiClient.mock.calls) {
+      expect(
+        new Headers(options?.headers as Headers).get('Authorization'),
+      ).toBe('Bearer fresh')
+      expect(options).not.toHaveProperty('refreshExpiringToken')
+    }
+  })
+
+  it('does not send a stale viewer request if the session changes during refresh', async () => {
+    const refresh = createDeferred<{ accessToken: string }>()
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockReturnValue(refresh.promise)
+    const pending = request('reviews', { refreshExpiringToken: true })
+    startAuthenticatedSession('another-user')
+    refresh.resolve({ accessToken: 'previous-user' })
+    await expect(pending).rejects.toThrow()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+    expect(getAccessToken()).toBe('another-user')
+  })
+
+  it('expires the viewer session on refresh 401 without sending the original read', async () => {
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockRejectedValue(new HttpStatusError(401))
+    await expect(
+      request('reviews', { refreshExpiringToken: true }),
+    ).rejects.toMatchObject({ status: 401 })
+    expect(getAccessToken()).toBeUndefined()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+  })
+
+  it('preserves authentication on a temporary refresh failure and avoids a guest response', async () => {
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockRejectedValue(new HttpStatusError(503))
+    await expect(
+      request('photos', { refreshExpiringToken: true }),
+    ).rejects.toMatchObject({ status: 503 })
+    expect(getAccessToken()).toBeDefined()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+  })
+
   it('returns data when success response includes data', async () => {
     mockedApiClient.mockResolvedValue(
       createHttpResponse({

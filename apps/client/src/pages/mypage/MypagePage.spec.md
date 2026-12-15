@@ -1,4 +1,4 @@
-# Page Spec: `MypagePage` — HASHI-272
+# Page Spec: `MypagePage` — HASHI-272, HASHI-275
 
 ## Purpose
 
@@ -16,11 +16,17 @@
 - 포인트는 숫자를 구분해 표시하며 클릭 동작이 없다.
 - 최근 본 식당 메뉴에는 수를 표시하지 않는다. 기존 찜한 식당 수 조회는 사용하지 않는다. 저장 기능은 하단 저장 탭을 사용한다.
 - 마이 리뷰는 작성 수를 표시하고 `ROUTES.myReviews`로 이동한다.
-- develop의 `MypageEventBanner`와 친구 초대 이동을 재사용한다. 현재 확정된 친구 초대 배너 한 장만 표시하며 보상은 최신 포인트 정책에 따라 `4000 포인트 받기`로 안내한다. 지급 정책과 목적지가 미확정인 Hashi Pick 2,000P 배너는 표시하지 않는다.
-- 배너 선택 시 `ROUTES.friendInvite`로 이동한다. 기존 Carousel의 가로 탐색과 인디케이터 동작을 유지하고, 배너 한 장에서는 인디케이터가 숨겨진다. 이벤트 데이터 API가 연결되면 진행 중인 이벤트를 최대 5개 표시한다.
+- 어드민의 활성 이미지 배너를 응답 순서대로 최대 다섯 장 표시한다. 한 장일 때도 인디케이터가 보인다. 두 장 이상이면 3초마다 순환하고 직접 넘긴 뒤 다시 3초를 센다. 드래그와 키보드 포커스 중에는 멈추고 동작 줄이기 설정을 존중한다.
+- 드래그 중 영역을 벗어나도 자동 순환은 멈춘 상태를 유지하고, 포인터를 놓거나 취소하면 다시 3초를 센다. 두 장 이상이면 배너 영역에 키보드로 포커스하고 좌우 방향키로 순환할 수 있으며, 링크가 없거나 동작 줄이기가 켜져 있어도 사용할 수 있다.
+- 현재 출처와 HASHI 서비스 주소는 앱 안에서 열며 외부 http(s) 주소는 새 탭에서 연다. 주소가 없거나 올바르지 않으면 이동하지 않는다.
 - 로그아웃은 기존 `useLogoutMutation`으로 요청하고 성공 시 인증 정보·전체 Query 캐시를 정리한 뒤 `ROUTES.home`으로 replace 이동한다. 로그아웃으로 도착한 홈에서는 로그인 안내 화면·모달·바텀시트를 표시하지 않는다.
 - 요청 중 중복 로그아웃을 막는다. 실패하면 세션과 마이 화면을 유지하고 기존 오류 안내를 사용한다. 요청 후 인증 세션이 바뀌면 이전 응답으로 새 세션을 종료하지 않는다.
 - 로그아웃 직후 홈 이동을 제외한 이후 홈 방문에는 기존 세션별 로그인 안내 정책을 유지한다.
+
+## Data Dependencies
+
+- 선택적 `GET /api/v1/event-banners`는 `eventBannerKeys.list()`로 로그인 세션별로 조회한다. 초기 로딩, 빈 목록, 오류는 배너만 숨기고, 로딩에 실패한 이미지는 제외한다. 운영자는 친구 초대 배너를 등록·활성화해야 한다.
+- 서버 #358 기준 `banners[].bannerId/imageUrl/linkUrl`을 사용한다. OpenAPI의 동명 Item 충돌 해결 전까지 이 응답 타입만 페이지에서 정의한다.
 
 ## Data Contracts
 
@@ -50,18 +56,16 @@
 ## Component Mapping
 
 - HDS Avatar·Carousel·Button과 기존 페이지 컴포넌트를 재사용한다.
-- 마이 화면은 MypageProfile·MypagePointSummary·MenuButton·MypageEventBanner·EventBannerPointsIcon·MypageMenuSection을 조합한다.
+- 마이 화면은 MypageProfile·MypagePointSummary·MenuButton·MypageEventBanner·MypageMenuSection을 조합한다.
 - 조회·로그아웃은 기존 feature hook, 로딩은 기존 shared 화면을 사용한다.
 
 ## Accessibility
 
 - 내부 이동·이벤트 배너는 button, 외부 링크는 a로 제공한다. 장식 이미지는 접근성 트리에서 제외한다.
 
-## Deferred Integration
-
-- 이벤트 배너 동적 데이터 연동은 후속 작업이다. 이미 동작하는 친구 초대 이동은 보류하지 않는다.
-
 ## Verification
+
+- 0·1·5·6장, 주소 없음, 외부 이동, 이미지 및 조회 실패, 3초 순환을 확인한다.
 
 - 필수 요약 로딩·조회 오류·잘못된 응답, 프로필 수정·리뷰·서비스 알림·친구 초대 이동, 최근 본 식당 목록 경로 이동을 검증한다.
 - 로그아웃 성공 후 홈 replace 이동·로그인 안내 미노출과 기존 실패 시 세션 유지·이전 세션 응답 보호를 검증한다.

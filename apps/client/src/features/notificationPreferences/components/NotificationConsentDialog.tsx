@@ -6,12 +6,20 @@ interface NotificationConsentDialogProps {
   open: boolean
   onAccept: (marketingConsent: boolean) => void
   onDecline: () => void
+  pending?: boolean
+  acceptDisabled?: boolean
+  errorMessage?: string
+  onRetryLoad?: () => void
 }
 
 export const NotificationConsentDialog = ({
   open,
   onAccept,
   onDecline,
+  pending = false,
+  acceptDisabled = false,
+  errorMessage,
+  onRetryLoad,
 }: NotificationConsentDialogProps) => {
   const [marketingConsent, setMarketingConsent] = useState(false)
   return (
@@ -33,6 +41,7 @@ export const NotificationConsentDialog = ({
         </Dialog.Header>
         <Dialog.Body className="mt-5.5 text-center">
           <Checkbox
+            disabled={pending}
             checked={marketingConsent}
             onChange={(event) => setMarketingConsent(event.target.checked)}
             className="typo-sub-header-3 text-cool-gray-900 [&>span:first-of-type]:border-cool-gray-900 gap-1 text-left leading-[normal] [&>span:first-of-type]:size-3 [&>span:first-of-type]:rounded-none [&>span:first-of-type]:border [&>span:first-of-type]:bg-white [&>span:first-of-type>svg]:size-3"
@@ -43,12 +52,31 @@ export const NotificationConsentDialog = ({
             Hashi의 할인·이벤트 등 광고성 정보를
             <br />앱 푸시로 받아요.
           </p>
+          {errorMessage && (
+            <div role="alert" className="typo-body-5 mt-3">
+              <p>{errorMessage}</p>
+              {onRetryLoad && (
+                <Button size="sm" variant="neutral" onClick={onRetryLoad}>
+                  다시 불러오기
+                </Button>
+              )}
+            </div>
+          )}
         </Dialog.Body>
         <Dialog.Footer className="mt-5.5">
-          <Button size="md" variant="neutral" onClick={() => onDecline()}>
+          <Button
+            size="md"
+            variant="neutral"
+            disabled={pending}
+            onClick={() => onDecline()}
+          >
             괜찮아요
           </Button>
-          <Button size="md" onClick={() => onAccept(marketingConsent)}>
+          <Button
+            size="md"
+            disabled={pending || acceptDisabled}
+            onClick={() => onAccept(marketingConsent)}
+          >
             받을게요
           </Button>
         </Dialog.Footer>

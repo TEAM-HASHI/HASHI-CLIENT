@@ -8,18 +8,27 @@ const snapshot = {
   entryKey: 'entry',
   sessionVersion: 0,
   isMember: true,
-  news: { visibleCount: 14, readIds: ['news-preview-6'] },
+  news: { visibleCount: 20 },
   newsScroll: 610,
   noticeScroll: 0,
   noticeVisibleCount: 10,
-  noticeReadIds: [2],
-  removedNoticeIds: [],
 }
 afterEach(() => {
   sessionStorage.clear()
   vi.restoreAllMocks()
 })
 describe('notification history', () => {
+  it('does not persist legacy read IDs with the new server-owned read state', () => {
+    const legacy = { ...snapshot, news: { visibleCount: 20, readIds: ['123'] } }
+    saveNotificationHistory(legacy)
+    expect(
+      JSON.parse(sessionStorage.getItem(sessionStorage.key(0)!)!)[0].news,
+    ).toEqual({ visibleCount: 20 })
+  })
+  it('rejects old preview counts that cannot represent full API pages', () => {
+    saveNotificationHistory({ ...snapshot, news: { visibleCount: 15 } })
+    expect(readNotificationHistory('entry', 0, true)).toBeNull()
+  })
   it('keeps separate snapshots for multiple notification history entries', () => {
     saveNotificationHistory(snapshot)
     const another = { ...snapshot, entryKey: 'second', newsScroll: 20 }
@@ -44,7 +53,7 @@ describe('notification history', () => {
       JSON.stringify([
         { ...snapshot, news: { visibleCount: -1, readIds: [] } },
       ]),
-      JSON.stringify([{ ...snapshot, noticeReadIds: ['wrong'] }]),
+      JSON.stringify([{ ...snapshot, noticeVisibleCount: -1 }]),
     ]) {
       sessionStorage.setItem(key, value)
       expect(readNotificationHistory('entry', 0, true)).toBeNull()

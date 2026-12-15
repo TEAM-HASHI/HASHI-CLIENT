@@ -82,7 +82,7 @@
 | 최근 본 식당          | `/mypage/recent-restaurants`                        | 하단 내비게이션 없이 표시하며 헤더 뒤로가기는 마이페이지로 복귀합니다. 계정 이력 목록을 표시합니다.                                                       |
 | 프로필 생성 페이지    | `/profile/new`                                      | 신규 회원 onboarding session만 접근하며, 인증 완료 회원은 홈으로 이동합니다.                                                                              |
 | 탈퇴 페이지           | `/withdrawal`                                       | 유지 여부 논의 중입니다.                                                                                                                                  |
-| 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 초대코드 API 연동 전입니다.                                                                                          |
+| 친구 초대 페이지      | `/friend-invite`                                    | 하단 내비게이션을 표시하지 않습니다. 헤더와 앱 뒤로가기는 마이페이지로 이동합니다.                                                                        |
 | 예약 페이지           | `/restaurants/:restaurantId/reservations/new`       |                                                                                                                                                           |
 | 어디든 예약 페이지    | `/reservations/anywhere`                            |                                                                                                                                                           |
 | 예약 요청 페이지      | `/reservations/request`                             |                                                                                                                                                           |
@@ -183,4 +183,10 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 
 ### 알림 설정 — HASHI-279
 
-`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. 이번 범위는 페이지 내 로컬 토글의 퍼블리싱으로, 기기 권한·설정 저장 API는 후속 연동한다. 홈 최초 동의 모달은 명시적인 개발 검수 URL에서만 표시하며 일반 홈/production에 자동 노출하지 않는다.
+`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. HASHI-305에서 RN 설치 ID를 이용한 기기별 설정 조회·저장을 연결한다. 브라우저는 앱 이용 안내를 표시한다. 홈 최초 동의는 HASHINotificationConsent/1을 지원하는 앱에서 RN 완료 이력에 따라 표시하며 로그인 유도와 중첩하지 않는다. 명시적인 DEV 검수 URL은 실제 권한·설정 저장을 호출하지 않는다.
+
+### 알림의 취소·입금 목적지 — HASHI-301
+
+사용자 취소·식당 사정 취소·입금 기한 경과 취소 알림은 `/my-reservations?status=CANCELED`로 연결한다. 기존 예약 취소 목록을 재사용하며 취소 상세의 404 정책은 유지한다.
+
+`/reservations/:reservationId/payment`는 AuthOnlyRoute 하위 회원 전용 수수료 입금 안내 경로다. 전용 ReservationPaymentInfoPage를 표시하고 주소를 유지한다. 이전 ComingSoon 임시 라우트는 동일 주소에 중복 등록하지 않는다. 비회원 직접 접근은 기존 로그인 안내로 보낸다. 검색에는 `noindex, nofollow`를 적용하며 Vercel의 private shell로 제공한다. 입금 요청·기한 임박 알림은 최신 예약이 입금 대기이고 기한이 남았을 때만 이 경로로 이동하며, 입금 완료·기한 경과 시 예약 상세로 이동한다.

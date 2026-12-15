@@ -1,3 +1,6 @@
+vi.mock('@/features/notification/api/getNotificationUnread', () => ({
+  getNotificationUnread: vi.fn(),
+}))
 import '@testing-library/jest-dom/vitest'
 import {
   CHROME_CHANNEL,

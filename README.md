@@ -198,6 +198,8 @@
 
 Mobile 환경변수와 실행 방법은 [Mobile WebView](./docs/architecture/mobile-webview.md)를 따릅니다. `build:mobile`은 스토어용 앱 바이너리가 아닌 JS 번들 생성입니다.
 
+Mobile의 푸시 기반 코드는 설치 ID·FCM 토큰·OS 권한과 기기 등록을 관리합니다. 실제 푸시 활성화에는 Firebase 앱 설정 파일, iOS APNs 연결과 네이티브 재빌드가 필요합니다. 설정 방법과 검증 범위는 [푸시 설정](./docs/architecture/mobile-webview.md#push-configuration--hashi-302)을 참고합니다.
+
 GitHub Actions는 client와 admin 배포 workflow를 분리합니다. Admin workflow는
 `VERCEL_ADMIN_PROJECT_ID` repository secret으로 Admin Vercel project를 선택하고,
 `vercel.admin.json`을 명시적으로 사용합니다.

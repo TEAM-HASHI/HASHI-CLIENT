@@ -63,6 +63,7 @@ export const getRestaurantPhotos = async ({
     {
       searchParams: { filter: apiFilter, ...(cursor ? { cursor } : {}) },
       signal,
+      refreshExpiringToken: true,
       cache: 'no-store',
     },
   )

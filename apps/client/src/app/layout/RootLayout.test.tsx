@@ -54,6 +54,10 @@ const {
   mockWindowScrollTo: vi.fn(),
 }))
 
+vi.mock('@/features/notification/components/NativePushListener', () => ({
+  NativePushListener: () => null,
+}))
+
 vi.mock('@hashi/hds-ui', () => ({
   ToastRegion: mockToastRegion,
 }))
@@ -103,13 +107,15 @@ describe('RootLayout', () => {
   it('keeps route content inside AsyncBoundary and ToastRegion outside it', () => {
     render(<RootLayout />)
 
-    const boundary = screen.getByTestId('async-boundary')
+    const boundary = screen.getAllByTestId('async-boundary')[0]
     const authGate = screen.getByTestId('auth-session-restore-gate')
     const outlet = screen.getByTestId('route-outlet')
     const toastRegion = screen.getByTestId('toast-region')
 
     expect(boundary).toContainElement(authGate)
-    expect(authGate).toContainElement(outlet)
+    const routeBoundary = screen.getAllByTestId('async-boundary')[1]
+    expect(authGate).toContainElement(routeBoundary)
+    expect(routeBoundary).toContainElement(outlet)
     expect(boundary).not.toContainElement(toastRegion)
   })
 
@@ -302,7 +308,7 @@ describe('RootLayout', () => {
   it('uses the current pathname and search as the AsyncBoundary reset key', () => {
     const { rerender } = render(<RootLayout />)
 
-    expect(screen.getByTestId('async-boundary')).toHaveAttribute(
+    expect(screen.getAllByTestId('async-boundary')[0]).toHaveAttribute(
       'data-reset-key',
       '/',
     )
@@ -311,7 +317,7 @@ describe('RootLayout', () => {
     mockLocationStore.search = '?tab=review'
     rerender(<RootLayout />)
 
-    expect(screen.getByTestId('async-boundary')).toHaveAttribute(
+    expect(screen.getAllByTestId('async-boundary')[0]).toHaveAttribute(
       'data-reset-key',
       '/restaurants/restaurant-1?tab=review',
     )

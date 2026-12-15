@@ -1,6 +1,23 @@
+import { ROUTES } from '@/app/router/path'
+import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 
 export type RestaurantMenuDetailSource = 'today' | 'detail' | 'map'
+
+// OAuth keeps the return URL across navigation, but drops router state.
+export const getReviewReturnRestaurantId = ({
+  pathname,
+  search,
+}: Pick<URL, 'pathname' | 'search'>) => {
+  const id = new URLSearchParams(search).get('reviewRestaurantId')
+  if (!id || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return
+  if (
+    pathname === ROUTES.todayRestaurant ||
+    pathname === ROUTES.map ||
+    pathname === getRestaurantDetailPath(id)
+  )
+    return Number(id)
+}
 
 export interface RestaurantDetailLocationState {
   activeTab?: RestaurantDetailTab
