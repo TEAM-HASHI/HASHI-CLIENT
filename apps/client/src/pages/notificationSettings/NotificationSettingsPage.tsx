@@ -1,6 +1,7 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 import { useState } from 'react'
+import { NotificationSettingsContent } from '@/pages/notificationSettings/components/NotificationSettingsContent'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -13,6 +14,10 @@ import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 export const NotificationSettingsPage = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const preview = import.meta.env.DEV ? params.get('previewPreferences') : null
+  const hasPreview = ['on-on', 'off-on', 'off-off', 'on-off'].includes(
+    preview ?? '',
+  )
   const [preferences, setPreferences] = useState<NotificationPreferences>(
     () => {
       const preview = import.meta.env.DEV
@@ -48,10 +53,14 @@ export const NotificationSettingsPage = () => {
       </PageFixedArea>
       <div className="px-5 pt-7.25">
         <h1 className="sr-only">알림 설정</h1>
-        <NotificationPreferencesControls
-          value={preferences}
-          onChange={setPreferences}
-        />
+        {hasPreview ? (
+          <NotificationPreferencesControls
+            value={preferences}
+            onChange={setPreferences}
+          />
+        ) : (
+          <NotificationSettingsContent />
+        )}
         <section aria-labelledby="notification-settings-guide" className="mt-6">
           <h2
             id="notification-settings-guide"

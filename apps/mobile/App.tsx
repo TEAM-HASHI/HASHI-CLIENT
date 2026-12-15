@@ -43,7 +43,10 @@ import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
 import { useWebViewToast } from './src/webview/useWebViewToast'
-import { NOTIFICATION_USER_AGENT } from '@hashi/mobile-webview-protocol/notifications'
+import {
+  NOTIFICATION_USER_AGENT,
+  NOTIFICATION_CONSENT_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/notifications'
 import { useNativeNotifications } from './src/features/notifications/useNativeNotifications'
 import { useNotificationBridge } from './src/webview/useNotificationBridge'
 import { getWebViewTextScaleScript } from './src/webview/webviewTextScale'
@@ -148,7 +151,7 @@ const AppScreen = () => {
                   automaticallyAdjustContentInsets={false}
                   injectedJavaScriptBeforeContentLoaded={documentStartScript}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${NOTIFICATION_USER_AGENT} ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${NOTIFICATION_USER_AGENT} ${NOTIFICATION_CONSENT_USER_AGENT} ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
                   onMessage={(event) => {
                     onAuthMessage(event, clearPreviewHistory)
                     onNotificationMessage(event)

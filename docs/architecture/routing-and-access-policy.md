@@ -183,7 +183,7 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 
 ### 알림 설정 — HASHI-279
 
-`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. 이번 범위는 페이지 내 로컬 토글의 퍼블리싱으로, 기기 권한·설정 저장 API는 후속 연동한다. 홈 최초 동의 모달은 명시적인 개발 검수 URL에서만 표시하며 일반 홈/production에 자동 노출하지 않는다.
+`/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. HASHI-305에서 RN 설치 ID를 이용한 기기별 설정 조회·저장을 연결한다. 브라우저는 앱 이용 안내를 표시한다. 홈 최초 동의는 HASHINotificationConsent/1을 지원하는 앱에서 RN 완료 이력에 따라 표시하며 로그인 유도와 중첩하지 않는다. 명시적인 DEV 검수 URL은 실제 권한·설정 저장을 호출하지 않는다.
 
 ### 알림의 취소·입금 목적지 — HASHI-301
 

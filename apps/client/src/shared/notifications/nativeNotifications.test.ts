@@ -86,3 +86,12 @@ it('releases pending handlers when the document leaves', async () => {
   reply()
   await expect(retry).resolves.toEqual(state)
 })
+
+it('선택 완료 이력을 검증해 전달하고 완료 액션을 보낸다', async () => {
+  const result = requestNotificationDevice('complete-consent')
+  reply({ state: { ...state, consentCompleted: true } })
+  await expect(result).resolves.toEqual({ ...state, consentCompleted: true })
+  expect(JSON.parse(postMessage.mock.calls.at(-1)![0]).action).toBe(
+    'complete-consent',
+  )
+})

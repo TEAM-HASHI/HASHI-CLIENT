@@ -18,6 +18,8 @@ import { useHomePage } from '@/pages/home/hooks/useHomePage'
 import { useHomeScrollRestoration } from '@/pages/home/hooks/useHomeScrollRestoration'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
+import { useFirstNotificationConsent } from '@/features/notificationPreferences/hooks/useFirstNotificationConsent'
+import { NotificationConsentFlow } from '@/features/notificationPreferences/components/NotificationConsentFlow'
 
 const NotificationConsentPreview = import.meta.env.DEV
   ? lazy(
@@ -39,6 +41,9 @@ export const HomePage = () => {
     requestedConsentPreview === 'dismissed'
       ? requestedConsentPreview
       : null
+  const firstConsent = useFirstNotificationConsent(
+    consentPreviewScenario === null,
+  )
   const {
     authGate,
     getRestaurantDetailPath,
@@ -49,7 +54,9 @@ export const HomePage = () => {
     hotSnsRestaurantsQuery,
     quickLinks,
     searchPath,
-  } = useHomePage({ suppressAuthGate: consentPreviewScenario !== null })
+  } = useHomePage({
+    suppressAuthGate: consentPreviewScenario !== null || firstConsent.blocking,
+  })
   const isLoading =
     homeBannersState.isLoading || hotSnsRestaurantsQuery.isLoading
   useHomeScrollRestoration(isLoading)
@@ -165,6 +172,7 @@ export const HomePage = () => {
         onKakaoPress={authGate.onKakaoPress}
         onOpenChange={authGate.onOpenChange}
       />
+      <NotificationConsentFlow flow={firstConsent} />
     </>
   )
 }

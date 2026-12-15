@@ -1,11 +1,16 @@
-import { useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { AppState } from 'react-native'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import {
   NOTIFICATION_CHANNEL,
+  NOTIFICATION_STATE_EVENT,
   isNotificationRequest,
   type NotificationReply,
 } from '@hashi/mobile-webview-protocol/notifications'
-import { nativeNotifications } from '../features/notifications/nativeNotifications'
+import {
+  nativeNotifications,
+  notificationConsentHistory,
+} from '../features/notifications/nativeNotifications'
 import {
   refreshNotificationDevice,
   requestNotificationPermission,
@@ -19,6 +24,15 @@ export const useNotificationBridge = (
 ) => {
   const seen = useRef(new Map<string, number>())
   const origin = webUrl ? new URL(webUrl).origin : ''
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !origin) return
+      viewRef.current?.injectJavaScript(
+        `if(window.top===window&&location.origin===${JSON.stringify(origin)}){window.dispatchEvent(new Event(${JSON.stringify(NOTIFICATION_STATE_EVENT)}));}true;`,
+      )
+    })
+    return () => subscription.remove()
+  }, [origin, viewRef])
   return ({ nativeEvent }: WebViewMessageEvent) => {
     if (getNavigationTarget(nativeEvent.url, origin) !== 'internal') return
     let value: unknown
@@ -42,26 +56,59 @@ export const useNotificationBridge = (
       )
     }
     const run = async () => {
+      const identity = { id: value.id, documentId: value.documentId }
+      if (value.action === 'complete-consent') {
+        const state =
+          nativeNotifications.getSnapshot() ??
+          (await refreshNotificationDevice())
+        if (!state) throw new Error('Notification device unavailable')
+        await notificationConsentHistory.complete(state.installationId)
+        respond({
+          ...identity,
+          status: 'success',
+          state: { ...state, consentCompleted: true },
+        })
+        return
+      }
       if (value.action === 'open-settings')
         await nativeNotifications.openSettings()
       const state =
         value.action === 'request-permission'
           ? await requestNotificationPermission()
           : await refreshNotificationDevice()
-      const identity = { id: value.id, documentId: value.documentId }
       respond(
         state
-          ? { ...identity, status: 'success', state }
+          ? {
+              ...identity,
+              status: 'success',
+              state: {
+                ...state,
+                consentCompleted: await notificationConsentHistory.isCompleted(
+                  state.installationId,
+                ),
+              },
+            }
           : { ...identity, status: 'error' },
       )
     }
-    void run().catch((error: unknown) => {
+    void run().catch(async (error: unknown) => {
       const identity = { id: value.id, documentId: value.documentId }
-      respond(
-        error instanceof NotificationRegistrationError
-          ? { ...identity, status: 'success', state: error.state }
-          : { ...identity, status: 'error' },
-      )
+      if (error instanceof NotificationRegistrationError) {
+        try {
+          const consentCompleted = await notificationConsentHistory.isCompleted(
+            error.state.installationId,
+          )
+          respond({
+            ...identity,
+            status: 'success',
+            state: { ...error.state, consentCompleted },
+          })
+          return
+        } catch {
+          /* Storage failures must not look like completed consent. */
+        }
+      }
+      respond({ ...identity, status: 'error' })
     })
   }
 }
