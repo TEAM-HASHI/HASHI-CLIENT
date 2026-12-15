@@ -6,7 +6,11 @@ import type {
 } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import type { RestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
-import type { RestaurantDetail } from '@/features/restaurantDetail/types/restaurantDetail'
+import type {
+  RestaurantDetail,
+  RestaurantMenu,
+  RestaurantMenuCurrency,
+} from '@/features/restaurantDetail/types/restaurantDetail'
 import type { components } from '@/shared/api/generated/openapi'
 
 const DAY_LABEL_BY_API_DAY = {
@@ -97,7 +101,7 @@ const formatBusinessHoursSummary = (
   return `${dateLabel} ${todayHours.openTime} ~ ${todayHours.closeTime}`
 }
 
-const formatPriceRange = (
+export const formatPriceRange = (
   priceRange: RestaurantStoreInformation['priceRange'],
 ) => {
   if (!priceRange?.currency || priceRange.minPrice === undefined) {
@@ -159,12 +163,21 @@ export const createRestaurantMenusViewModel = (
       return []
     }
 
+    const wonAmount = menu.wonEstimate?.amount
+
     return {
       id: String(menu.menuId),
       name: menu.name,
       description: menu.description ?? '',
       priceCurrency: menu.currency ?? 'JPY',
       price: menu.price === undefined ? '' : formatNumber(menu.price),
+      wonPrice:
+        menu.currency === 'JPY' &&
+        typeof wonAmount === 'number' &&
+        Number.isSafeInteger(wonAmount) &&
+        wonAmount >= 0
+          ? formatNumber(wonAmount)
+          : undefined,
       isRepresentative: menu.main,
       imageUrl: getImageUrl(
         'detailImage' in menu
@@ -181,30 +194,35 @@ export const createRestaurantMenuViewModel = (
   menu: RestaurantMenuDetailResponse | null,
 ) => createRestaurantMenusViewModel(menu ? [menu] : [])[0] ?? null
 
-const createReviews = (reviews: ReviewSummaryResponse[]) =>
-  reviews.flatMap((review) => {
-    const reviewerName = review.reviewerNickname ?? review.writerNickname
+export const createRestaurantReviewViewModel = (
+  review: ReviewSummaryResponse,
+) => {
+  const reviewerName = review.reviewerNickname ?? review.writerNickname
+  if (review.reviewId === undefined || !reviewerName) return null
 
-    if (review.reviewId === undefined || !reviewerName) {
-      return []
-    }
-
-    return {
-      id: String(review.reviewId),
-      reviewerName,
-      mine: review.mine,
-      reported: review.reported,
-      reviewerProfileImageUrl: getImageUrl(
-        review.reviewerProfileImage,
-        review.reviewerProfileImageUrl ?? review.profileImageUrl,
-      ),
-      rating: review.rating ?? 0,
-      date: formatReviewDate(review.createdAt),
-      content: review.content ?? '',
-      images: review.previewImageUrls ?? [],
-      keywords: review.keywords ?? [],
-    }
-  })
+  return {
+    id: String(review.reviewId),
+    reviewerName,
+    mine: review.mine,
+    reported: review.reported,
+    reviewerProfileImageUrl: getImageUrl(
+      review.reviewerProfileImage,
+      review.reviewerProfileImageUrl ?? review.profileImageUrl,
+    ),
+    rating: review.rating ?? 0,
+    date: formatReviewDate(review.createdAt),
+    content: review.content ?? '',
+    images: review.previewImages?.length
+      ? review.previewImages.map(
+          ({ image, legacyUrl }) => getImageUrl(image, legacyUrl) ?? '',
+        )
+      : (review.previewImageUrls ?? []),
+    previewImageIds: review.previewImages?.map(
+      ({ reviewImageId }) => reviewImageId,
+    ),
+    keywords: review.keywords ?? [],
+  }
+}
 
 interface CreateRestaurantDetailViewModelParams {
   summary: RestaurantSummary
@@ -267,6 +285,16 @@ export const createRestaurantDetailViewModel = ({
             .map((hero) => getImageUrl(hero?.image, hero?.legacyUrl))
         : [...summary.imageUrls],
     menus: createRestaurantMenusViewModel(menus),
-    reviews: createReviews(reviews),
+    reviews: reviews
+      .map(createRestaurantReviewViewModel)
+      .filter((review) => review !== null),
   }
 }
+
+export const getRestaurantMenuPrice = (
+  menu: RestaurantMenu,
+  currency: RestaurantMenuCurrency,
+) =>
+  currency === 'KRW' && menu.wonPrice !== undefined
+    ? { currency: 'KRW', amount: menu.wonPrice }
+    : { currency: menu.priceCurrency, amount: menu.price }

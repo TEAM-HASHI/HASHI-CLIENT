@@ -161,11 +161,6 @@ export const appRoutes: RouteObject[] = [
                 index: true,
                 element: lazyPages.mypage(),
               },
-              { path: ROUTES.mypageSaved, element: lazyPages.saved() },
-              {
-                path: ROUTES.mypageCollectionDetail,
-                element: lazyPages.saved(),
-              },
             ],
           },
           {
@@ -209,6 +204,14 @@ export const appRoutes: RouteObject[] = [
           {
             path: ROUTES.reservationDetail,
             element: withSilentLazyFallback(lazyPages.reservationDetail()),
+          },
+          {
+            path: ROUTES.reservationFailure,
+            element: withSilentLazyFallback(lazyPages.reservationDetail()),
+          },
+          {
+            path: ROUTES.reservationPaymentInfo,
+            element: lazyPages.reservationPaymentInfo(),
           },
           {
             path: ROUTES.reservationComplete,

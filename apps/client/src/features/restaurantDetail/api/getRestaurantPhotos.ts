@@ -43,6 +43,9 @@ const toPhoto = (photo: PhotoResponse): RestaurantPhoto => {
     id: photo.photoId,
     thumbnailUrl: imageUrl,
     imageUrl,
+    ...(photo.type === 'REVIEW' && {
+      review: { reviewId: photo.reviewId, reviewImageId: photo.reviewImageId },
+    }),
     width: positiveDimension(source?.width),
     height: positiveDimension(source?.height),
   }

@@ -1,3 +1,4 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { showToast, toastQueue } from '@hashi/hds-ui'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -19,11 +20,13 @@ import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
+import { goBackOr } from '@/shared/navigation/nativeNavigation'
 
 const TODAY_RESTAURANT_MENU_PAGE_SIZE = 10
 
 export const TodayRestaurantPage = () => {
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuthStatus()
   const restoredState = useRestaurantDetailReturnState()
   const initialTab = restoredState.activeTab
   const [recommendedSummary, setRecommendedSummary] =
@@ -36,6 +39,7 @@ export const TodayRestaurantPage = () => {
   const restoredSummaryQuery = useQuery({
     ...restaurantSummaryQueryOptions(restoredState.restaurantId ?? 0),
     enabled: !!restoredState.restaurantId,
+    refetchOnMount: isAuthenticated ? 'always' : true,
   })
   const initialSummaryQuery = restoredState.restaurantId
     ? restoredSummaryQuery
@@ -43,6 +47,15 @@ export const TodayRestaurantPage = () => {
   const summary = recommendedSummary ?? initialSummaryQuery.data
   const restaurantId = summary?.restaurantId ?? 0
   const hasRestaurantId = restaurantId > 0
+  useQuery({
+    ...restaurantSummaryQueryOptions(restaurantId),
+    enabled:
+      isAuthenticated &&
+      hasRestaurantId &&
+      (!!recommendedSummary || !restoredState.restaurantId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
   const detailContent = useRestaurantDetailContent({
     enabled: hasRestaurantId,
     initialTab: initialTab ?? undefined,
@@ -97,7 +110,7 @@ export const TodayRestaurantPage = () => {
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigate(ROUTES.home, { replace: true })
+    goBackOr(navigate, ROUTES.home)
   }
 
   const handlePressRecommendAgain = () => {

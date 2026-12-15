@@ -1,7 +1,8 @@
 import { isRunningInExpoGo } from 'expo'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect, useState } from 'react'
-import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native'
+import { Animated, Image, Platform, StyleSheet, View } from 'react-native'
+import { AppText } from '../shared/AppText'
 
 const holdMs = 3000
 const fadeMs = 300
@@ -57,7 +58,9 @@ export const AppSplash = () => {
           onLoadEnd={() => setLogoReady(true)}
           style={styles.logo}
         />
-        <Text style={styles.tagline}>발견부터 예약까지, 포기없이</Text>
+        <AppText variant="subHeader1" style={styles.tagline}>
+          발견부터 예약까지, 포기없이
+        </AppText>
       </View>
     </Animated.View>
   )
@@ -79,11 +82,6 @@ const styles = StyleSheet.create({
   logo: { width: 132, height: 41.25 },
   tagline: {
     color: '#000000',
-    ...(Platform.OS === 'ios'
-      ? { fontWeight: '600' }
-      : { fontFamily: 'Pretendard-SemiBold' }),
-    fontSize: 18,
-    includeFontPadding: false,
     textAlign: 'center',
   },
 })

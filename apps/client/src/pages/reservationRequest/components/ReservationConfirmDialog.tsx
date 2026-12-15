@@ -1,7 +1,5 @@
-import { CheckIcon } from '@hashi/hds-icons'
+import { CheckIcon, InfoCircleCompactIcon } from '@hashi/hds-icons'
 import { Button, Dialog } from '@hashi/hds-ui'
-
-import paymentInfoIcon from '@/shared/assets/images/reservation-payment-info.svg'
 
 import { formatWon } from '@/pages/reservationRequest/utils/formatWon'
 
@@ -103,7 +101,10 @@ export const ReservationConfirmDialog = ({
         </Dialog.Body>
 
         <div className="typo-caption-2 text-primary-200 flex w-full items-center px-4">
-          <img src={paymentInfoIcon} alt="" className="size-6 shrink-0" />
+          <InfoCircleCompactIcon
+            aria-hidden="true"
+            className="text-warm-gray-300 size-6 shrink-0"
+          />
           <p>결제금은 예약 확정 시 정상처리됩니다.</p>
         </div>
 

@@ -1130,6 +1130,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurants/{restaurantId}/reviews/{reviewId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 리뷰 사진 상세보기
+         * @description 비회원도 조회할 수 있습니다. 로그인 회원은 USER 토큰을 함께 보내야 차단 관계 작성자의 리뷰가 제외됩니다.
+         *     사진 탭의 리뷰 사진(type=REVIEW)은 응답의 reviewId·reviewImageId를, 리뷰 카드 사진은 reviewId와
+         *     previewImages[].reviewImageId를 사용합니다. 대표·메뉴 사진은 리뷰 정보가 없으므로 이 API를 호출하지 않고
+         *     사진 탭 목록으로 이미지 중심 상세보기를 표시합니다.
+         *     photos는 같은 리뷰의 사진 전체(리뷰에 등록한 순서)이며 selectedIndex 위치의 사진부터 보여줍니다.
+         *     사진이 2장 이상이면 위치 표시(selectedIndex+1 / photos 수)를 사용합니다.
+         *     작성자·별점·작성일·본문·키워드를 함께 내려주며 본문 더보기·접기는 앱이 처리합니다.
+         *     없거나 삭제된 식당은 RESTAURANT-004, 다른 식당·삭제·차단 관계 작성자의 리뷰는 REVIEW-006,
+         *     사진이 없는 리뷰나 이 리뷰에 없는 selectedReviewImageId는 REVIEW-015입니다. 이때 앱은 상세보기를 열지 않습니다.
+         *     media 조회는 최대 한 번입니다. 이미지는 REVIEW_DETAIL 파생본이며 준비되지 않았으면 imageUrl=null로 기본 이미지를 표시합니다.
+         */
+        get: operations["getReviewPhotos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/restaurants/{restaurantId}/photos": {
         parameters: {
             query?: never;
@@ -2587,6 +2616,8 @@ export interface components {
             email?: string;
             profileImageUrl?: string;
             profileImage?: components["schemas"]["MediaImage"];
+            phoneVerified?: boolean;
+            phoneVerificationEnabled?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseMyInfoResponse: {
@@ -3170,6 +3201,49 @@ export interface components {
             message?: string;
             data?: components["schemas"]["RestaurantReviewResponse"];
         };
+        PhotoResponse: {
+            /** Format: int64 */
+            reviewImageId?: number;
+            /** Format: int32 */
+            displayOrder?: number;
+            /** @description 표시 URL. 처리 중·실패·조회 결과가 없는 asset은 null이며 기본 이미지를 표시합니다 */
+            imageUrl?: string;
+            /** @description asset의 상태·반응형 후보(REVIEW_DETAIL). legacy 사진은 null */
+            image?: components["schemas"]["MediaImage"];
+        };
+        ReviewPhotoDetailResponse: {
+            /** Format: int64 */
+            reviewId?: number;
+            /** Format: int64 */
+            restaurantId?: number;
+            /** @description 작성자 닉네임. 탈퇴 회원은 익명 닉네임(프로필 이미지 없음) */
+            reviewerNickname?: string;
+            /** @description 작성자 프로필 URL. 없으면 생략 */
+            reviewerProfileImageUrl?: string;
+            /** @description 작성자 프로필 asset 상태·반응형 후보. 없으면 생략 */
+            reviewerProfileImage?: components["schemas"]["MediaImage"];
+            /** Format: int32 */
+            rating?: number;
+            content?: string;
+            /** @description 리뷰 키워드 표시 문구 */
+            keywords?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            /**
+             * Format: int32
+             * @description photos에서 처음 보여줄 사진의 위치(0부터). selectedReviewImageId를 생략하면 0
+             * @example 1
+             */
+            selectedIndex?: number;
+            /** @description 같은 리뷰의 사진 전체. 리뷰에 등록한 순서 */
+            photos?: components["schemas"]["PhotoResponse"][];
+        };
+        SuccessResponseReviewPhotoDetailResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["ReviewPhotoDetailResponse"];
+        };
         Counts: {
             /** Format: int64 */
             all?: number;
@@ -3192,6 +3266,18 @@ export interface components {
             imageUrl?: string;
             /** @description asset의 상태·반응형 후보. legacy 또는 이미지 조회 결과가 없으면 null */
             image?: components["schemas"]["MediaImage"];
+            /**
+             * Format: int64
+             * @description 리뷰 사진이면 원본 리뷰 ID. 리뷰 사진 상세 조회에 사용합니다. 대표·메뉴 사진은 null
+             * @example 55
+             */
+            reviewId?: number;
+            /**
+             * Format: int64
+             * @description 리뷰 사진이면 리뷰 사진 ID. 상세 조회의 selectedReviewImageId로 보냅니다. 대표·메뉴 사진은 null
+             * @example 123
+             */
+            reviewImageId?: number;
         };
         RestaurantPhotosResponse: {
             /** Format: int64 */
@@ -3642,6 +3728,16 @@ export interface components {
             restaurantName?: string;
             restaurantNameJa?: string;
             restaurantAddress?: string;
+            /**
+             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 도쿄
+             */
+            restaurantArea?: string | null;
+            /**
+             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 교자
+             */
+            restaurantFoodCategory?: string | null;
             restaurantImageUrl?: string;
             restaurantThumbnailImage?: components["schemas"]["MediaImage"];
             /** Format: date-time */
@@ -3665,9 +3761,28 @@ export interface components {
             paymentWaitStartedAt?: string;
             /**
              * Format: date-time
-             * @description 최초 입금 대기 전환 후 24시간이 되는 고객 안내 시각. 경과 후에도 입금 확인이 가능합니다.
+             * @description 입금 기한. 입금 대기 전환 시각 또는 입금 안내 알림이 처음 저장된 시각부터 24시간입니다. 입금 대기를 거치지 않은 예약은 null입니다.
              */
-            paymentDeadline?: string;
+            paymentDeadline?: string | null;
+            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
+            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
+        };
+        DepositAccountResponse: {
+            /**
+             * @description 은행명
+             * @example 하시은행
+             */
+            bankName?: string;
+            /**
+             * @description 계좌번호. 서버에 설정한 표기 그대로 내려줍니다.
+             * @example 000-0000-0000-00
+             */
+            accountNumber?: string;
+            /**
+             * @description 예금주
+             * @example 하시
+             */
+            accountHolder?: string;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReservationDetailResponse: {
@@ -7252,6 +7367,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SuccessResponseRestaurantReviewResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    getReviewPhotos: {
+        parameters: {
+            query?: {
+                /** @description 선택한 리뷰 사진 ID. 생략하면 첫 번째 사진부터 표시 */
+                selectedReviewImageId?: number;
+            };
+            header?: never;
+            path: {
+                restaurantId: number;
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청에 성공했습니다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuccessResponseReviewPhotoDetailResponse"];
                     "application/json": unknown;
                 };
             };

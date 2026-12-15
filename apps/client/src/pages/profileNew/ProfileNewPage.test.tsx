@@ -1,3 +1,4 @@
+import { toastQueue } from '@hashi/hds-ui'
 import '@testing-library/jest-dom/vitest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -71,13 +72,13 @@ const fillValidProfileFields = () => {
   fireEvent.change(screen.getByLabelText('생년월일'), {
     target: { value: '19980512' },
   })
-  fireEvent.change(screen.getByLabelText('연락처'), {
+  fireEvent.change(screen.getByLabelText('휴대폰 번호'), {
     target: { value: '01012345678' },
   })
   fireEvent.change(screen.getByLabelText('이메일'), {
     target: { value: 'hashi@example.com' },
   })
-  for (const label of ['닉네임', '연락처', '이메일']) {
+  for (const label of ['닉네임', '휴대폰 번호', '이메일']) {
     fireEvent.blur(screen.getByLabelText(label))
   }
 }
@@ -110,6 +111,7 @@ const createErrorResponse = (
 
 describe('ProfileNewPage', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED', 'false')
     vi.mocked(request).mockImplementation(async (_path, options) => {
       const body = options?.json as Record<string, string>
       return Object.fromEntries(
@@ -120,14 +122,210 @@ describe('ProfileNewPage', () => {
 
   afterEach(() => {
     cleanup()
+    toastQueue.clear()
     mockNavigate.mockClear()
     mockedRequestOnboarding.mockReset()
     mockedUploadProfileImage.mockReset()
     vi.mocked(request).mockReset()
     mockSearchParams.delete('redirectTo')
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
     clearAuthSession()
+  })
+
+  describe('phone verification enabled', () => {
+    const challenge = {
+      challengeId: 'test-challenge',
+      recipient: '1666-3538',
+      text: '인증 1234',
+      expiresInSeconds: 300,
+    }
+
+    beforeEach(() => {
+      vi.stubEnv('VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED', 'true')
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        () => {},
+      )
+      const availability = vi.mocked(request).getMockImplementation()!
+      vi.mocked(request).mockImplementation(async (path, options) => {
+        if (path.endsWith('/phone/challenges')) return challenge
+        if (path.endsWith('/phone/confirm')) return { verified: true }
+        return availability(path, options)
+      })
+    })
+
+    const issueChallenge = async () => {
+      fillValidProfileFields()
+      const verify = screen.getByRole('button', { name: '인증하기' })
+      await waitFor(() => expect(verify).toBeEnabled())
+      fireEvent.click(verify)
+      return screen.findByRole('button', { name: '인증 확인' })
+    }
+
+    it('enables signup only after the server confirms the current number', async () => {
+      renderProfileNewPage()
+      const confirm = await issueChallenge()
+      expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
+      const [smsLink] = vi.mocked(HTMLAnchorElement.prototype.click).mock
+        .contexts
+      expect(smsLink).toHaveAttribute(
+        'href',
+        'sms:16663538?body=%EC%9D%B8%EC%A6%9D%201234',
+      )
+      expect(request).toHaveBeenCalledWith(
+        'api/v1/users/onboarding/phone/challenges',
+        expect.objectContaining({
+          credentials: 'include',
+          json: { phone: '01012345678' },
+        }),
+      )
+      fireEvent.click(confirm)
+      expect(
+        await screen.findByText('휴대폰 번호 인증이 완료되었어요.'),
+      ).toBeVisible()
+      expect(request).toHaveBeenCalledWith(
+        'api/v1/users/onboarding/phone/confirm',
+        expect.objectContaining({
+          credentials: 'include',
+          json: { phone: '01012345678', challengeId: 'test-challenge' },
+        }),
+      )
+      expect(screen.getByRole('button', { name: '완료' })).toBeEnabled()
+
+      const phone = screen.getByLabelText('휴대폰 번호')
+      fireEvent.change(phone, { target: { value: '01087654321' } })
+      expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
+      expect(
+        screen.getByText('번호를 변경했어요. 다시 인증해주세요.'),
+      ).toBeVisible()
+    })
+
+    it('can issue a new challenge when opening the SMS composer fails', async () => {
+      vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(
+        () => {
+          throw new Error('SMS composer unavailable')
+        },
+      )
+      renderProfileNewPage()
+      fillValidProfileFields()
+      const verify = screen.getByRole('button', { name: '인증하기' })
+      await waitFor(() => expect(verify).toBeEnabled())
+      fireEvent.click(verify)
+
+      const retry = await screen.findByRole('button', { name: '다시 인증' })
+      fireEvent.click(retry)
+
+      expect(
+        await screen.findByRole('button', { name: '인증 확인' }),
+      ).toBeEnabled()
+      expect(
+        vi
+          .mocked(request)
+          .mock.calls.filter(([path]) => path.endsWith('/phone/challenges')),
+      ).toHaveLength(2)
+    })
+
+    it('allows rechecking when the provider has not found the message', async () => {
+      const implementation = vi.mocked(request).getMockImplementation()!
+      vi.mocked(request).mockImplementation((path, options) =>
+        path.endsWith('/phone/confirm')
+          ? Promise.resolve({ verified: false })
+          : implementation(path, options),
+      )
+      renderProfileNewPage()
+      fireEvent.click(await issueChallenge())
+      expect(
+        await screen.findByRole('button', { name: '다시 확인' }),
+      ).toBeEnabled()
+      expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
+    })
+
+    it('requires a new challenge when confirmation has expired', async () => {
+      const implementation = vi.mocked(request).getMockImplementation()!
+      vi.mocked(request).mockImplementation((path, options) =>
+        path.endsWith('/phone/confirm')
+          ? Promise.reject(
+              createErrorResponse(
+                'USER-020',
+                400,
+                '휴대폰 번호를 다시 인증해주세요',
+              ),
+            )
+          : implementation(path, options),
+      )
+      renderProfileNewPage()
+      fireEvent.click(await issueChallenge())
+
+      expect(
+        await screen.findByText('인증 시간이 만료되었어요. 다시 시도해주세요.'),
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: '다시 인증' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
+    })
+
+    it.each(['phone number', 'auth session'] as const)(
+      'does not show an error toast when confirmation is cancelled by a change of %s',
+      async (changed) => {
+        const addToast = vi.spyOn(toastQueue, 'add')
+        const implementation = vi.mocked(request).getMockImplementation()!
+        let confirmSignal: AbortSignal | undefined
+        let rejectConfirmation!: (error: Error) => void
+        vi.mocked(request).mockImplementation((path, options) => {
+          if (!path.endsWith('/phone/confirm'))
+            return implementation(path, options)
+          confirmSignal = options?.signal ?? undefined
+          return new Promise((_resolve, reject) => {
+            rejectConfirmation = reject
+          })
+        })
+
+        setOnboardingSession()
+        renderProfileNewPage()
+        fireEvent.click(await issueChallenge())
+        await waitFor(() => expect(confirmSignal).toBeDefined())
+
+        if (changed === 'phone number') {
+          fireEvent.change(screen.getByLabelText('휴대폰 번호'), {
+            target: { value: '01098765432' },
+          })
+        } else {
+          act(() => setOnboardingSession())
+        }
+
+        expect(confirmSignal?.aborted).toBe(true)
+        await act(async () => {
+          rejectConfirmation(
+            new DOMException('Request was aborted', 'AbortError'),
+          )
+        })
+
+        expect(addToast).not.toHaveBeenCalled()
+      },
+    )
+
+    it('ignores a late confirmation after the phone number changes', async () => {
+      const implementation = vi.mocked(request).getMockImplementation()!
+      let confirmResponse!: (value: { verified: boolean }) => void
+      vi.mocked(request).mockImplementation((path, options) =>
+        path.endsWith('/phone/confirm')
+          ? new Promise((resolve) => {
+              confirmResponse = resolve
+            })
+          : implementation(path, options),
+      )
+      renderProfileNewPage()
+      fireEvent.click(await issueChallenge())
+      await waitFor(() => expect(confirmResponse).toBeTypeOf('function'))
+      fireEvent.change(screen.getByLabelText('휴대폰 번호'), {
+        target: { value: '01087654321' },
+      })
+      await act(async () => confirmResponse({ verified: true }))
+      expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
+      expect(
+        screen.queryByText('휴대폰 번호 인증이 완료되었어요.'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it.each(['duplicate', 'failure'] as const)(
@@ -171,7 +369,7 @@ describe('ProfileNewPage', () => {
         ),
       ).toBeInTheDocument()
       expect(screen.getByLabelText('닉네임')).toHaveValue('하시')
-      expect(screen.getByLabelText('연락처')).toHaveValue('010-1234-5678')
+      expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('010-1234-5678')
       expect(screen.getByLabelText('이메일')).toHaveValue('hashi@example.com')
       expect(screen.getByLabelText('생년월일')).toHaveValue('1998/05/12')
       expect(screen.getByLabelText('영문 이름 (선택)')).toHaveValue('HASHI')
@@ -222,7 +420,7 @@ describe('ProfileNewPage', () => {
         ),
       ).toBeInTheDocument()
       expect(screen.getByLabelText('닉네임')).toHaveValue('하시')
-      expect(screen.getByLabelText('연락처')).toHaveValue('010-1234-5678')
+      expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('010-1234-5678')
       expect(screen.getByLabelText('이메일')).toHaveValue('hashi@example.com')
       expect(screen.getByLabelText('생년월일')).toHaveValue('1998/05/12')
       expect(
@@ -603,7 +801,7 @@ describe('ProfileNewPage', () => {
 
     expect(screen.getByLabelText('닉네임')).toBeDisabled()
     expect(screen.getByLabelText('생년월일')).toBeDisabled()
-    expect(screen.getByLabelText('연락처')).toBeDisabled()
+    expect(screen.getByLabelText('휴대폰 번호')).toBeDisabled()
     expect(screen.getByLabelText('영문 이름 (선택)')).toBeDisabled()
     expect(screen.getByLabelText('이메일')).toBeDisabled()
     expect(

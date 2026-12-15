@@ -1,4 +1,4 @@
-import { WarningToastIcon } from '@hashi/hds-icons'
+import { WarningTriangleLightIcon } from '@hashi/hds-icons'
 import { showToast } from '@hashi/hds-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -11,6 +11,8 @@ import {
 import { ROUTES } from '@/app/router/path'
 import {
   getReservationDetailPath,
+  getReservationFailurePath,
+  getReservationPaymentInfoPath,
   getRestaurantReviewNewPath,
 } from '@/app/router/routePaths'
 import {
@@ -122,7 +124,12 @@ export const NotificationsPage = () => {
     }
     switch (destination.kind) {
       case 'reservationDetail':
-        navigate(getReservationDetailPath(destination.reservationId), { state })
+        navigate(
+          notification.kind === 'alternativeReservationUnavailable'
+            ? getReservationFailurePath(destination.reservationId)
+            : getReservationDetailPath(destination.reservationId),
+          { state },
+        )
         break
       case 'reviewWrite':
         navigate(
@@ -137,6 +144,10 @@ export const NotificationsPage = () => {
         navigate(ROUTES.mypage, { state })
         break
       case 'paymentInfo':
+        navigate(getReservationPaymentInfoPath(destination.reservationId), {
+          state,
+        })
+        break
       case 'reservationAlternatives':
         navigate(ROUTES.comingSoon, { state })
         break
@@ -146,7 +157,7 @@ export const NotificationsPage = () => {
   const showUnavailable = () =>
     showToast({
       children: '확인할 수 없는 공지예요',
-      icon: <WarningToastIcon aria-hidden="true" className="size-5" />,
+      icon: <WarningTriangleLightIcon aria-hidden="true" className="size-6" />,
     })
 
   useEffect(() => {

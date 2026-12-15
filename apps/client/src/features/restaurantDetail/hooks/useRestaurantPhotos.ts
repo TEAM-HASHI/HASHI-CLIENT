@@ -60,10 +60,16 @@ export const useRestaurantPhotos = (restaurantId: number, active: boolean) => {
     enabled: enabled && active,
   })
 
+  const pageCounts = query.data?.pages.at(-1)?.counts
+  const counts =
+    countsQuery.dataUpdatedAt >= query.dataUpdatedAt
+      ? (countsQuery.data ?? pageCounts)
+      : (pageCounts ?? countsQuery.data)
+
   return {
     enabled,
     filter,
-    counts: query.data?.pages[0]?.counts ?? countsQuery.data,
+    counts,
     photos: [
       ...new Map<string, RestaurantPhoto>(
         query.data?.pages.flatMap((page) =>

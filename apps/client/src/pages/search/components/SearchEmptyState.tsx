@@ -52,6 +52,7 @@ export const SearchEmptyState = () => {
         </Button>
       </section>
       <AuthGateBottomSheet
+        appleRedirectTo={ROUTES.anywhereReservation}
         open={isAuthGateOpen}
         onOpenChange={setIsAuthGateOpen}
         onKakaoPress={() => startKakaoOAuth(ROUTES.anywhereReservation)}

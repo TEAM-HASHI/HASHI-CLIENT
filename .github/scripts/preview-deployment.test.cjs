@@ -16,6 +16,57 @@ const workflow = parse(
   readFileSync(path.join(__dirname, '../workflows/vercel-preview.yml'), 'utf8'),
 )
 const steps = workflow.jobs['deploy-preview'].steps
+
+test('preview build uses Preview mode without injecting Sentry upload secrets', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(build.env.HASHI_PREVIEW_BUILD, 'true')
+  assert.equal(workflow.jobs['deploy-preview'].env.SENTRY_AUTH_TOKEN, undefined)
+})
+
+test('Preview routes use one noindex SPA shell while keeping all known routes', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'hashi-preview-routing-'))
+  try {
+    const file = path.join(directory, 'vercel.json')
+    const original = JSON.parse(
+      readFileSync(path.join(__dirname, '../../vercel.json'), 'utf8'),
+    )
+    writeFileSync(file, JSON.stringify(original))
+    const prepare = steps.find(({ name }) => name === 'Prepare Preview Routes')
+    assert.equal(
+      prepare.run,
+      'node .github/scripts/prepare-preview-routing.cjs vercel.json',
+    )
+    const result = spawnSync(
+      process.execPath,
+      [path.join(__dirname, 'prepare-preview-routing.cjs'), file],
+      { encoding: 'utf8' },
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const preview = JSON.parse(readFileSync(file, 'utf8'))
+    assert.deepEqual(
+      preview.rewrites,
+      original.rewrites.map((rewrite) => ({
+        ...rewrite,
+        destination: '/index.html',
+      })),
+    )
+    assert.ok(preview.rewrites.some(({ source }) => source === '/profile/new'))
+    assert.ok(!preview.rewrites.some(({ source }) => source === '/(.*)'))
+    assert.ok(
+      preview.headers.some(
+        ({ source, headers }) =>
+          source === '/(.*)' &&
+          headers.some(
+            ({ key, value }) =>
+              key === 'X-Robots-Tag' && value === 'noindex, nofollow',
+          ),
+      ),
+    )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 const mobileHost = 'mobile-qa.hashi.kr'
 const webHost = 'hashi-client-qa-gyeongbinmins-projects.vercel.app'
 const previousId = 'dpl_previous123'
@@ -48,7 +99,7 @@ const args = process.argv.slice(2);
 const fixture = JSON.parse(process.env.TEST_FIXTURE);
 const state = JSON.parse(fs.readFileSync(process.env.TEST_STATE, 'utf8'));
 const calls = fs.readFileSync(process.env.TEST_LOG, 'utf8').trim().split('\\n').filter(Boolean).map(JSON.parse);
-fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI }) + '\\n');
+fs.appendFileSync(process.env.TEST_LOG, JSON.stringify({ args, redirect: process.env.VITE_KAKAO_REDIRECT_URI, onboardingPhone: process.env.VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED }) + '\\n');
 if (args.includes('deploy')) {
   if (process.env.FAIL_DEPLOY) process.exit(1);
   console.log(fixture.deployOutput ?? '${deploymentUrl}');
@@ -158,6 +209,25 @@ test('preview build uses the fixed callback rather than a changing deployment or
     result.calls[0].redirect,
     'https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao',
   )
+})
+
+test('enables onboarding phone verification only for the selected QA preview', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(
+    build.env.ENABLE_OCTOMO_SIGNUP_QA,
+    "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 314 }}",
+  )
+
+  for (const enabled of ['true', 'false']) {
+    const result = runStep('Build Vercel Output', {
+      ENABLE_OCTOMO_SIGNUP_QA: enabled,
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(
+      result.calls[0].onboardingPhone,
+      enabled === 'true' ? 'true' : undefined,
+    )
+  }
 })
 
 function aliasWrites(result) {

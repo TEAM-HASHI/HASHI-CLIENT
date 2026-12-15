@@ -1,11 +1,24 @@
+import {
+  isAppleOnboardingRead,
+  type AppleOnboardingRequest,
+  type AppleOnboardingResponse,
+} from '@hashi/mobile-webview-protocol/auth'
+
 export type AppTokens = { accessToken: string; refreshToken: string }
 type AppProof = { codeChallenge: string; codeVerifier: string }
 type LoginResult =
   | { registered: true; tokens: AppTokens }
-  | { registered: false }
+  | { registered: false; onboardingToken?: string }
 
 export type AppAuthResult =
   | { status: 'exchange'; code: string; codeVerifier: string }
+  | {
+      status:
+        | 'apple-onboarding'
+        | 'apple-onboarding-expired'
+        | 'apple-onboarding-completed'
+    }
+  | AppleOnboardingResponse
   | {
       status: 'signed-out' | 'cancelled' | 'unregistered' | 'logout-unconfirmed'
     }
@@ -13,7 +26,7 @@ export type AppAuthResult =
 export class AppSessionExpired extends Error {}
 export class AppSessionRestoreRejected extends Error {}
 
-const KAKAO_LOGIN_TIMEOUT_MS = 120_000
+const NATIVE_LOGIN_TIMEOUT_MS = 120_000
 const MAX_REFRESH_LENGTH = 4096
 
 type Dependencies = {
@@ -24,6 +37,18 @@ type Dependencies = {
   writeLogoutIntent: (pending: boolean) => Promise<void>
   getKakaoAccessToken: (signal: AbortSignal) => Promise<string | null>
   login: (kakaoAccessToken: string) => Promise<LoginResult>
+  apple?: {
+    getAuthorizationCode: (signal: AbortSignal) => Promise<string | null>
+    login: (authorizationCode: string) => Promise<LoginResult>
+    canRestoreOnboarding?: (onboardingToken: string) => Promise<boolean>
+    requestOnboarding?: (
+      request: AppleOnboardingRequest,
+      token: string,
+      signal?: AbortSignal,
+    ) => Promise<
+      AppleOnboardingResponse | { status: 'completed'; tokens: AppTokens }
+    >
+  }
   reissue: (refresh: string) => Promise<AppTokens>
   logout: (refresh: string) => Promise<void>
   createProof: () => Promise<AppProof>
@@ -36,9 +61,15 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let restoreAllowed = true
   let refreshForLogout: string | undefined
   let unknownRevocation = false
+  let pendingAppleOnboarding: string | undefined
+  let appleSignupCompleted = false
   let pendingRestore: Promise<AppAuthResult> | undefined
   let pendingLogin:
-    | { result: Promise<AppAuthResult>; controller: AbortController }
+    | {
+        result: Promise<AppAuthResult>
+        controller: AbortController
+        provider: 'Kakao' | 'Apple'
+      }
     | undefined
 
   const enqueue = <T>(action: () => Promise<T>) => {
@@ -47,7 +78,11 @@ export const createAppAuthSession = (deps: Dependencies) => {
     return result
   }
 
-  const waitForKakao = async (controller: AbortController) => {
+  const waitForCredential = async (
+    controller: AbortController,
+    provider: 'Kakao' | 'Apple',
+    getCredential: Dependencies['getKakaoAccessToken'],
+  ) => {
     const { signal } = controller
     let cancel!: () => void
     let timer!: ReturnType<typeof setTimeout>
@@ -55,16 +90,13 @@ export const createAppAuthSession = (deps: Dependencies) => {
       cancel = () => resolve(null)
       signal.addEventListener('abort', cancel)
       timer = setTimeout(() => {
-        reject(new Error('Kakao login timed out'))
+        reject(new Error(`${provider} login timed out`))
         controller.abort()
-      }, KAKAO_LOGIN_TIMEOUT_MS)
+      }, NATIVE_LOGIN_TIMEOUT_MS)
     })
     try {
-      // Kakao does not expose cancellation. Only the winning result can reach HASHI.
-      return await Promise.race([
-        interruption,
-        deps.getKakaoAccessToken(signal),
-      ])
+      // A late native credential must never reach HASHI after cancellation.
+      return await Promise.race([interruption, getCredential(signal)])
     } finally {
       clearTimeout(timer)
       signal.removeEventListener('abort', cancel)
@@ -157,35 +189,123 @@ export const createAppAuthSession = (deps: Dependencies) => {
     return null
   }
 
+  const startLogin = (
+    provider: 'Kakao' | 'Apple',
+    getCredential: Dependencies['getKakaoAccessToken'],
+    login: Dependencies['login'],
+  ): Promise<AppAuthResult> => {
+    if (pendingLogin) {
+      return pendingLogin.provider === provider
+        ? pendingLogin.result
+        : Promise.resolve({ status: 'cancelled' })
+    }
+    pendingAppleOnboarding = undefined
+    appleSignupCompleted = false
+    const version = generation
+    const controller = new AbortController()
+    const result = enqueue(() => restoreSavedSession(version, 'explicit'))
+      .then(async (restored): Promise<AppAuthResult> => {
+        if (version !== generation) return { status: 'signed-out' }
+        if (restored) return restored
+        const credential = await waitForCredential(
+          controller,
+          provider,
+          getCredential,
+        )
+        if (version !== generation) return { status: 'signed-out' }
+        if (!credential) return { status: 'cancelled' }
+        return enqueue(async () => {
+          if (version !== generation) return { status: 'signed-out' }
+          const result = await login(credential)
+          if (!result.registered) {
+            if (version !== generation) return { status: 'signed-out' }
+            if (provider === 'Apple')
+              pendingAppleOnboarding = result.onboardingToken
+            return { status: 'unregistered' }
+          }
+          if (!(await saveTokens(result.tokens, version)))
+            return { status: 'signed-out' }
+          return exchange(result.tokens.accessToken, version)
+        })
+      })
+      .finally(() => {
+        if (pendingLogin?.result === result) pendingLogin = undefined
+      })
+    pendingLogin = { result, controller, provider }
+    return result
+  }
+
   return {
     login() {
-      if (pendingLogin) return pendingLogin.result
+      return startLogin('Kakao', deps.getKakaoAccessToken, deps.login)
+    },
+    loginWithApple() {
+      const apple = deps.apple
+      if (!apple) return Promise.resolve({ status: 'cancelled' } as const)
+      return startLogin('Apple', apple.getAuthorizationCode, apple.login)
+    },
+    restoreAppleOnboarding() {
       const version = generation
-      const controller = new AbortController()
-      const result = enqueue(() => restoreSavedSession(version, 'explicit'))
-        .then(async (restored): Promise<AppAuthResult> => {
-          if (version !== generation) return { status: 'signed-out' }
-          if (restored) return restored
-          const kakaoAccessToken = await waitForKakao(controller)
-          if (version !== generation) return { status: 'signed-out' }
-          if (!kakaoAccessToken) return { status: 'cancelled' }
-          return enqueue(async () => {
-            if (version !== generation) return { status: 'signed-out' }
-            const login = await deps.login(kakaoAccessToken)
-            if (!login.registered)
-              return {
-                status: version === generation ? 'unregistered' : 'signed-out',
-              }
-            if (!(await saveTokens(login.tokens, version)))
-              return { status: 'signed-out' }
-            return exchange(login.tokens.accessToken, version)
-          })
-        })
-        .finally(() => {
-          if (pendingLogin?.result === result) pendingLogin = undefined
-        })
-      pendingLogin = { result, controller }
-      return result
+      return enqueue(async (): Promise<AppAuthResult | null> => {
+        const token = pendingAppleOnboarding
+        const validate = deps.apple?.canRestoreOnboarding
+        if (!token || !validate || version !== generation) return null
+        const valid = await validate(token)
+        if (version !== generation || pendingAppleOnboarding !== token)
+          return null
+        if (valid) return { status: 'apple-onboarding' }
+        pendingAppleOnboarding = undefined
+        return { status: 'apple-onboarding-expired' }
+      })
+    },
+    requestAppleOnboarding(
+      request: AppleOnboardingRequest,
+      signal?: AbortSignal,
+    ) {
+      const version = generation
+      const run = async (): Promise<AppAuthResult> => {
+        const token = pendingAppleOnboarding
+        const send = deps.apple?.requestOnboarding
+        if (!send || version !== generation || signal?.aborted) {
+          return { status: 'signed-out' }
+        }
+        if (!token) {
+          if (!appleSignupCompleted)
+            return { status: 'apple-onboarding-expired' }
+          return {
+            status:
+              request.operation === 'complete'
+                ? 'apple-onboarding-completed'
+                : 'cancelled',
+          }
+        }
+        const result = await send(request, token, signal)
+        if (version !== generation || signal?.aborted) {
+          return { status: 'signed-out' }
+        }
+        if (pendingAppleOnboarding !== token) return { status: 'cancelled' }
+        if (result.status === 'onboarding-response') {
+          if (result.httpStatus === 401) {
+            pendingAppleOnboarding = undefined
+            return { status: 'apple-onboarding-expired' }
+          }
+          return result
+        }
+        pendingAppleOnboarding = undefined
+        appleSignupCompleted = true
+        if (!(await saveTokens(result.tokens, version))) {
+          return { status: 'signed-out' }
+        }
+        try {
+          return await exchange(result.tokens.accessToken, version)
+        } catch {
+          // The account and app session already exist even without an exchange code.
+          return version === generation
+            ? { status: 'apple-onboarding-completed' }
+            : { status: 'signed-out' }
+        }
+      }
+      return isAppleOnboardingRead(request.operation) ? run() : enqueue(run)
     },
     restore() {
       if (pendingRestore) return pendingRestore
@@ -204,6 +324,8 @@ export const createAppAuthSession = (deps: Dependencies) => {
     },
     logout() {
       generation += 1
+      pendingAppleOnboarding = undefined
+      appleSignupCompleted = false
       restoreAllowed = false
       pendingRestore = undefined
       pendingLogin?.controller.abort()

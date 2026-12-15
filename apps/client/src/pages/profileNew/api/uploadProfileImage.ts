@@ -1,6 +1,6 @@
 import { checkIsSupportedProfileImageMimeType } from '@/features/profile/constants/profileImage'
 import type { components } from '@/shared/api/generated/openapi'
-import { request } from '@/shared/api/request'
+import { requestOnboardingPreparation } from '@/features/auth/api/appleOnboarding'
 import { uploadFileToPresignedUrl } from '@/shared/api/uploadFileToPresignedUrl'
 
 type IssuePresignedUrlsBody = components['schemas']['IssuePresignedUrlsRequest']
@@ -21,13 +21,9 @@ const issueProfileImageUploadTarget = async (file: File) => {
     files: [{ contentType: file.type, fileSize: file.size }],
   } satisfies IssuePresignedUrlsBody
 
-  const presignedUrls = await request<PresignedUrlsData>(
-    'api/v1/uploads/presigned-urls',
-    {
-      method: 'post',
-      credentials: 'include',
-      json: body,
-    },
+  const presignedUrls = await requestOnboardingPreparation<PresignedUrlsData>(
+    'profileImage',
+    body,
   )
   const presignedUrl = presignedUrls?.uploads?.[0]
 

@@ -26,10 +26,7 @@ import { useCollectionQuery } from '@/features/collection/queries/useCollectionQ
 import { SavedApiPage } from '@/pages/saved/SavedApiPage'
 import { CollectionMapMarker } from '@/pages/saved/components/CollectionMapMarker'
 import type { CollectionMapState } from '@/features/collection/types'
-import {
-  getMypageSavedBackSteps,
-  rememberCollectionMapFilters,
-} from '@/features/collection/utils/collectionNavigation'
+import { rememberCollectionMapFilters } from '@/features/collection/utils/collectionNavigation'
 import {
   COLLECTION_CATEGORY_OPTIONS,
   COLLECTION_SORT_OPTIONS,
@@ -130,13 +127,10 @@ export const CollectionMapQueryPage = ({
       navigate(-1)
       return
     }
-    const backSteps = getMypageSavedBackSteps(view)
     navigate(
-      `${getCollectionDetailPath(view.collectionId, view.origin === 'mypage')}?${new URLSearchParams({ sort, category })}`,
+      `${getCollectionDetailPath(view.collectionId)}?${new URLSearchParams({ sort, category })}`,
       {
         replace: true,
-        // The map entry is replaced with the filtered detail, so skip the original detail on back.
-        state: backSteps ? { mypageSavedBackSteps: backSteps + 1 } : undefined,
       },
     )
   }

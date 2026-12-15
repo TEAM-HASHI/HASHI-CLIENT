@@ -1,3 +1,7 @@
+import {
+  startAuthenticatedSession,
+  clearAuthSession,
+} from '@/shared/auth/authSession'
 import '@testing-library/jest-dom/vitest'
 import {
   cleanup,
@@ -279,6 +283,7 @@ describe('TodayRestaurantPage', () => {
 
   afterEach(() => {
     cleanup()
+    clearAuthSession()
     mockedGetRandomRestaurantRecommendation.mockReset()
     mockedGetRestaurantStoreInformation.mockReset()
     mockedGetRestaurantMenus.mockReset()
@@ -295,6 +300,22 @@ describe('TodayRestaurantPage', () => {
     mockLocationStore.state = undefined
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
+  })
+
+  it('records the first and next recommendation through the existing summary request for a signed-in account', async () => {
+    startAuthenticatedSession('session', 1)
+    mockAuthStore.isAuthenticated = true
+    vi.mocked(getRestaurantSummary).mockImplementation(async (id) =>
+      id === 10 ? todayRestaurantSummary : nextRestaurantSummary,
+    )
+    mockedGetRandomRestaurantRecommendation
+      .mockResolvedValueOnce(todayRestaurantSummary)
+      .mockResolvedValueOnce(nextRestaurantSummary)
+    renderTodayRestaurantPage()
+    await screen.findByText(todayRestaurantSummary.name)
+    await waitFor(() => expect(getRestaurantSummary).toHaveBeenCalledWith(10))
+    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+    await waitFor(() => expect(getRestaurantSummary).toHaveBeenCalledWith(11))
   })
 
   it('renders today restaurant detail with recommend again action', async () => {
@@ -549,17 +570,24 @@ describe('TodayRestaurantPage', () => {
     expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
-  it('returns home even when browser history has a previous page', async () => {
-    const previousState = window.history.state
-    window.history.replaceState({ idx: 3 }, '')
-    try {
-      renderTodayRestaurantPage()
-      fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
-      expect(mockNavigate).toHaveBeenLastCalledWith('/', { replace: true })
-    } finally {
-      window.history.replaceState(previousState, '')
-    }
-  })
+  it.each([
+    { index: 3, destination: [-1] },
+    { index: 0, destination: ['/', { replace: true }] },
+    { index: undefined, destination: ['/', { replace: true }] },
+  ])(
+    'uses history index $index to choose the header back destination',
+    async ({ index, destination }) => {
+      const previousState = window.history.state
+      window.history.replaceState({ idx: index }, '')
+      try {
+        renderTodayRestaurantPage()
+        fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+        expect(mockNavigate).toHaveBeenLastCalledWith(...destination)
+      } finally {
+        window.history.replaceState(previousState, '')
+      }
+    },
+  )
 
   it('preserves the restaurant and menu tab when recommending again fails', async () => {
     mockedGetRandomRestaurantRecommendation

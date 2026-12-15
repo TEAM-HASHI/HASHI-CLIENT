@@ -381,7 +381,7 @@ describe('통합 소식 알림', () => {
     ).toBeVisible()
     fireEvent.click(notification)
     expect(
-      screen.getByRole('heading', { name: '/reservations/preview-15' }),
+      screen.getByRole('heading', { name: '/reservations/preview-15/failure' }),
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '알림으로 돌아가기' }))
     expect(
@@ -435,14 +435,15 @@ describe('통합 소식 알림', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 610, behavior: 'auto' })
   })
 
-  it('미구현 입금 안내는 준비 중 화면으로 연결한다', () => {
+  it.each([
+    ['예약이 가능해요. 수수료를 입금해 주세요', 'preview-4'],
+    ['입금 기한이 3시간 남았어요', 'preview-5'],
+  ])('입금 알림에서 안내 주소로 이동한다: %s', (title, id) => {
     renderPage('/notifications?previewNews=list&previewUser=member')
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: '안 읽음: 예약이 가능해요. 수수료를 입금해 주세요',
-      }),
-    )
-    expect(screen.getByRole('heading', { name: '/coming-soon' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: `안 읽음: ${title}` }))
+    expect(
+      screen.getByRole('heading', { name: `/reservations/${id}/payment` }),
+    ).toBeVisible()
   })
 
   it('비회원 소식 화면에만 하단 내비게이션이 있고 공지 탭에서는 숨긴다', () => {

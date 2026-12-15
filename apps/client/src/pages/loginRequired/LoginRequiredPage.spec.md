@@ -32,6 +32,7 @@ Jira: HASHI-112
 
 - [x] 로그인 필요 안내 이미지와 문구를 표시한다.
 - [x] 기존 `KakaoStartButton` UI를 재사용한다.
+- [x] Apple 브리지를 지원하는 iOS 개발·QA 앱은 [HASHI-297 시안](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=13196-76490&m=dev)의 공통 카카오·Apple 버튼을 사용한다. Apple 로그인에도 진입 경로와 지도 복원 체크포인트 정책을 적용한다.
 - [x] 버튼 클릭 시 Kakao OAuth authorize URL로 이동한다.
 - [x] Kakao OAuth URL의 `client_id`와 `redirect_uri`는 Vite env에서 읽는다.
 - [x] `client_id` 또는 `redirect_uri`가 비어 있으면 `undefined` URL로 이동하지 않는다.

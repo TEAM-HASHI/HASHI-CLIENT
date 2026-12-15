@@ -18,6 +18,11 @@ export const getNavigationTarget = (
     if (url.protocol === 'https:') {
       return url.origin === origin ? 'internal' : 'external'
     }
+    if (url.protocol === 'sms:') {
+      return /^sms:\+?\d{3,15}[?&]body=[^&#]+$/.test(value)
+        ? 'external'
+        : 'blocked'
+    }
     return ['tel:', 'mailto:'].includes(url.protocol) ? 'external' : 'blocked'
   } catch {
     return 'blocked'

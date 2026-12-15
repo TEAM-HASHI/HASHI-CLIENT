@@ -1,28 +1,24 @@
 import { useEffect } from 'react'
-import {
-  AccessibilityInfo,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native'
 import {
   CheckIcon,
   CopyIcon,
   LinkIcon,
-  MapToastWarningIcon,
-  NoteIcon,
-  SearchToastWarningIcon,
+  WarningTriangleDarkIcon,
+  WarningTriangleLegacyIcon,
+  WarningTriangleLightIcon,
 } from '@hashi/hds-icons/native'
+import { AppText } from '../shared/AppText'
 import type { ActiveToast } from '../webview/useWebViewToast'
 
 const toastIcons = {
   copy: <CopyIcon color="#fff" />,
   link: <LinkIcon />,
   check: <CheckIcon size={26} color="#32df89" />,
-  note: <NoteIcon />,
-  'map-toast-warning': <MapToastWarningIcon />,
-  'search-toast-warning': <SearchToastWarningIcon />,
+  note: <WarningTriangleLegacyIcon />,
+  'map-toast-warning': <WarningTriangleLightIcon />,
+  'search-toast-warning': <WarningTriangleLightIcon />,
+  'warning-triangle-dark': <WarningTriangleDarkIcon />,
 }
 
 export const NativeToast = ({ toast }: { toast: ActiveToast }) => {
@@ -37,13 +33,14 @@ export const NativeToast = ({ toast }: { toast: ActiveToast }) => {
       <View style={styles.frame}>
         <View style={styles.toast}>
           {icon && <View style={styles.icon}>{toastIcons[icon]}</View>}
-          <Text
+          <AppText
             accessibilityLiveRegion="polite"
             numberOfLines={2}
             style={styles.text}
+            variant="longBody1"
           >
             {text}
-          </Text>
+          </AppText>
         </View>
       </View>
     </View>
@@ -75,5 +72,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { flexShrink: 1, color: '#fff', fontSize: 15, lineHeight: 22.5 },
+  text: { flexShrink: 1, color: '#fff' },
 })
