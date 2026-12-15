@@ -1,70 +1,131 @@
 import { Carousel } from '@hashi/hds-ui'
+import { useEffect, useState } from 'react'
 
 import { ROUTES } from '@/app/router/path'
-import { EventBannerPointsIcon } from '@/pages/mypage/components/EventBannerPointsIcon'
+import type { EventBanner } from '@/pages/mypage/api/getEventBanners'
 
-type MypageEventBannerItem = {
-  id: string
-  text: string
-  highlight: string
-  path: string
-}
-
-// Figma 캐러셀은 3장이지만 확정된 건 친구 초대뿐이다. 배너가 늘면 여기에 추가한다.
-const MYPAGE_EVENT_BANNERS: MypageEventBannerItem[] = [
-  {
-    id: 'friend-invite',
-    text: '친구 초대하고',
-    highlight: '4000 포인트 받기',
-    path: ROUTES.friendInvite,
-  },
-]
-
-type MypageEventBannerProps = {
+type Props = {
+  banners: EventBanner[]
   onNavigate: (path: string) => void
 }
 
-export const MypageEventBanner = ({ onNavigate }: MypageEventBannerProps) => {
+const resolveLink = (url?: string | null) => {
+  if (!url) return null
+  try {
+    const target = new URL(url)
+    if (!['https:', 'http:'].includes(target.protocol)) return null
+    if (
+      target.origin === window.location.origin ||
+      ['https://hashi.kr', 'https://www.hashi.kr'].includes(target.origin)
+    ) {
+      if (target.pathname.startsWith('//')) return null
+      return {
+        internal: true,
+        href: target.pathname + target.search + target.hash,
+      }
+    }
+    return { internal: false, href: target.href }
+  } catch {
+    return null
+  }
+}
+
+const BannerSlides = ({ banners, onNavigate }: Props) => {
+  const [index, setIndex] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [failed, setFailed] = useState<number[]>([])
+  const items = banners.filter((item) => !failed.includes(item.bannerId))
+  const count = items.length
+  const current = Math.min(index, count - 1)
+
+  useEffect(() => {
+    if (dragging || focused || count < 2) return
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if (motion?.matches) return
+    const timer = window.setTimeout(() => setIndex((current + 1) % count), 3000)
+    return () => window.clearTimeout(timer)
+  }, [current, count, dragging, focused])
+
+  if (!count) return null
   return (
-    <Carousel.Root aria-label="이벤트 배너">
+    <Carousel.Root
+      aria-label="이벤트 배너"
+      index={current}
+      onIndexChange={setIndex}
+      onPointerDown={() => setDragging(true)}
+      onPointerUp={() => setDragging(false)}
+      onPointerCancel={() => setDragging(false)}
+      onPointerLeave={() => setDragging(false)}
+      onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
+    >
       <Carousel.Viewport>
         <Carousel.Track>
-          {MYPAGE_EVENT_BANNERS.map((banner) => (
-            <Carousel.Item key={banner.id}>
-              <button
-                className="bg-primary-100 hover:bg-warm-gray-50 flex min-h-15.75 w-full items-center justify-between gap-3 rounded-[5px] px-4 py-3 text-left"
-                onClick={() => onNavigate(banner.path)}
-                type="button"
-              >
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="typo-caption-1 text-cool-gray-500">
-                    [EVENT]
-                  </span>
-                  <span className="typo-body-4 text-cool-gray-900">
-                    {banner.text}{' '}
-                    <span className="text-primary-400 font-semibold">
-                      {banner.highlight}
-                    </span>
-                  </span>
-                </span>
-                <EventBannerPointsIcon
-                  aria-hidden="true"
-                  className="h-9.5 w-11.5 shrink-0"
-                />
-              </button>
-            </Carousel.Item>
-          ))}
+          {items.map((banner, i) => {
+            const target = resolveLink(banner.linkUrl)
+            const label =
+              target?.href === ROUTES.friendInvite
+                ? '친구 초대'
+                : `이벤트 배너 ${i + 1}`
+            const image = (
+              <img
+                alt={label}
+                className="block w-full rounded-[5px]"
+                src={banner.imageUrl}
+                draggable={false}
+                onError={() => setFailed((prev) => [...prev, banner.bannerId])}
+              />
+            )
+            return (
+              <Carousel.Item key={banner.bannerId}>
+                {!target ? (
+                  image
+                ) : target.internal ? (
+                  <button
+                    className="block w-full"
+                    type="button"
+                    onClick={() => onNavigate(target.href)}
+                  >
+                    {image}
+                  </button>
+                ) : (
+                  <a
+                    href={target.href}
+                    className="block w-full"
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {image}
+                  </a>
+                )}
+              </Carousel.Item>
+            )
+          })}
         </Carousel.Track>
       </Carousel.Viewport>
-      {/* 배너가 한 장이면 인디케이터가 숨겨지므로 자리를 고정해 아래 간격을 유지한다. */}
       <div className="mt-2.5 flex h-1.5 justify-center">
-        <Carousel.Indicator
-          activeDotClassName="bg-warm-gray-300"
-          className="gap-1"
-          dotClassName="bg-warm-gray-100 size-1.5"
-          placement="inline"
-        />
+        {count === 1 ? (
+          <span
+            className="bg-warm-gray-300 size-1.5 rounded-full"
+            aria-hidden="true"
+          />
+        ) : (
+          <Carousel.Indicator
+            activeDotClassName="bg-warm-gray-300"
+            className="gap-1"
+            dotClassName="bg-warm-gray-100 size-1.5"
+            placement="inline"
+          />
+        )}
       </div>
     </Carousel.Root>
   )
 }
+
+export const MypageEventBanner = (props: Props) => (
+  <BannerSlides
+    key={props.banners.map((b) => b.bannerId + ':' + b.imageUrl).join('|')}
+    {...props}
+  />
+)
