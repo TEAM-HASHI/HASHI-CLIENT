@@ -3,7 +3,7 @@
 ## 기준
 
 - 기획: HASHI-PLAN `02_PRODUCT_SPEC/SPRINT2/REDESIGN/POPULAR_RESTAURANT_LIST/POPULAR_RESTAURANT_LIST.md`
-- 디자인: [Figma](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-82495)
+- 디자인: [Figma](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=13086-32139)
 
 ## 경로와 책임
 
@@ -21,7 +21,7 @@
 - 카드에 식당명·평점·지역·음식 종류·소개·해시태그를 표시한다. 소개는 최대 두 줄, 해시태그는 최대 세 개다.
 - 이미지는 서버 순서대로 최대 다섯 장을 가로 스크롤한다. 이미지 스와이프는 상세 이동을 실행하지 않고, 일반 카드 선택은 상세로 이동한다.
 - 이미지가 없거나 로드에 실패하면 기존 HDS fallback을 사용한다. 부족한 사진을 임의로 채우지 않는다.
-- 소개 배너 에셋은 미제공 상태이므로 HDS `ImageFallback`을 표시한다. 완성 에셋 반영은 후속 작업이다.
+- 상단 소개 배너는 Figma 원본 에셋 `popular-restaurants-banner.png`를 393:200 비율로 표시한다. 표시 전용이며, 로드 실패 시 기존 HDS `ImageFallback`을 사용한다.
 - 최초·추가 조회 중에는 skeleton을 표시한다. 최초 실패는 목록 영역 재시도, 추가 실패는 기존 카드와 실패한 페이지의 재시도를 유지한다.
 - 결과가 없으면 기존 공통 빈 상태와 `검색된 식당이 없습니다.`를 표시한다.
 - 상세 복귀 시 적용한 필터·조회한 페이지·스크롤을 복원한다. 저장한 목록 본문이 있으면 해당 방문의 목록을 우선 복원하며, 저장 공간이 부족하면 필터·페이지 수·스크롤만 보관하고 필요한 페이지를 재조회한다.
