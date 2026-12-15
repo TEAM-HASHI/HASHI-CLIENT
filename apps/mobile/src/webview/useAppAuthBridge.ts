@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import {
+  ACCOUNT_WITHDRAWAL_PATH,
+  ACCOUNT_WITHDRAWN_ACTION,
   APPLE_LOGIN_ACTION,
   APPLE_ONBOARDING_PATH,
   APPLE_ONBOARDING_REQUEST,
@@ -28,7 +30,12 @@ const CHANNEL = 'hashi-app-auth-v1'
 
 type SessionRequest = {
   id: string
-  action: 'login' | 'restore' | 'logout' | typeof APPLE_LOGIN_ACTION
+  action:
+    | 'login'
+    | 'restore'
+    | 'logout'
+    | typeof APPLE_LOGIN_ACTION
+    | typeof ACCOUNT_WITHDRAWN_ACTION
   resumeAppleOnboarding: boolean
 }
 type AuthRequest =
@@ -91,7 +98,8 @@ const parseRequest = (data: string): AuthRequest | undefined => {
         value.action !== 'login' &&
         value.action !== APPLE_LOGIN_ACTION &&
         value.action !== 'restore' &&
-        value.action !== 'logout'
+        value.action !== 'logout' &&
+        value.action !== ACCOUNT_WITHDRAWN_ACTION
       )
         return
       return {
@@ -135,8 +143,14 @@ export const useAppAuthBridge = (webUrl: string | null) => {
     const view = ref.current
     if (!request || !view) return
     const isOnboardingRequest = request.action === APPLE_ONBOARDING_REQUEST
-    const isOnboardingPage =
-      new URL(nativeEvent.url).pathname === APPLE_ONBOARDING_PATH
+    const pathname = new URL(nativeEvent.url).pathname
+    const isOnboardingPage = pathname === APPLE_ONBOARDING_PATH
+    const isWithdrawal = request.action === ACCOUNT_WITHDRAWN_ACTION
+    if (
+      isWithdrawal &&
+      (!appleLoginAvailable || pathname !== ACCOUNT_WITHDRAWAL_PATH)
+    )
+      return
     const isCancelRequest = request.action === CANCEL_APPLE_ONBOARDING_REQUEST
     if (request.action === SAVE_APPLE_ONBOARDING_DRAFT) {
       if (appleLoginAvailable && isOnboardingPage)
@@ -157,7 +171,7 @@ export const useAppAuthBridge = (webUrl: string | null) => {
       request.resumeAppleOnboarding &&
       appleLoginAvailable &&
       isOnboardingPage
-    if (request.action === 'logout') {
+    if (request.action === 'logout' || isWithdrawal) {
       for (const controller of onboardingReads.current.values())
         controller.abort()
       onLogout?.()
@@ -166,10 +180,14 @@ export const useAppAuthBridge = (webUrl: string | null) => {
     const respond = (result: AuthReply) => {
       if (ref.current !== view) return
       const detail = JSON.stringify({ id: request.id, ...result })
-      const routeGuard =
-        isOnboardingRequest || canResumeAppleOnboarding
-          ? ` && location.pathname === ${JSON.stringify(APPLE_ONBOARDING_PATH)}`
-          : ''
+      const route = isWithdrawal
+        ? ACCOUNT_WITHDRAWAL_PATH
+        : isOnboardingRequest || canResumeAppleOnboarding
+          ? APPLE_ONBOARDING_PATH
+          : null
+      const routeGuard = route
+        ? ` && location.pathname === ${JSON.stringify(route)}`
+        : ''
       view.injectJavaScript(
         `if (window.top === window && location.origin === ${JSON.stringify(origin)}${routeGuard}) { window.dispatchEvent(new CustomEvent(${JSON.stringify(CHANNEL)}, { detail: ${detail} })); } true;`,
       )
@@ -204,7 +222,9 @@ export const useAppAuthBridge = (webUrl: string | null) => {
     const action =
       request.action === APPLE_LOGIN_ACTION
         ? nativeAppAuth.loginWithApple
-        : nativeAppAuth[request.action]
+        : request.action === ACCOUNT_WITHDRAWN_ACTION
+          ? nativeAppAuth.completeWithdrawal
+          : nativeAppAuth[request.action]
     const result = canResumeAppleOnboarding
       ? nativeAppAuth
           .restoreAppleOnboarding()

@@ -1,4 +1,6 @@
 import {
+  ACCOUNT_WITHDRAWN_ACTION,
+  ACCOUNT_WITHDRAWAL_USER_AGENT,
   APPLE_AUTH_USER_AGENT,
   APPLE_LOGIN_ACTION,
   APPLE_ONBOARDING_REQUEST,
@@ -18,7 +20,7 @@ const CHANNEL = 'hashi-app-auth-v1'
 
 type AuthCall =
   | [action: 'login' | typeof APPLE_LOGIN_ACTION]
-  | [action: 'logout']
+  | [action: 'logout' | typeof ACCOUNT_WITHDRAWN_ACTION]
   | [action: 'restore', options?: { resumeAppleOnboarding: true }]
   | [
       action: typeof APPLE_ONBOARDING_REQUEST,
@@ -65,6 +67,12 @@ export const supportsAppAppleLogin = () =>
 export const supportsAppAppleOnboarding = () =>
   supportsAppAppleLogin() &&
   window.navigator.userAgent.split(/\s+/).includes(APPLE_ONBOARDING_USER_AGENT)
+
+export const supportsAppWithdrawalCleanup = () =>
+  Boolean(getBridge()) &&
+  window.navigator.userAgent
+    .split(/\s+/)
+    .includes(ACCOUNT_WITHDRAWAL_USER_AGENT)
 
 export const saveAppleOnboardingDraft = (
   sessionId: number,

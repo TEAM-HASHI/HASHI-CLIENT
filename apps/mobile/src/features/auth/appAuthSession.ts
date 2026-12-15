@@ -540,7 +540,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       pendingRestore = result
       return result
     },
-    logout() {
+    logout({ accountWithdrawn = false } = {}): Promise<AppAuthResult> {
       cachedAccess = undefined
       generation += 1
       pendingAppleOnboarding = undefined
@@ -549,7 +549,26 @@ export const createAppAuthSession = (deps: Dependencies) => {
       pendingRestore = undefined
       pendingLogin?.controller.abort()
       pendingLogin = undefined
-      return enqueue(completeLogout)
+      return enqueue(async () => {
+        if (!accountWithdrawn) return completeLogout()
+        // The confirmed withdrawal has already revoked every server session.
+        // Don't require logout with a token the server now explicitly rejects.
+        unknownRevocation = false
+        const intentSaved = await deps.writeLogoutIntent(true).then(
+          () => true,
+          () => false,
+        )
+        const cleanup = await Promise.allSettled([
+          deps.clearRefresh(),
+          deps.writePendingLogout(null),
+        ])
+        if (cleanup[0].status === 'fulfilled') refreshForLogout = undefined
+        if (cleanup.every(({ status }) => status === 'fulfilled'))
+          return { status: 'signed-out' }
+        if (!intentSaved && cleanup[0].status === 'rejected')
+          throw new Error('App withdrawal cleanup could not be secured')
+        return { status: 'logout-unconfirmed' }
+      })
     },
   }
 }

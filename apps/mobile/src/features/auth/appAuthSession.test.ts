@@ -125,6 +125,32 @@ const setup = (
   }
 }
 
+it('clears a revoked withdrawal session so the same Apple account can start onboarding', async () => {
+  const auth = setup('withdrawn-refresh')
+  await auth.writePendingLogout({ refreshToken: 'withdrawn-refresh' })
+  auth.logout.mockRejectedValue(new Error('Withdrawn token rejected'))
+  auth.loginWithApple.mockResolvedValueOnce({
+    registered: false,
+    onboardingToken: 'fresh-signup',
+  })
+
+  await expect(
+    auth.session.logout({ accountWithdrawn: true }),
+  ).resolves.toEqual({
+    status: 'signed-out',
+  })
+  expect(auth.read()).toBeNull()
+  expect(auth.pendingLogout()).toBeNull()
+
+  await expect(auth.restart().loginWithApple()).resolves.toEqual({
+    status: 'unregistered',
+    onboarding: { id: 1 },
+  })
+  expect(auth.getAppleAuthorizationCode).toHaveBeenCalledOnce()
+  expect(auth.reissue).not.toHaveBeenCalled()
+  expect(auth.logout).not.toHaveBeenCalled()
+})
+
 describe('authenticated device binding retry', () => {
   it('returns a one-time WebView code without waiting for optional device work', async () => {
     const pending = deferred<void>()

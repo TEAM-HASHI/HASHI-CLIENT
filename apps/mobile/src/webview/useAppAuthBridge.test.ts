@@ -1,5 +1,6 @@
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
 import {
+  ACCOUNT_WITHDRAWN_ACTION,
   APPLE_ONBOARDING_RESUMED_EVENT,
   SAVE_APPLE_ONBOARDING_DRAFT,
 } from '@hashi/mobile-webview-protocol/auth'
@@ -36,6 +37,7 @@ vi.mock('../features/auth/nativeAppAuth', () => ({
     restoreAppleOnboarding: vi.fn(),
     saveAppleOnboardingDraft: vi.fn(),
     logout: vi.fn(),
+    completeWithdrawal: vi.fn(),
     loginWithApple: vi.fn(),
     requestAppleOnboarding: vi.fn(),
   },
@@ -78,7 +80,33 @@ describe('WebView app auth bridge', () => {
     vi.mocked(nativeAppAuth.loginWithApple).mockReset()
     vi.mocked(nativeAppAuth.restoreAppleOnboarding).mockReset()
     vi.mocked(nativeAppAuth.saveAppleOnboardingDraft).mockReset()
+    vi.mocked(nativeAppAuth.completeWithdrawal).mockReset()
     vi.mocked(nativeAppAuth.requestAppleOnboarding).mockReset()
+  })
+
+  it('cleans up a confirmed withdrawal only on the trusted iOS withdrawal route', async () => {
+    const { view, injectJavaScript } = createView()
+    const bridge = useAppAuthBridge(webUrl)
+    bridge.ref.current = view
+    const complete = vi.mocked(nativeAppAuth.completeWithdrawal)
+    complete.mockResolvedValue({ status: 'signed-out' })
+    const route = `${webUrl}withdrawal`
+    bridge.onMessage(messageFrom(route, ACCOUNT_WITHDRAWN_ACTION))
+    capabilities.apple = true
+    bridge.onMessage(messageFrom(webUrl, ACCOUNT_WITHDRAWN_ACTION))
+    bridge.onMessage(
+      messageFrom(
+        'https://external.example/withdrawal',
+        ACCOUNT_WITHDRAWN_ACTION,
+      ),
+    )
+    bridge.onMessage(messageFrom(route, ACCOUNT_WITHDRAWN_ACTION))
+    expect(complete).toHaveBeenCalledOnce()
+    await vi.waitFor(() =>
+      expect(injectJavaScript).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('location.pathname === "/withdrawal"'),
+      ),
+    )
   })
 
   it('accepts only bounded draft fields on the trusted Apple onboarding route', () => {

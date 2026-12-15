@@ -19,6 +19,7 @@ import { WebView } from 'react-native-webview'
 import { ANDROID_NATIVE_INSETS_USER_AGENT } from '@hashi/mobile-webview-protocol'
 import {
   APPLE_AUTH_USER_AGENT,
+  ACCOUNT_WITHDRAWAL_USER_AGENT,
   APPLE_ONBOARDING_USER_AGENT,
 } from '@hashi/mobile-webview-protocol/auth'
 import {
@@ -60,7 +61,7 @@ const tabsUserAgent = Platform.OS === 'ios' ? ` ${ATOMIC_TABS_USER_AGENT}` : ''
 const insetsUserAgent =
   Platform.OS === 'android' ? ` ${ANDROID_NATIVE_INSETS_USER_AGENT}` : ''
 const appleAuthUserAgent = appleLoginAvailable
-  ? ` ${APPLE_AUTH_USER_AGENT} ${APPLE_ONBOARDING_USER_AGENT}`
+  ? ` ${APPLE_AUTH_USER_AGENT} ${APPLE_ONBOARDING_USER_AGENT} ${ACCOUNT_WITHDRAWAL_USER_AGENT}`
   : ''
 
 export const App = () => (
