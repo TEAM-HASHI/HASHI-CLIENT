@@ -184,3 +184,9 @@ browser runtime에서 최초 pathname과 정적 canonical이 일치하는 `index
 ### 알림 설정 — HASHI-279
 
 `/notification-settings`는 회원·비회원 공개 route이며 하단 내비게이션을 제외한다. 마이페이지 서비스 알림 메뉴에서 연결한다. 이번 범위는 페이지 내 로컬 토글의 퍼블리싱으로, 기기 권한·설정 저장 API는 후속 연동한다. 홈 최초 동의 모달은 명시적인 개발 검수 URL에서만 표시하며 일반 홈/production에 자동 노출하지 않는다.
+
+### 알림의 취소·입금 목적지 — HASHI-301
+
+사용자 취소·식당 사정 취소·입금 기한 경과 취소 알림은 `/my-reservations?status=CANCELED`로 연결한다. 기존 예약 취소 목록을 재사용하며 취소 상세의 404 정책은 유지한다.
+
+`/reservations/:reservationId/payment`는 AuthOnlyRoute 하위 회원 전용 수수료 입금 안내 경로다. 전용 ReservationPaymentInfoPage를 표시하고 주소를 유지한다. 이전 ComingSoon 임시 라우트는 동일 주소에 중복 등록하지 않는다. 비회원 직접 접근은 기존 로그인 안내로 보낸다. 검색에는 `noindex, nofollow`를 적용하며 Vercel의 private shell로 제공한다. 입금 요청·기한 임박 알림은 최신 예약이 입금 대기이고 기한이 남았을 때만 이 경로로 이동하며, 입금 완료·기한 경과 시 예약 상세로 이동한다.

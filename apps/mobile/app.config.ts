@@ -20,6 +20,54 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
     )
   }
   const plugins = [...(config.plugins ?? [])]
+  const googleServicesJson = process.env.GOOGLE_SERVICES_JSON?.trim()
+  const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST?.trim()
+  const buildPlatform =
+    process.env.EAS_BUILD_PLATFORM ?? process.env.HASHI_NATIVE_PLATFORM
+  const enableFirebase =
+    buildPlatform === 'ios'
+      ? !!googleServiceInfoPlist
+      : buildPlatform === 'android'
+        ? !!googleServicesJson
+        : !!googleServicesJson && !!googleServiceInfoPlist
+  const notificationPushPlatforms = enableFirebase
+    ? [
+        ...(googleServiceInfoPlist ? ['ios'] : []),
+        ...(googleServicesJson ? ['android'] : []),
+      ]
+    : []
+  plugins.push([
+    'expo-notifications',
+    {
+      defaultChannel: 'hashi',
+      sounds: [],
+      enableRemoteNotifications: enableFirebase,
+      enableBackgroundRemoteNotifications: enableFirebase,
+    },
+  ])
+  if (enableFirebase) {
+    plugins.push(
+      '@react-native-firebase/app',
+      '@react-native-firebase/messaging',
+    )
+    const propertyIndex = plugins.findIndex(
+      (plugin) =>
+        Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
+    )
+    const properties = plugins[propertyIndex]
+    if (Array.isArray(properties)) {
+      const options = (properties[1] ?? {}) as { ios?: Record<string, unknown> }
+      plugins[propertyIndex] = [
+        'expo-build-properties',
+        { ...options, ios: { ...options.ios, useFrameworks: 'dynamic' } },
+      ]
+    } else {
+      plugins.push([
+        'expo-build-properties',
+        { ios: { useFrameworks: 'dynamic' } },
+      ])
+    }
+  }
   if (nativeAppKey) {
     plugins.push([
       '@react-native-kakao/core',
@@ -33,6 +81,17 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   return {
     ...config,
     ...(iosReleaseVersion ? { version: iosReleaseVersion } : {}),
+    android: {
+      ...config.android,
+      ...(googleServicesJson ? { googleServicesFile: googleServicesJson } : {}),
+    },
+    ios: {
+      ...config.ios,
+      ...(googleServiceInfoPlist
+        ? { googleServicesFile: googleServiceInfoPlist }
+        : {}),
+    },
+    extra: { ...config.extra, notificationPushPlatforms },
     plugins,
   }
 }

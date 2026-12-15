@@ -27,6 +27,7 @@ import {
 } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getReservationDetail } from '@/features/reservation/api/getReservationDetail'
 import { requestLogout } from '@/features/auth/api/logout'
 import { MY_PROFILE_SUMMARY_QUERY_KEY } from '@/features/user/hooks/useMyProfileSummaryQuery'
 import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
@@ -64,6 +65,9 @@ import {
 } from '@/pages/map/__tests__/mapApiFixtures'
 import type { MapPageRequest } from '@/pages/map/api/mapApiTypes'
 
+vi.mock('@/features/reservation/api/getReservationDetail', () => ({
+  getReservationDetail: vi.fn(),
+}))
 vi.mock('@/features/auth/api/logout', () => ({ requestLogout: vi.fn() }))
 
 vi.mock('@/features/auth/api/getAuthMe', () => ({ getAuthMe: vi.fn() }))
@@ -209,6 +213,27 @@ const renderRoute = async (
 }
 
 describe('appRoutes', () => {
+  it('입금 안내 경로는 회원에게 실제 입금 안내 화면을 표시하고 직접 주소를 유지한다', async () => {
+    setAccessToken('test-session')
+    vi.mocked(getReservationDetail).mockResolvedValueOnce({
+      reservationId: 42,
+      reservationStatus: 'AWAITING_PAYMENT',
+      amount: 4000,
+      paymentDeadline: '2099-12-15T12:00:00+09:00',
+    })
+    const { router } = await renderRoute('/reservations/42/payment')
+    expect(
+      await screen.findByRole('heading', { name: /수수료를 입금하면/ }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/reservations/42/payment')
+  })
+  it('입금 안내 경로는 비회원의 직접 접근을 로그인 안내로 보낸다', async () => {
+    const { router } = await renderRoute('/reservations/42/payment')
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/login-required'),
+    )
+  })
+
   it.each(['menu', 'direct'] as const)(
     '최근 본 식당은 %s 진입 후 목록 헤더의 뒤로가기로 마이페이지에 복귀한다',
     async (entry) => {

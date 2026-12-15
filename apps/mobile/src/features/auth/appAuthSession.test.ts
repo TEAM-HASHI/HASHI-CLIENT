@@ -17,9 +17,13 @@ const deferred = <T>() => {
   return { promise, resolve, reject }
 }
 
-const setup = (initialRefresh: string | null = 'refresh-old') => {
+const setup = (
+  initialRefresh: string | null = 'refresh-old',
+  onAuthenticated?: (access: string, isCurrent: () => boolean) => Promise<void>,
+) => {
   let stored = initialRefresh
   let logoutPending = false
+  let pendingLogout: { refreshToken: string | null } | null = null
   const events: string[] = []
   const getKakaoAccessToken = vi.fn<() => Promise<string | null>>(
     async () => 'kakao-access',
@@ -62,6 +66,12 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     logoutPending = pending
   })
   const readLogoutIntent = vi.fn(async () => logoutPending)
+  const readPendingLogout = vi.fn(async () => pendingLogout)
+  const writePendingLogout = vi.fn(
+    async (pending: { refreshToken: string | null } | null) => {
+      pendingLogout = pending
+    },
+  )
   const restart = (
     reissueSession: (refresh: string) => Promise<AppTokens> = reissue,
   ) =>
@@ -71,6 +81,8 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
       clearRefresh,
       readLogoutIntent,
       writeLogoutIntent,
+      readPendingLogout,
+      writePendingLogout,
       getKakaoAccessToken,
       login,
       apple: {
@@ -83,6 +95,7 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
       reissue: reissueSession,
       logout,
       issueCode,
+      onAuthenticated,
       createProof: async () => ({
         codeChallenge: 'challenge',
         codeVerifier: 'verifier',
@@ -93,6 +106,9 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     restart,
     readLogoutIntent,
     writeLogoutIntent,
+    readPendingLogout,
+    writePendingLogout,
+    pendingLogout: () => pendingLogout,
     issueCode,
     login,
     loginWithApple,
@@ -108,6 +124,60 @@ const setup = (initialRefresh: string | null = 'refresh-old') => {
     read: () => stored,
   }
 }
+
+describe('authenticated device binding retry', () => {
+  it('returns a one-time WebView code without waiting for optional device work', async () => {
+    const pending = deferred<void>()
+    const notify = vi.fn(() => pending.promise)
+    const { session } = setup('refresh-old', notify)
+    let delivered = false
+    const restore = session.restore().then((result) => {
+      delivered = true
+      return result
+    })
+    try {
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(delivered).toBe(true))
+      expect((await restore).status).toBe('exchange')
+    } finally {
+      pending.resolve(undefined)
+    }
+  })
+  it('uses a freshly rotated session without issuing an unused WebView code', async () => {
+    const { session, reissue, issueCode } = setup()
+    const bind = vi.fn<(access: string) => Promise<void>>(async () => undefined)
+    expect(await session.withAccessToken(bind)).toBe(true)
+    expect(reissue).toHaveBeenCalledWith('refresh-old')
+    expect(bind).toHaveBeenCalledExactlyOnceWith('app-access')
+    expect(issueCode).not.toHaveBeenCalled()
+  })
+
+  it('does not start native login or device binding for a guest', async () => {
+    const { session, getKakaoAccessToken, reissue } = setup(null)
+    const bind = vi.fn()
+    expect(await session.withAccessToken(bind)).toBe(false)
+    expect(bind).not.toHaveBeenCalled()
+    expect(reissue).not.toHaveBeenCalled()
+    expect(getKakaoAccessToken).not.toHaveBeenCalled()
+  })
+
+  it('ignores a session refresh completed after logout was requested', async () => {
+    const { session, reissue } = setup()
+    const pending = deferred<AppTokens>()
+    reissue.mockReturnValueOnce(pending.promise)
+    const bind = vi.fn()
+    const retry = session.withAccessToken(bind)
+    await vi.waitFor(() => expect(reissue).toHaveBeenCalledOnce())
+    const logout = session.logout()
+    pending.resolve({
+      accessToken: 'late-access',
+      refreshToken: 'late-refresh',
+    })
+    expect(await retry).toBe(false)
+    await logout
+    expect(bind).not.toHaveBeenCalled()
+  })
+})
 
 afterEach(() => {
   vi.useRealTimers()
@@ -576,14 +646,14 @@ describe('app auth session', () => {
     expect(read()).toBe('refresh-new')
   })
 
-  it('opens Kakao again when the saved app session has expired', async () => {
-    const { session, login, reissue, events } = setup()
+  it('opens Kakao after confirming cleanup of the expired saved session', async () => {
+    const { session, login, reissue, logout } = setup()
     reissue.mockRejectedValueOnce(new AppSessionExpired())
 
     await expect(session.login()).resolves.toMatchObject({ status: 'exchange' })
 
     expect(reissue).toHaveBeenCalledExactlyOnceWith('refresh-old')
-    expect(events).toEqual(['clear'])
+    expect(logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
     expect(login).toHaveBeenCalledOnce()
   })
 
@@ -615,7 +685,7 @@ describe('app auth session', () => {
       await expect(session.login()).resolves.toMatchObject({
         status: 'exchange',
       })
-      expect(auth.events).toEqual(['clear'])
+      expect(auth.logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
       expect(auth.getKakaoAccessToken).toHaveBeenCalledOnce()
       expect(auth.read()).toBe('login-refresh')
     },
@@ -688,7 +758,7 @@ describe('app auth session', () => {
   })
 
   it.each(['readLogoutIntent', 'readRefresh'] as const)(
-    'requires a fresh Kakao login when %s keeps failing',
+    'requires confirmed previous cleanup when %s keeps failing',
     async (failingRead) => {
       const auth = setup()
       auth[failingRead].mockRejectedValue(new Error('storage read failed'))
@@ -697,6 +767,15 @@ describe('app auth session', () => {
         'storage read failed',
       )
       expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+
+      if (failingRead === 'readRefresh') {
+        await expect(auth.session.login()).resolves.toEqual({
+          status: 'logout-unconfirmed',
+        })
+        expect(auth.login).not.toHaveBeenCalled()
+        expect(auth.read()).toBe('refresh-old')
+        return
+      }
 
       await expect(auth.session.login()).resolves.toMatchObject({
         status: 'exchange',
@@ -709,7 +788,7 @@ describe('app auth session', () => {
   )
 
   it.each([' ', 'x'.repeat(4097)])(
-    'discards a saved refresh that fails the request validation',
+    'never authenticates or confirms unlink from a malformed saved refresh',
     async (invalidRefresh) => {
       const { session, login, reissue, clearRefresh, read } =
         setup(invalidRefresh)
@@ -720,22 +799,24 @@ describe('app auth session', () => {
       expect(clearRefresh).toHaveBeenCalledOnce()
       expect(read()).toBeNull()
       await expect(session.login()).resolves.toMatchObject({
-        status: 'exchange',
+        status: 'logout-unconfirmed',
       })
     },
   )
 
-  it('lets explicit login replace an invalid refresh if deletion fails', async () => {
+  it('does not replace invalid cleanup evidence while deletion keeps failing', async () => {
     const { session, reissue, clearRefresh, writeLogoutIntent, read } =
       setup(' ')
     clearRefresh.mockRejectedValue(new Error('delete failed'))
 
     await expect(session.restore()).rejects.toThrow('delete failed')
-    await expect(session.login()).resolves.toMatchObject({ status: 'exchange' })
+    await expect(session.login()).resolves.toMatchObject({
+      status: 'logout-unconfirmed',
+    })
 
     expect(reissue).not.toHaveBeenCalled()
-    expect(read()).toBe('login-refresh')
-    expect(writeLogoutIntent).toHaveBeenLastCalledWith(false)
+    expect(read()).toBe(' ')
+    expect(writeLogoutIntent).toHaveBeenLastCalledWith(true)
   })
 
   it('revokes the refresh from an in-flight rotation without issuing a handoff', async () => {
@@ -815,12 +896,12 @@ describe('app auth session', () => {
 
     getKakaoAccessToken.mockResolvedValueOnce(null)
     await expect(restart().login()).resolves.toEqual({ status: 'cancelled' })
-    expect(read()).toBe('refresh-old')
+    expect(read()).toBeNull()
     await expect(restart().restore()).resolves.toEqual({ status: 'signed-out' })
 
     writeRefresh.mockRejectedValueOnce(new Error('save failed'))
     await expect(restart().login()).rejects.toThrow('save failed')
-    expect(read()).toBe('refresh-old')
+    expect(read()).toBeNull()
     await expect(restart().restore()).resolves.toEqual({ status: 'signed-out' })
 
     writeLogoutIntent.mockRejectedValueOnce(new Error('marker reset failed'))
@@ -848,16 +929,24 @@ describe('app auth session', () => {
   })
 
   it('rejects logout when no durable safeguard succeeds and supports retry', async () => {
-    const { session, restart, clearRefresh, logout, writeLogoutIntent, read } =
-      setup()
+    const {
+      session,
+      restart,
+      clearRefresh,
+      logout,
+      writeLogoutIntent,
+      writePendingLogout,
+      read,
+    } = setup()
     writeLogoutIntent.mockRejectedValueOnce(new Error('marker write failed'))
-    clearRefresh.mockRejectedValueOnce(new Error('delete failed'))
+    writePendingLogout.mockRejectedValueOnce(new Error('pending write failed'))
     logout.mockRejectedValueOnce(new Error('offline'))
 
     await expect(session.logout()).rejects.toThrow(
       'App logout could not be secured',
     )
     expect(read()).toBe('refresh-old')
+    expect(clearRefresh).not.toHaveBeenCalled()
     await expect(session.restore()).resolves.toEqual({ status: 'signed-out' })
 
     await expect(session.logout()).resolves.toEqual({ status: 'signed-out' })
@@ -907,7 +996,7 @@ describe('app auth session', () => {
     },
   )
 
-  it('still clears storage after a read failure and reports unconfirmed logout', async () => {
+  it('preserves unreadable cleanup proof and retries after reads recover', async () => {
     const { session, readRefresh, logout, read } = setup()
     readRefresh.mockRejectedValueOnce(new Error('read failed'))
 
@@ -915,10 +1004,11 @@ describe('app auth session', () => {
       status: 'logout-unconfirmed',
     })
     expect(logout).not.toHaveBeenCalled()
-    expect(read()).toBeNull()
+    expect(read()).toBe('refresh-old')
     await expect(session.logout()).resolves.toEqual({
-      status: 'logout-unconfirmed',
+      status: 'signed-out',
     })
+    expect(logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
   })
 
   it('starts revocation without waiting for deletion and reports a delete failure', async () => {
@@ -938,12 +1028,211 @@ describe('app auth session', () => {
     expect(reissue).not.toHaveBeenCalled()
   })
 
-  it('confirms logout when local cleanup succeeds and the server session is already expired', async () => {
-    const { session, logout, read } = setup()
+  it('keeps device logout unconfirmed when the server session is already expired', async () => {
+    const { session, logout, read, pendingLogout } = setup()
     logout.mockRejectedValueOnce(new AppSessionExpired())
 
-    await expect(session.logout()).resolves.toEqual({ status: 'signed-out' })
+    await expect(session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
     expect(read()).toBeNull()
+    expect(pendingLogout()).toEqual({ refreshToken: 'refresh-old' })
+  })
+
+  it('retries an unconfirmed logout after restart without restoring authentication', async () => {
+    const auth = setup()
+    auth.logout.mockRejectedValueOnce(new Error('offline'))
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    const restarted = auth.restart()
+    await expect(restarted.restore()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.reissue).not.toHaveBeenCalled()
+    await expect(restarted.logout()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.logout.mock.calls).toEqual([['refresh-old'], ['refresh-old']])
+    expect(auth.pendingLogout()).toBeNull()
+  })
+
+  it('preserves logout proof when a binding retry detects expiry', async () => {
+    const auth = setup()
+    auth.reissue.mockRejectedValueOnce(new AppSessionExpired())
+    const bind = vi.fn()
+    expect(await auth.session.withAccessToken(bind)).toBe(false)
+    expect(bind).not.toHaveBeenCalled()
+    expect(auth.read()).toBeNull()
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'refresh-old' })
+    auth.reissue.mockClear()
+    const restarted = auth.restart()
+    await expect(restarted.restore()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.reissue).not.toHaveBeenCalled()
+    await expect(restarted.logout()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
+  })
+
+  it('preserves logout proof when automatic session restoration detects expiry', async () => {
+    const auth = setup()
+    auth.reissue.mockRejectedValueOnce(new AppSessionExpired())
+    await expect(auth.session.restore()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'refresh-old' })
+    auth.reissue.mockClear()
+    await expect(auth.restart().restore()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.reissue).not.toHaveBeenCalled()
+    await expect(auth.restart().logout()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
+  })
+
+  it('does not claim unlink confirmation when pending logout has no usable proof', async () => {
+    const auth = setup(null)
+    await auth.writePendingLogout({ refreshToken: null })
+    await expect(auth.restart().logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.logout).not.toHaveBeenCalled()
+    expect(auth.pendingLogout()).toEqual({ refreshToken: null })
+  })
+
+  it('does not turn an actual logout HTTP 401 into successful device unlinking', async () => {
+    const auth = setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 401 })),
+    )
+    auth.logout.mockImplementation((refresh) =>
+      createAppAuthApi('https://api.example.test').logout(refresh),
+    )
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.read()).toBeNull()
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'refresh-old' })
+  })
+
+  it('keeps the original proof behind the restore block if pending storage fails', async () => {
+    const auth = setup()
+    auth.writePendingLogout.mockRejectedValueOnce(new Error('write failed'))
+    auth.logout.mockRejectedValueOnce(new Error('offline'))
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.read()).toBe('refresh-old')
+    const restarted = auth.restart()
+    await expect(restarted.restore()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.reissue).not.toHaveBeenCalled()
+    await expect(restarted.logout()).resolves.toEqual({ status: 'signed-out' })
+    expect(auth.logout.mock.calls).toEqual([['refresh-old'], ['refresh-old']])
+  })
+
+  it('does not confirm logout until its persistent pending marker is removed', async () => {
+    const auth = setup()
+    const write = auth.writePendingLogout.getMockImplementation()!
+    auth.writePendingLogout.mockImplementation(async (pending) => {
+      if (pending === null) throw new Error('delete failed')
+      await write(pending)
+    })
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.logout).toHaveBeenCalledExactlyOnceWith('refresh-old')
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'refresh-old' })
+  })
+
+  it('preserves unknown pending evidence when cleanup metadata cannot be read', async () => {
+    const auth = setup()
+    auth.readPendingLogout.mockRejectedValueOnce(new Error('read failed'))
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.logout).not.toHaveBeenCalled()
+    expect(auth.read()).toBe('refresh-old')
+  })
+
+  it('requires explicit fresh login to recover from a pending device logout', async () => {
+    const auth = setup(null)
+    await auth.writePendingLogout({ refreshToken: 'expired-refresh' })
+    await expect(auth.session.restore()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.reissue).not.toHaveBeenCalled()
+    await expect(auth.session.login()).resolves.toMatchObject({
+      status: 'exchange',
+    })
+    expect(auth.getKakaoAccessToken).toHaveBeenCalledOnce()
+    expect(auth.read()).toBe('login-refresh')
+    expect(auth.pendingLogout()).toBeNull()
+    expect(await auth.session.withAccessToken(async () => undefined)).toBe(true)
+  })
+
+  it('does not overwrite the only pending proof after a transient read failure', async () => {
+    const auth = setup(null)
+    await auth.writePendingLogout({ refreshToken: 'account-a-refresh' })
+    auth.readPendingLogout.mockRejectedValueOnce(new Error('read failed'))
+    await expect(auth.session.logout()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'account-a-refresh' })
+    expect(auth.logout).not.toHaveBeenCalled()
+    await expect(auth.restart().logout()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.logout).toHaveBeenCalledExactlyOnceWith('account-a-refresh')
+  })
+
+  it('keeps the last durable proof if both persistence writes and server logout fail', async () => {
+    const auth = setup()
+    auth.writeLogoutIntent.mockRejectedValueOnce(new Error('write failed'))
+    auth.writePendingLogout.mockRejectedValueOnce(new Error('write failed'))
+    auth.logout.mockRejectedValueOnce(new Error('offline'))
+    await expect(auth.session.logout()).rejects.toThrow(
+      'App logout could not be secured',
+    )
+    expect(auth.read()).toBe('refresh-old')
+    await expect(auth.restart().logout()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(auth.logout.mock.calls).toEqual([['refresh-old'], ['refresh-old']])
+  })
+
+  it('does not issue another account session while the previous unlink remains unconfirmed', async () => {
+    const auth = setup(null)
+    await auth.writePendingLogout({ refreshToken: 'account-a-refresh' })
+    auth.logout.mockRejectedValueOnce(new AppSessionExpired())
+    await expect(auth.session.login()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.getKakaoAccessToken).not.toHaveBeenCalled()
+    expect(auth.read()).toBeNull()
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'account-a-refresh' })
+    await expect(auth.session.login()).resolves.toMatchObject({
+      status: 'exchange',
+    })
+    expect(auth.logout.mock.calls).toEqual([
+      ['account-a-refresh'],
+      ['account-a-refresh'],
+    ])
+    expect(auth.read()).toBe('login-refresh')
+    expect(auth.pendingLogout()).toBeNull()
+  })
+
+  it('does not replace account A proof if local cleanup fails before account B login', async () => {
+    const auth = setup(null)
+    await auth.writePendingLogout({ refreshToken: 'account-a-refresh' })
+    const write = auth.writePendingLogout.getMockImplementation()!
+    auth.writePendingLogout.mockImplementation(async (pending) => {
+      if (pending === null) throw new Error('delete failed')
+      await write(pending)
+    })
+    await expect(auth.session.login()).resolves.toEqual({
+      status: 'logout-unconfirmed',
+    })
+    expect(auth.login).not.toHaveBeenCalled()
+    expect(auth.read()).toBeNull()
+    expect(auth.pendingLogout()).toEqual({ refreshToken: 'account-a-refresh' })
   })
 
   it('lets restore complete while the SDK is hung, times out, and retries', async () => {
@@ -999,4 +1288,85 @@ describe('app auth session', () => {
     await expect(second).resolves.toMatchObject({ status: 'exchange' })
     expect(login).toHaveBeenCalledExactlyOnceWith('replacement-access')
   })
+})
+
+it('reuses a restored access token for consecutive and concurrent device actions', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi.fn(async () => {})
+  await Promise.all([
+    auth.session.withAccessToken(action),
+    auth.session.withAccessToken(action),
+  ])
+  expect(auth.reissue).toHaveBeenCalledTimes(1)
+  expect(action.mock.calls).toEqual([['app-access'], ['app-access']])
+})
+
+it('refreshes an expired access token once for concurrent device actions', async () => {
+  const auth = setup()
+  const token = (exp: number) =>
+    `header.${btoa(JSON.stringify({ exp }))}.signature`
+  auth.reissue.mockResolvedValueOnce({
+    accessToken: token(1),
+    refreshToken: 'expired-refresh',
+  })
+  await auth.session.restore()
+  const action = vi.fn(async () => {})
+  await Promise.all([
+    auth.session.withAccessToken(action),
+    auth.session.withAccessToken(action),
+  ])
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenLastCalledWith('expired-refresh')
+})
+
+it('refreshes once after access rejection and does not rotate again for network failure', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi
+    .fn<(access: string) => Promise<void>>()
+    .mockRejectedValueOnce(
+      new Error('registration failed', { cause: new AppSessionExpired() }),
+    )
+    .mockResolvedValueOnce(undefined)
+  expect(await auth.session.withAccessToken(action)).toBe(true)
+  expect(action).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+  await expect(
+    auth.session.withAccessToken(async () => {
+      throw new Error('offline')
+    }),
+  ).rejects.toThrow('offline')
+  await auth.session.withAccessToken(async () => {})
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+})
+
+it('does not loop if a refreshed bearer is also rejected', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const action = vi.fn(async () => {
+    throw new AppSessionExpired()
+  })
+  await expect(auth.session.withAccessToken(action)).rejects.toBeInstanceOf(
+    AppSessionExpired,
+  )
+  expect(action).toHaveBeenCalledTimes(2)
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+})
+
+it('does not use cached access after logout while checking persisted state', async () => {
+  const auth = setup()
+  await auth.session.restore()
+  const pendingRead = deferred<null>()
+  auth.readPendingLogout.mockReturnValueOnce(pendingRead.promise)
+  const action = vi.fn(async () => {})
+  const registration = auth.session.withAccessToken(action)
+  await vi.waitFor(() =>
+    expect(auth.readPendingLogout).toHaveBeenCalledTimes(2),
+  )
+  const logout = auth.session.logout()
+  pendingRead.resolve(null)
+  expect(await registration).toBe(false)
+  await logout
+  expect(action).not.toHaveBeenCalled()
 })

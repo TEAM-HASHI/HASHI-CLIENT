@@ -278,9 +278,14 @@ page-local에서 시작하고, page spec이나 PR에 "다른 page에서 재사�
   강하게 의존하는 제출 adapter이므로 page-local에 둡니다.
 - 리뷰 관련 `getMyReviews`, `getMyReviewDetail`은 삭제/수정/작성 후 같은
   `myReviewQueryKeys` cache synchronization 기준을 공유하므로 `features/review`에
-  둡니다. `reviewNew`의 작성 context와 제출 adapter는 작성 page 전용으로
-  page-local에 둡니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
+  둡니다. `reviewNew`의 작성 context query와 제출 adapter는 page-local에 둡니다. context endpoint와 key는 소식 알림의 현재 리뷰 가능 여부·목적지 캐시 갱신에도 사용하므로 `features/review/api/getReviewContext.ts`, `features/review/queries/reviewContextQueryKeys.ts`에서 공유합니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
   `features/review/api`에 둡니다.
+
+## 공지 조회와 읽음 기록
+
+`features/notice`는 기존 공지 목록·상세와 알림의 서비스 공지가 공유하는 API·세션별 query·읽음 동기화를 소유한다. 공지 목록에는 회원별 `read`가 포함되므로 query key에 인증 session version을 포함한다.
+
+공지 상세 GET은 회원 조회 시 서버 읽음을 기록하는 계약이다. 목록에서 상세를 선조회하지 않으며, 캐시가 있어도 실제 상세 진입 시 재조회한다. 새 네트워크 조회가 성공한 현재 회원 세션에서만 공지 목록의 읽음을 갱신하고 목록을 stale 처리한다. 별도 읽음 mutation을 만들지 않으며 공지 읽음은 소식 알림의 홈 빨간 점에 영향을 주지 않는다.
 
 ## Query Key Rules
 
@@ -358,6 +363,18 @@ page spec이 있는 경우 `Data Dependencies`와 `Verification` 섹션을 실�
 - `packages/hds-ui`는 API, query, mutation, route, tracking, product copy, domain data를 알면 안 됩니다.
 - `packages/hds-icons`는 데이터 레이어와 무관해야 합니다.
 - 여러 앱이나 패키지가 같은 API helper를 요구하게 되면 별도 shared package 도입을 검토합니다.
+
+## 소식 알림과 홈 미읽음
+
+features/notification은 회원 소식 목록·미읽음 조회·개별 읽음 API와 notificationQueryKeys를 소유한다. Home과 Notifications가 동일한 미읽음/읽음 무효화 계약을 공유하므로 feature에 둔다. DTO는 generated OpenAPI에서 좁히고 nullable cursor/targetId를 보완한다.
+
+목록 GET은 읽음을 바꾸지 않는다. 선택한 안 읽은 항목의 POST 성공 후 해당 세션의 이전 목록/미읽음 GET을 취소하고 행을 갱신하며, 목록을 stale 처리하고 미읽음 여부를 서버에서 다시 조회한다. 목록은 부분 데이터이므로 읽은 행 수로 전체 hasUnread를 계산하지 않는다. 비회원 query는 disabled이고, 세션 전환 후 이전 응답/선택이 새 캐시·화면 이동에 영향을 주지 않는다. 서버 읽음은 history 저장소에 기록하지 않는다.
+
+읽음 저장의 5xx·네트워크·timeout은 미읽음을 유지하고 안내한 뒤 목적지 확인·이동을 계속한다. 읽음 저장의 4xx는 기존 인증·권한·삭제 처리를 유지하고 이동을 중단한다. 일시 오류를 읽음 성공으로 캐시에 반영하지 않는다.
+
+목적지 판단에 필요한 예약 상세/리뷰 context는 선택 시 새로 조회한다. 현재 대상 상태를 알림 행마다 선조회하거나 발송 당시 본문에서 역으로 추정하지 않는다. 소식 표시 모델과 페이지 수/스크롤 복원은 pages/notifications에 유지한다.
+
+소식 선택 시 새로 조회한 대상 응답은 이동할 화면의 같은 query cache에 전달한다. 현재 인증 세션과 선택 entry가 유지되는 동안 해당 목적지의 이전 GET을 취소한 뒤 저장하며, 늦은 이전 응답이 최신 판단을 되돌리지 않도록 한다. review context key 값은 기존 reviewNew prefix를 유지한다.
 
 ## 최근 본 식당 계정 이력
 
