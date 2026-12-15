@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 import createExpoConfig from '../../app.config'
+import firebaseConfig from '../../firebase.json'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { isAppleLoginEnabled } from '../features/auth/appleLoginConfig'
 
 const config = { name: 'HASHI', slug: 'hashi-mobile', version: '0.1.0' }
@@ -12,6 +15,88 @@ const context = {
 }
 
 afterEach(() => vi.unstubAllEnvs())
+
+it('uses the same Android default channel for Expo and Firebase manifests', () => {
+  const configured = createExpoConfig(context)
+  const plugin = configured.plugins?.find(
+    (value) => Array.isArray(value) && value[0] === 'expo-notifications',
+  ) as [string, { defaultChannel: string }]
+  expect(
+    (firebaseConfig['react-native'] as Record<string, unknown>)
+      .messaging_android_notification_channel_id,
+  ).toBe(plugin[1].defaultChannel)
+})
+
+it('excludes unconfigured Firebase modules from native autolinking', () => {
+  const source = readFileSync(
+    new URL('../../react-native.config.js', import.meta.url),
+    'utf8',
+  )
+  const evaluate = (env: Record<string, string>) => {
+    const context = { module: { exports: {} }, process: { env } }
+    runInNewContext(source, context)
+    return context.module.exports as {
+      dependencies: Record<string, { platforms: Record<string, null> }>
+    }
+  }
+  const disabled = evaluate({}).dependencies
+  expect(disabled['@react-native-firebase/app'].platforms).toEqual({
+    ios: null,
+    android: null,
+  })
+  const android = evaluate({
+    EAS_BUILD_PLATFORM: 'android',
+    GOOGLE_SERVICES_JSON: '/secure/android.json',
+  }).dependencies
+  expect(android['@react-native-firebase/app'].platforms).toEqual({ ios: null })
+  expect(android['@react-native-firebase/messaging'].platforms).toEqual({
+    ios: null,
+  })
+})
+
+it('enables Firebase only for configured native targets while preserving existing plugins', () => {
+  vi.stubEnv('EAS_BUILD_PROFILE', undefined)
+  vi.stubEnv('HASHI_IOS_RELEASE_VERSION', undefined)
+  vi.stubEnv('GOOGLE_SERVICES_JSON', undefined)
+  vi.stubEnv('GOOGLE_SERVICE_INFO_PLIST', undefined)
+  const current = { ...context, config: { ...config, plugins: ['expo-font'] } }
+  expect(createExpoConfig(current).extra?.notificationPushPlatforms).toEqual([])
+  vi.stubEnv('GOOGLE_SERVICES_JSON', '/secure/google-services.json')
+  vi.stubEnv('GOOGLE_SERVICE_INFO_PLIST', '/secure/GoogleService-Info.plist')
+  const enabled = createExpoConfig(current)
+  expect(enabled.android?.googleServicesFile).toBe(
+    '/secure/google-services.json',
+  )
+  expect(enabled.ios?.googleServicesFile).toBe(
+    '/secure/GoogleService-Info.plist',
+  )
+  expect(enabled.extra?.notificationPushPlatforms).toEqual(['ios', 'android'])
+  expect(enabled.plugins).toContain('expo-font')
+  expect(enabled.plugins).toContain('@react-native-firebase/app')
+  expect(enabled.plugins).toContain('@react-native-firebase/messaging')
+  expect(enabled.plugins).toContainEqual([
+    'expo-notifications',
+    {
+      defaultChannel: 'hashi',
+      sounds: [],
+      enableRemoteNotifications: true,
+      enableBackgroundRemoteNotifications: true,
+    },
+  ])
+})
+
+it('does not enable Firebase for an unconfigured platform', () => {
+  vi.stubEnv('EAS_BUILD_PROFILE', undefined)
+  vi.stubEnv('HASHI_IOS_RELEASE_VERSION', undefined)
+  vi.stubEnv('GOOGLE_SERVICES_JSON', '/secure/google-services.json')
+  vi.stubEnv('GOOGLE_SERVICE_INFO_PLIST', undefined)
+  vi.stubEnv('EAS_BUILD_PLATFORM', 'ios')
+  expect(createExpoConfig(context).extra?.notificationPushPlatforms).toEqual([])
+  vi.stubEnv('EAS_BUILD_PLATFORM', 'android')
+  expect(createExpoConfig(context).extra?.notificationPushPlatforms).toEqual([
+    'android',
+  ])
+})
 
 it('rejects a missing Kakao key only when the build requires it', () => {
   vi.stubEnv('EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY', ' ')

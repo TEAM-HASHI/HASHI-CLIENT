@@ -6,7 +6,11 @@
       "env": [
         "EXPO_PUBLIC_WEB_URL",
         "EXPO_PUBLIC_API_URL",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY"
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY",
+        "GOOGLE_SERVICES_JSON",
+        "GOOGLE_SERVICE_INFO_PLIST",
+        "EAS_BUILD_PLATFORM",
+        "HASHI_NATIVE_PLATFORM"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"]
     }
