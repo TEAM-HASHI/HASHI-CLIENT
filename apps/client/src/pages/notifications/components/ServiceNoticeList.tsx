@@ -1,6 +1,6 @@
 import { NotificationLoadError } from '@/features/notification/components/NotificationLoadError'
 import type {
-  ServiceNotice,
+  ServiceNoticeSummary,
   ServiceNoticeTypes,
 } from '@/pages/notifications/types'
 import { useInfiniteScrollTrigger } from '@/shared/hooks/useInfiniteScrollTrigger'
@@ -19,16 +19,18 @@ const NOTICE_STYLES: Record<
 }
 
 interface ServiceNoticeListProps {
-  notices: ServiceNotice[]
+  notices: ServiceNoticeSummary[]
+  isFetching?: boolean
   hasNext: boolean
   isNextError: boolean
-  onSelect: (notice: ServiceNotice) => void
+  onSelect: (notice: ServiceNoticeSummary) => void
   onLoadMore: () => void
   onRetry: () => void
 }
 
 export const ServiceNoticeList = ({
   notices,
+  isFetching = false,
   hasNext,
   isNextError,
   onSelect,
@@ -37,6 +39,7 @@ export const ServiceNoticeList = ({
 }: ServiceNoticeListProps) => {
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
     enabled: hasNext && !isNextError,
+    isLoading: isFetching,
     onIntersect: onLoadMore,
   })
 

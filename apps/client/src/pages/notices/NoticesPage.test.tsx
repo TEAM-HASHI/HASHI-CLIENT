@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,9 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
 import { getNotices } from '@/features/notice/api/getNotices'
+import { noticeQueryKeys } from '@/features/notice/noticeQueryKeys'
 import type { NoticeSummary } from '@/features/notice/types'
 import { NoticesPage } from '@/pages/notices/NoticesPage'
 import { ApiError, HttpStatusError } from '@/shared/api/apiError'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { createQueryClient } from '@/shared/lib/queryClient'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
 
@@ -101,6 +104,132 @@ describe('NoticesPage', () => {
     expect(mockedGetNotices).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for a list refresh before fetching the next page with the updated cursor', async () => {
+    let isIntersecting = false
+    const observer = mockIntersectionObserver({
+      isIntersecting: () => isIntersecting,
+      triggerOnObserve: true,
+    })
+    const firstPage = {
+      notices: [createNotice(3)],
+      hasNext: true,
+      nextCursor: 'cursor-3',
+    }
+    let finishRefresh!: (page: typeof firstPage) => void
+    let refreshSignal!: AbortSignal
+    mockedGetNotices
+      .mockResolvedValueOnce(firstPage)
+      .mockImplementationOnce(
+        (_params, signal) =>
+          new Promise((resolve) => {
+            refreshSignal = signal!
+            finishRefresh = resolve
+          }),
+      )
+      .mockResolvedValue({
+        notices: [createNotice(2)],
+        hasNext: false,
+        nextCursor: null,
+      })
+    const client = createQueryClient()
+    renderNoticesPage(client)
+    await screen.findByRole('button', { name: /\[공지 3\]/ })
+
+    act(() => {
+      void client.refetchQueries({
+        queryKey: noticeQueryKeys.infiniteList(getAuthSessionVersion()),
+        exact: true,
+      })
+    })
+    await waitFor(() => expect(mockedGetNotices).toHaveBeenCalledTimes(2))
+    isIntersecting = true
+    observer.triggerAllIntersects()
+    expect(refreshSignal.aborted).toBe(false)
+    expect(mockedGetNotices).toHaveBeenCalledTimes(2)
+
+    await act(async () =>
+      finishRefresh({
+        notices: [createNotice(4)],
+        hasNext: true,
+        nextCursor: 'cursor-4',
+      }),
+    )
+    await screen.findByRole('button', { name: /\[공지 2\]/ })
+    expect(screen.getByRole('button', { name: /\[공지 4\]/ })).toBeVisible()
+    expect(
+      mockedGetNotices.mock.calls.map(([params]) => params.cursor),
+    ).toEqual([null, null, 'cursor-4'])
+  })
+
+  it('shows an error and retries when refreshing an empty cached list fails', async () => {
+    mockedGetNotices
+      .mockResolvedValueOnce({ notices: [], hasNext: false, nextCursor: null })
+      .mockRejectedValueOnce(badRequest)
+      .mockResolvedValue({
+        notices: [createNotice(3)],
+        hasNext: false,
+        nextCursor: null,
+      })
+    const client = createQueryClient()
+    renderNoticesPage(client)
+    expect(await screen.findByText('등록된 공지사항이 없어요.')).toBeVisible()
+
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: noticeQueryKeys.infiniteList(getAuthSessionVersion()),
+        exact: true,
+      })
+    })
+    const retry = await screen.findByRole('button', {
+      name: '공지사항 다시 불러오기',
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '공지사항을 불러오지 못했어요.',
+    )
+    expect(
+      screen.queryByText('등록된 공지사항이 없어요.'),
+    ).not.toBeInTheDocument()
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: /\[공지 3\]/ })
+    expect(
+      mockedGetNotices.mock.calls.map(([params]) => params.cursor),
+    ).toEqual([null, null, null])
+  })
+
+  it('keeps loaded notices and retries the list instead of the next page after a refresh fails', async () => {
+    mockedGetNotices
+      .mockResolvedValueOnce({
+        notices: [createNotice(3)],
+        hasNext: true,
+        nextCursor: 'cursor-3',
+      })
+      .mockRejectedValueOnce(badRequest)
+      .mockResolvedValue({
+        notices: [createNotice(4)],
+        hasNext: false,
+        nextCursor: null,
+      })
+    const client = createQueryClient()
+    renderNoticesPage(client)
+    await screen.findByRole('button', { name: /\[공지 3\]/ })
+
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: noticeQueryKeys.infiniteList(getAuthSessionVersion()),
+        exact: true,
+      })
+    })
+    const retry = await screen.findByRole('button', {
+      name: '공지사항 다시 불러오기',
+    })
+    expect(screen.getByRole('button', { name: /\[공지 3\]/ })).toBeVisible()
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: /\[공지 4\]/ })
+    expect(
+      mockedGetNotices.mock.calls.map(([params]) => params.cursor),
+    ).toEqual([null, null, null])
+  })
+
   it('shows the server lastModifiedAt date', async () => {
     mockedGetNotices.mockResolvedValue({
       notices: [
@@ -125,7 +254,10 @@ describe('NoticesPage', () => {
       '[Hashi 첫 공지사항]2026.09.06',
       '[Hashi 다음 공지사항]2026.09.02',
     ])
-    expect(mockedGetNotices).toHaveBeenCalledWith({ cursor: null })
+    expect(mockedGetNotices).toHaveBeenCalledWith(
+      { cursor: null },
+      expect.any(AbortSignal),
+    )
   })
 
   it('keeps a notice title on a single truncated line', async () => {
@@ -174,9 +306,10 @@ describe('NoticesPage', () => {
     expect(
       await screen.findByRole('button', { name: /\[공지 3\]/ }),
     ).toBeInTheDocument()
-    expect(mockedGetNotices).toHaveBeenLastCalledWith({
-      cursor: null,
-    })
+    expect(mockedGetNotices).toHaveBeenLastCalledWith(
+      { cursor: null },
+      expect.any(AbortSignal),
+    )
   })
 
   it('keeps loaded notices and offers a retry when the next page fails', async () => {

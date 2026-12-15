@@ -2451,63 +2451,6 @@ export interface components {
              */
             rebookedReservationId?: number;
         };
-        /**
-         * @description 예약 상세 응답. 식당 정보는 STANDARD면 실시간 조회 값, ANYWHERE면 저장된 값(일본어명·지역·음식 카테고리·이미지 null).
-         *      receivedAt은 접수(생성) 시각, confirmExpectedAt은 접수 + 2일이다.
-         *      결제 정보는 생성 시점에 확정된 값 — amount = 기본 수수료({@value Reservation#BASE_FEE}) − usedPoint.
-         */
-        ReservationDetailResponse: {
-            /** Format: int64 */
-            reservationId?: number;
-            /** @enum {string} */
-            reservationType?: "STANDARD" | "ANYWHERE";
-            reserverName?: string;
-            /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
-            /** Format: int64 */
-            restaurantId?: number;
-            restaurantName?: string;
-            restaurantNameJa?: string;
-            restaurantAddress?: string;
-            /**
-             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
-             * @example 도쿄
-             */
-            restaurantArea?: string | null;
-            /**
-             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
-             * @example 교자
-             */
-            restaurantFoodCategory?: string | null;
-            restaurantImageUrl?: string;
-            restaurantThumbnailImage?: components["schemas"]["MediaImage"];
-            /** Format: date-time */
-            reservedAt?: string;
-            /** Format: int32 */
-            adultCount?: number;
-            /** Format: int32 */
-            teenCount?: number;
-            /** Format: int32 */
-            childCount?: number;
-            requestNote?: string;
-            /** Format: date-time */
-            receivedAt?: string;
-            /** Format: date-time */
-            confirmExpectedAt?: string;
-            /** Format: int64 */
-            usedPoint?: number;
-            /** Format: int64 */
-            amount?: number;
-            /** Format: date-time */
-            paymentWaitStartedAt?: string;
-            /**
-             * Format: date-time
-             * @description 입금 기한. 입금 대기 전환 시각부터 24시간입니다. 알림 연동 후에는 입금 안내 앱 알림이 알림함에 처음 저장된 시각부터 24시간으로 한 번 확정될 수 있습니다. 이때 기한은 전환 시각과 저장 시각 사이의 지연만큼 늦춰지며, 저장이 늦을수록 그만큼 늦춰집니다(상한 없음). 확정 후에는 다시 바뀌지 않으며, 경과 후에도 입금 확인이 가능합니다. 입금 대기를 거치지 않은 예약은 null입니다.
-             */
-            paymentDeadline?: string | null;
-            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
-            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
-        };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRebookStartResponse: {
             success?: boolean;
@@ -4037,6 +3980,63 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["RestaurantMapRegionsResponse"];
+        };
+        /**
+         * @description 예약 상세 응답. 식당 정보는 STANDARD면 실시간 조회 값, ANYWHERE면 저장된 값(일본어명·이미지 null).
+         *      receivedAt은 접수(생성) 시각, confirmExpectedAt은 접수 + 2일이다.
+         *      결제 정보는 생성 시점에 확정된 값 — amount = 기본 수수료({@value Reservation#BASE_FEE}) − usedPoint.
+         */
+        ReservationDetailResponse: {
+            /** Format: int64 */
+            reservationId?: number;
+            /** @enum {string} */
+            reservationType?: "STANDARD" | "ANYWHERE";
+            reserverName?: string;
+            /** @enum {string} */
+            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
+            /** Format: int64 */
+            restaurantId?: number;
+            restaurantName?: string;
+            restaurantNameJa?: string;
+            restaurantAddress?: string;
+            /**
+             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 도쿄
+             */
+            restaurantArea?: string | null;
+            /**
+             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 교자
+             */
+            restaurantFoodCategory?: string | null;
+            restaurantImageUrl?: string;
+            restaurantThumbnailImage?: components["schemas"]["MediaImage"];
+            /** Format: date-time */
+            reservedAt?: string;
+            /** Format: int32 */
+            adultCount?: number;
+            /** Format: int32 */
+            teenCount?: number;
+            /** Format: int32 */
+            childCount?: number;
+            requestNote?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            confirmExpectedAt?: string;
+            /** Format: int64 */
+            usedPoint?: number;
+            /** Format: int64 */
+            amount?: number;
+            /** Format: date-time */
+            paymentWaitStartedAt?: string;
+            /**
+             * Format: date-time
+             * @description 입금 기한. 입금 대기 전환 시각 또는 입금 안내 알림이 처음 저장된 시각부터 24시간입니다. 입금 대기를 거치지 않은 예약은 null입니다.
+             */
+            paymentDeadline?: string | null;
+            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
+            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
         };
         DepositAccountResponse: {
             /**

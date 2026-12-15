@@ -63,12 +63,23 @@
           "EXPO_PUBLIC_API_URL": "https://api.hashi.kr"
         }
       }
+    },
+    "ios-qa-testflight": {
+      "extends": "qa-internal",
+      "distribution": "store",
+      "autoIncrement": true
     }
   },
   "submit": {
     "testflight": {
       "ios": {
         "ascAppId": "6838195358"
+      }
+    },
+    "ios-qa-testflight": {
+      "ios": {
+        "ascAppId": "6838195358",
+        "groups": ["HASHI 내부 테스트"]
       }
     }
   }

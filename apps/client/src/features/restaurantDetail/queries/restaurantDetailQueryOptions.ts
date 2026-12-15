@@ -119,10 +119,12 @@ export const restaurantReviewsInfiniteQueryOptions = ({
   restaurantId,
   size,
   sort,
+  sessionVersion,
 }: {
   restaurantId: number
   size: number
   sort: ReviewSortValue
+  sessionVersion: number
 }) =>
   infiniteQueryOptions<
     RestaurantReviewListData,
@@ -140,7 +142,13 @@ export const restaurantReviewsInfiniteQueryOptions = ({
         sort,
         signal,
       }),
-    queryKey: restaurantDetailQueryKeys.reviews(restaurantId, size, sort),
+    queryKey: restaurantDetailQueryKeys.reviews(
+      restaurantId,
+      size,
+      sort,
+      sessionVersion,
+    ),
+    meta: { reviewViewerSession: sessionVersion },
     initialPageParam: undefined,
     getNextPageParam: (lastPage) =>
       lastPage.hasNext ? lastPage.nextCursor : undefined,

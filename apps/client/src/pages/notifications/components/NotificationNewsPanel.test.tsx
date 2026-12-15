@@ -14,7 +14,7 @@ afterEach(cleanup)
 const notification: NewsNotificationTypes = {
   id: 'one',
   kind: 'feeRefunded',
-  reservationId: '42',
+  targetId: 42,
   title: '예약 수수료가 환불됐어요',
   description: '입금하신 계좌로 보내드렸어요.',
   createdAt: '2026-11-24T00:00:00Z',
@@ -54,15 +54,12 @@ describe('소식 알림 패널', () => {
     expect(screen.getByText('1시간 전')).toBeInTheDocument()
     expect(onSelect).not.toHaveBeenCalled()
   })
-  it('환불 알림을 누르면 예약 상세 목적지를 전달한다', () => {
+  it('환불 알림 선택을 호출부에 전달한다', () => {
     const { onSelect } = setup(success)
     fireEvent.click(
       screen.getByRole('button', { name: '안 읽음: 예약 수수료가 환불됐어요' }),
     )
-    expect(onSelect).toHaveBeenCalledWith(notification, {
-      kind: 'reservationDetail',
-      reservationId: '42',
-    })
+    expect(onSelect).toHaveBeenCalledWith(notification)
   })
   it('읽은 알림도 다시 선택할 수 있다', () => {
     const read = { ...notification, isRead: true }
@@ -70,10 +67,7 @@ describe('소식 알림 패널', () => {
     fireEvent.click(
       screen.getByRole('button', { name: '읽음: 예약 수수료가 환불됐어요' }),
     )
-    expect(onSelect).toHaveBeenCalledWith(read, {
-      kind: 'reservationDetail',
-      reservationId: '42',
-    })
+    expect(onSelect).toHaveBeenCalledWith(read)
   })
   it('비회원은 소식을 노출하지 않고 로그인 액션을 제공한다', () => {
     const { onLogin } = setup({ status: 'guest' })
@@ -114,8 +108,8 @@ describe('소식 알림 패널', () => {
       screen.getByRole('button', { name: '안 읽음: 예약 수수료가 환불됐어요' }),
     ).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }))
-    expect(onLoadMore).toHaveBeenCalledOnce()
-    expect(onRetry).not.toHaveBeenCalled()
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(onLoadMore).not.toHaveBeenCalled()
   })
   it('추가 조회 중에는 수동 중복 요청 버튼이 없다', () => {
     setup({ ...success, hasNextPage: true, isFetchingNextPage: true })

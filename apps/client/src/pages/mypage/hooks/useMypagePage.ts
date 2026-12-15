@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 
+import { useEventBanners } from '@/pages/mypage/queries/useEventBanners'
 import { ROUTES } from '@/app/router/path'
 import { useLogoutMutation } from '@/features/auth/hooks/useLogoutMutation'
 import { useMyPointBalanceQuery } from '@/features/point'
@@ -20,6 +21,7 @@ export const useMypagePage = () => {
       state: { skipAuthGate: true },
     })
   })
+  const banners = useEventBanners()
   const myReviewCountQuery = useMyReviewCountQuery()
   const pointBalanceQuery = useMyPointBalanceQuery()
   const profileSummaryQuery = useMyProfileSummaryQuery()
@@ -66,6 +68,7 @@ export const useMypagePage = () => {
   }
 
   return {
+    eventBanners: banners.isError ? [] : (banners.data ?? []),
     isLoggingOut: logoutMutation.isPending,
     isLoading,
     menuSections: mypageMenuSections,

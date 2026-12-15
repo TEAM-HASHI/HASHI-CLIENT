@@ -1,6 +1,7 @@
 import { useConsistentMenuEstimates } from '@/features/restaurantDetail/hooks/useConsistentMenuEstimates'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 
 import type { RestaurantMenuListData } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import type { RestaurantReviewListData } from '@/features/restaurantDetail/api/getRestaurantReviews'
@@ -34,6 +35,7 @@ export const useRestaurantDetailListQueries = ({
   restaurantId,
   selectedReviewSort,
 }: UseRestaurantDetailListQueriesParams) => {
+  const sessionVersion = useAuthSessionVersion()
   const menusQuery = useInfiniteQuery({
     ...restaurantMenusInfiniteQueryOptions(restaurantId, menuPageSize),
     enabled: enabled && activeTab === 'menu',
@@ -43,6 +45,7 @@ export const useRestaurantDetailListQueries = ({
       restaurantId,
       size: reviewPageSize,
       sort: selectedReviewSort,
+      sessionVersion,
     }),
     enabled: enabled && activeTab === 'review',
   })

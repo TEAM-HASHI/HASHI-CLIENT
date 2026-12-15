@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { PlusIcon } from '@hashi/hds-icons'
-import { Button, Dialog } from '@hashi/hds-ui'
+import { Badge, Button, Dialog } from '@hashi/hds-ui'
+import { getNoticeTypeLabel } from '@/pages/notices/noticeTypes'
 import { ROUTES } from '@/app/router/path'
 import { AdminTable } from '@/shared/components/AdminTable'
 import { ActionButton } from '@/shared/components/ActionButton'
@@ -16,6 +17,7 @@ import { noticeErrorMessage } from '@/pages/notices/noticeForm'
 
 const columns = [
   { key: 'title', label: '제목' },
+  { key: 'type', label: '유형', className: 'w-28' },
   { key: 'status', label: '상태', className: 'w-24' },
   { key: 'actions', label: '관리', className: 'w-20' },
 ]
@@ -70,6 +72,9 @@ export const NoticesPage = () => {
                     수정 {formatDate(notice.lastModifiedAt ?? notice.updatedAt)}
                   </span>
                 </div>
+              </td>
+              <td className="px-3 py-3">
+                <Badge label={getNoticeTypeLabel(notice.type)} />
               </td>
               <td className="px-3 py-3">
                 <span className="bg-primary-100 text-primary-200 inline-flex h-7 items-center rounded-full px-2.5 text-xs font-bold whitespace-nowrap">

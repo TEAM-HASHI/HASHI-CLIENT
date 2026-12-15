@@ -10,6 +10,7 @@ import { cn } from '../../utils'
 export type BottomSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  portalContainer?: HTMLElement | null
   title?: ReactNode
   children: ReactNode
   footer?: ReactNode
@@ -46,6 +47,7 @@ const useBottomSheetPresence = (open: boolean) => {
 export const BottomSheet = ({
   open,
   onOpenChange,
+  portalContainer,
   title,
   children,
   footer,
@@ -158,6 +160,6 @@ export const BottomSheet = ({
         )}
       </div>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

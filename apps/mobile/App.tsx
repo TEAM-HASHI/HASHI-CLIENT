@@ -43,6 +43,15 @@ import { getHttpsUrl } from './src/shared/getHttpsUrl'
 import { useAppAuthBridge } from './src/webview/useAppAuthBridge'
 import { useAppWebView } from './src/webview/useAppWebView'
 import { useWebViewToast } from './src/webview/useWebViewToast'
+import {
+  NOTIFICATION_USER_AGENT,
+  NOTIFICATION_CONSENT_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/notifications'
+import { useNativeNotifications } from './src/features/notifications/useNativeNotifications'
+import { useNotificationBridge } from './src/webview/useNotificationBridge'
+import { PUSH_USER_AGENT } from '@hashi/mobile-webview-protocol/push'
+import { usePushBridge } from './src/webview/usePushBridge'
+import { PushBanner } from './src/features/notifications/PushBanner'
 import { getWebViewTextScaleScript } from './src/webview/webviewTextScale'
 
 const WEB_URL = getHttpsUrl(process.env.EXPO_PUBLIC_WEB_URL)
@@ -63,6 +72,9 @@ export const App = () => (
 const AppScreen = () => {
   const { bottom } = useSafeAreaInsets()
   const { ref: authView, onMessage: onAuthMessage } = useAppAuthBridge(WEB_URL)
+  useNativeNotifications()
+  const onNotificationMessage = useNotificationBridge(WEB_URL, authView)
+  const pushBridge = usePushBridge(WEB_URL, authView)
   const { fontScale } = useWindowDimensions()
   const textScaleScript =
     Platform.OS === 'ios' && WEB_URL
@@ -143,9 +155,14 @@ const AppScreen = () => {
                   automaticallyAdjustContentInsets={false}
                   injectedJavaScriptBeforeContentLoaded={documentStartScript}
                   mixedContentMode="never"
-                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
+                  applicationNameForUserAgent={`HASHIApp/1 HASHINavigation/1 HASHINavigation/2 ${NOTIFICATION_USER_AGENT} ${NOTIFICATION_CONSENT_USER_AGENT} ${PUSH_USER_AGENT} ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT} ${TOAST_USER_AGENT} ${TOAST_ARTWORK_USER_AGENT} ${TOAST_DARK_WARNING_USER_AGENT}${BACK_PREVIEW_USER_AGENT}${tabsUserAgent}${insetsUserAgent}${appleAuthUserAgent}`}
                   onMessage={(event) => {
-                    onAuthMessage(event, clearPreviewHistory)
+                    onAuthMessage(event, () => {
+                      clearPreviewHistory()
+                      pushBridge.clearPending()
+                    })
+                    pushBridge.onMessage(event)
+                    onNotificationMessage(event)
                     onNavigationMessage(event)
                     chrome.onMessage(event)
                     webViewToast.onMessage(event)
@@ -159,6 +176,7 @@ const AppScreen = () => {
                       : undefined
                   }
                   onLoadStart={() => {
+                    pushBridge.reset()
                     chrome.reset()
                     webViewToast.reset()
                   }}
@@ -222,6 +240,7 @@ const AppScreen = () => {
             {!hasError && webViewToast.toast && (
               <NativeToast toast={webViewToast.toast} />
             )}
+            <PushBanner top={webViewToast.toast && !hasError ? 104 : 8} />
             {hasError && (
               <View style={[StyleSheet.absoluteFill, styles.message]}>
                 <Text style={styles.title}>화면을 불러오지 못했어요</Text>

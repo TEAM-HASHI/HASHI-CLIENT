@@ -109,12 +109,7 @@ export const BottomNavigationLayout = ({
   const [params] = useSearchParams()
   const { isAuthenticated } = useAuthStatus()
   const isNotifications = !!matchPath(ROUTES.notifications, location.pathname)
-  const isNotificationMember =
-    isAuthenticated ||
-    (import.meta.env.DEV && params.get('previewUser') === 'member')
-  const isGuestNews =
-    !isNotificationMember ||
-    (import.meta.env.DEV && params.get('previewNews') === 'guest')
+  const isGuestNews = !isAuthenticated
   const showNavigation =
     !isNotifications ||
     (isGuestNews && params.get('tab') !== 'notice' && !params.get('notice'))

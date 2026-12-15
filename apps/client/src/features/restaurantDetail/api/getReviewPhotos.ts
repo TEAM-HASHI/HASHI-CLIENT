@@ -21,6 +21,7 @@ export const getReviewPhotos = async ({
     {
       searchParams: { selectedReviewImageId: reviewImageId },
       signal,
+      refreshExpiringToken: true,
       cache: 'no-store',
     },
   )

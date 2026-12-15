@@ -19,6 +19,9 @@ storybook-static
 .DS_Store
 *.local
 .env
+# Native Firebase client configuration is supplied through EAS file variables.
+google-services.json
+GoogleService-Info.plist
 .env.*
 !.env.example
 .serena/

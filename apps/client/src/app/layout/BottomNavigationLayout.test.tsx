@@ -167,8 +167,8 @@ it.each([
   ['/notifications?tab=notice', false, false],
   ['/notifications/?tab=notice', false, false],
   ['/notifications?tab=notice&notice=1', false, false],
-  ['/notifications?previewUser=member', false, false],
-  ['/notifications?previewNews=guest', true, true],
+  ['/notifications?previewUser=member', false, true],
+  ['/notifications?previewNews=guest', true, false],
   ['/', false, true],
 ] as const)(
   'bottom menu on %s (authenticated: %s) is visible: %s',

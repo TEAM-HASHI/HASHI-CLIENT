@@ -1,6 +1,13 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { createRef } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import {
+  cleanup,
+  fireEvent,
+  render as renderComponent,
+  screen,
+} from '@testing-library/react'
+import { createRef, type ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { RestaurantReviewSection } from '@/features/restaurantDetail/components/RestaurantReviewSection'
@@ -9,6 +16,21 @@ import type {
   RestaurantReview,
 } from '@/features/restaurantDetail/types/restaurantDetail'
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
+
+vi.mock('@/features/restaurantDetail/api/blockReviewAuthor', () => ({
+  blockReviewAuthor: vi.fn(),
+}))
+
+const render = (element: ReactElement) => {
+  const client = new QueryClient()
+  return renderComponent(element, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>
+    ),
+  })
+}
 
 const DEFAULT_RATING_DISTRIBUTION: RestaurantRatingDistribution = {
   five: 8,
@@ -49,6 +71,7 @@ const renderReviewSection = ({
 } = {}) =>
   render(
     <RestaurantReviewSection
+      restaurantId="10"
       hasMoreReviews={hasMoreReviews}
       isReviewListLoading={isReviewListLoading}
       loadMoreRef={createRef<HTMLDivElement>()}
@@ -90,6 +113,7 @@ describe('RestaurantReviewSection', () => {
   it('renders a load-more sentinel only when more reviews exist', () => {
     const { rerender } = render(
       <RestaurantReviewSection
+        restaurantId="10"
         hasMoreReviews={false}
         isReviewListLoading={false}
         loadMoreRef={createRef<HTMLDivElement>()}
@@ -110,6 +134,7 @@ describe('RestaurantReviewSection', () => {
 
     rerender(
       <RestaurantReviewSection
+        restaurantId="10"
         hasMoreReviews
         isReviewListLoading={false}
         loadMoreRef={createRef<HTMLDivElement>()}

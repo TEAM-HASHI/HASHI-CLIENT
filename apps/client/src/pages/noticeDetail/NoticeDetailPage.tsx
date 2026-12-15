@@ -1,12 +1,10 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { getNoticeDetail } from '@/features/notice/api/getNoticeDetail'
-import { noticeQueryKeys } from '@/features/notice/noticeQueryKeys'
+import { useNoticeDetailQuery } from '@/features/notice/hooks/useNoticeDetailQuery'
 import { formatNoticeLastUpdatedDate } from '@/features/notice/utils/formatNoticeDate'
 import { NotFoundPage } from '@/pages/notFound'
 import { NoticeAttachmentImage } from '@/features/notice/components/NoticeAttachmentImage'
@@ -32,11 +30,7 @@ export const NoticeDetailPage = () => {
   const params = useParams<{ noticeId: string }>()
   const noticeId = parseNoticeId(params.noticeId)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const noticeQuery = useQuery({
-    queryKey: noticeQueryKeys.detail(noticeId),
-    queryFn: () => getNoticeDetail(noticeId as number),
-    enabled: noticeId !== null,
-  })
+  const noticeQuery = useNoticeDetailQuery(noticeId)
   const returnToNotices = () => {
     void navigate(ROUTES.notices, { replace: true })
     return 'navigating' as const

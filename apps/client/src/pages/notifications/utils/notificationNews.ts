@@ -1,5 +1,5 @@
 import type {
-  NewsNotificationTypes,
+  NewsNotificationSelectionTypes,
   NotificationDestinationTypes,
 } from '@/pages/notifications/types'
 
@@ -27,46 +27,59 @@ export const formatNotificationTime = (
     .join('.')
 }
 
+export interface NotificationCurrentTarget {
+  reservationStatus?: string
+  paymentDeadline?: string | null
+  reviewable?: boolean
+  restaurantId?: number
+  now?: number
+}
+
 export const getNotificationDestination = (
-  notification: NewsNotificationTypes,
+  notification: NewsNotificationSelectionTypes,
+  target: NotificationCurrentTarget = {},
 ): NotificationDestinationTypes => {
-  switch (notification.kind) {
-    case 'pointsGranted':
-      return { kind: 'mypage' }
-    case 'alternativeReservationUnavailable':
-      return {
-        kind: 'reservationDetail',
-        reservationId: notification.reservationId,
-      }
-    case 'reservationUnavailable':
-      return {
-        kind: 'reservationAlternatives',
-        reservationId: notification.reservationId,
-      }
-    case 'paymentRequested':
-    case 'paymentReminder':
-      return {
-        kind:
-          notification.paymentState === 'awaiting'
-            ? 'paymentInfo'
-            : 'reservationDetail',
-        reservationId: notification.reservationId,
-      }
-    case 'reviewRequested':
-      return notification.isReviewWritten
-        ? {
-            kind: 'reservationDetail',
-            reservationId: notification.reservationId,
-          }
-        : {
-            kind: 'reviewWrite',
-            reservationId: notification.reservationId,
-            restaurantId: notification.restaurantId,
-          }
-    default:
-      return {
-        kind: 'reservationDetail',
-        reservationId: notification.reservationId,
-      }
+  if (notification.kind === 'pointsGranted') return { kind: 'mypage' }
+  const reservationId = notification.targetId
+  if (
+    !Number.isSafeInteger(reservationId) ||
+    reservationId === null ||
+    reservationId <= 0
+  )
+    throw new Error('Missing notification target')
+  if (
+    notification.kind === 'canceledByUser' ||
+    notification.kind === 'canceledByRestaurant' ||
+    notification.kind === 'paymentExpired'
+  )
+    return { kind: 'canceledReservations' }
+  const id = String(reservationId)
+  if (notification.kind === 'alternativeReservationUnavailable')
+    return { kind: 'reservationFailure', reservationId: id }
+  if (notification.kind === 'reservationUnavailable')
+    return { kind: 'reservationAlternatives', reservationId: id }
+  if (
+    notification.kind === 'paymentRequested' ||
+    notification.kind === 'paymentReminder'
+  ) {
+    const awaiting =
+      target.reservationStatus === 'AWAITING_PAYMENT' &&
+      !!target.paymentDeadline &&
+      Date.parse(target.paymentDeadline) > (target.now ?? Date.now())
+    return {
+      kind: awaiting ? 'paymentInfo' : 'reservationDetail',
+      reservationId: id,
+    }
   }
+  if (
+    notification.kind === 'reviewRequested' &&
+    target.reviewable &&
+    target.restaurantId
+  )
+    return {
+      kind: 'reviewWrite',
+      reservationId: id,
+      restaurantId: String(target.restaurantId),
+    }
+  return { kind: 'reservationDetail', reservationId: id }
 }

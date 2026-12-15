@@ -16,6 +16,7 @@ import { ROUTES } from '@/app/router/path'
 import { reservationCompletionQueryKeys } from '@/features/reservation/queries/reservationCompletion'
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { createReservation } from '@/pages/reservationRequest/api/createReservation'
+import { rebookReservation } from '@/pages/reservationRequest/api/rebookReservation'
 import { ReservationRequestPage } from '@/pages/reservationRequest/ReservationRequestPage'
 
 const { mockLocationState, mockNavigate } = vi.hoisted(() => ({
@@ -39,12 +40,16 @@ vi.mock('react-router-dom', async () => {
 vi.mock('@/pages/reservationRequest/api/createReservation', () => ({
   createReservation: vi.fn(),
 }))
+vi.mock('@/pages/reservationRequest/api/rebookReservation', () => ({
+  rebookReservation: vi.fn(),
+}))
 
 vi.mock('@/features/point/api/getMyPointBalance', () => ({
   getMyPointBalance: vi.fn().mockResolvedValue({ availablePoint: 7_000 }),
 }))
 
 const mockedCreateReservation = vi.mocked(createReservation)
+const mockedRebookReservation = vi.mocked(rebookReservation)
 
 const reservationDraft = {
   restaurantId: '10',
@@ -102,6 +107,7 @@ describe('ReservationRequestPage', () => {
     mockLocationState.current = reservationDraft
     mockedCreateReservation.mockReset()
     mockedCreateReservation.mockResolvedValue(completionResponse)
+    mockedRebookReservation.mockReset()
   })
 
   afterEach(() => {
@@ -347,6 +353,46 @@ describe('ReservationRequestPage', () => {
       })
     })
   })
+
+  it.each(['REQUESTED', 'CANCELED'] as const)(
+    'handles a %s rebook response without treating cancellation as completion',
+    async (reservationStatus) => {
+      mockLocationState.current = {
+        ...reservationDraft,
+        rebook: {
+          reservationId: '12',
+          rejectedTimes: [],
+          rebookToken: 'consumed-token',
+        },
+      }
+      const response = { ...completionResponse, reservationStatus }
+      mockedRebookReservation.mockResolvedValue(response)
+      const queryClient = renderPage()
+      queryClient.setQueryData(
+        reservationCompletionQueryKeys.detail(31),
+        completionResponse,
+      )
+      fireEvent.click(screen.getByRole('button', { name: '예약 요청' }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: '예약',
+        }),
+      )
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith(
+          reservationStatus === 'CANCELED'
+            ? '/reservations/12/alternatives'
+            : '/reservations/31/complete',
+          { replace: true },
+        ),
+      )
+      expect(
+        queryClient.getQueryData(reservationCompletionQueryKeys.detail(31)),
+      ).toEqual(reservationStatus === 'CANCELED' ? undefined : response)
+      expect(mockedCreateReservation).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    },
+  )
 
   it('keeps the confirm dialog, draft and used points when reservation creation fails', async () => {
     mockedCreateReservation.mockRejectedValue(new Error('request failed'))
