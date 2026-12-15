@@ -73,4 +73,47 @@ describe('마이페이지 이벤트 배너', () => {
     tick(3000)
     expect(slides[0]).toHaveAttribute('data-current')
   })
+  it('영역 밖으로 드래그해도 멈추고 영역 밖에서 놓으면 자동 순환을 재개한다', () => {
+    vi.useFakeTimers()
+    render(
+      <MypageEventBanner banners={banners.slice(0, 2)} onNavigate={vi.fn()} />,
+    )
+    const region = screen.getByRole('region')
+    const slides = screen.getAllByRole('group')
+    fireEvent.pointerDown(region)
+    fireEvent.pointerLeave(region)
+    act(() => vi.advanceTimersByTime(4000))
+    expect(slides[0]).toHaveAttribute('data-current')
+    fireEvent.pointerUp(window)
+    act(() => vi.advanceTimersByTime(2999))
+    expect(slides[0]).toHaveAttribute('data-current')
+    act(() => vi.advanceTimersByTime(1))
+    expect(slides[1]).toHaveAttribute('data-current')
+  })
+  it('링크와 자동 재생 없이도 키보드로 모든 배너를 순환한다', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    )
+    const onNavigate = vi.fn()
+    render(
+      <MypageEventBanner
+        banners={banners.slice(0, 2)}
+        onNavigate={onNavigate}
+      />,
+    )
+    const region = screen.getByRole('region')
+    const slides = screen.getAllByRole('group')
+    expect(region).toHaveAttribute('tabindex', '0')
+    act(() => vi.advanceTimersByTime(4000))
+    expect(slides[0]).toHaveAttribute('data-current')
+    fireEvent.keyDown(region, { key: 'ArrowRight' })
+    expect(slides[1]).toHaveAttribute('data-current')
+    fireEvent.keyDown(region, { key: 'ArrowRight' })
+    expect(slides[0]).toHaveAttribute('data-current')
+    fireEvent.keyDown(region, { key: 'ArrowLeft' })
+    expect(slides[1]).toHaveAttribute('data-current')
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
 })

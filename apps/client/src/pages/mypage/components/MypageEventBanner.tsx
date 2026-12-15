@@ -40,6 +40,19 @@ const BannerSlides = ({ banners, onNavigate }: Props) => {
   const current = Math.min(index, count - 1)
 
   useEffect(() => {
+    if (!dragging) return
+    const stopDragging = () => setDragging(false)
+    window.addEventListener('pointerup', stopDragging)
+    window.addEventListener('pointercancel', stopDragging)
+    window.addEventListener('blur', stopDragging)
+    return () => {
+      window.removeEventListener('pointerup', stopDragging)
+      window.removeEventListener('pointercancel', stopDragging)
+      window.removeEventListener('blur', stopDragging)
+    }
+  }, [dragging])
+
+  useEffect(() => {
     if (dragging || focused || count < 2) return
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (motion?.matches) return
@@ -53,10 +66,15 @@ const BannerSlides = ({ banners, onNavigate }: Props) => {
       aria-label="이벤트 배너"
       index={current}
       onIndexChange={setIndex}
+      tabIndex={count > 1 ? 0 : undefined}
+      aria-keyshortcuts={count > 1 ? 'ArrowLeft ArrowRight' : undefined}
+      onKeyDown={(e) => {
+        if (count < 2 || e.altKey || e.ctrlKey || e.metaKey) return
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        setIndex((current + (e.key === 'ArrowRight' ? 1 : count - 1)) % count)
+      }}
       onPointerDown={() => setDragging(true)}
-      onPointerUp={() => setDragging(false)}
-      onPointerCancel={() => setDragging(false)}
-      onPointerLeave={() => setDragging(false)}
       onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
       onBlur={() => setFocused(false)}
     >
