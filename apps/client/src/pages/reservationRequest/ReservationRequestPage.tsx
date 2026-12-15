@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import {
+  getReservationAlternativesPath,
   getReservationCompletePath,
   getRestaurantReservationNewPath,
 } from '@/app/router/routePaths'
@@ -109,11 +110,28 @@ const ReservationRequestContent = ({
       {
         onSuccess: (response) => {
           const { reservationId } = response
+          setIsConfirmOpen(false)
+          if (
+            reservationDraft.source !== 'anywhere' &&
+            reservationDraft.rebook &&
+            response.reservationStatus === 'CANCELED'
+          ) {
+            queryClient.removeQueries({
+              queryKey: reservationCompletionQueryKeys.detail(reservationId),
+              exact: true,
+            })
+            navigate(
+              getReservationAlternativesPath(
+                reservationDraft.rebook.reservationId,
+              ),
+              { replace: true },
+            )
+            return
+          }
           queryClient.setQueryData(
             reservationCompletionQueryKeys.detail(reservationId),
             response,
           )
-          setIsConfirmOpen(false)
           navigate(getReservationCompletePath(String(reservationId)), {
             replace: true,
           })

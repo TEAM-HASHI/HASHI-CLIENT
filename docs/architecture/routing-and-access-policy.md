@@ -88,6 +88,7 @@
 | 예약 요청 페이지      | `/reservations/request`                             |                                                                                                                                                           |
 | 예약 정보 페이지      | `/my-reservations`                                  | 진행 중, 방문 예정, 방문 완료, 예약 취소 chip 상태에 따라 카드 디자인과 데이터가 달라지는 단일 페이지입니다.                                              |
 | 예약 상세 페이지      | `/reservations/:reservationId`                      |                                                                                                                                                           |
+| 예약 대안 페이지      | `/reservations/:reservationId/alternatives`         | 예약 실패 후 대안 식당과 다른 시간 재요청을 안내합니다. 같은 경로에서 만료 안내일 때만 하단 탭을 표시합니다.                                              |
 | 예약 요청 완료 페이지 | `/reservations/:reservationId/complete`             | 예약 생성 성공 직후 replace 진입하며, `확인 완료`·브라우저 뒤로가기는 홈으로 replace 이동합니다. 생성 응답이 없는 직접 진입·새로고침도 홈으로 이동합니다. |
 
 ## Auth Gate Policy

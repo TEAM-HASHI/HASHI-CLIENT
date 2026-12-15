@@ -207,6 +207,17 @@ RestaurantReservationNewPage
 - auth redirect:
   - unauthenticated users redirect to `ROUTES.loginRequired` through `AuthOnlyRoute`
 
+## Prefill And Rebook
+
+예약 실패 대안 화면과 식당 상세가 `location.state.reservationPrefill`(`ReservationFormPrefill`)로 폼을 미리 채운다.
+
+- 우선순위: 기존 초안 복원(`checkIsReservationRequestDraft`) > prefill. prefill의 `restaurantId`가 현재 식당과 같을 때만 쓴다.
+- prefill 값: 예약자 이름(있을 때), 인원, 요청사항(있을 때), 날짜, 시간(있을 때).
+- 선택할 수 없는 날짜(오늘 이전, 3개월 초과, 영업하지 않는 요일)이면 날짜와 시간 없이 시작하고 달력은 이번 달을 보여준다. 시간이 그 날짜의 슬롯이 아니거나 거절된 시간이면 시간만 비운다.
+- `rebook`(재요청)이 있으면 `rebook.rejectedTimes`(`YYYY-MM-DDTHH:mm:ss`)를 분 단위로 비교해 같은 날짜의 해당 슬롯만 비활성화하고 선택하지 못하게 한다. 다른 날짜의 같은 시간은 선택할 수 있다. 거절된 시간이 있는 날짜에는 선택 제한 안내를 표시한다.
+- 제출 시 만드는 초안에 `rebook`을 그대로 담아 폼 -> 요청 화면 -> 뒤로가기 복원 후에도 거절된 슬롯이 계속 비활성화된다.
+- 개발 서버 OpenAPI를 기준으로 연동합니다. 실제 예약 생성은 별도 QA에서 확인합니다.
+
 ## Verification
 
 - [ ] 요청사항을 1000자까지만 입력할 수 있고 글자 수 counter가 표시된다.

@@ -27,6 +27,8 @@ HASHI-PLAN `8dd94df`의 NOTIFICATION_NOTICE, 최신 user OpenAPI의 NoticeListRe
 
 ## UI states / navigation
 
+- 일반 예약 진행 불가 소식과 푸시는 `/reservations/:reservationId/alternatives`로 이동한다. 대안 식당 예약 실패는 기존 `/reservations/:reservationId/failure`를 유지한다.
+
 - 조회 전·진행 중은 기존 LoadingScreen, 최초·상세 실패는 `정보를 불러오는 중 문제가 발생했어요.`와 `다시 시도하기`를 표시한다.
 - 추가 조회와 목록 재조회 중에는 하단 감지를 중지하고, 완료 후 다시 감지해 추가 조회가 멈추지 않도록 한다. 추가 조회 실패 시 기존 목록 아래 재시도를 제공한다. API가 빈 목록을 반환하면 기존 공지 화면과 같은 `등록된 공지사항이 없어요.` 문구만 표시하되, 비어 있는 캐시를 재조회하다 실패하면 오류·재시도를 제공한다.
 - 잘못된 ID 및 현재 진입에서 확정된 상세 HTTP 404는 `확인할 수 없는 공지예요` 토스트를 한 번 표시하고 목록으로 replace한다. 해당 캐시 항목을 제외하고 목록을 갱신한다. 5xx·네트워크 오류를 삭제된 공지로 처리하지 않는다.

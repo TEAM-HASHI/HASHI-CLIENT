@@ -103,6 +103,13 @@ const {
 7. 사용자가 auth gate에서 카카오 로그인을 선택하면 현재 location 기반 path를 OAuth redirect 대상으로 전달한다.
 8. 지도에서 예약·리뷰 작성 화면으로 이동하기 전에 현재 지도 history에 일회성 복귀 표시를 남긴다. 상세 탭·스크롤·리뷰 정렬 복원은 지도 페이지의 책임이다.
 
+## Reservation Prefill Forwarding
+
+- 예약 실패 대안 화면에서 대안 식당 상세로 올 때 `location.state.reservationPrefill`이 함께 온다.
+- `onPressReservation`은 `getReservationFormPrefill(location.state)`가 있고 `restaurantId`가 이 식당과 같으면 `{ state: { reservationPrefill } }`와 함께 예약 route로 이동한다. 그렇지 않으면 기존처럼 state 없이 이동한다.
+- `onPressMenuItem`도 같은 조건의 prefill이 있으면 메뉴 상세 route state에 `reservationPrefill`을 함께 담아 메뉴 상세를 거쳐도 유지한다.
+- 서버(HASHI-SERVER#340)가 아직 배포되지 않아 실제 서버와는 검증하지 못했다.
+
 ## Side Effects
 
 - API 호출: 리뷰 작성 시 `useRestaurantReviewWriteNavigation`을 통해 방문 완료 예약을 조회함

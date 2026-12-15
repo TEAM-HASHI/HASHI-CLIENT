@@ -216,6 +216,14 @@ Figma의 예약 안내 문구를 page copy로 노출한다.
   - 어디든 예약 식당 이미지 fallback은 HDS `HashiPlaceholderIcon` 사용
   - `@hashi/hds-icons`에 `HashiPointMarkIcon`, `HashiPlaceholderIcon` 추가
 
+## Rebook Submit
+
+- 초안(`RestaurantReservationRequestDraft`)에 `rebook`이 있으면 확인 모달의 최종 요청이 `POST /api/v1/reservations/{rebook.reservationId}/rebook`(`api/rebookReservation.ts`)으로 간다. 없으면 기존 `createReservation`이다.
+- 본문: `reservedAt`(`<date>T<time>:00`), `usedPoint`, `amount`(`reservationFee - usedPoint`), `reserverName`, `adultCount`, `teenCount`, `childCount`, 비어 있지 않은 `requestNote`, 있을 때만 `rebookToken`.
+- 응답은 `createReservation`과 같은 `ReservationResponse`이며 `reservationId`가 없으면 오류로 본다. 재요청 응답이 `CANCELED`이면 해당 완료 캐시를 제거하고 원래 실패 예약의 대안 화면으로 replace 이동한다. 사용자는 기존 `rebook/start` 흐름으로 새 작성 증명을 받는다. 그 외 성공 응답은 기존 완료 캐시와 완료 화면 이동을 유지한다.
+- 오류 코드 `RESERVATION-012`(이미 다른 조건으로 다시 예약), `RESERVATION-013`(재예약 가능 기간 경과), `RESERVATION-014`(이전에 예약이 어려웠던 날짜와 시간)는 `errorCatalog`의 메시지를 토스트로 보여 준다. 그 밖의 오류는 기존 일반 토스트를 쓴다.
+- 개발 서버 OpenAPI를 기준으로 연동합니다. 실제 예약 생성은 별도 QA에서 확인합니다.
+
 ## Verification
 
 - 유효한 `location.state` 기반으로 예약 정보가 렌더링된다.

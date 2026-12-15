@@ -18,7 +18,7 @@ RN은 HASHIPush/1, hashi:push:v1 ready/ack 계약으로 현재 문서에 준비�
 | 선택 실패             | 오류/명시적 재시도 또는 소식 목록 보기              | 성공으로 ACK하지 않으며 늦은 응답·다른 계정·화면 이탈 시 이동 금지.                                                                                                   |
 | 선택 완료/명시적 닫기 | 원래 entry의 클릭 의도·세션 표식 제거 후 ACK        | 뒤로/앞으로 이동이 클릭을 재실행하지 않는다. 이전 클릭 ACK가 최신 클릭을 지우지 않는다.                                                                               |
 
-입금 안내는 `/reservations/:reservationId/payment`, 일반 예약 진행 불가의 대안 화면은 comingSoon fallback, 대안 예약 실패는 `/reservations/:reservationId/failure`로 연결하며 현재 HASHI-301 resolver를 재사용한다. 해당 화면 티켓이 연결되면 앱 내 선택과 푸시가 함께 바뀐다. 임의의 두 번째 목적지 매핑을 만들지 않는다. 공유 onSelect의 push 모드는 읽음 5xx·네트워크·timeout 실패에서 목적지 조회·ACK를 보류하고 재시도 화면을 유지한다. 목록 모드의 일시 오류 후 이동 정책은 그대로 유지한다.
+입금 안내는 `/reservations/:reservationId/payment`, 일반 예약 진행 불가의 대안 화면은 `/reservations/:reservationId/alternatives`, 대안 예약 실패는 `/reservations/:reservationId/failure`로 연결하며 현재 HASHI-301 resolver를 재사용한다. 임의의 두 번째 목적지 매핑을 만들지 않는다. 공유 onSelect의 push 모드는 읽음 5xx·네트워크·timeout 실패에서 목적지 조회·ACK를 보류하고 재시도 화면을 유지한다. 목록 모드의 일시 오류 후 이동 정책은 그대로 유지한다.
 
 개인 소식 푸시 선택 실패 화면에서 탭을 바꾸면 선택한 탭 URL과 푸시 의도 제거를 한 번의 replace 이동으로 반영하고 현재 클릭을 ACK한다. 서비스 공지 탭 한 번으로 해당 목록을 표시한다.
 

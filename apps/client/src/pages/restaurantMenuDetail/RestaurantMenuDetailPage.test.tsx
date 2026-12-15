@@ -33,7 +33,9 @@ const { mockParams } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { source?: 'today' | 'detail' | 'map' } | undefined,
+    state: undefined as
+      | { source?: 'today' | 'detail' | 'map'; reservationPrefill?: unknown }
+      | undefined,
   },
 }))
 const { mockAuthStore } = vi.hoisted(() => ({
@@ -165,6 +167,13 @@ const renderPage = () => {
       </ErrorBoundary>
     </QueryClientProvider>,
   )
+}
+
+const reservationPrefill = {
+  restaurantId: '10',
+  guests: { adult: 2, teen: 0, child: 0 },
+  date: '2030-08-01',
+  time: '18:00',
 }
 
 describe('RestaurantMenuDetailPage', () => {
@@ -700,6 +709,25 @@ describe('RestaurantMenuDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       '/restaurants/10/reservations/new',
     )
+  })
+
+  it('forwards the reservation prefill for the same restaurant', async () => {
+    mockAuthStore.isAuthenticated = true
+    mockLocationStore.state = { source: 'detail', reservationPrefill }
+
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: '예약하기' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith(
+      '/restaurants/10/reservations/new',
+      { state: { reservationPrefill } },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /쇼유라멘/ }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/restaurants/10/menus/101', {
+      replace: true,
+      state: { source: 'detail', reservationPrefill },
+    })
   })
 
   it('opens login bottom sheet for unauthenticated like action', async () => {

@@ -113,6 +113,10 @@
       "destination": "/private-noindex-shell.html"
     },
     {
+      "source": "/reservations/:reservationId/alternatives",
+      "destination": "/private-noindex-shell.html"
+    },
+    {
       "source": "/reservations/:reservationId",
       "destination": "/private-noindex-shell.html"
     },

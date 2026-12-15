@@ -115,6 +115,7 @@
   - `restaurantId`
   - `menuId`
   - `location.state.source`
+  - `location.state.reservationPrefill`: 이 식당의 prefill이면 예약하기·다른 메뉴·탭 이동 state에 그대로 이어 전달
 - server state:
   - restaurant summary
   - restaurant menu detail

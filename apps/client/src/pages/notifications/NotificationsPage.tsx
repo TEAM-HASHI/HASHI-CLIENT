@@ -24,6 +24,7 @@ import {
 
 import { ROUTES } from '@/app/router/path'
 import {
+  getReservationAlternativesPath,
   getReservationDetailPath,
   getReservationFailurePath,
   getReservationPaymentInfoPath,
@@ -193,7 +194,9 @@ const NotificationsContent = () => {
         })
         break
       case 'reservationAlternatives':
-        navigate(ROUTES.comingSoon, { state })
+        navigate(getReservationAlternativesPath(destination.reservationId), {
+          state,
+        })
         break
     }
   }

@@ -41,6 +41,7 @@ export const ROUTES = {
   reservationFailure: '/reservations/:reservationId/failure',
   reservationPaymentInfo: '/reservations/:reservationId/payment',
   reservationComplete: '/reservations/:reservationId/complete',
+  reservationAlternatives: '/reservations/:reservationId/alternatives',
   loginRequired: '/login-required',
   kakaoOAuthCallback: '/oauth/callback/kakao',
 } as const

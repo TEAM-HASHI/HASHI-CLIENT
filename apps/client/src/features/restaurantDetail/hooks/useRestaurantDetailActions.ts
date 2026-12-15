@@ -14,6 +14,7 @@ import {
 } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useAuthStatus } from '@/shared/hooks'
+import { getReservationFormPrefill } from '@/features/reservation/reservationDraft'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
 import { getPageScrollY } from '@/shared/utils/pageScroll'
 
@@ -41,6 +42,9 @@ export const useRestaurantDetailActions = ({
   const { isAuthenticated } = useAuthStatus()
   const { startKakaoOAuth } = useKakaoOAuthStart()
   const [isAuthGateOpen, setIsAuthGateOpen] = useState(false)
+  const locationPrefill = getReservationFormPrefill(location.state)
+  const reservationPrefill =
+    locationPrefill?.restaurantId === restaurantId ? locationPrefill : undefined
   const requireAuth = onAuthRequired ?? (() => setIsAuthGateOpen(true))
   const preserveMapDetail = () => {
     if (menuDetailSource === 'map')
@@ -87,6 +91,14 @@ export const useRestaurantDetailActions = ({
     }
 
     preserveMapDetail()
+
+    if (reservationPrefill) {
+      navigate(getRestaurantReservationNewPath(restaurantId), {
+        state: { reservationPrefill },
+      })
+      return
+    }
+
     navigate(getRestaurantReservationNewPath(restaurantId))
   }
 
@@ -107,7 +119,10 @@ export const useRestaurantDetailActions = ({
       })
     }
     navigate(getRestaurantMenuDetailPath(restaurantId, menuId), {
-      state: { source: menuDetailSource },
+      state: {
+        source: menuDetailSource,
+        ...(reservationPrefill ? { reservationPrefill } : {}),
+      },
     })
   }
 

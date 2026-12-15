@@ -27,7 +27,7 @@ const PRIVATE_NOINDEX_PATTERNS = [
   /^\/saved(?:\/collections\/(?:new|[^/]+(?:\/(?:edit|restaurants\/edit))?))?$/,
   /^\/mypage\/saved(?:\/[^/]+)?$/,
   /^\/profile\/edit$/,
-  /^\/reservations\/[^/]+\/(?:complete|payment|failure)$/,
+  /^\/reservations\/[^/]+\/(?:complete|alternatives|failure|payment)$/,
   /^\/mypage$/,
   /^\/mypage\/recent-restaurants$/,
   /^\/profile\/new$/,

@@ -217,6 +217,10 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.reservationComplete,
             element: lazyPages.reservationComplete(),
           },
+          {
+            path: ROUTES.reservationAlternatives,
+            element: lazyPages.reservationAlternatives(),
+          },
         ],
       },
       {

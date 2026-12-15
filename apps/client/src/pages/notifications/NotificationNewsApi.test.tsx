@@ -446,10 +446,10 @@ describe('news notification API', () => {
   )
   it.each([
     ['ALTERNATIVE_RESERVATION_FAILED', '/reservations/42/failure'],
-    ['RESERVATION_UNAVAILABLE', '/coming-soon'],
+    ['RESERVATION_UNAVAILABLE', '/reservations/42/alternatives'],
     ['REFUND_COMPLETED', '/reservations/42'],
   ] as const)(
-    'preserves the develop destination for %s after API selection',
+    'opens the destination for %s after API selection',
     async (type, path) => {
       startAuthenticatedSession('member', 1)
       listApi.mockImplementation(async () => ({
@@ -1099,7 +1099,7 @@ it('삭제된 푸시 읽음 404는 안내 후 ACK하고 소식 목록으로 돌�
 
 it.each([
   ['ALTERNATIVE_RESERVATION_FAILED', '/reservations/42/failure'],
-  ['RESERVATION_UNAVAILABLE', '/coming-soon'],
+  ['RESERVATION_UNAVAILABLE', '/reservations/42/alternatives'],
   ['REFUND_COMPLETED', '/reservations/42'],
 ])('푸시 %s도 목록과 같은 목적지 %s로 이동한다', async (type, pathname) => {
   startAuthenticatedSession('member', 1)
