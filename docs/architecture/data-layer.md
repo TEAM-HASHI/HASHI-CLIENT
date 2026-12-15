@@ -281,6 +281,12 @@ page-local에서 시작하고, page spec이나 PR에 "다른 page에서 재사�
   page-local에 둡니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
   `features/review/api`에 둡니다.
 
+## 공지 조회와 읽음 기록
+
+`features/notice`는 기존 공지 목록·상세와 알림의 서비스 공지가 공유하는 API·세션별 query·읽음 동기화를 소유한다. 공지 목록에는 회원별 `read`가 포함되므로 query key에 인증 session version을 포함한다.
+
+공지 상세 GET은 회원 조회 시 서버 읽음을 기록하는 계약이다. 목록에서 상세를 선조회하지 않으며, 캐시가 있어도 실제 상세 진입 시 재조회한다. 새 네트워크 조회가 성공한 현재 회원 세션에서만 공지 목록의 읽음을 갱신하고 목록을 stale 처리한다. 별도 읽음 mutation을 만들지 않으며 공지 읽음은 소식 알림의 홈 빨간 점에 영향을 주지 않는다.
+
 ## Query Key Rules
 
 - query key factory는 같은 도메인 안에서 named export로 관리합니다.
