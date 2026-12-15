@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { request } from '@/shared/api/request'
-import { uploadNoticeImage } from '@/pages/notices/api/noticeImageApi'
+import { uploadNoticeImage } from '@/shared/api/noticeImageApi'
 
 vi.mock('@/shared/api/request', () => ({ request: vi.fn() }))
 const mockedRequest = vi.mocked(request)

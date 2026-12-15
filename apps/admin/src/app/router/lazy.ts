@@ -60,6 +60,13 @@ export const lazyPages = {
       }),
     ),
   ),
+  EventBannersPage: lazy(() =>
+    import('@/pages/eventBanners/EventBannersPage').then(
+      ({ EventBannersPage }) => ({
+        default: EventBannersPage,
+      }),
+    ),
+  ),
   MagazinesPage: lazy(() =>
     import('@/pages/magazines/MagazinesPage').then(({ MagazinesPage }) => ({
       default: MagazinesPage,

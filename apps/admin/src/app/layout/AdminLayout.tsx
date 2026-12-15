@@ -44,6 +44,11 @@ const navigationItems = [
     icon: <MagazineIcon aria-hidden="true" className="size-5" />,
   },
   {
+    label: '이벤트 배너',
+    to: ROUTES.eventBanners,
+    icon: <HashiPointMarkIcon aria-hidden="true" className="size-5" />,
+  },
+  {
     label: '공지사항 관리',
     to: ROUTES.notices,
     icon: <WarningTriangleDarkIcon aria-hidden="true" className="size-5" />,

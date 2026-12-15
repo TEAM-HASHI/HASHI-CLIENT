@@ -5,7 +5,7 @@ import { Button, IconButton } from '@hashi/hds-ui'
 import {
   uploadNoticeImage,
   validateNoticeImage,
-} from '@/pages/notices/api/noticeImageApi'
+} from '@/shared/api/noticeImageApi'
 import { noticeErrorMessage } from '@/pages/notices/noticeForm'
 
 export interface NoticeImageItem {
