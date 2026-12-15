@@ -47,6 +47,8 @@ Jira: [HASHI-290](https://siksa.atlassian.net/browse/HASHI-290) (2차 스프린�
 - [x] 내 초대코드와 `복사` 버튼을 보여주고, 누르면 서버가 준 `inviteCode`를 클립보드에 복사한 뒤 `코드가 복사되었어요!` 토스트를 띄운다.
 - [x] `초대 링크 공유`를 누르면 서버가 준 `inviteLink`로 OS 공유 시트(`navigator.share`)를 연다. 공유가 성공하면 `전송이 완료되었어요!` 토스트를 띄운다. 사용자가 시트를 닫으면 복사나 토스트 없이 화면을 유지한다.
 - [x] 공유를 지원하지 않거나 취소 외의 이유로 실패하면 초대 링크를 복사한 뒤 `링크가 복사되었어요!` 토스트를 띄운다.
+- [x] 공유·복사 중에는 두 버튼을 모두 비활성화하고 같은 클릭에서 연속 호출돼도 작업을 하나만 실행한다. 성공·실패·취소로 작업이 끝나면 다시 사용할 수 있다.
+- [x] 헤더/앱 뒤로가기, 화면 이탈 또는 인증 세션 변경 이후 이전 작업 결과는 토스트를 띄우거나 링크 복사를 새로 시작하지 않는다. 이미 시작한 OS 공유나 클립보드 쓰기를 취소할 수 있다고 보장하지 않는다.
 - [x] 코드·링크 복사에 실패하면 `복사하지 못했어요. 다시 시도해주세요.` 토스트를 띄운다. 같은 버튼을 다시 눌러 재시도한다.
 - [x] `포인트는 이렇게 받아요!` 3단계 안내를 보여준다.
 - [x] 내 초대 정보를 `GET /api/v1/users/me/invite`(`features/friendInvite`)로 조회한다. 응답에 `inviteCode` 또는 `inviteLink`가 없으면 오류로 처리한다.
@@ -78,3 +80,18 @@ Jira: [HASHI-290](https://siksa.atlassian.net/browse/HASHI-290) (2차 스프린�
 ## SEO
 
 - 사용자 전용 페이지이므로 noindex/nofollow이며 private noindex shell rewrite로 직접 진입·새로고침을 지원한다. sitemap에는 포함하지 않는다.
+
+## Data Dependencies
+
+- `useMyInviteQuery`: auth session version을 포함하는 `friendInviteQueryKeys.myInvite(version)`로 현재 회원의 초대 정보만 조회한다. API와 query key 계약은 유지한다.
+- 조회 중·실패·성공 상태는 기존 로딩/AsyncBoundary/초대 정보 화면으로 표시한다.
+
+## State
+
+- 공유·복사 작업은 페이지 내부의 동기 잠금과 `isPending` 상태로 중복 실행을 막는다. 전역/HDS 상태로 승격하지 않는다.
+- 작업 시작 시 auth session version을 캡처하고 완료·fallback 시 현재 페이지 수명과 세션을 검사한다.
+
+## Verification
+
+- 페이지 테스트: 코드·링크 복사, 공유 성공/취소/실패, 동시 클릭 잠금/해제, 화면 이탈 후 늦은 결과, 로그아웃·계정 변경 후 fallback 차단을 검증한다.
+- API 모듈과 OS 공유/클립보드 경계를 모킹하며 실제 외부 메시지를 보내지 않는다.

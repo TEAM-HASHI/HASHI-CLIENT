@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { showToast } from '@hashi/hds-ui'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,6 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
 import { getMyInvite } from '@/features/friendInvite'
 import { FriendInvitePage } from '@/pages/friendInvite/FriendInvitePage'
+import {
+  clearAuthSession,
+  startAuthenticatedSession,
+} from '@/shared/auth/authSession'
 import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { copyTextToClipboard } from '@/shared/utils'
 
@@ -247,4 +252,159 @@ describe('FriendInvitePage', () => {
     expect(await screen.findByText('HASHI7A2')).toBeInTheDocument()
     expect(getMyInvite).toHaveBeenCalledTimes(2)
   })
+
+  it('공유 중 다시 누르거나 코드를 복사해도 작업을 중복 실행하지 않는다', async () => {
+    let cancel!: (reason: unknown) => void
+    const share = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<void>((_, reject) => {
+          cancel = reject
+        }),
+      )
+      .mockRejectedValue(
+        new DOMException('already sharing', 'InvalidStateError'),
+      )
+    setShare(share)
+    renderPage()
+    const button = await screen.findByRole('button', { name: '초대 링크 공유' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: '복사' }))
+    expect(button).toBeDisabled()
+    expect(screen.getByRole('button', { name: '복사' })).toBeDisabled()
+    await act(async () => {
+      cancel(new DOMException('canceled', 'AbortError'))
+    })
+    expect(share).toHaveBeenCalledTimes(1)
+    expect(copyTextToClipboard).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+    expect(button).toBeEnabled()
+  })
+
+  it('코드 복사 중에는 재복사와 공유를 막고 완료 후 다시 사용할 수 있다', async () => {
+    let finish!: (copied: boolean) => void
+    vi.mocked(copyTextToClipboard).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const share = vi.fn().mockResolvedValue(undefined)
+    setShare(share)
+    renderPage()
+    const button = await screen.findByRole('button', { name: '복사' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: '초대 링크 공유' }))
+    expect(button).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: '초대 링크 공유' }),
+    ).toBeDisabled()
+    await act(async () => {
+      finish(true)
+    })
+    expect(copyTextToClipboard).toHaveBeenCalledTimes(1)
+    expect(share).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledTimes(1)
+    expect(button).toBeEnabled()
+  })
+
+  it.each(['success', 'failure'] as const)(
+    '화면을 벗어난 뒤 늦은 공유 %s는 토스트나 링크 복사를 만들지 않는다',
+    async (outcome) => {
+      let finish!: () => void
+      let fail!: (reason: unknown) => void
+      const share = vi.fn().mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          finish = resolve
+          fail = reject
+        }),
+      )
+      setShare(share)
+      const view = renderPage()
+      fireEvent.click(
+        await screen.findByRole('button', { name: '초대 링크 공유' }),
+      )
+      view.unmount()
+      await act(async () => {
+        if (outcome === 'success') finish()
+        else fail(new Error('late failure'))
+      })
+      expect(copyTextToClipboard).not.toHaveBeenCalled()
+      expect(showToast).not.toHaveBeenCalled()
+    },
+  )
+
+  it('화면을 벗어난 뒤 완료된 코드 복사는 다른 화면에 토스트를 띄우지 않는다', async () => {
+    let finish!: (copied: boolean) => void
+    vi.mocked(copyTextToClipboard).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const view = renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '복사' }))
+    view.unmount()
+    await act(async () => {
+      finish(true)
+    })
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it.each(['logout', 'account-change'] as const)(
+    '%s 후 이전 회원의 공유 실패는 초대 링크를 복사하지 않는다',
+    async (change) => {
+      let fail!: (reason: unknown) => void
+      setShare(
+        vi.fn().mockReturnValue(
+          new Promise<void>((_, reject) => {
+            fail = reject
+          }),
+        ),
+      )
+      renderPage()
+      fireEvent.click(
+        await screen.findByRole('button', { name: '초대 링크 공유' }),
+      )
+      await act(async () => {
+        if (change === 'logout') clearAuthSession()
+        else startAuthenticatedSession('other-test-member', 2)
+        fail(new Error('late share failure'))
+      })
+      expect(copyTextToClipboard).not.toHaveBeenCalled()
+      expect(showToast).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['header', 'native'] as const)(
+    '%s 뒤로가기 직후 늦은 공유 실패를 무시한다',
+    async (back) => {
+      let fail!: (reason: unknown) => void
+      setShare(
+        vi.fn().mockReturnValue(
+          new Promise<void>((_, reject) => {
+            fail = reject
+          }),
+        ),
+      )
+      if (back === 'native') {
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+          'HASHINavigation/1',
+        )
+        vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+      }
+      renderPage()
+      fireEvent.click(
+        await screen.findByRole('button', { name: '초대 링크 공유' }),
+      )
+      if (back === 'native') dispatchNativeBack()
+      else fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
+      expect(navigate).toHaveBeenCalledWith('/mypage', { replace: true })
+      await act(async () => {
+        fail(new Error('late failure during navigation'))
+      })
+      expect(copyTextToClipboard).not.toHaveBeenCalled()
+      expect(showToast).not.toHaveBeenCalled()
+    },
+  )
 })

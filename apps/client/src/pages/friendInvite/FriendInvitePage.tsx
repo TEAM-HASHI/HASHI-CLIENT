@@ -6,7 +6,7 @@ import {
   showToast,
   toastQueue,
 } from '@hashi/hds-ui'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -19,6 +19,7 @@ import {
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { useNativeBack } from '@/shared/navigation/nativeNavigation'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { copyTextToClipboard } from '@/shared/utils'
 
 const COPY_FAILED_MESSAGE = '복사하지 못했어요. 다시 시도해주세요.'
@@ -28,8 +29,10 @@ const copyWithToast = async (
   text: string,
   icon: ReactNode,
   successMessage: string,
+  isCurrent: () => boolean,
 ) => {
   const isCopied = await copyTextToClipboard(text)
+  if (!isCurrent()) return
 
   toastQueue.clear()
   showToast(
@@ -63,8 +66,36 @@ const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
 export const FriendInvitePage = () => {
   const navigate = useNavigate()
   const inviteQuery = useMyInviteQuery()
+  const active = useRef(true)
+  const pending = useRef(false)
+  const [isPending, setIsPending] = useState(false)
+
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
+
+  const runAction = async (
+    action: (isCurrent: () => boolean) => Promise<void>,
+  ) => {
+    if (!active.current || pending.current) return
+    pending.current = true
+    setIsPending(true)
+    const sessionVersion = getAuthSessionVersion()
+    const isCurrent = () =>
+      active.current && sessionVersion === getAuthSessionVersion()
+    try {
+      await action(isCurrent)
+    } finally {
+      pending.current = false
+      if (active.current) setIsPending(false)
+    }
+  }
 
   const handleBack = () => {
+    active.current = false
     void navigate(ROUTES.mypage, { replace: true })
     return 'navigating' as const
   }
@@ -77,35 +108,44 @@ export const FriendInvitePage = () => {
   const { inviteCode, inviteLink } = inviteQuery.data
 
   const handleCopyCode = () =>
-    copyWithToast(
-      inviteCode,
-      <CopyIcon className="size-6" />,
-      '코드가 복사되었어요!',
+    runAction((isCurrent) =>
+      copyWithToast(
+        inviteCode,
+        <CopyIcon className="size-6" />,
+        '코드가 복사되었어요!',
+        isCurrent,
+      ),
     )
 
-  const handleShareLink = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'HASHI 친구 초대',
-          text: '친구도 나도 각각 4,000P',
-          url: inviteLink,
-        })
-        toastQueue.clear()
-        showToast({ children: '전송이 완료되었어요!' })
-        return
-      } catch (error) {
-        // 사용자가 공유 시트를 닫은 경우는 실패가 아니다.
-        if (error instanceof DOMException && error.name === 'AbortError') return
+  const handleShareLink = () =>
+    runAction(async (isCurrent) => {
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'HASHI 친구 초대',
+            text: '친구도 나도 각각 4,000P',
+            url: inviteLink,
+          })
+          if (isCurrent()) {
+            toastQueue.clear()
+            showToast({ children: '전송이 완료되었어요!' })
+          }
+          return
+        } catch (error) {
+          // 사용자가 공유 시트를 닫은 경우는 실패가 아니다.
+          if (error instanceof DOMException && error.name === 'AbortError')
+            return
+        }
       }
-    }
 
-    await copyWithToast(
-      inviteLink,
-      <LinkIcon className="size-6" />,
-      '링크가 복사되었어요!',
-    )
-  }
+      if (!isCurrent()) return
+      await copyWithToast(
+        inviteLink,
+        <LinkIcon className="size-6" />,
+        '링크가 복사되었어요!',
+        isCurrent,
+      )
+    })
 
   return (
     <div className="min-h-dvh bg-white pt-18.75">
@@ -137,13 +177,22 @@ export const FriendInvitePage = () => {
             <span className="truncate text-[26px] font-semibold">
               {inviteCode}
             </span>
-            <Button className="w-18.75 shrink-0" onClick={handleCopyCode}>
+            <Button
+              className="w-18.75 shrink-0"
+              onClick={handleCopyCode}
+              disabled={isPending}
+            >
               복사
             </Button>
           </div>
         </section>
 
-        <Button className="mt-6.25" onClick={handleShareLink} width="full">
+        <Button
+          className="mt-6.25"
+          onClick={handleShareLink}
+          width="full"
+          disabled={isPending}
+        >
           초대 링크 공유
         </Button>
 
