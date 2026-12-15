@@ -7,10 +7,13 @@ import {
   APPLE_ONBOARDING_REQUEST,
   APPLE_ONBOARDING_RESUMED_EVENT,
   CANCEL_APPLE_ONBOARDING_REQUEST,
+  SAVE_APPLE_ONBOARDING_DRAFT,
+  isAppleOnboardingDraft,
   isAppleOnboardingRead,
   isAppleOnboardingRequest,
   type AppAppleLoginFailure,
   type AppleOnboardingRequest,
+  type AppleOnboardingDraft,
 } from '@hashi/mobile-webview-protocol/auth'
 
 import { AppAppleLoginError } from '../features/auth/appAuthApi'
@@ -32,6 +35,11 @@ type AuthRequest =
   | SessionRequest
   | { id: string; action: typeof CANCEL_APPLE_ONBOARDING_REQUEST }
   | {
+      action: typeof SAVE_APPLE_ONBOARDING_DRAFT
+      sessionId: number
+      draft: AppleOnboardingDraft
+    }
+  | {
       id: string
       action: typeof APPLE_ONBOARDING_REQUEST
       request: AppleOnboardingRequest
@@ -46,11 +54,29 @@ const parseRequest = (data: string): AuthRequest | undefined => {
       value !== null &&
       'channel' in value &&
       value.channel === CHANNEL &&
-      'id' in value &&
-      typeof value.id === 'string' &&
-      /^[a-f0-9-]{36}$/.test(value.id) &&
       'action' in value
     ) {
+      if (value.action === SAVE_APPLE_ONBOARDING_DRAFT) {
+        if (
+          'sessionId' in value &&
+          typeof value.sessionId === 'number' &&
+          Number.isSafeInteger(value.sessionId) &&
+          'draft' in value &&
+          isAppleOnboardingDraft(value.draft)
+        )
+          return {
+            action: value.action,
+            sessionId: value.sessionId,
+            draft: value.draft,
+          }
+        return
+      }
+      if (
+        !('id' in value) ||
+        typeof value.id !== 'string' ||
+        !/^[a-f0-9-]{36}$/.test(value.id)
+      )
+        return
       if (value.action === CANCEL_APPLE_ONBOARDING_REQUEST) {
         return { id: value.id, action: value.action }
       }
@@ -112,6 +138,11 @@ export const useAppAuthBridge = (webUrl: string | null) => {
     const isOnboardingPage =
       new URL(nativeEvent.url).pathname === APPLE_ONBOARDING_PATH
     const isCancelRequest = request.action === CANCEL_APPLE_ONBOARDING_REQUEST
+    if (request.action === SAVE_APPLE_ONBOARDING_DRAFT) {
+      if (appleLoginAvailable && isOnboardingPage)
+        nativeAppAuth.saveAppleOnboardingDraft(request.sessionId, request.draft)
+      return
+    }
     if (
       (isOnboardingRequest || isCancelRequest) &&
       (!appleLoginAvailable || !isOnboardingPage)

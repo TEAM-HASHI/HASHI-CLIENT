@@ -1,5 +1,8 @@
 import type { WebView, WebViewMessageEvent } from 'react-native-webview'
-import { APPLE_ONBOARDING_RESUMED_EVENT } from '@hashi/mobile-webview-protocol/auth'
+import {
+  APPLE_ONBOARDING_RESUMED_EVENT,
+  SAVE_APPLE_ONBOARDING_DRAFT,
+} from '@hashi/mobile-webview-protocol/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppAppleLoginError } from '../features/auth/appAuthApi'
@@ -31,6 +34,7 @@ vi.mock('../features/auth/nativeAppAuth', () => ({
   nativeAppAuth: {
     restore: vi.fn(),
     restoreAppleOnboarding: vi.fn(),
+    saveAppleOnboardingDraft: vi.fn(),
     logout: vi.fn(),
     loginWithApple: vi.fn(),
     requestAppleOnboarding: vi.fn(),
@@ -73,7 +77,45 @@ describe('WebView app auth bridge', () => {
     appStateHandlers.length = 0
     vi.mocked(nativeAppAuth.loginWithApple).mockReset()
     vi.mocked(nativeAppAuth.restoreAppleOnboarding).mockReset()
+    vi.mocked(nativeAppAuth.saveAppleOnboardingDraft).mockReset()
     vi.mocked(nativeAppAuth.requestAppleOnboarding).mockReset()
+  })
+
+  it('accepts only bounded draft fields on the trusted Apple onboarding route', () => {
+    const bridge = useAppAuthBridge(webUrl)
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    const draft = {
+      nickname: 'Draft',
+      birthDate: '',
+      phoneNumber: '',
+      englishName: '',
+      email: '',
+      inviteCode: '',
+    }
+    const send = (url: string, body = draft) =>
+      bridge.onMessage({
+        nativeEvent: {
+          url,
+          data: JSON.stringify({
+            channel: 'hashi-app-auth-v1',
+            action: SAVE_APPLE_ONBOARDING_DRAFT,
+            sessionId: 1,
+            draft: body,
+          }),
+        },
+      } as WebViewMessageEvent)
+    const route = `${webUrl}profile/new`
+    send(route)
+    capabilities.apple = true
+    send(webUrl)
+    send('https://external.example/profile/new')
+    send(route, { ...draft, email: 'a'.repeat(321) })
+    send(route)
+    expect(
+      nativeAppAuth.saveAppleOnboardingDraft,
+    ).toHaveBeenCalledExactlyOnceWith(1, draft)
+    expect(injectJavaScript).not.toHaveBeenCalled()
   })
 
   it('notifies only the trusted Apple onboarding page after a background return', () => {
@@ -170,7 +212,10 @@ describe('WebView app auth bridge', () => {
     bridge.ref.current = view
     restore.mockResolvedValue({ status: 'signed-out' })
     const resume = vi.mocked(nativeAppAuth.restoreAppleOnboarding)
-    resume.mockResolvedValue({ status: 'apple-onboarding' })
+    resume.mockResolvedValue({
+      status: 'apple-onboarding',
+      onboarding: { id: 1 },
+    })
 
     bridge.onMessage(messageFrom(webUrl, 'restore', true))
     bridge.onMessage(messageFrom(`${webUrl}profile/new`))
@@ -181,7 +226,11 @@ describe('WebView app auth bridge', () => {
     expect(resume).toHaveBeenCalledOnce()
     const onboardingScript = injectJavaScript.mock.calls.find(([script]) =>
       script.includes(
-        JSON.stringify({ id: requestId, status: 'apple-onboarding' }),
+        JSON.stringify({
+          id: requestId,
+          status: 'apple-onboarding',
+          onboarding: { id: 1 },
+        }),
       ),
     )?.[0]
     expect(onboardingScript).toBeDefined()

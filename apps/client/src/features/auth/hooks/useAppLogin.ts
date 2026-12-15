@@ -52,7 +52,7 @@ export const useAppLogin = () => {
                 })
                 return
               }
-              setOnboardingSession('apple')
+              setOnboardingSession('apple', session.onboarding)
               navigate(ROUTES.profileNew)
             } else {
               showToast({

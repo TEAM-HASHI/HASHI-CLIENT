@@ -276,6 +276,7 @@ export const nativeAppAuth = {
   login: () => startNativeLogin('Kakao'),
   loginWithApple: () => startNativeLogin('Apple'),
   restoreAppleOnboarding: session.restoreAppleOnboarding,
+  saveAppleOnboardingDraft: session.saveAppleOnboardingDraft,
   requestAppleOnboarding: session.requestAppleOnboarding,
   restore: async () => (await retryPendingLogout()) ?? session.restore(),
   logout: () => {

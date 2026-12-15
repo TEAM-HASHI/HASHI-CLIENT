@@ -167,6 +167,95 @@ describe('ProfileNewPage', () => {
     const resumeApp = () =>
       window.dispatchEvent(new Event(APPLE_ONBOARDING_RESUMED_EVENT))
 
+    it.each(['issued', 'expired'] as const)(
+      'restores the draft in a new WebView with an %s SMS challenge',
+      async (phase) => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'iPhone HASHIApp/1 HASHIAppleAuth/1 HASHIAppleOnboarding/1',
+        )
+        const draft = {
+          nickname: '하시',
+          birthDate: '19980512',
+          phoneNumber: '010-1234-5678',
+          email: 'hashi@example.com',
+          englishName: '',
+          inviteCode: '',
+        }
+        const challengeId = '12345678-1234-1234-1234-123456789abc'
+        const confirmations = vi.fn()
+        const postMessage = vi.fn((message: string) => {
+          const { id, request } = JSON.parse(message)
+          if (!request) return
+          if (request.operation === 'confirmPhoneChallenge')
+            confirmations(request.body)
+          const data =
+            request.operation === 'confirmPhoneChallenge'
+              ? { verified: true }
+              : Object.fromEntries(
+                  Object.keys(request.body).map((field) => [
+                    field,
+                    { available: true },
+                  ]),
+                )
+          window.dispatchEvent(
+            new CustomEvent('hashi-app-auth-v1', {
+              detail: {
+                id,
+                status: 'onboarding-response',
+                httpStatus: 200,
+                body: { success: true, code: 'OK', message: 'ok', data },
+              },
+            }),
+          )
+        })
+        vi.stubGlobal('ReactNativeWebView', { postMessage })
+        setOnboardingSession('apple', {
+          id: 1,
+          draft,
+          phone: {
+            phase: 'issued',
+            phone: '01012345678',
+            challengeId,
+            expiresAt: Date.now() + (phase === 'issued' ? 300_000 : -1),
+          },
+        })
+        renderProfileNewPage()
+
+        expect(screen.getByLabelText('닉네임')).toHaveValue(draft.nickname)
+        expect(screen.getByLabelText('휴대폰 번호')).toHaveValue(
+          draft.phoneNumber,
+        )
+        fireEvent.change(screen.getByLabelText('닉네임'), {
+          target: { value: '하시수정' },
+        })
+        expect(
+          postMessage.mock.calls.some(([message]) => {
+            const sent = JSON.parse(message)
+            return (
+              sent.action === 'save-apple-onboarding-draft' &&
+              sent.sessionId === 1 &&
+              sent.draft.nickname === '하시수정'
+            )
+          }),
+        ).toBe(true)
+        if (phase === 'issued') {
+          expect(
+            await screen.findByRole('button', { name: '인증완료' }),
+          ).toBeDisabled()
+          expect(confirmations).toHaveBeenCalledExactlyOnceWith({
+            phone: '01012345678',
+            challengeId,
+          })
+        } else {
+          expect(
+            screen.getByRole('button', { name: '다시 인증' }),
+          ).toBeInTheDocument()
+          expect(confirmations).not.toHaveBeenCalled()
+        }
+        expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
+      },
+    )
+
     it.each([true, false])(
       'checks Apple SMS once on return (received: %s)',
       async (verified) => {

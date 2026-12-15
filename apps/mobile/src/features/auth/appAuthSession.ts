@@ -1,7 +1,10 @@
 import { accessTokenExpiry } from './accessTokenExpiry'
+import { updateAppleOnboardingPhone } from './appleOnboardingPhone'
 import type { PendingAppLogout } from './pendingAppLogout'
 import {
   isAppleOnboardingRead,
+  type AppleOnboardingDraft,
+  type AppleOnboardingResume,
   type AppleOnboardingRequest,
   type AppleOnboardingResponse,
 } from '@hashi/mobile-webview-protocol/auth'
@@ -14,15 +17,14 @@ type LoginResult =
 
 export type AppAuthResult =
   | { status: 'exchange'; code: string; codeVerifier: string }
+  | { status: 'apple-onboarding'; onboarding: AppleOnboardingResume }
+  | { status: 'unregistered'; onboarding?: AppleOnboardingResume }
   | {
-      status:
-        | 'apple-onboarding'
-        | 'apple-onboarding-expired'
-        | 'apple-onboarding-completed'
+      status: 'apple-onboarding-expired' | 'apple-onboarding-completed'
     }
   | AppleOnboardingResponse
   | {
-      status: 'signed-out' | 'cancelled' | 'unregistered' | 'logout-unconfirmed'
+      status: 'signed-out' | 'cancelled' | 'logout-unconfirmed'
     }
 
 export class AppSessionExpired extends Error {}
@@ -71,7 +73,10 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let refreshForLogout: string | undefined
   let cachedAccess: { token: string; expiresAt: number } | undefined
   let unknownRevocation = false
-  let pendingAppleOnboarding: string | undefined
+  let pendingAppleOnboarding:
+    | { token: string; resume: AppleOnboardingResume }
+    | undefined
+  let nextOnboardingId = 0
   let appleSignupCompleted = false
   let pendingRestore: Promise<AppAuthResult> | undefined
   let pendingLogin:
@@ -350,8 +355,11 @@ export const createAppAuthSession = (deps: Dependencies) => {
           const result = await login(credential)
           if (!result.registered) {
             if (version !== generation) return { status: 'signed-out' }
-            if (provider === 'Apple')
-              pendingAppleOnboarding = result.onboardingToken
+            if (provider === 'Apple' && result.onboardingToken) {
+              const resume = { id: ++nextOnboardingId }
+              pendingAppleOnboarding = { token: result.onboardingToken, resume }
+              return { status: 'unregistered', onboarding: resume }
+            }
             return { status: 'unregistered' }
           }
           if (!(await saveTokens(result.tokens, version)))
@@ -426,16 +434,29 @@ export const createAppAuthSession = (deps: Dependencies) => {
       if (!apple) return Promise.resolve({ status: 'cancelled' } as const)
       return startLogin('Apple', apple.getAuthorizationCode, apple.login)
     },
+    saveAppleOnboardingDraft(id: number, draft: AppleOnboardingDraft) {
+      const session = pendingAppleOnboarding
+      if (!session || session.resume.id !== id) return
+      const phone = session.resume.phone
+      session.resume = {
+        id,
+        draft,
+        ...(phone?.phone === draft.phoneNumber.replace(/\D/g, '')
+          ? { phone }
+          : {}),
+      }
+    },
     restoreAppleOnboarding() {
       const version = generation
       return enqueue(async (): Promise<AppAuthResult | null> => {
-        const token = pendingAppleOnboarding
+        const session = pendingAppleOnboarding
         const validate = deps.apple?.canRestoreOnboarding
-        if (!token || !validate || version !== generation) return null
-        const valid = await validate(token)
-        if (version !== generation || pendingAppleOnboarding !== token)
+        if (!session || !validate || version !== generation) return null
+        const valid = await validate(session.token)
+        if (version !== generation || pendingAppleOnboarding !== session)
           return null
-        if (valid) return { status: 'apple-onboarding' }
+        if (valid)
+          return { status: 'apple-onboarding', onboarding: session.resume }
         pendingAppleOnboarding = undefined
         return { status: 'apple-onboarding-expired' }
       })
@@ -446,12 +467,12 @@ export const createAppAuthSession = (deps: Dependencies) => {
     ) {
       const version = generation
       const run = async (): Promise<AppAuthResult> => {
-        const token = pendingAppleOnboarding
+        const session = pendingAppleOnboarding
         const send = deps.apple?.requestOnboarding
         if (!send || version !== generation || signal?.aborted) {
           return { status: 'signed-out' }
         }
-        if (!token) {
+        if (!session) {
           if (!appleSignupCompleted)
             return { status: 'apple-onboarding-expired' }
           return {
@@ -461,15 +482,30 @@ export const createAppAuthSession = (deps: Dependencies) => {
                 : 'cancelled',
           }
         }
-        const result = await send(request, token, signal)
+        const startedAt = Date.now()
+        const result = await send(request, session.token, signal)
         if (version !== generation || signal?.aborted) {
           return { status: 'signed-out' }
         }
-        if (pendingAppleOnboarding !== token) return { status: 'cancelled' }
+        if (pendingAppleOnboarding !== session) return { status: 'cancelled' }
         if (result.status === 'onboarding-response') {
           if (result.httpStatus === 401) {
             pendingAppleOnboarding = undefined
             return { status: 'apple-onboarding-expired' }
+          }
+          if (
+            request.operation === 'issuePhoneChallenge' ||
+            request.operation === 'confirmPhoneChallenge' ||
+            request.operation === 'complete'
+          ) {
+            const phone = updateAppleOnboardingPhone(
+              session.resume.phone,
+              request,
+              result,
+              startedAt,
+              session.resume.draft?.phoneNumber,
+            )
+            if (phone) session.resume = { ...session.resume, phone }
           }
           return result
         }

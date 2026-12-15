@@ -1,5 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
-import { APPLE_ONBOARDING_RESUMED_EVENT } from '@hashi/mobile-webview-protocol/auth'
+import {
+  APPLE_ONBOARDING_RESUMED_EVENT,
+  type AppleOnboardingPhone,
+} from '@hashi/mobile-webview-protocol/auth'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import {
@@ -32,6 +35,22 @@ export const checkIsVerifiablePhoneNumber = (phone: string) =>
 const INSTRUCTIONS = '문자를 보낸 후 인증확인을 눌러주세요'
 const EXPIRED_MESSAGE = '인증 시간이 만료되었어요. 다시 시도해주세요.'
 
+const restorePhoneVerification = (
+  restored: AppleOnboardingPhone | undefined,
+  phone: string,
+): PhoneVerificationState => {
+  if (!restored || restored.phone !== phone) return { phase: 'idle' }
+  if (!('challengeId' in restored)) return { phase: restored.phase }
+  if (restored.expiresAt <= Date.now()) return { phase: 'expired' }
+  return {
+    phase: restored.phase,
+    challenge: {
+      challengeId: restored.challengeId,
+      expiresAt: restored.expiresAt,
+    },
+  }
+}
+
 const isCurrentVerification = (signal: AbortSignal, sessionVersion: number) =>
   !signal.aborted && getAuthSessionVersion() === sessionVersion
 
@@ -46,13 +65,20 @@ export const usePhoneVerification = ({
   phone,
   enabled,
   canIssue,
+  restoredPhone,
 }: {
   scope: PhoneVerificationScope
   phone: string
   enabled: boolean
   canIssue: boolean
+  restoredPhone?: AppleOnboardingPhone
 }) => {
-  const [state, setState] = useState<PhoneVerificationState>({ phase: 'idle' })
+  const [restoredState] = useState(() =>
+    enabled && scope === 'onboarding'
+      ? restorePhoneVerification(restoredPhone, phone)
+      : { phase: 'idle' as const },
+  )
+  const [state, setState] = useState(restoredState)
   const [errorMessage, setErrorMessage] = useState('')
   const pending = useRef<AbortController | null>(null)
   const lastAutoChecked = useRef<Challenge | null>(null)
@@ -228,6 +254,11 @@ export const usePhoneVerification = ({
     return () =>
       window.removeEventListener(APPLE_ONBOARDING_RESUMED_EVENT, onResume)
   }, [scope, enabled])
+
+  useEffect(() => {
+    // A replacement WebView can mount after the native foreground event.
+    if (state === restoredState && canIssue) confirmOnAppReturn()
+  }, [state, restoredState, canIssue])
 
   const labels = {
     idle: '인증하기',

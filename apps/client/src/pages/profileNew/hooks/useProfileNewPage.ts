@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from 'react'
+import { useLayoutEffect, useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useProfileForm } from '@/features/profile/hooks/useProfileForm'
@@ -13,7 +13,11 @@ import { useProfileNewMutation } from '@/pages/profileNew/hooks/useProfileNewMut
 import { useUploadedProfileImageKey } from '@/pages/profileNew/hooks/useUploadedProfileImageKey'
 import { getAllowedProfileNewRedirectPath } from '@/pages/profileNew/utils/profileNewRedirect'
 import { isApiError } from '@/shared/api/apiError'
-import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import { saveAppleOnboardingDraft } from '@/shared/auth/appAuthChannel'
+import {
+  getAppleOnboardingResume,
+  getAuthSessionVersion,
+} from '@/shared/auth/authSession'
 
 export const PROFILE_NEW_FORM_ID = 'profile-new-form'
 
@@ -21,16 +25,46 @@ export const useProfileNewPage = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { getUploadedProfileImageKey } = useUploadedProfileImageKey()
+  const [onboarding] = useState(getAppleOnboardingResume)
   const phoneVerificationEnabled =
     import.meta.env.VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED === 'true'
   const form = useProfileForm({
+    initialValues: onboarding?.draft,
     validatePhoneNumber: phoneVerificationEnabled
       ? checkIsVerifiablePhoneNumber
       : undefined,
   })
   const phone = normalizeDigits(form.fields.phoneNumber.value)
   const isPhoneFormatValid = checkIsVerifiablePhoneNumber(phone)
-  const [inviteCodeInput, setInviteCodeInput] = useState('')
+  const [inviteCodeInput, setInviteCodeInput] = useState(
+    () => onboarding?.draft?.inviteCode ?? '',
+  )
+  const {
+    nickname: { value: nickname },
+    birthDate: { value: birthDate },
+    phoneNumber: { value: phoneNumber },
+    englishName: { value: englishName },
+    email: { value: email },
+  } = form.fields
+  useLayoutEffect(() => {
+    if (!onboarding || getAppleOnboardingResume() !== onboarding) return
+    saveAppleOnboardingDraft(onboarding.id, {
+      nickname,
+      birthDate,
+      phoneNumber,
+      englishName,
+      email,
+      inviteCode: inviteCodeInput,
+    })
+  }, [
+    onboarding,
+    nickname,
+    birthDate,
+    phoneNumber,
+    englishName,
+    email,
+    inviteCodeInput,
+  ])
   const inviteCode = useInviteCodeValidation(inviteCodeInput)
   const availability = useProfileAvailability({
     nickname: form.fields.nickname.value,
@@ -43,6 +77,7 @@ export const useProfileNewPage = () => {
     phone,
     enabled: phoneVerificationEnabled,
     canIssue: isPhoneFormatValid && availability.phoneNumber.canSubmit,
+    restoredPhone: onboarding?.phone,
   })
   const fields = availability.bindFields(form.fields)
 
