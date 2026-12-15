@@ -49,14 +49,25 @@ describe('MypagePage', () => {
   it('이벤트 배너를 누르면 친구 초대 페이지로 이동한다', async () => {
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
-    await user.click(
-      await screen.findByRole('button', { name: /친구 초대하고/ }),
-    )
+    await user.click(await screen.findByRole('button', { name: '친구 초대' }))
     expect(mockNavigate).toHaveBeenCalledWith('/friend-invite')
-    expect(
-      screen.getAllByRole('button', { name: /친구 초대하고 4000 포인트 받기/ }),
-    ).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '친구 초대' })).toHaveLength(1)
     expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
+  })
+
+  it('배너 조회가 실패해도 프로필과 메뉴를 표시한다', async () => {
+    const fallback = mockRequest.getMockImplementation()!
+    mockRequest.mockImplementation((path: string) =>
+      path === '/api/v1/event-banners'
+        ? Promise.reject(new Error('failed'))
+        : fallback(path),
+    )
+    renderMypagePage()
+    expect(
+      await screen.findByRole('button', { name: '최근 본 식당' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('region', { name: '이벤트 배너' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('최근 본 식당 메뉴는 전용 목록 화면으로 이동한다', async () => {
@@ -75,6 +86,17 @@ describe('MypagePage', () => {
   })
   beforeEach(() => {
     mockRequest.mockImplementation((path: string) => {
+      if (path === '/api/v1/event-banners') {
+        return Promise.resolve({
+          banners: [
+            {
+              bannerId: 1,
+              imageUrl: 'https://example.com/1.jpg',
+              linkUrl: 'https://hashi.kr/friend-invite',
+            },
+          ],
+        })
+      }
       if (path === '/api/v1/users/me/profile-summary') {
         return Promise.resolve({
           nickname: '테스트유저',

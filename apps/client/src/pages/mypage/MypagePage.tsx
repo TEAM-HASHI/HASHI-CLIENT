@@ -8,6 +8,7 @@ import { LoadingScreen } from '@/shared/components/loadingScreen'
 
 export const MypagePage = () => {
   const {
+    eventBanners,
     isLoading,
     isLoggingOut,
     menuSections,
@@ -43,6 +44,7 @@ export const MypagePage = () => {
           />
         ))}
         <MypageEventBanner
+          banners={eventBanners}
           onNavigate={(path) => handleMenuAction({ type: 'navigate', path })}
         />
       </div>
