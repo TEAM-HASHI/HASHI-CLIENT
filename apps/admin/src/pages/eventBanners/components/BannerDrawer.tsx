@@ -48,14 +48,14 @@ export const BannerDrawer = ({
     const abort = new AbortController()
     controller.current = abort
     setError('')
-    setAssetId(undefined)
-    setPreview(undefined)
     setUploading(true)
     try {
       validateNoticeImage(file)
-      setPreview(URL.createObjectURL(file))
       const id = await uploadNoticeImage(file, abort.signal)
-      if (!abort.signal.aborted) setAssetId(id)
+      if (!abort.signal.aborted) {
+        setPreview(URL.createObjectURL(file))
+        setAssetId(id)
+      }
     } catch (e) {
       if (!abort.signal.aborted)
         setError(

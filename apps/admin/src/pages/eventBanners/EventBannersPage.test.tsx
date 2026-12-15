@@ -20,6 +20,7 @@ const setup = (count: number, active: number) => {
     active: i < active,
     displayOrder: i < active ? i + 1 : null,
     imageAssetId: 'asset-' + i,
+    imageUrl: '/banner-' + i + '.png',
   }))
   api.mockResolvedValue({ banners, totalPages: 1, page: 0, totalCount: count })
   render(
@@ -74,6 +75,36 @@ describe('이벤트 배너', () => {
     await user.clear(input)
     await user.type(input, 'https://hashi.kr/friend-invite')
     await user.click(save)
+    expect(api).toHaveBeenCalledWith(url + '/1', {
+      method: 'put',
+      json: {
+        imageAssetId: 'asset-0',
+        linkUrl: 'https://hashi.kr/friend-invite',
+      },
+    })
+  })
+  it('이미지 교체가 실패해도 기존 이미지로 링크를 수정할 수 있다', async () => {
+    const user = setup(1, 1)
+    await user.click(await screen.findByText('수정'))
+    await user.type(
+      screen.getByRole('textbox'),
+      'https://hashi.kr/friend-invite',
+    )
+    vi.mocked(uploadNoticeImage).mockRejectedValueOnce(
+      new Error('이미지 처리에 실패했습니다.'),
+    )
+    await user.upload(
+      screen.getByLabelText('배너 이미지 선택'),
+      new File(['image'], 'replacement.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이미지 처리에 실패했습니다.',
+    )
+    expect(screen.getByRole('img', { name: '배너 미리보기' })).toHaveAttribute(
+      'src',
+      '/banner-0.png',
+    )
+    await user.click(screen.getByRole('button', { name: '저장' }))
     expect(api).toHaveBeenCalledWith(url + '/1', {
       method: 'put',
       json: {
