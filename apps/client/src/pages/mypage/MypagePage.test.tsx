@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -175,11 +181,29 @@ describe('MypagePage', () => {
     },
   )
 
-  it('서비스 알림 메뉴의 기존 이동을 유지한다', async () => {
+  it('웹의 서비스 알림 메뉴는 이동 없이 안내를 열고 확인하면 닫는다', async () => {
+    renderMypagePage()
+    const user = (await import('@testing-library/user-event')).default.setup()
+    const menu = await screen.findByRole('button', { name: '서비스 알림' })
+    await user.click(menu)
+
+    const dialog = await screen.findByRole('dialog', { name: '알림 설정' })
+    expect(dialog).toHaveTextContent(
+      '알림 설정은 Hashi 앱에서 변경할 수 있어요.',
+    )
+    expect(mockNavigate).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: '확인' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(menu).toHaveFocus())
+  })
+
+  it('앱의 서비스 알림 메뉴는 기존 설정 화면으로 이동한다', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('HASHIApp/1')
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
     await user.click(await screen.findByRole('button', { name: '서비스 알림' }))
     expect(mockNavigate).toHaveBeenCalledWith('/notification-settings')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('기존 프로필 수정과 마이 리뷰 이동을 유지한다', async () => {

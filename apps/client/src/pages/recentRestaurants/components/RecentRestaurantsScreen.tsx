@@ -13,7 +13,8 @@ import { useRef, useState } from 'react'
 import { cn } from '@/shared/utils'
 
 import { RestaurantImageList } from '@/features/restaurantList/components/RestaurantImageList'
-import recentEmpty from '@/shared/assets/images/mypage/recent-empty.svg'
+import { Empty } from '@/shared/components/empty'
+import emptyIllustration from '@/shared/assets/images/mypage/recent-empty.svg'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
@@ -121,17 +122,12 @@ export const RecentRestaurantsScreen = (
       )}
       {state.status === 'success' &&
         (state.restaurants.length === 0 ? (
-          <div className="flex flex-col items-center gap-6 px-5 pt-60 pb-5 text-center">
-            <img alt="" src={recentEmpty} />
-            <div>
-              <h1 className="typo-sub-header-1 text-cool-gray-900">
-                아직 둘러본 맛집이 없어요
-              </h1>
-              <p className="typo-body-8 text-cool-gray-500 mt-2">
-                마음에 드는 일본 맛집을 찾아보세요
-              </p>
-            </div>
-          </div>
+          <Empty
+            className="flex-none justify-start gap-6 px-5 pt-60 pb-5"
+            image={emptyIllustration}
+            title="아직 둘러본 맛집이 없어요"
+            description="마음에 드는 일본 맛집을 찾아보세요"
+          />
         ) : (
           <div className="overflow-hidden px-5 pt-4.5 pb-5">
             <p className="typo-body-6 text-cool-gray-600 py-1 leading-[1.36]">

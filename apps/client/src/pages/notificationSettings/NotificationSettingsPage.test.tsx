@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { NotificationSettingsPage } from '@/pages/notificationSettings/NotificationSettingsPage'
 import { getNotificationSettings } from '@/features/notificationPreferences/api/getNotificationSettings'
 import { updateNotificationSettings } from '@/features/notificationPreferences/api/updateNotificationSettings'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
 import {
   requestNotificationDevice,
   hasNativeNotifications,
@@ -27,6 +28,10 @@ vi.mock(
 vi.mock('@/shared/notifications/nativeNotifications', () => ({
   hasNativeNotifications: vi.fn(),
   requestNotificationDevice: vi.fn(),
+}))
+vi.mock('@/shared/auth/appAuthChannel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/auth/appAuthChannel')>()),
+  isHashiApp: vi.fn(),
 }))
 const createDeferred = <T,>() => {
   let resolve!: (value: T) => void
@@ -65,6 +70,7 @@ const setup = () =>
   )
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.mocked(isHashiApp).mockReturnValue(true)
   vi.mocked(hasNativeNotifications).mockReturnValue(true)
   vi.mocked(requestNotificationDevice).mockResolvedValue(device)
   vi.mocked(getNotificationSettings).mockResolvedValue({
@@ -213,10 +219,13 @@ it('조회 실패는 빈 설정으로 처리하지 않고 재시도한다', asyn
 })
 
 it('일반 브라우저는 가짜 설치 ID와 저장 가능한 토글을 만들지 않는다', async () => {
+  vi.mocked(isHashiApp).mockReturnValue(false)
   vi.mocked(hasNativeNotifications).mockReturnValue(false)
   setup()
   expect(
-    screen.getByText('알림 설정은 Hashi 앱에서 변경할 수 있어요.'),
+    screen.getByRole('heading', {
+      name: '알림 설정은 Hashi 앱에서 변경할 수 있어요.',
+    }),
   ).toBeVisible()
   expect(
     screen.queryByRole('switch', { name: '전체 알림' }),
@@ -225,6 +234,7 @@ it('일반 브라우저는 가짜 설치 ID와 저장 가능한 토글을 만들
 })
 
 it('비회원 직접 진입의 뒤로가기는 홈으로 이동한다', () => {
+  vi.mocked(isHashiApp).mockReturnValue(false)
   vi.mocked(hasNativeNotifications).mockReturnValue(false)
   render(
     <QueryClientProvider client={new QueryClient()}>
