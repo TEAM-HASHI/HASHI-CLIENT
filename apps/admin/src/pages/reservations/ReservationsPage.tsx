@@ -20,23 +20,36 @@ import { Drawer } from '@/shared/components/Drawer'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { StatusBadge } from '@/shared/components/StatusBadge'
 import { getReservationConflictCounts } from '@/pages/reservations/reservationConflicts'
+import {
+  canChangeReservationStatus,
+  canCompleteRefund,
+  canManageAlternatives,
+  formatReservationInstant,
+} from '@/pages/reservations/reservationActions'
+import {
+  ReservationAlternativesDialog,
+  ReservationRefundDialog,
+} from '@/pages/reservations/ReservationOperationDialogs'
 
 type DocumentedReservationStatus = ChangeReservationStatusBody['status']
 type StatusFilter = 'ALL' | DocumentedReservationStatus
 
 const PAGE_SIZE = 20
 
-const statusOptions: SelectOption<StatusFilter>[] = [
-  { value: 'ALL', label: '전체' },
+const reservationStatusOptions: SelectOption<DocumentedReservationStatus>[] = [
   { value: 'REQUESTED', label: '요청됨' },
   { value: 'CONTACTING', label: '연락 중' },
+  { value: 'AWAITING_PAYMENT', label: '입금 대기' },
   { value: 'CONFIRMED', label: '예약 확정' },
   { value: 'VISITED', label: '방문완료' },
   { value: 'CANCELED', label: '취소' },
+  { value: 'FAILED', label: '예약 실패' },
 ]
 
-const statusChangeOptions: SelectOption<DocumentedReservationStatus>[] =
-  statusOptions.slice(1) as SelectOption<DocumentedReservationStatus>[]
+const statusOptions: SelectOption<StatusFilter>[] = [
+  { value: 'ALL', label: '전체' },
+  ...reservationStatusOptions,
+]
 
 const tableColumns = [
   { key: 'id', label: '예약 ID', className: 'w-28 whitespace-nowrap' },
@@ -129,6 +142,10 @@ export const ReservationsPage = () => {
   const [nextStatus, setNextStatus] =
     useState<DocumentedReservationStatus>('REQUESTED')
   const [userTargetId, setUserTargetId] = useState<number | null>(null)
+  const [operationTarget, setOperationTarget] = useState<{
+    operation: 'alternatives' | 'refund'
+    reservation: AdminReservationView
+  } | null>(null)
 
   const queryParams = useMemo(
     () => ({
@@ -145,6 +162,16 @@ export const ReservationsPage = () => {
   const reservations = result?.reservations ?? []
   const totalPages = result?.totalPages ?? 0
   const conflictCounts = getReservationConflictCounts(reservations)
+  const statusChangeOptions = statusTarget
+    ? reservationStatusOptions.filter(({ value }) =>
+        canChangeReservationStatus(statusTarget, value),
+      )
+    : []
+  const canSaveStatus =
+    statusTarget != null &&
+    statusTarget.reservationStatus !== nextStatus &&
+    canChangeReservationStatus(statusTarget, nextStatus) &&
+    !updateStatusMutation.isPending
 
   const handleStatusFilterChange = (status: StatusFilter) => {
     setStatusFilter(status)
@@ -152,7 +179,7 @@ export const ReservationsPage = () => {
   }
 
   const handleStatusConfirm = () => {
-    if (!statusTarget) {
+    if (!statusTarget || !canSaveStatus) {
       return
     }
 
@@ -251,6 +278,20 @@ export const ReservationsPage = () => {
                   </td>
                   <td className="px-3 py-3">
                     <PaymentStatusBadge status={reservation.paymentStatus} />
+                    {reservation.paymentDeadline ? (
+                      <div className="text-cool-gray-600 mt-1 text-xs whitespace-nowrap">
+                        입금 기한{' '}
+                        {formatReservationInstant(reservation.paymentDeadline)}
+                      </div>
+                    ) : null}
+                    {reservation.refundedAt &&
+                    reservation.refundedAmount != null ? (
+                      <div className="text-cool-gray-600 mt-1 text-xs whitespace-nowrap">
+                        환불 {reservation.refundedAmount.toLocaleString()}원
+                        <br />
+                        {formatReservationInstant(reservation.refundedAt)}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="text-cool-gray-600 px-3 py-3 text-sm whitespace-nowrap">
                     {reservation.amount.toLocaleString()}원
@@ -259,28 +300,60 @@ export const ReservationsPage = () => {
                     <StatusBadge status={reservation.reservationStatus} />
                   </td>
                   <td className="px-3 py-3">
-                    <div className="flex min-w-max flex-nowrap items-center gap-2">
+                    <div className="flex min-w-52 flex-wrap items-center gap-2">
                       <ActionButton
                         ariaLabel="예약자 보기"
                         onClick={() => setUserTargetId(reservation.id)}
                       >
                         예약자 보기
                       </ActionButton>
-                      <ActionButton
-                        ariaLabel="예약 상태 변경"
-                        onClick={() => {
-                          updateStatusMutation.reset()
-                          setNextStatus(
-                            reservation.reservationStatus === 'UNKNOWN'
-                              ? 'REQUESTED'
-                              : reservation.reservationStatus,
-                          )
-                          setStatusTarget(reservation)
-                        }}
-                      >
-                        <PencilIcon aria-hidden="true" className="size-4" />
-                        상태 변경
-                      </ActionButton>
+                      {reservation.reservationStatus !== 'UNKNOWN' &&
+                      reservation.reservationStatus !== 'FAILED' &&
+                      reservationStatusOptions.some(
+                        ({ value }) =>
+                          value !== reservation.reservationStatus &&
+                          canChangeReservationStatus(reservation, value),
+                      ) ? (
+                        <ActionButton
+                          ariaLabel="예약 상태 변경"
+                          onClick={() => {
+                            if (reservation.reservationStatus === 'UNKNOWN')
+                              return
+                            updateStatusMutation.reset()
+                            setNextStatus(reservation.reservationStatus)
+                            setStatusTarget(reservation)
+                          }}
+                        >
+                          <PencilIcon aria-hidden="true" className="size-4" />
+                          상태 변경
+                        </ActionButton>
+                      ) : null}
+                      {canManageAlternatives(reservation) ? (
+                        <ActionButton
+                          onClick={() =>
+                            setOperationTarget({
+                              operation: 'alternatives',
+                              reservation,
+                            })
+                          }
+                        >
+                          {reservation.reservationStatus === 'FAILED'
+                            ? '대안 식당'
+                            : '실패·대안'}
+                        </ActionButton>
+                      ) : null}
+                      {canCompleteRefund(reservation) ? (
+                        <ActionButton
+                          onClick={() =>
+                            setOperationTarget({
+                              operation: 'refund',
+                              reservation,
+                            })
+                          }
+                        >
+                          환불 기록
+                        </ActionButton>
+                      ) : null}
                     </div>
                   </td>
                 </tr>
@@ -324,9 +397,14 @@ export const ReservationsPage = () => {
       <ConfirmDialog
         open={statusTarget != null}
         title="예약 상태를 변경할까요?"
-        description="선택한 상태가 서버에 즉시 반영됩니다."
+        description={
+          nextStatus === 'AWAITING_PAYMENT'
+            ? '입금 안내가 시작되며 예약자에게 알림이 발송될 수 있습니다.'
+            : '선택한 상태가 서버에 즉시 반영됩니다.'
+        }
         confirmLabel="상태 변경"
         loading={updateStatusMutation.isPending}
+        confirmDisabled={!canSaveStatus}
         onCancel={() => {
           updateStatusMutation.reset()
           setStatusTarget(null)
@@ -347,6 +425,18 @@ export const ReservationsPage = () => {
           ) : null}
         </div>
       </ConfirmDialog>
+      {operationTarget?.operation === 'alternatives' ? (
+        <ReservationAlternativesDialog
+          reservation={operationTarget.reservation}
+          onClose={() => setOperationTarget(null)}
+        />
+      ) : null}
+      {operationTarget?.operation === 'refund' ? (
+        <ReservationRefundDialog
+          reservation={operationTarget.reservation}
+          onClose={() => setOperationTarget(null)}
+        />
+      ) : null}
     </>
   )
 }

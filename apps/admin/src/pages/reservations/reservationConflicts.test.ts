@@ -11,6 +11,10 @@ const createReservation = (
   confirmDDay: 3,
   id: 91,
   paymentStatus: 'PAID',
+  paymentWaitStartedAt: null,
+  paymentDeadline: null,
+  refundedAmount: null,
+  refundedAt: null,
   requestNote: '',
   reservationStatus: 'REQUESTED',
   reservationType: 'STANDARD',
@@ -43,7 +47,7 @@ describe('getReservationConflictCounts', () => {
     ])
   })
 
-  it('ignores canceled, other restaurant, other minute, and invalid reservations', () => {
+  it('ignores canceled, failed, other restaurant, other minute, and invalid reservations', () => {
     const conflicts = getReservationConflictCounts([
       createReservation(),
       createReservation({ id: 92, reservationStatus: 'CANCELED' }),
@@ -51,6 +55,7 @@ describe('getReservationConflictCounts', () => {
       createReservation({ id: 94, reservedAt: '2026-07-20T18:31:00' }),
       createReservation({ id: 95, restaurantId: 0 }),
       createReservation({ id: 96, reservedAt: '' }),
+      createReservation({ id: 97, reservationStatus: 'FAILED' }),
     ])
 
     expect([...conflicts]).toEqual([])

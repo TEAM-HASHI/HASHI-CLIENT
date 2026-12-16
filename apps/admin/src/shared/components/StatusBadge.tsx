@@ -6,6 +6,8 @@ type StatusValue = ReservationStatus
 const statusLabel: Record<StatusValue, string> = {
   REQUESTED: '요청됨',
   CONTACTING: '연락 중',
+  AWAITING_PAYMENT: '입금 대기',
+  FAILED: '예약 실패',
   CONFIRMED: '확정',
   VISITED: '방문완료',
   CANCELED: '취소',
@@ -15,6 +17,8 @@ const statusLabel: Record<StatusValue, string> = {
 const statusClassName: Record<StatusValue, string> = {
   REQUESTED: 'bg-warning/10 text-warning',
   CONTACTING: 'bg-warning/10 text-warning',
+  AWAITING_PAYMENT: 'bg-warning/10 text-warning',
+  FAILED: 'bg-error/10 text-error',
   CONFIRMED: 'bg-primary-100 text-primary-200',
   VISITED: 'bg-success/10 text-success',
   CANCELED: 'bg-error/10 text-error',
