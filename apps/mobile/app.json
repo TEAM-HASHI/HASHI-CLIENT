@@ -9,6 +9,7 @@
     "icon": "./assets/app-icon.png",
     "ios": {
       "bundleIdentifier": "kr.hashi.app",
+      "associatedDomains": ["applinks:www.hashi.kr"],
       "usesAppleSignIn": true,
       "supportsTablet": false,
       "infoPlist": {
@@ -17,6 +18,20 @@
     },
     "android": {
       "package": "kr.hashi.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.hashi.kr",
+              "path": "/app-review/sign-in"
+            }
+          ]
+        }
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon.png",
         "backgroundColor": "#1d1d1d"

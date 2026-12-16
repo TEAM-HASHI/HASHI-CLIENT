@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Animated,
   Image,
@@ -35,6 +35,7 @@ import {
 import { AppSplash } from './src/app/AppSplash'
 import { NativeToast } from './src/app/NativeToast'
 import { appleLoginAvailable } from './src/features/auth/nativeAppAuth'
+import { ReviewSignInEntry } from './src/features/auth/ReviewSignInEntry'
 import { BACK_PREVIEW_USER_AGENT } from './src/navigation/useBackPreview'
 import { useDeviceNavigation } from './src/navigation/useDeviceNavigation'
 import { NativeChrome } from './src/navigation/NativeChrome'
@@ -63,11 +64,17 @@ const appleAuthUserAgent = appleLoginAvailable
   ? ` ${APPLE_AUTH_USER_AGENT} ${APPLE_ONBOARDING_USER_AGENT}`
   : ''
 
-export const App = () => (
-  <SafeAreaProvider>
-    <AppScreen />
-  </SafeAreaProvider>
-)
+export const App = () => {
+  const [webViewSession, setWebViewSession] = useState(0)
+  return (
+    <SafeAreaProvider>
+      <AppScreen key={webViewSession} />
+      <ReviewSignInEntry
+        onSignedIn={() => setWebViewSession((value) => value + 1)}
+      />
+    </SafeAreaProvider>
+  )
+}
 
 const AppScreen = () => {
   const { bottom } = useSafeAreaInsets()

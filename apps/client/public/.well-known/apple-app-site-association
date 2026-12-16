@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["R5BRJDY9T3.kr.hashi.app"],
+        "components": [{ "/": "/app-review/sign-in" }]
+      }
+    ]
+  }
+}
