@@ -41,6 +41,18 @@ const actions = () => ({
 })
 
 describe('RecentRestaurantsScreen', () => {
+  it('목록이 있을 때도 상단에 헤더를 고정하고 그림자를 표시한다', () => {
+    render(
+      <RecentRestaurantsScreen
+        {...actions()}
+        state={{ status: 'success', restaurants: [restaurant] }}
+      />,
+    )
+    const header = screen.getByText('최근 본 식당').closest('header')
+    expect(header).toHaveClass('shadow-header')
+    expect(header?.parentElement).toHaveClass('app-mobile-fixed-top')
+  })
+
   it('목록과 사진에서 해당 식당을 선택하고 저장은 별도로 실행한다', async () => {
     const handlers = actions()
     const user = userEvent.setup()
