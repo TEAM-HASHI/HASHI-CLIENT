@@ -3,6 +3,8 @@ import { request } from '@/shared/api/request'
 
 type Uploads = components['schemas']['CreateMediaAssetsResponse']
 type Statuses = components['schemas']['MediaAssetStatusesResponse']
+export type MediaUploadPurpose =
+  components['schemas']['CreateMediaAssetsRequest']['purpose']
 
 export const validateNoticeImage = (file: File) => {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
@@ -25,16 +27,17 @@ const waitForProcessing = (signal: AbortSignal) =>
     signal.addEventListener('abort', abort, { once: true })
   })
 
-export const uploadNoticeImage = async (
+export const uploadMediaImage = async (
   file: File,
+  purpose: MediaUploadPurpose,
   signal: AbortSignal,
 ): Promise<string> => {
-  validateNoticeImage(file)
+  signal.throwIfAborted()
   const result = await request<Uploads>('/api/v1/media/assets', {
     method: 'post',
     signal,
     json: {
-      purpose: 'NOTICE',
+      purpose,
       files: [{ contentType: file.type, fileSize: file.size }],
     },
   })
@@ -54,7 +57,8 @@ export const uploadNoticeImage = async (
     json: { assetIds: [upload.assetId] },
     signal,
   })
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  const maxPolls = 30
+  for (let polls = 0; polls <= maxPolls; polls += 1) {
     signal.throwIfAborted()
     const status = statuses.assets?.find(
       (asset) => asset.assetId === upload.assetId,
@@ -62,6 +66,7 @@ export const uploadNoticeImage = async (
     if (status === 'READY') return upload.assetId
     if (status === 'FAILED' || status === 'EXPIRED')
       throw new Error('이미지 처리에 실패했습니다. 다시 업로드해주세요.')
+    if (polls === maxPolls) break
     await waitForProcessing(signal)
     statuses = await request<Statuses>('/api/v1/media/assets', {
       searchParams: { assetIds: upload.assetId },
@@ -69,4 +74,9 @@ export const uploadNoticeImage = async (
     })
   }
   throw new Error('이미지 처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.')
+}
+
+export const uploadNoticeImage = async (file: File, signal: AbortSignal) => {
+  validateNoticeImage(file)
+  return uploadMediaImage(file, 'NOTICE', signal)
 }

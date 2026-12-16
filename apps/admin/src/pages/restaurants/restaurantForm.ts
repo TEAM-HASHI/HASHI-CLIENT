@@ -20,6 +20,7 @@ export interface RestaurantBusinessHourForm {
 }
 
 export interface RestaurantMenuForm {
+  menuId?: number
   name: string
   description: string
   image: UploadedImage | null
@@ -136,6 +137,7 @@ export const createRestaurantFormFromPrefill = (
     images: [],
     existingImageUrls: view.images.map(({ sourceUrl }) => sourceUrl),
     menus: view.menus.map((menu) => ({
+      menuId: menu.menuId,
       name: menu.name,
       description: menu.description,
       image: null,
@@ -189,11 +191,16 @@ const serializeBusinessHours = (
     }
   })
 
-const serializeMenus = (menus: RestaurantMenuForm[]): MenuBody[] =>
+// Swagger flattens the create and update menu DTOs under the same schema name.
+const serializeMenus = (
+  menus: RestaurantMenuForm[],
+  keepExistingIds = false,
+): (MenuBody & { menuId?: number })[] =>
   menus.map((menu) => ({
+    ...(keepExistingIds && menu.menuId != null ? { menuId: menu.menuId } : {}),
     name: menu.name.trim(),
     description: menu.description.trim(),
-    ...(menu.image ? { imageKey: menu.image.fileKey } : {}),
+    ...(menu.image ? { imageAssetId: menu.image.assetId } : {}),
     priceCurrency: menu.priceCurrency,
     priceAmount: parseMoney(menu.priceAmount, '메뉴 가격'),
     main: menu.main,
@@ -220,7 +227,7 @@ export const toCreateRestaurantBody = (
   priceCurrency: form.priceCurrency,
   minPrice: parseMoney(form.minPrice, '최소 가격'),
   maxPrice: parseMoney(form.maxPrice, '최대 가격'),
-  imageKeys: form.images.map(({ fileKey }) => fileKey),
+  imageAssetIds: form.images.map(({ assetId }) => assetId),
   menus: serializeMenus(form.menus),
   hashtags: parseRestaurantHashtags(form.hashtags),
   curationTypes: form.curationTypes,
@@ -246,10 +253,10 @@ export const toUpdateRestaurantBody = (
   })
 
   if (replacements.images) {
-    body.imageKeys = form.images.map(({ fileKey }) => fileKey)
+    body.images = form.images.map(({ assetId }) => ({ imageAssetId: assetId }))
   }
   if (replacements.menus) {
-    body.menus = serializeMenus(form.menus)
+    body.menus = serializeMenus(form.menus, true)
   }
   if (replacements.hashtags) {
     body.hashtags = parseRestaurantHashtags(form.hashtags)

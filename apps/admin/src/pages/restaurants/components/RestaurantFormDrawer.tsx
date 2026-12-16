@@ -538,7 +538,7 @@ const MediaStep = ({
   const uploader = (
     <AdminImageUploader
       label="식당 이미지 선택"
-      usage="restaurant"
+      usage="RESTAURANT"
       value={form.images}
       previewFrames={RESTAURANT_IMAGE_FRAMES}
       multiple
@@ -859,7 +859,7 @@ const MenuEditor = ({
         </label>
         <AdminImageUploader
           label={`${menu.name || index + 1} 메뉴 이미지`}
-          usage="restaurant-menu"
+          usage="RESTAURANT_MENU"
           value={menu.image ? [menu.image] : []}
           previewFrames={RESTAURANT_IMAGE_FRAMES}
           onChange={(images) =>

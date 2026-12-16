@@ -16,6 +16,7 @@ export interface RestaurantPrefillImage {
 }
 
 export interface RestaurantPrefillMenu {
+  menuId?: number
   name: string
   description: string
   image: RestaurantPrefillImage | null
@@ -76,6 +77,7 @@ export const toRestaurantPrefillView = ({
     uploaded: null,
   })),
   menus: menus.map((menu) => ({
+    menuId: menu.menuId,
     name: menu.name ?? '',
     description: menu.description ?? '',
     image: menu.imageUrl ? { sourceUrl: menu.imageUrl, uploaded: null } : null,

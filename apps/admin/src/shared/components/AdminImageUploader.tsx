@@ -52,11 +52,11 @@ export const AdminImageUploader = ({
       const index = preserveOrder
         ? nextValue.findIndex(
             (image) =>
-              (uploadOrders.current.get(image.fileKey) ?? -Infinity) > order,
+              (uploadOrders.current.get(image.assetId) ?? -Infinity) > order,
           )
         : -1
       nextValue.splice(index < 0 ? nextValue.length : index, 0, uploaded)
-      if (preserveOrder) uploadOrders.current.set(uploaded.fileKey, order)
+      if (preserveOrder) uploadOrders.current.set(uploaded.assetId, order)
       valueRef.current = nextValue
       onChange(nextValue)
     },
@@ -125,7 +125,7 @@ export const AdminImageUploader = ({
         <ul className="grid gap-3 sm:grid-cols-2">
           {value.map((image, index) => (
             <li
-              key={image.fileKey}
+              key={image.assetId}
               className="border-cool-gray-100 overflow-hidden rounded-lg border bg-white"
             >
               <div

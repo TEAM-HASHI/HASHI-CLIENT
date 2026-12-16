@@ -1,54 +1,34 @@
-import { ADMIN_ENDPOINTS } from '@/shared/api/adminEndpoints'
-import type { components, paths } from '@/shared/api/generated/user-openapi'
-import { request } from '@/shared/api/request'
+import { uploadMediaImage } from '@/shared/api/noticeImageApi'
+import type { MediaUploadPurpose } from '@/shared/api/noticeImageApi'
 
-type IssuePresignedUrlsBody =
-  paths['/api/v1/uploads/presigned-urls']['post']['requestBody']['content']['application/json']
-type PresignedUrlsData = components['schemas']['PresignedUrlsResponse']
-
-export type UploadUsage = 'restaurant' | 'restaurant-menu' | 'magazine'
+export type UploadUsage = Exclude<
+  MediaUploadPurpose,
+  'PROFILE' | 'REVIEW' | 'NOTICE'
+>
 
 export interface UploadedImage {
-  fileKey: string
+  assetId: string
   fileUrl: string
   fileName: string
-  contentType: string
 }
 
+const readPreview = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () =>
+      reject(new Error('이미지 미리보기를 열 수 없습니다.'))
+    reader.readAsDataURL(file)
+  })
+
 export const uploadApi = {
-  async uploadImage(file: File, usage: UploadUsage): Promise<UploadedImage> {
-    const body = {
-      usage,
-      files: [{ contentType: file.type, fileSize: file.size }],
-    } satisfies IssuePresignedUrlsBody
-    const presignedUrls = await request<PresignedUrlsData>(
-      ADMIN_ENDPOINTS.presignedUpload,
-      {
-        method: 'post',
-        json: body,
-      },
-    )
-    const presigned = presignedUrls.uploads?.[0]
-
-    if (!presigned?.uploadUrl || !presigned.fileKey || !presigned.fileUrl) {
-      throw new Error('업로드 URL 응답이 올바르지 않습니다.')
-    }
-
-    const response = await fetch(presigned.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': file.type },
-      body: file,
-    })
-
-    if (!response.ok) {
-      throw new Error('이미지 업로드에 실패했습니다.')
-    }
-
-    return {
-      fileKey: presigned.fileKey,
-      fileUrl: presigned.fileUrl,
-      fileName: file.name,
-      contentType: file.type,
-    }
+  async uploadImage(
+    file: File,
+    usage: UploadUsage,
+    signal = new AbortController().signal,
+  ): Promise<UploadedImage> {
+    const fileUrl = await readPreview(file)
+    const assetId = await uploadMediaImage(file, usage, signal)
+    return { assetId, fileUrl, fileName: file.name }
   },
 }

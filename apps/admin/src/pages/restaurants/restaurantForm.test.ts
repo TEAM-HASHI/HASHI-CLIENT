@@ -41,10 +41,9 @@ const createValidForm = () => {
   form.maxPrice = '8000'
   form.images = [
     {
-      fileKey: 'uploads/restaurants/2026/07/12/a.webp',
+      assetId: 'uploads/restaurants/2026/07/12/a.webp',
       fileUrl: 'https://cdn.example/a.webp',
       fileName: 'a.webp',
-      contentType: 'image/webp',
     },
   ]
   form.hashtags = '현지인맛집'
@@ -123,7 +122,7 @@ describe('restaurant form serializers', () => {
       priceCurrency: 'JPY',
       minPrice: 3000,
       maxPrice: 8000,
-      imageKeys: ['uploads/restaurants/2026/07/12/a.webp'],
+      imageAssetIds: ['uploads/restaurants/2026/07/12/a.webp'],
       menus: [],
       hashtags: ['현지인맛집'],
       curationTypes: ['hashi-pick'],
@@ -190,7 +189,7 @@ describe('restaurant form serializers', () => {
     ).toEqual({ placeType: 'cafe' })
   })
 
-  it('sends only uploaded keys when image replacement is enabled', () => {
+  it('sends ordered asset references when image replacement is enabled', () => {
     const form = createValidForm()
 
     expect(
@@ -200,11 +199,37 @@ describe('restaurant form serializers', () => {
         businessHours: true,
       }),
     ).toMatchObject({
-      imageKeys: ['uploads/restaurants/2026/07/12/a.webp'],
+      images: [{ imageAssetId: 'uploads/restaurants/2026/07/12/a.webp' }],
       businessHours: expect.arrayContaining([
         expect.objectContaining({ dayOfWeek: 'SUNDAY' }),
       ]),
     })
+  })
+
+  it('retains an existing menu ID without replacing its image when editing its text', () => {
+    const form = createValidForm()
+    form.menus = [
+      {
+        menuId: 7,
+        name: '스시',
+        description: '새 설명',
+        existingImageUrl: 'https://cdn.example/menu.png',
+        image: null,
+        priceCurrency: 'JPY',
+        priceAmount: '2000',
+        main: true,
+      },
+    ]
+    const result = toUpdateRestaurantBody(form, new Set(), {
+      ...replacements,
+      menus: true,
+    })
+    expect(result.menus?.[0]).toMatchObject({
+      menuId: 7,
+      description: '새 설명',
+    })
+    expect(result.menus?.[0]).not.toHaveProperty('imageAssetId')
+    expect(result.menus?.[0]).not.toHaveProperty('imageKey')
   })
 })
 
