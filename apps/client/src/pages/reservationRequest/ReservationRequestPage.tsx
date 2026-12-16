@@ -144,7 +144,7 @@ const ReservationRequestContent = ({
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white pb-5">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
@@ -183,14 +183,8 @@ const ReservationRequestContent = ({
 
       <BottomActionBar
         aria-label="예약 요청 액션"
-        layout="padded"
         endAction={
-          <Button
-            className="h-[46px]"
-            onClick={handleRequestClick}
-            size="lg"
-            width="full"
-          >
+          <Button onClick={handleRequestClick} size="lg" width="full">
             예약 요청
           </Button>
         }

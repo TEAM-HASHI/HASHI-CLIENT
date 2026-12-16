@@ -51,7 +51,7 @@ export const RestaurantReservationNewPage = () => {
   }
 
   return (
-    <div className="app-mobile-bottom-action-compact-content min-h-dvh bg-white pt-18.75">
+    <div className="app-mobile-bottom-action-content app-mobile-fixed-header-content min-h-dvh bg-white">
       <PageFixedArea>
         <div className="app-mobile-fixed-top z-fixed bg-white">
           <Header

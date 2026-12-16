@@ -13,10 +13,7 @@ import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSh
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
 import { RestaurantDetailTabs } from '@/features/restaurantDetail/components/RestaurantDetailTabs'
 import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
-import {
-  RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
-  RESTAURANT_MENU_DETAIL_HEADER_HEIGHT,
-} from '@/features/restaurantDetail/constants/restaurantDetailLayout'
+import { RESTAURANT_DETAIL_TAB_BAR_HEIGHT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
 import { NotFoundPage } from '@/pages/notFound'
 import { RestaurantOtherMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantOtherMenuSection'
 import { RestaurantSelectedMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantSelectedMenuSection'
@@ -112,12 +109,12 @@ export const RestaurantMenuDetailPage = () => {
         />
       ) : null}
       <div
-        className="app-mobile-bottom-action-compact-content min-h-dvh bg-white"
+        className="app-mobile-bottom-action-content min-h-dvh bg-white"
         data-testid="restaurant-menu-detail-page"
       >
         <PageFixedArea>
           <div
-            className="z-fixed fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] bg-white"
+            className="app-mobile-fixed-top z-fixed bg-white"
             data-testid="restaurant-menu-detail-fixed-header"
           >
             <Header
@@ -151,7 +148,7 @@ export const RestaurantMenuDetailPage = () => {
             className="z-fixed fixed inset-x-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] bg-white"
             data-testid="restaurant-menu-detail-tab-fixed-container"
             data-page-scroll-top
-            style={{ top: RESTAURANT_MENU_DETAIL_HEADER_HEIGHT }}
+            style={{ top: 'calc(var(--app-mobile-fixed-header-height) + 2px)' }}
           >
             <RestaurantDetailTabs
               activeTab="menu"
@@ -165,9 +162,7 @@ export const RestaurantMenuDetailPage = () => {
           aria-hidden="true"
           data-testid="restaurant-menu-detail-fixed-spacer"
           style={{
-            height:
-              RESTAURANT_MENU_DETAIL_HEADER_HEIGHT +
-              RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
+            height: `calc(var(--app-mobile-fixed-header-height) + 2px + ${RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
           }}
         />
 

@@ -319,18 +319,18 @@ describe('TodayRestaurantPage', () => {
   })
 
   it('renders today restaurant detail with recommend again action', async () => {
+    let tabMarkerTop = 200
     const getBoundingClientRectSpy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        bottom: 250,
-        height: 50,
-        left: 0,
-        right: 393,
-        top: 200,
-        width: 393,
-        x: 0,
-        y: 200,
-        toJSON: () => ({}),
+      .mockImplementation(function (this: HTMLElement) {
+        const isHeader =
+          this.dataset.testid === 'restaurant-detail-fixed-header'
+        return new DOMRect(
+          0,
+          isHeader ? 0 : tabMarkerTop,
+          393,
+          isHeader ? 59 : 50,
+        )
       })
 
     renderTodayRestaurantPage()
@@ -356,17 +356,7 @@ describe('TodayRestaurantPage', () => {
     expect(screen.getByRole('button', { name: '다시 추천 받기' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
 
-    getBoundingClientRectSpy.mockReturnValue({
-      bottom: 125,
-      height: 50,
-      left: 0,
-      right: 393,
-      top: 75,
-      width: 393,
-      x: 0,
-      y: 75,
-      toJSON: () => ({}),
-    })
+    tabMarkerTop = 59
     fireEvent.scroll(window)
 
     await waitFor(() => {
