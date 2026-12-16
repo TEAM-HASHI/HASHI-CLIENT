@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { URL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 
 import appConfig from '../../../app.json'
