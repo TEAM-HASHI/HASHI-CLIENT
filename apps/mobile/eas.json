@@ -39,6 +39,18 @@
         "buildType": "app-bundle"
       }
     },
+    "android-production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://www.hashi.kr",
+        "EXPO_PUBLIC_API_URL": "https://api.hashi.kr"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
     "testflight": {
       "distribution": "store",
       "environment": "preview",
