@@ -484,32 +484,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dev/dummies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 더미 시나리오 생성 — 호출 1번에 식당 1곳·회원 10명을 넣고, 대표(첫 번째) 회원에게는 예약의
-         *      모든 상태 케이스(진행중·확정·취소·방문 완료 × 리뷰 미작성/작성/삭제 × 등록/어디든)를 1건씩,
-         *      나머지 회원에게는 방문 완료 예약·리뷰를 1건씩 생성한다.
-         * @description 더미 시나리오 생성 — 호출 1번에 식당 1곳·회원 10명을 넣고, 대표(첫 번째) 회원에게는 예약의
-         *      모든 상태 케이스(진행중·확정·취소·방문 완료 × 리뷰 미작성/작성/삭제 × 등록/어디든)를 1건씩,
-         *      나머지 회원에게는 방문 완료 예약·리뷰를 1건씩 생성한다. 공개 경로라 토큰 없이 호출할 수 있고,
-         *      응답의 sampleUser.accessToken을 Authorize에 붙이면 해당 더미 회원으로 예약·리뷰 API를 곧장
-         *      시험할 수 있다(케이스별 예약은 sampleUserReservations 참고).
-         */
-        post: operations["createDummies"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/collections": {
         parameters: {
             query?: never;
@@ -687,7 +661,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/dev/tokens": {
+    "/api/v1/auth/app/review/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -697,10 +671,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 역할별 테스트 토큰 발급 — 응답의 accessToken을 우상단 Authorize에 붙여 쓴다.
-         * @description 역할별 테스트 토큰 발급 — 응답의 accessToken을 우상단 Authorize에 붙여 쓴다.
+         * 심사 전용 계정으로 가입이 완료된 앱 세션을 발급한다.
+         * @description 심사 전용 계정으로 가입이 완료된 앱 세션을 발급한다.
          */
-        post: operations["issueToken"];
+        post: operations["login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -737,9 +711,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 이 앱 세션과 연결된 WebView 세션을 폐기한다.
-         * @description 이 앱 세션과 연결된 WebView 세션을 폐기한다. 별도 브라우저 및 다른 앱 세션은 유지한다.
-         *      <code>X-Installation-Id</code> 헤더를 보내면 그 기기로 가던 이 회원의 알림 연결도 끊는다.
+         * 앱과 연결된 WebView 세션 폐기
+         * @description 설치 ID를 보내면 세션이 종료된 뒤에도 해당 기기의 회원 연결을 해제합니다.
          */
         post: operations["logout_1"];
         delete?: never;
@@ -761,7 +734,7 @@ export interface paths {
          * 카카오 SDK accessToken 확인 후 앱 세션을 발급한다.
          * @description 카카오 SDK accessToken 확인 후 앱 세션을 발급한다. 미가입자는 registered=false와 가입 전용 Bearer 토큰을 받는다.
          */
-        post: operations["login"];
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -781,7 +754,7 @@ export interface paths {
          * Apple 인증 코드로 앱 로그인을 진행한다.
          * @description Apple 인증 코드로 앱 로그인을 진행한다. 미가입자에게는 가입 전용 Bearer 토큰을 발급한다.
          */
-        post: operations["login_1"];
+        post: operations["login_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1838,28 +1811,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dev/data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * DB 데이터 초기화 — 스키마·마이그레이션 이력·어드민 계정은 보존하고 나머지 모든 테이블을 비운다
-         *      (AUTO_INCREMENT도 1로 리셋).
-         * @description DB 데이터 초기화 — 스키마·마이그레이션 이력·어드민 계정은 보존하고 나머지 모든 테이블을 비운다
-         *      (AUTO_INCREMENT도 1로 리셋). 초기화 후 더미 시나리오를 다시 넣어 깨끗한 상태에서 시험할 수 있다.
-         */
-        delete: operations["clearData"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2422,6 +2373,24 @@ export interface components {
              */
             rebookToken?: string;
         };
+        /** @description 예약 수수료를 입금할 계좌(RESERVATION_PAYMENT_INFO §4.1). */
+        DepositAccountResponse: {
+            /**
+             * @description 은행명
+             * @example 하시은행
+             */
+            bankName?: string;
+            /**
+             * @description 계좌번호. 서버에 설정한 표기 그대로 내려줍니다.
+             * @example 000-0000-0000-00
+             */
+            accountNumber?: string;
+            /**
+             * @description 예금주
+             * @example 하시
+             */
+            accountHolder?: string;
+        };
         /**
          * @description 재요청 작성 시작 응답 — 예약하기 화면을 채울 실패 예약 정보(예약자명·인원·날짜·요청사항, 시간은 앱이 미선택으로 시작)와
          *      선택할 수 없는 일시를 준다.
@@ -2450,6 +2419,63 @@ export interface components {
              * @description 재요청 자리를 차지한 예약 ID(진행 중·실패·관리자 취소 등). 있으면 새로 작성하지 않고 해당 예약으로 이동한다. 고객이 확정·입금 전에 직접 취소했으면 null이고 유효기간 안에서 새로 작성할 수 있다
              */
             rebookedReservationId?: number;
+        };
+        /**
+         * @description 예약 상세 응답. 식당 정보는 STANDARD면 실시간 조회 값, ANYWHERE면 저장된 값(일본어명·지역·음식 카테고리·이미지 null).
+         *      receivedAt은 접수(생성) 시각, confirmExpectedAt은 접수 + 2일이다.
+         *      결제 정보는 생성 시점에 확정된 값 — amount = 기본 수수료({@value Reservation#BASE_FEE}) − usedPoint.
+         */
+        ReservationDetailResponse: {
+            /** Format: int64 */
+            reservationId?: number;
+            /** @enum {string} */
+            reservationType?: "STANDARD" | "ANYWHERE";
+            reserverName?: string;
+            /** @enum {string} */
+            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
+            /** Format: int64 */
+            restaurantId?: number;
+            restaurantName?: string;
+            restaurantNameJa?: string;
+            restaurantAddress?: string;
+            /**
+             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 도쿄
+             */
+            restaurantArea?: string;
+            /**
+             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
+             * @example 교자
+             */
+            restaurantFoodCategory?: string;
+            restaurantImageUrl?: string;
+            restaurantThumbnailImage?: components["schemas"]["MediaImage"];
+            /** Format: date-time */
+            reservedAt?: string;
+            /** Format: int32 */
+            adultCount?: number;
+            /** Format: int32 */
+            teenCount?: number;
+            /** Format: int32 */
+            childCount?: number;
+            requestNote?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            confirmExpectedAt?: string;
+            /** Format: int64 */
+            usedPoint?: number;
+            /** Format: int64 */
+            amount?: number;
+            /** Format: date-time */
+            paymentWaitStartedAt?: string;
+            /**
+             * Format: date-time
+             * @description 입금 기한. 입금 대기 전환 시각부터 24시간입니다. 알림 연동 후에는 입금 안내 앱 알림이 알림함에 처음 저장된 시각부터 24시간으로 한 번 확정될 수 있습니다. 이때 기한은 전환 시각과 저장 시각 사이의 지연만큼 늦춰지며, 저장이 늦을수록 그만큼 늦춰집니다(상한 없음). 확정 후에는 다시 바뀌지 않으며, 경과 후에도 입금 확인이 가능합니다. 입금 대기를 거치지 않은 예약은 null입니다.
+             */
+            paymentDeadline?: string;
+            /** @description 입금 계좌. 입금 대기(AWAITING_PAYMENT) 상태인 예약에만 내려주고, 그 밖의 상태이거나 서버에 계좌를 설정하지 않았으면 null입니다. */
+            depositAccount?: components["schemas"]["DepositAccountResponse"];
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseRebookStartResponse: {
@@ -2585,48 +2611,6 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["MagazineLikeResponse"];
-        };
-        /**
-         * @description 더미 시나리오 생성 결과 — 생성된 각 도메인의 식별자 목록과, 바로 쓸 수 있는 대표 더미 유저 토큰.
-         *      sampleUser의 accessToken을 Authorize에 붙이면 그 유저의 예약·리뷰 조회가 곧장 동작하고,
-         *      sampleUserReservations로 어떤 예약이 어떤 상태 케이스인지 확인할 수 있다.
-         */
-        DummyScenarioResponse: {
-            /** Format: int64 */
-            restaurantId?: number;
-            userIds?: number[];
-            reservationIds?: number[];
-            reviewIds?: number[];
-            sampleUserReservations?: components["schemas"]["SampleReservation"][];
-            sampleUser?: components["schemas"]["SampleUser"];
-        };
-        /**
-         * @description 대표 더미 유저 명의로 생성된 예약 1건의 상태 케이스.
-         *      reviewState는 방문 완료된 STANDARD 예약만 UNREVIEWED/REVIEWED/DELETED로 채우고 그 외는 null이다.
-         */
-        SampleReservation: {
-            /** Format: int64 */
-            reservationId?: number;
-            /** @enum {string} */
-            reservationType?: "STANDARD" | "ANYWHERE";
-            /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
-            reviewState?: string;
-            /** Format: int64 */
-            reviewId?: number;
-        };
-        /** @description 대표 더미 유저 — 생성된 첫 번째 유저와 그 명의의 USER 액세스 토큰. */
-        SampleUser: {
-            /** Format: int64 */
-            userId?: number;
-            accessToken?: string;
-        };
-        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
-        SuccessResponseDummyScenarioResponse: {
-            success?: boolean;
-            code?: string;
-            message?: string;
-            data?: components["schemas"]["DummyScenarioResponse"];
         };
         /**
          * @description 컬렉션 생성 요청(SAVED-006). 컬렉션명·색상·공개 범위는 필수, 설명은 선택(공백 포함 30자, 줄바꿈 불가).
@@ -2770,50 +2754,9 @@ export interface components {
             message?: string;
             data?: components["schemas"]["KakaoLoginResponse"];
         };
-        /**
-         * @description 개발용 토큰 발급 요청. subjectId는 role에 따라 userId(USER)·adminId(ADMIN)·kakaoId(ONBOARDING)로
-         *      해석되며, 생략하면 1이다. 도메인 API를 실데이터로 시험하려면 DB에 존재하는 식별자를 넣는다.
-         */
-        IssueDevTokenRequest: {
-            /**
-             * @description 발급할 역할
-             * @example USER
-             * @enum {string}
-             */
-            role: "USER" | "ADMIN" | "ONBOARDING";
-            /**
-             * Format: int64
-             * @description 대상 식별자(선택, 기본 1) — role에 따라 userId/adminId/kakaoId
-             * @example 1
-             */
-            subjectId?: number;
-        };
-        /** @description 개발용 토큰 발급 응답 — accessToken을 Swagger 우상단 Authorize에 붙여 쓴다. */
-        DevTokenResponse: {
-            accessToken?: string;
-            role?: string;
-            /** Format: int64 */
-            subjectId?: number;
-        };
-        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
-        SuccessResponseDevTokenResponse: {
-            success?: boolean;
-            code?: string;
-            message?: string;
-            data?: components["schemas"]["DevTokenResponse"];
-        };
-        AppRefreshRequest: {
-            refreshToken: string;
-        };
-        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
-        SuccessResponseAppTokenResponse: {
-            success?: boolean;
-            code?: string;
-            message?: string;
-            data?: components["schemas"]["AppTokenResponse"];
-        };
-        AppLoginRequest: {
-            kakaoAccessToken: string;
+        ReviewLoginRequest: {
+            loginId: string;
+            password: string;
         };
         /** @description 미가입자는 onboardingToken으로 가입 API를 호출하고, 회원은 tokens로 앱 세션을 시작한다. */
         AppLoginResponse: {
@@ -2827,6 +2770,19 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["AppLoginResponse"];
+        };
+        AppRefreshRequest: {
+            refreshToken: string;
+        };
+        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+        SuccessResponseAppTokenResponse: {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components["schemas"]["AppTokenResponse"];
+        };
+        AppLoginRequest: {
+            kakaoAccessToken: string;
         };
         AppleLoginRequest: {
             authorizationCode: string;
@@ -3981,80 +3937,6 @@ export interface components {
             message?: string;
             data?: components["schemas"]["RestaurantMapRegionsResponse"];
         };
-        /**
-         * @description 예약 상세 응답. 식당 정보는 STANDARD면 실시간 조회 값, ANYWHERE면 저장된 값(일본어명·이미지 null).
-         *      receivedAt은 접수(생성) 시각, confirmExpectedAt은 접수 + 2일이다.
-         *      결제 정보는 생성 시점에 확정된 값 — amount = 기본 수수료({@value Reservation#BASE_FEE}) − usedPoint.
-         */
-        ReservationDetailResponse: {
-            /** Format: int64 */
-            reservationId?: number;
-            /** @enum {string} */
-            reservationType?: "STANDARD" | "ANYWHERE";
-            reserverName?: string;
-            /** @enum {string} */
-            reservationStatus?: "REQUESTED" | "CONTACTING" | "AWAITING_PAYMENT" | "CONFIRMED" | "VISITED" | "FAILED" | "CANCELED";
-            /** Format: int64 */
-            restaurantId?: number;
-            restaurantName?: string;
-            restaurantNameJa?: string;
-            restaurantAddress?: string;
-            /**
-             * @description 식당 지역(식당 목록 카드의 area와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
-             * @example 도쿄
-             */
-            restaurantArea?: string | null;
-            /**
-             * @description 식당 음식 카테고리(카드 표시용 자유 텍스트, 식당 목록 카드의 foodCategory와 같은 값). 어디든 예약이거나 식당 정보를 찾지 못하면 null입니다.
-             * @example 교자
-             */
-            restaurantFoodCategory?: string | null;
-            restaurantImageUrl?: string;
-            restaurantThumbnailImage?: components["schemas"]["MediaImage"];
-            /** Format: date-time */
-            reservedAt?: string;
-            /** Format: int32 */
-            adultCount?: number;
-            /** Format: int32 */
-            teenCount?: number;
-            /** Format: int32 */
-            childCount?: number;
-            requestNote?: string;
-            /** Format: date-time */
-            receivedAt?: string;
-            /** Format: date-time */
-            confirmExpectedAt?: string;
-            /** Format: int64 */
-            usedPoint?: number;
-            /** Format: int64 */
-            amount?: number;
-            /** Format: date-time */
-            paymentWaitStartedAt?: string;
-            /**
-             * Format: date-time
-             * @description 입금 기한. 입금 대기 전환 시각 또는 입금 안내 알림이 처음 저장된 시각부터 24시간입니다. 입금 대기를 거치지 않은 예약은 null입니다.
-             */
-            paymentDeadline?: string | null;
-            /** @description 입금 계좌. 입금 대기 상태가 아니거나 서버에 계좌가 설정되지 않았으면 null입니다. */
-            depositAccount?: components["schemas"]["DepositAccountResponse"] | null;
-        };
-        DepositAccountResponse: {
-            /**
-             * @description 은행명
-             * @example 하시은행
-             */
-            bankName?: string;
-            /**
-             * @description 계좌번호. 서버에 설정한 표기 그대로 내려줍니다.
-             * @example 000-0000-0000-00
-             */
-            accountNumber?: string;
-            /**
-             * @description 예금주
-             * @example 하시
-             */
-            accountHolder?: string;
-        };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseReservationDetailResponse: {
             success?: boolean;
@@ -4548,6 +4430,7 @@ export interface components {
             /** Format: int64 */
             subjectId?: number;
             role?: string;
+            storeReview?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseAuthMeResponse: {
@@ -4555,19 +4438,6 @@ export interface components {
             code?: string;
             message?: string;
             data?: components["schemas"]["AuthMeResponse"];
-        };
-        /** @description DB 데이터 초기화 결과 — 비운 테이블 목록. */
-        ClearDataResponse: {
-            /** Format: int32 */
-            clearedTableCount?: number;
-            clearedTables?: string[];
-        };
-        /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
-        SuccessResponseClearDataResponse: {
-            success?: boolean;
-            code?: string;
-            message?: string;
-            data?: components["schemas"]["ClearDataResponse"];
         };
     };
     responses: never;
@@ -6012,27 +5882,6 @@ export interface operations {
             };
         };
     };
-    createDummies: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 생성에 성공했습니다 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SuccessResponseDummyScenarioResponse"];
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     getMyCollections: {
         parameters: {
             query?: {
@@ -6613,7 +6462,7 @@ export interface operations {
             };
         };
     };
-    issueToken: {
+    login: {
         parameters: {
             query?: never;
             header?: never;
@@ -6622,22 +6471,40 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IssueDevTokenRequest"];
+                "application/json": components["schemas"]["ReviewLoginRequest"];
             };
         };
         responses: {
-            /** @description 요청에 성공했습니다 */
+            /** @description 심사 계정으로 로그인했습니다 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SuccessResponseDevTokenResponse"];
+                    "*/*": components["schemas"]["SuccessResponseAppLoginResponse"];
                     "application/json": unknown;
                 };
             };
             /** @description 에러 응답 */
-            400: {
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 에러 응답 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6715,9 +6582,18 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description 에러 응답 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
         };
     };
-    login: {
+    login_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6778,7 +6654,7 @@ export interface operations {
             };
         };
     };
-    login_1: {
+    login_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -9142,27 +9018,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    clearData: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 요청에 성공했습니다 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SuccessResponseClearDataResponse"];
                     "application/json": unknown;
                 };
             };
