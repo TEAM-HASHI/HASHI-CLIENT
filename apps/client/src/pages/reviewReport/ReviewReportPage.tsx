@@ -139,7 +139,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
       aria-label="리뷰 신고"
       className="flex min-h-dvh w-full flex-col bg-white"
     >
-      <div className="z-fixed sticky top-0 bg-white pt-[max(45px,env(safe-area-inset-top))]">
+      <div className="app-mobile-compact-header z-fixed sticky top-0 bg-white pt-[var(--safe-area-top,0px)]">
         <ReviewHeader
           title="리뷰 신고"
           onBackClick={pending ? undefined : goBack}
@@ -215,7 +215,7 @@ const ReviewReportForm = ({ reviewId }: { reviewId?: string }) => {
               />
             </div>
           </div>
-          <footer className="mt-auto px-5 pt-11 pb-[max(48px,env(safe-area-inset-bottom))]">
+          <footer className="app-mobile-bottom-action-padding mt-auto px-5 pt-11.25">
             <Button
               className="bg-cool-gray-800 h-[42px]"
               disabled={!reason || pending}
