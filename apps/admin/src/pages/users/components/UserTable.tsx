@@ -23,7 +23,7 @@ interface UserTableProps {
   onRetry: () => void
 }
 
-const formatCreatedAt = (value: string) =>
+const formatCreatedAt = (value: string | undefined) =>
   value ? value.replace('T', ' ').slice(0, 16) : '-'
 
 export const UserTable = ({
@@ -61,7 +61,7 @@ export const UserTable = ({
                   aria-label={`${user.nickname} 프로필 이미지 없음`}
                   className="bg-primary-100 text-primary-200 flex size-10 items-center justify-center rounded-full text-sm font-extrabold"
                 >
-                  {user.nickname.slice(0, 1)}
+                  {(user.nickname ?? '-').slice(0, 1)}
                 </span>
               )}
             </td>

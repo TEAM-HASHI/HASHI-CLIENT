@@ -60,7 +60,7 @@
 ### 계약 출처와 타입
 
 - 서버 develop의 [공지 계약](https://github.com/TEAM-HASHI/HASHI-SERVER/blob/develop/docs/support/notices.md), AdminNoticeController, SendNoticePushRequest 및 NoticeService를 확인했다. [서버 PR #377](https://github.com/TEAM-HASHI/HASHI-SERVER/pull/377)의 발송 API와 오류 코드를 사용한다.
-- 로컬 ADMIN_OPENAPI_SCHEMA_URL이 없어 gen:notice-api-types 실행은 완료하지 못했다. 생성 파일은 수동 변경하지 않으며 확인된 NoticeType·SendNoticePushBody만 API 경계에서 보완한다. 정상 schema를 확보하면 생성 타입으로 통합한다. 기존 생성본의 공지 6개 operation·media 계약은 유지한다.
+- 공지 유형·푸시 발송·이미지 계약은 dev 관리자/사용자 OpenAPI에서 `gen:notice-api-types`로 생성한 타입을 사용한다.
 
 ### Public API
 
