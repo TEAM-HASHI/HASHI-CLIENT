@@ -2,6 +2,10 @@ import { showToast } from '@hashi/hds-ui'
 import { useMutation } from '@tanstack/react-query'
 
 import {
+  assertReservationWriteAllowed,
+  ReviewReservationWriteBlocked,
+} from '@/features/reservation/reviewReservationAccess'
+import {
   checkIsRebookExpiredError,
   startReservationRebook,
 } from '@/pages/reservationAlternatives/api/startReservationRebook'
@@ -12,9 +16,16 @@ import { captureError } from '@/shared/lib/sentry'
 // onError를 직접 지정해 전역 mutation 토스트와 중복되지 않게 한다.
 export const useStartRebookMutation = () =>
   useMutation({
-    mutationFn: startReservationRebook,
+    mutationFn: (reservationId: number) => {
+      assertReservationWriteAllowed()
+      return startReservationRebook(reservationId)
+    },
     onError: (error) => {
       if (checkIsRebookExpiredError(error)) return
+      if (error instanceof ReviewReservationWriteBlocked) {
+        showToast({ children: error.message })
+        return
+      }
 
       captureError(error)
       showToast({ children: getErrorPresentation(error).message })

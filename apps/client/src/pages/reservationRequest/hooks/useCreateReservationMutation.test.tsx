@@ -2,7 +2,7 @@ import { showToast } from '@hashi/hds-ui'
 import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PropsWithChildren } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { myReservationsQueryKeys } from '@/features/reservation'
@@ -10,6 +10,10 @@ import { createReservation } from '@/pages/reservationRequest/api/createReservat
 import { rebookReservation } from '@/pages/reservationRequest/api/rebookReservation'
 import { ApiError } from '@/shared/api/apiError'
 import { useCreateReservationMutation } from '@/pages/reservationRequest/hooks/useCreateReservationMutation'
+import {
+  clearAuthSession,
+  startAuthenticatedSession,
+} from '@/shared/auth/authSession'
 import { createQueryClient } from '@/shared/lib/queryClient'
 import { captureError } from '@/shared/lib/sentry'
 
@@ -56,10 +60,41 @@ const createWrapper = (queryClient: QueryClient) => {
 }
 
 describe('useCreateReservationMutation', () => {
+  afterEach(() => clearAuthSession())
   beforeEach(() => {
     vi.clearAllMocks()
     mockedCreateReservation.mockReset()
   })
+
+  it.each([false, true])(
+    'blocks a review submission before the API call (rebook: %s)',
+    async (rebook) => {
+      startAuthenticatedSession('review-access', 42, true)
+      const { result } = renderHook(() => useCreateReservationMutation(), {
+        wrapper: createWrapper(createQueryClient()),
+      })
+      const params = {
+        ...createReservationParams,
+        draft: {
+          ...createReservationParams.draft,
+          ...(rebook && { rebook: { reservationId: '10', rejectedTimes: [] } }),
+        },
+      }
+      await act(async () => {
+        await expect(result.current.mutateAsync(params)).rejects.toThrow(
+          '이 심사 계정은 조회만 가능합니다.',
+        )
+      })
+      expect(mockedCreateReservation).not.toHaveBeenCalled()
+      expect(mockedRebookReservation).not.toHaveBeenCalled()
+      expect(showToast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          children: '이 심사 계정은 조회만 가능합니다.',
+        }),
+      )
+      expect(captureError).not.toHaveBeenCalled()
+    },
+  )
 
   it('invalidates the point balance after a reservation is created', async () => {
     const queryClient = new QueryClient()

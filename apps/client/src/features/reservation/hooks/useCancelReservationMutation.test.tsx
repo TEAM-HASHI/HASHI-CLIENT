@@ -15,6 +15,10 @@ import type {
 } from '@/features/reservation/api/getMyReservations'
 import { useCancelReservationMutation } from '@/features/reservation/hooks/useCancelReservationMutation'
 import { myReservationsQueryKeys } from '@/features/reservation/queries/myReservationsQueryKeys'
+import {
+  clearAuthSession,
+  startAuthenticatedSession,
+} from '@/shared/auth/authSession'
 
 vi.mock('@/features/reservation/api/cancelReservation', () => ({
   cancelReservation: vi.fn(),
@@ -56,7 +60,30 @@ const createQueryClient = () =>
 
 describe('useCancelReservationMutation', () => {
   afterEach(() => {
+    clearAuthSession()
     vi.restoreAllMocks()
+  })
+
+  it('blocks review cancellation and shows the notice without calling the API', async () => {
+    startAuthenticatedSession('review-access', 42, true)
+    mockedCancelReservation.mockClear()
+    mockedShowToast.mockClear()
+    const queryClient = createQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useCancelReservationMutation(), {
+      wrapper,
+    })
+    await act(async () => {
+      await expect(result.current.mutateAsync(21)).rejects.toThrow(
+        '이 심사 계정은 조회만 가능합니다.',
+      )
+    })
+    expect(mockedCancelReservation).not.toHaveBeenCalled()
+    expect(mockedShowToast).toHaveBeenCalledExactlyOnceWith({
+      children: '이 심사 계정은 조회만 가능합니다.',
+    })
   })
 
   it('keeps the point cache when cancellation fails', async () => {

@@ -4,6 +4,9 @@ import { showToast } from '@hashi/hds-ui'
 import type { ReservationDetailResponse } from '@/features/reservation/api/getReservationDetail'
 import { formatReservationGuestSummary } from '@/features/reservation/utils/formatReservation'
 import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
+import { isReviewAuthSession } from '@/shared/auth/authSession'
+import { REVIEW_READ_ONLY_MESSAGE } from '@/shared/auth/reviewSessionMessage'
+import { useReviewAuthSession } from '@/shared/auth/useReviewAuthSession'
 import { copyTextToClipboard } from '@/shared/utils'
 
 const visitFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -73,13 +76,15 @@ export const ReservationPaymentInfoCard = ({
     .filter(Boolean)
     .join('·')
   const { amount, depositAccount } = reservation
+  const isReview = useReviewAuthSession()
   const accountNumber = depositAccount?.accountNumber?.trim()
   const bankName = depositAccount?.bankName?.trim()
   const holderName = depositAccount?.accountHolder?.trim()
-  const canCopyAccount = Boolean(bankName && accountNumber && holderName)
+  const canCopyAccount =
+    !isReview && Boolean(bankName && accountNumber && holderName)
 
   const handleCopyAccount = async () => {
-    if (!canCopyAccount || !accountNumber) return
+    if (!canCopyAccount || !accountNumber || isReviewAuthSession()) return
 
     const copied = await copyTextToClipboard(accountNumber)
     showToast(
@@ -120,11 +125,16 @@ export const ReservationPaymentInfoCard = ({
             <CopyIcon aria-hidden="true" className="size-4" />
           </button>
         </span>
+      ) : isReview ? (
+        REVIEW_READ_ONLY_MESSAGE
       ) : (
         '확인 필요'
       ),
     },
-    { label: '예금주', value: canCopyAccount ? holderName : '확인 필요' },
+    {
+      label: '예금주',
+      value: isReview ? '-' : canCopyAccount ? holderName : '확인 필요',
+    },
     {
       label: '입금 기한',
       value: formatDeadline(deadline),
