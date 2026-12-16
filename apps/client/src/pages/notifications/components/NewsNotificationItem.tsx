@@ -21,7 +21,7 @@ export const NewsNotificationItem = ({
   const descriptionId = useId()
   const timeId = useId()
   return (
-    <li className="border-warm-gray-100 border-b">
+    <li className="border-warm-gray-100 border-b last:border-b-0">
       <button
         type="button"
         aria-label={`${notification.isRead ? '읽음' : '안 읽음'}: ${notification.title}`}

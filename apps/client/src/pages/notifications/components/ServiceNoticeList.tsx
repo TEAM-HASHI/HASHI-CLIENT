@@ -49,7 +49,10 @@ export const ServiceNoticeList = ({
         {notices.map((notice) => {
           const style = NOTICE_STYLES[notice.type]
           return (
-            <li className="border-warm-gray-100 h-26 border-b" key={notice.id}>
+            <li
+              className="border-warm-gray-100 h-26 border-b last:border-b-0"
+              key={notice.id}
+            >
               <button
                 className="flex h-full w-full min-w-0 flex-col items-start justify-center gap-2.75 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                 data-read={notice.isRead}
