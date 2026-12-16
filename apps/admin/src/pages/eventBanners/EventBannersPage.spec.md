@@ -6,6 +6,7 @@
 ## Data Dependencies
 
 - `GET /api/v1/admin/event-banners?page=0&size=20`을 페이지별 `bannerKeys.list(page)`로 조회한다. 활성 배너가 먼저 오므로 첫 페이지로 전체 노출 순서를 계산한다. 로딩, 빈 목록, 오류 및 재시도를 제공한다.
+- 수정 창을 열면 해당 배너의 상세를 다시 조회한다. 첫 상세 조회가 실패하면 저장을 열지 않고 재시도를 제공한다. 편집을 시작한 뒤 재조회가 실패해도 입력한 링크와 교체 이미지를 유지한다.
 - 공지와 동일하게 NOTICE 용도로 JPG/PNG/WebP 10 MiB 이하를 업로드한다. READY 상태의 imageAssetId와 선택적 http(s) linkUrl을 POST(신규 비활성) 또는 PUT /{id}(수정)으로 보낸다.
 - PUT 또는 DELETE /{id}/activation으로 노출을 시작하거나 중단한다. 최대 5개, 마지막 1개는 내릴 수 없다.
 - PUT /active-order로 활성 ID 전체를 보낸다. 처리 중 추가 변경을 막는다. 충돌 시에도 전체 목록을 무효화하고 서버 순서를 다시 읽는다.

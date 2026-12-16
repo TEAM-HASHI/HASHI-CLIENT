@@ -1,11 +1,11 @@
 import { Button } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import type { EventBanner } from '@/pages/eventBanners/api/eventBanners'
-import { useChangeEventBanner } from '@/pages/eventBanners/useEventBanners'
 import {
-  uploadNoticeImage,
-  validateNoticeImage,
-} from '@/shared/api/noticeImageApi'
+  useChangeEventBanner,
+  useEventBanner,
+} from '@/pages/eventBanners/useEventBanners'
+import { uploadNoticeImage } from '@/shared/api/noticeImageApi'
 import { Drawer } from '@/shared/components/Drawer'
 
 const isValidLink = (value: string) => {
@@ -21,6 +21,35 @@ const isValidLink = (value: string) => {
   } catch {
     return false
   }
+}
+
+export const EditBannerDrawer = ({
+  id,
+  onClose,
+}: {
+  id: number
+  onClose: () => void
+}) => {
+  const query = useEventBanner(id)
+  const [initialBanner, setInitialBanner] = useState<EventBanner>()
+  if (initialBanner)
+    return <BannerDrawer item={initialBanner} onClose={onClose} />
+  if (query.isSuccess && query.isFetchedAfterMount) setInitialBanner(query.data)
+
+  return (
+    <Drawer open title="이벤트 배너 수정" onClose={onClose}>
+      {query.isError ? (
+        <div className="space-y-3">
+          <p role="alert">{query.error.message}</p>
+          <Button size="sm" onClick={() => void query.refetch()}>
+            다시 조회
+          </Button>
+        </div>
+      ) : (
+        <p role="status">배너 상세를 불러오는 중입니다.</p>
+      )}
+    </Drawer>
+  )
 }
 
 export const BannerDrawer = ({
@@ -50,7 +79,6 @@ export const BannerDrawer = ({
     setError('')
     setUploading(true)
     try {
-      validateNoticeImage(file)
       const id = await uploadNoticeImage(file, abort.signal)
       if (!abort.signal.aborted) {
         setPreview(URL.createObjectURL(file))
