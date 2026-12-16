@@ -63,6 +63,7 @@ export const useAppLogin = () => {
             startAuthenticatedSession(
               session.accessToken,
               session.subjectId ?? undefined,
+              session.review,
             )
             const target = getInternalRedirectPath(
               redirectTo ?? ROUTES.home,

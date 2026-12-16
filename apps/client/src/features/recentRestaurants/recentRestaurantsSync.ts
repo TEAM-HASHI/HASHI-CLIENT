@@ -9,6 +9,7 @@ import {
 import {
   getAuthSessionVersion,
   getAuthSessionStatus,
+  isReviewAuthSession,
   subscribeAuthSession,
 } from '@/shared/auth/authSession'
 
@@ -22,7 +23,6 @@ export const assertRecentRestaurantSession = (session: number) => {
     throw new DOMException('Recent restaurant session changed', 'AbortError')
 }
 
-// Keep merge writes ahead of deletion so an older merge cannot restore deleted visits.
 let writes: { session: number; promise: Promise<unknown> } | undefined
 const enqueueHistoryWrite = <T>(session: number, action: () => Promise<T>) => {
   const previous =
@@ -46,6 +46,7 @@ export const mergeDeviceRecentRestaurants = async (
   session: number,
 ): Promise<boolean> => {
   assertRecentRestaurantSession(session)
+  if (isReviewAuthSession()) return false
   if (completedSession === session) return false
   if (pending?.session === session) return pending.promise
   const promise = enqueueHistoryWrite(session, async () => {

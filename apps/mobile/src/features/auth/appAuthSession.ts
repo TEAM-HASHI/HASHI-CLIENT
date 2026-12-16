@@ -8,12 +8,13 @@ import {
 
 export type AppTokens = { accessToken: string; refreshToken: string }
 type AppProof = { codeChallenge: string; codeVerifier: string }
+type AppSessionContext = { review: boolean }
 type LoginResult =
   | { registered: true; tokens: AppTokens }
   | { registered: false; onboardingToken?: string }
 
 export type AppAuthResult =
-  | { status: 'exchange'; code: string; codeVerifier: string }
+  | { status: 'exchange'; code: string; codeVerifier: string; review?: true }
   | {
       status:
         | 'apple-onboarding'
@@ -27,6 +28,7 @@ export type AppAuthResult =
 
 export class AppSessionExpired extends Error {}
 export class AppSessionRestoreRejected extends Error {}
+export class ReviewSessionAlreadyPresent extends Error {}
 
 const isAccessRejected = (error: unknown) =>
   error instanceof AppSessionExpired ||
@@ -34,6 +36,13 @@ const isAccessRejected = (error: unknown) =>
 
 const NATIVE_LOGIN_TIMEOUT_MS = 120_000
 const MAX_REFRESH_LENGTH = 4096
+// Store the review marker atomically with the refresh token, not as a second key.
+const REVIEW_REFRESH_PREFIX = 'review:'
+
+const parseStoredRefresh = (value: string | null) =>
+  value?.startsWith(REVIEW_REFRESH_PREFIX)
+    ? { refresh: value.slice(REVIEW_REFRESH_PREFIX.length), review: true }
+    : { refresh: value, review: false }
 
 type Dependencies = {
   readRefresh: () => Promise<string | null>
@@ -45,6 +54,7 @@ type Dependencies = {
   writePendingLogout: (pending: PendingAppLogout | null) => Promise<void>
   getKakaoAccessToken: (signal: AbortSignal) => Promise<string | null>
   login: (kakaoAccessToken: string) => Promise<LoginResult>
+  loginForReview?: (loginId: string, password: string) => Promise<AppTokens>
   apple?: {
     getAuthorizationCode: (signal: AbortSignal) => Promise<string | null>
     login: (authorizationCode: string) => Promise<LoginResult>
@@ -61,7 +71,11 @@ type Dependencies = {
   logout: (refresh: string) => Promise<void>
   createProof: () => Promise<AppProof>
   issueCode: (access: string, challenge: string) => Promise<string>
-  onAuthenticated?: (access: string, isCurrent: () => boolean) => Promise<void>
+  onAuthenticated?: (
+    access: string,
+    isCurrent: () => boolean,
+    context: AppSessionContext,
+  ) => Promise<void>
 }
 
 export const createAppAuthSession = (deps: Dependencies) => {
@@ -69,6 +83,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let generation = 0
   let restoreAllowed = true
   let refreshForLogout: string | undefined
+  let reviewSession = false
   let cachedAccess: { token: string; expiresAt: number } | undefined
   let unknownRevocation = false
   let pendingAppleOnboarding: string | undefined
@@ -87,6 +102,19 @@ export const createAppAuthSession = (deps: Dependencies) => {
     queue = result.catch(() => undefined)
     return result
   }
+
+  const readStoredRefresh = async () => {
+    const { refresh, review } = parseStoredRefresh(await deps.readRefresh())
+    reviewSession = review
+    return refresh
+  }
+
+  const isReviewSession = () =>
+    enqueue(async () =>
+      refreshForLogout !== undefined
+        ? reviewSession
+        : parseStoredRefresh(await deps.readRefresh()).review,
+    )
 
   const waitForCredential = async (
     controller: AbortController,
@@ -122,18 +150,24 @@ export const createAppAuthSession = (deps: Dependencies) => {
     if (version !== generation) return { status: 'signed-out' }
     const code = await deps.issueCode(accessToken, codeChallenge)
     const notify = deps.onAuthenticated
+    const context = { review: reviewSession }
     if (notify) {
       // The one-time WebView code expires after 60s; device work must not delay it.
       void Promise.resolve()
         .then(() =>
           version === generation
-            ? notify(accessToken, () => version === generation)
+            ? notify(accessToken, () => version === generation, context)
             : undefined,
         )
         .catch(() => undefined)
     }
     return version === generation
-      ? { status: 'exchange', code, codeVerifier }
+      ? {
+          status: 'exchange',
+          code,
+          codeVerifier,
+          ...(context.review && { review: true as const }),
+        }
       : { status: 'signed-out' }
   }
 
@@ -143,7 +177,11 @@ export const createAppAuthSession = (deps: Dependencies) => {
     refreshForLogout = tokens.refreshToken
     unknownRevocation = false
     if (version !== generation) return false
-    await deps.writeRefresh(tokens.refreshToken)
+    await deps.writeRefresh(
+      reviewSession
+        ? REVIEW_REFRESH_PREFIX + tokens.refreshToken
+        : tokens.refreshToken,
+    )
     if (version !== generation) return false
     // Only explicit login reaches this point while restore is blocked.
     if (!restoreAllowed) {
@@ -194,7 +232,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
     let refresh = pending ? pending.refreshToken : (refreshForLogout ?? null)
     if (!pending && !refresh) {
       try {
-        refresh = await deps.readRefresh()
+        refresh = await readStoredRefresh()
       } catch {
         unknownRevocation = true
         if (!intentSaved) throw new Error('App logout could not be secured')
@@ -234,6 +272,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       try {
         await deps.writePendingLogout(null)
         refreshForLogout = undefined
+        reviewSession = false
         return { status: 'signed-out' }
       } catch {
         // Keep the proof/marker for another cleanup attempt, including cold start.
@@ -270,7 +309,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
         return null
       }
       if (version !== generation) return { status: 'signed-out' }
-      refresh = refreshForLogout ?? (await deps.readRefresh())
+      refresh = refreshForLogout ?? (await readStoredRefresh())
     } catch (error) {
       if (mode === 'automatic') throw error
       if (version !== generation) return { status: 'signed-out' }
@@ -354,6 +393,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
               pendingAppleOnboarding = result.onboardingToken
             return { status: 'unregistered' }
           }
+          reviewSession = false
           if (!(await saveTokens(result.tokens, version)))
             return { status: 'signed-out' }
           return exchange(result.tokens.accessToken, version)
@@ -367,10 +407,32 @@ export const createAppAuthSession = (deps: Dependencies) => {
   }
 
   return {
+    isReviewSession,
+    loginForReview(loginId: string, password: string) {
+      const version = generation
+      return enqueue(async () => {
+        if (!deps.loginForReview || version !== generation) return false
+        if (
+          (await deps.readPendingLogout()) ||
+          refreshForLogout ||
+          (await deps.readRefresh())
+        )
+          throw new ReviewSessionAlreadyPresent()
+        if (version !== generation) return false
+        const tokens = await deps.loginForReview(loginId, password)
+        pendingAppleOnboarding = undefined
+        appleSignupCompleted = false
+        reviewSession = true
+        return saveTokens(tokens, version)
+      })
+    },
     invalidateAccessToken(token: string) {
       if (cachedAccess?.token === token) cachedAccess = undefined
     },
-    withAccessToken(action: (accessToken: string) => Promise<unknown>) {
+    withAccessToken(
+      action: (accessToken: string) => Promise<unknown>,
+      acceptsSession: (context: AppSessionContext) => boolean = () => true,
+    ) {
       const version = generation
       return enqueue(async () => {
         if (
@@ -382,6 +444,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
           return false
         if (version !== generation) return false
         if (cachedAccess && cachedAccess.expiresAt > Date.now() + 30_000) {
+          if (!acceptsSession({ review: reviewSession })) return false
           try {
             await action(cachedAccess.token)
             return version === generation
@@ -391,8 +454,9 @@ export const createAppAuthSession = (deps: Dependencies) => {
           }
         }
         cachedAccess = undefined
-        const refresh = refreshForLogout ?? (await deps.readRefresh())
+        const refresh = refreshForLogout ?? (await readStoredRefresh())
         if (
+          !acceptsSession({ review: reviewSession }) ||
           !refresh?.trim() ||
           refresh.length > MAX_REFRESH_LENGTH ||
           version !== generation

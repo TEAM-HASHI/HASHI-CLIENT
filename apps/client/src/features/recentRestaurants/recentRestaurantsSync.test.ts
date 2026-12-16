@@ -25,6 +25,16 @@ afterEach(() => {
   clearAuthSession()
   vi.resetAllMocks()
 })
+it('does not merge or remove guest history during a review session', async () => {
+  saveRecentRestaurant({ id: 1, name: '스시' })
+  startAuthenticatedSession('review-session', 1, true)
+  await expect(
+    mergeDeviceRecentRestaurants(getAuthSessionVersion()),
+  ).resolves.toBe(false)
+  expect(mergeAccountRecentRestaurants).not.toHaveBeenCalled()
+  expect(getRecentRestaurants()).toHaveLength(1)
+})
+
 it('keeps device history after failure and only removes sent visits after successful retry', async () => {
   saveRecentRestaurant({ id: 1, name: '스시' })
   startAuthenticatedSession('session', 1)

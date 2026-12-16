@@ -6,13 +6,15 @@ import { useUpdateNotificationSettingsMutation } from '@/features/notificationPr
 import { notificationPreferencesQueryKeys } from '@/features/notificationPreferences/queries/notificationPreferencesQueryKeys'
 import type { NotificationPermissionResult } from '@/features/notificationPreferences/components/NotificationConsentResult'
 import type { NotificationSettingsTypes } from '@/features/notificationPreferences/api/notificationSettingsTypes'
+import { useReviewAuthSession } from '@/shared/auth/useReviewAuthSession'
 import {
   hasNativeNotificationConsent,
   requestNotificationDevice,
 } from '@/shared/notifications/nativeNotifications'
 
 export const useFirstNotificationConsent = (enabled = true) => {
-  const supported = enabled && hasNativeNotificationConsent()
+  const review = useReviewAuthSession()
+  const supported = enabled && !review && hasNativeNotificationConsent()
   const device = useNotificationDeviceQuery(supported)
   const open = supported && device.data?.consentCompleted === false
   const settings = useNotificationSettingsQuery(

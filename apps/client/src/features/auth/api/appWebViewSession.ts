@@ -29,7 +29,12 @@ export const requestAppWebViewSession = (
       const { role, subjectId } = await getAuthMe(accessToken)
       if (!isCurrent()) return { status: 'signed-out' } as const
       if (role !== 'USER') throw new Error('Invalid WebView session')
-      return { status: 'authenticated', accessToken, subjectId } as const
+      return {
+        status: 'authenticated',
+        accessToken,
+        subjectId,
+        ...(proof.review && { review: true }),
+      } as const
     }
     const recoverSignupExchange = async (error: unknown) => {
       if (!isCurrent()) return { status: 'signed-out' } as const

@@ -70,6 +70,9 @@ let notificationAuthGeneration = 0
 let deviceBindingRetry: Promise<void> | undefined
 let notificationWrites = Promise.resolve()
 
+const canRegisterNotificationDevice = ({ review }: { review: boolean }) =>
+  !review
+
 const bindDevice = async (access: string, isCurrent: () => boolean) => {
   if (!isCurrent()) return null
   const attempt = ++bindingAttempt
@@ -89,8 +92,9 @@ const bindDevice = async (access: string, isCurrent: () => boolean) => {
 
 const session = createAppAuthSession({
   ...api,
-  async onAuthenticated(access, isCurrent) {
-    await bindDevice(access, isCurrent)
+  async onAuthenticated(access, isCurrent, context) {
+    if (canRegisterNotificationDevice(context))
+      await bindDevice(access, isCurrent)
   },
   async logout(refresh) {
     await notificationWrites
@@ -179,7 +183,7 @@ export const retryPendingDeviceBinding = () => {
   deviceBindingRetry ??= session
     .withAccessToken(async (access) => {
       await bindDevice(access, () => generation === notificationAuthGeneration)
-    })
+    }, canRegisterNotificationDevice)
     .then((authenticated) => {
       if (
         !authenticated &&
@@ -196,6 +200,7 @@ export const retryPendingDeviceBinding = () => {
 }
 
 export const refreshNotificationDevice = async () => {
+  if (await session.isReviewSession()) return null
   const generation = notificationAuthGeneration
   let registration: Promise<NotificationDeviceState | null> | undefined
   const authenticated = await session.withAccessToken(async (access) => {
@@ -205,13 +210,18 @@ export const refreshNotificationDevice = async () => {
     )
     // Keep token lookup and device HTTP work outside the auth/handoff queue.
     void registration.catch(() => undefined)
-  })
+  }, canRegisterNotificationDevice)
   if (generation !== notificationAuthGeneration) return null
-  return authenticated ? (registration ?? null) : nativeNotifications.refresh()
+  if (authenticated) return registration ?? null
+  return (await session.isReviewSession())
+    ? null
+    : nativeNotifications.refresh()
 }
 
-export const requestNotificationPermission = () =>
-  nativeNotifications.requestPermission(refreshNotificationDevice)
+export const requestNotificationPermission = async () =>
+  (await session.isReviewSession())
+    ? null
+    : nativeNotifications.requestPermission(refreshNotificationDevice)
 
 const logout = () => {
   notificationAuthGeneration += 1
@@ -228,6 +238,7 @@ let logoutVersion = 0
 let pendingNativeLogin:
   | { provider: 'Kakao' | 'Apple'; result: Promise<AppAuthResult> }
   | undefined
+let pendingReviewLogin: Promise<boolean> | undefined
 let pendingExplicitLogout: Promise<AppAuthResult> | undefined
 let pendingLogoutRetry: Promise<AppAuthResult | null> | undefined
 export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
@@ -252,27 +263,48 @@ export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
   return pendingLogoutRetry
 }
 
+const loginAfterPendingLogout = <Result>(
+  login: () => Promise<Result>,
+  interrupted: Result,
+) => {
+  const version = logoutVersion
+  return retryPendingLogout().then((pending) => {
+    if (version !== logoutVersion) return interrupted
+    if (pending && pending.status !== 'signed-out')
+      throw new Error('App logout must be confirmed before login')
+    return login()
+  })
+}
+
 const startNativeLogin = (provider: 'Kakao' | 'Apple') => {
+  if (pendingReviewLogin)
+    return Promise.resolve({ status: 'cancelled' } as const)
   if (pendingNativeLogin)
     return pendingNativeLogin.provider === provider
       ? pendingNativeLogin.result
       : Promise.resolve({ status: 'cancelled' } as const)
-  const version = logoutVersion
-  const result = retryPendingLogout()
-    .then((pending) => {
-      if (version !== logoutVersion) return { status: 'signed-out' } as const
-      if (pending && pending.status !== 'signed-out')
-        throw new Error('App logout must be confirmed before login')
-      return provider === 'Apple' ? session.loginWithApple() : session.login()
-    })
-    .finally(() => {
-      if (pendingNativeLogin?.result === result) pendingNativeLogin = undefined
-    })
+  const result = loginAfterPendingLogout(
+    provider === 'Apple' ? session.loginWithApple : session.login,
+    { status: 'signed-out' },
+  ).finally(() => {
+    if (pendingNativeLogin?.result === result) pendingNativeLogin = undefined
+  })
   pendingNativeLogin = { provider, result }
   return result
 }
 
 export const nativeAppAuth = {
+  loginForReview(loginId: string, password: string) {
+    if (pendingNativeLogin || pendingReviewLogin) return Promise.resolve(false)
+    const result = loginAfterPendingLogout(
+      () => session.loginForReview(loginId, password),
+      false,
+    ).finally(() => {
+      if (pendingReviewLogin === result) pendingReviewLogin = undefined
+    })
+    pendingReviewLogin = result
+    return result
+  },
   login: () => startNativeLogin('Kakao'),
   loginWithApple: () => startNativeLogin('Apple'),
   restoreAppleOnboarding: session.restoreAppleOnboarding,
