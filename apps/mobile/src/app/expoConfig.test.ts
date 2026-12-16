@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 import createExpoConfig from '../../app.config'
+import easConfig from '../../eas.json'
 import firebaseConfig from '../../firebase.json'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
@@ -135,13 +136,36 @@ it('uses the release version only for the iOS production configuration', () => {
   )
 })
 
-it('enables Apple login only on opted-in iOS using the exact HTTPS dev API origin', () => {
-  const dev = 'https://dev-api.hashi.kr'
-  expect(isAppleLoginEnabled('ios', '1', dev)).toBe(true)
-  expect(isAppleLoginEnabled('android', '1', dev)).toBe(false)
-  expect(isAppleLoginEnabled('ios', '0', dev)).toBe(false)
-  expect(isAppleLoginEnabled('ios', '1', 'https://api.hashi.kr')).toBe(false)
+it.each(['https://dev-api.hashi.kr', 'https://api.hashi.kr/'])(
+  'enables Apple login only for opted-in iOS on %s',
+  (url) => {
+    expect(isAppleLoginEnabled('ios', '1', url)).toBe(true)
+    expect(isAppleLoginEnabled('android', '1', url)).toBe(false)
+    expect(isAppleLoginEnabled('web', '1', url)).toBe(false)
+    expect(isAppleLoginEnabled('ios', undefined, url)).toBe(false)
+    expect(isAppleLoginEnabled('ios', '0', url)).toBe(false)
+  },
+)
+
+it.each([
+  undefined,
+  'http://api.hashi.kr',
+  'https://api.hashi.kr:8443',
+  'https://api.hashi.kr.example.com',
+  'https://dev-api.hashi.kr.example.com',
+])('blocks Apple login on an unapproved API origin: %s', (url) => {
+  expect(isAppleLoginEnabled('ios', '1', url)).toBe(false)
+})
+
+it('enables Apple login in the iOS release build with production web and API', () => {
+  const env = easConfig.build['ios-production'].ios.env
+  expect(env.EXPO_PUBLIC_WEB_URL).toBe('https://www.hashi.kr')
+  expect(env.EXPO_PUBLIC_API_URL).toBe('https://api.hashi.kr')
   expect(
-    isAppleLoginEnabled('ios', '1', 'https://dev-api.hashi.kr.example.com'),
-  ).toBe(false)
+    isAppleLoginEnabled(
+      'ios',
+      env.EXPO_PUBLIC_APPLE_LOGIN_ENABLED,
+      env.EXPO_PUBLIC_API_URL,
+    ),
+  ).toBe(true)
 })

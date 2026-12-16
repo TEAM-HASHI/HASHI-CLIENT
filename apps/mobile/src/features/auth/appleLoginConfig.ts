@@ -7,5 +7,9 @@ export const isAppleLoginEnabled = (
 ) => {
   if (platform !== 'ios' || enabled !== '1') return false
   const url = getHttpsUrl(apiUrl)
-  return url !== null && new URL(url).origin === 'https://dev-api.hashi.kr'
+  if (!url) return false
+  const { origin } = new URL(url)
+  return (
+    origin === 'https://dev-api.hashi.kr' || origin === 'https://api.hashi.kr'
+  )
 }
