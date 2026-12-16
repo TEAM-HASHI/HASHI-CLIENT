@@ -8,7 +8,7 @@ type BottomActionBarProps = Omit<
   'children' | 'role'
 > & {
   'aria-label': string
-  layout?: 'standard' | 'compact' | 'padded'
+  layout?: 'standard' | 'compact'
   leadingAction?: ReactNode
   startAction?: ReactNode
   endAction: ReactNode
@@ -33,11 +33,9 @@ export const BottomActionBar = ({
         aria-label={ariaLabel}
         className={cn(
           'app-mobile-fixed-bottom z-fixed bg-white px-5 pt-4',
-          layout === 'padded'
-            ? 'pb-[calc(16px+var(--safe-area-bottom,0px))]'
-            : isCompact
-              ? 'min-h-[calc(var(--app-mobile-bottom-action-compact-height)+var(--safe-area-bottom,0px))]'
-              : 'min-h-[calc(var(--app-mobile-bottom-action-height)+var(--safe-area-bottom,0px))]',
+          isCompact
+            ? 'min-h-[calc(var(--app-mobile-bottom-action-height)+var(--safe-area-bottom,0px))]'
+            : 'app-mobile-bottom-action-padding',
           className,
         )}
       >
@@ -53,6 +51,7 @@ export const BottomActionBar = ({
           <div
             className={cn(
               'grid min-w-0 flex-1 gap-4',
+              isCompact && 'self-start',
               startAction ? 'grid-cols-2' : 'grid-cols-1',
             )}
           >
