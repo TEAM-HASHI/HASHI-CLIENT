@@ -30,7 +30,7 @@ export const NotificationSettingsPage = () => {
     },
   )
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-10">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white pb-10">
       <PageFixedArea>
         <div className="app-mobile-fixed-top z-fixed" data-page-scroll-top>
           <Header

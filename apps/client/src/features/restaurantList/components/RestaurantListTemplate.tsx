@@ -140,7 +140,7 @@ export const RestaurantListTemplate = ({
       </PageFixedArea>
 
       <div
-        className="flex flex-1 flex-col pt-[75px]"
+        className="app-mobile-fixed-header-content flex flex-1 flex-col"
         data-testid="restaurant-list-scroll-content"
       >
         {bannerSrc && failedBanner !== bannerSrc ? (

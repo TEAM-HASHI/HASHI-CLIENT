@@ -148,7 +148,7 @@ export const FriendInvitePage = () => {
     })
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"

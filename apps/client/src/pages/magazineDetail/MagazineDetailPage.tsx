@@ -141,7 +141,7 @@ const MagazineDetailContent = ({
         </div>
       </PageFixedArea>
 
-      <div className="pt-18.75">
+      <div className="app-mobile-fixed-header-content">
         <MagazineArticle
           isLiked={query.data.liked}
           likeCount={magazine.likeCount}
