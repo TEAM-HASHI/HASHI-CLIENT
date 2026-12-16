@@ -145,8 +145,12 @@ export const NativeChrome = ({
     <View pointerEvents="none" style={[styles.frame, bounds, styles.saved]}>
       <AppText
         accessibilityRole="header"
+        numberOfLines={1}
         variant="subHeader1"
-        style={styles.savedTitle}
+        style={[
+          styles.savedTitle,
+          { marginTop: Math.max(0, frame.height - 40.5) },
+        ]}
       >
         저장 컬렉션
       </AppText>
@@ -211,10 +215,11 @@ const styles = StyleSheet.create({
   },
   saved: {
     alignItems: 'center',
-    paddingTop: 34.5,
     boxShadow: '0px 4px 4px rgba(179, 179, 179, 0.1)',
   },
   savedTitle: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
     color: '#4a4a4a',
   },
   reservations: { justifyContent: 'flex-start' },
