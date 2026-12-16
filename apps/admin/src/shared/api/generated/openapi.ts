@@ -27,12 +27,40 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    /**
+     * 식당의 현재 관광 지역 조회
+     * @description ADMIN 전용입니다. 수정 화면에서 현재 선택값을 복원할 때 사용합니다. 미배정은 mapRegionId:null이며 비활성 지역에 배정된 경우에도 해당 ID를 반환합니다. 지역 이름과 활성 여부는 관리자 관광 지역 목록에서 확인합니다.
+     */
+    get: operations['getAssignment']
     /**
      * 식당 관광 지역 배정 또는 해제
-     * @description ADMIN 전용입니다. 식당 소속은 좌표나 cameraBounds에서 계산하지 않고 mapRegionId로 직접 지정합니다. 비활성 지역에도 공개 전에 미리 배정할 수 있습니다. mapRegionId:null은 소속만 해제하며 주소와 좌표는 유지합니다.
+     * @description ADMIN 전용입니다. 식당당 관광 지역 하나만 지정합니다. 기존 지정값은 교체되며 복수 선택은 지원하지 않습니다. 소속은 좌표나 cameraBounds에서 계산하지 않습니다. 신규 등록 후 반환된 restaurantId로 호출합니다. 비활성 지역에도 공개 전에 미리 배정할 수 있습니다. mapRegionId:null은 소속만 해제하며 주소와 좌표는 유지합니다.
      */
     put: operations['assign']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/reservations/{reservationId}/alternatives': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 등록한 대안과 이미 접수된 재예약 ID를 확인한다.
+     * @description 등록한 대안과 이미 접수된 재예약 ID를 확인한다.
+     */
+    get: operations['getAlternatives']
+    /**
+     * 자리를 확보하지 못한 예약을 실패 처리하고 확인된 대안 식당(0~3곳)을 교체한다.
+     * @description 자리를 확보하지 못한 예약을 실패 처리하고 확인된 대안 식당(0~3곳)을 교체한다. 대안 시간 등록은 중단됐다.
+     */
+    put: operations['setAlternatives']
     post?: never
     delete?: never
     options?: never
@@ -66,9 +94,85 @@ export interface paths {
     get?: never
     /**
      * 관광 지역 생성 또는 전체 설정 교체
-     * @description ADMIN 전용입니다. code가 멱등 키이므로 같은 code로 다시 PUT하면 기존 mapRegionId와 식당 배정을 유지한 채 name, clusterPosition, cameraBounds, displayOrder, active를 모두 교체합니다. clusterPosition은 클라이언트가 지역을 선택할 때 사용할 대표 중심점이며 cameraBounds 안에 있어야 합니다. cameraBounds는 지역 필터와 공개 집계에서 식당 좌표를 재검사하는 범위이고 식당 소속을 자동 배정하지 않습니다. 대표 좌표와 모든 경계는 소수 6자리로 정확히 표현되어야 합니다. 서버는 값을 반올림하지 않으며 35.6595001처럼 추가 정밀도가 필요한 값은 400입니다. active=true이면 cameraBounds가 서버 지원 범위 안에 있고 위도·경도 폭이 각각 1도 이하여야 합니다. GET /api/v1/restaurants/map/regions의 queryLimits로 지원 범위를 확인하세요. active=false는 지원 범위·1도 폭 검사를 적용하지 않지만 좌표 정밀도와 대표 좌표 포함 조건은 유지합니다. active=false로 바꾸면 공개 지역 목록에서 빠지고, 해당 지역을 참조하는 신규 조회와 기존 지도 세션의 다음 페이지가 RESTAURANT-012로 거절됩니다.
+     * @description ADMIN 전용입니다. code가 멱등 키이므로 같은 code로 다시 PUT하면 기존 mapRegionId와 식당 배정을 유지한 채 name, clusterPosition, cameraBounds, displayOrder, active를 모두 교체합니다. clusterPosition은 클라이언트가 지역을 선택할 때 사용할 대표 중심점이며 cameraBounds 안에 있어야 합니다. cameraBounds는 기본 화면 범위이며 소속 판별 경계가 아닙니다. 공개 지역 조회는 지원 영역 내 유효 식당을 포함하도록 화면을 확장합니다. 대표 좌표와 모든 경계는 소수 6자리로 정확히 표현되어야 합니다. 서버는 값을 반올림하지 않으며 35.6595001처럼 추가 정밀도가 필요한 값은 400입니다. active=true이면 cameraBounds가 서버 지원 범위 안에 있고 위도·경도 폭이 각각 1도 이하여야 합니다. GET /api/v1/restaurants/map/regions의 queryLimits로 지원 범위를 확인하세요. active=false는 지원 범위·1도 폭 검사를 적용하지 않지만 좌표 정밀도와 대표 좌표 포함 조건은 유지합니다. active=false로 바꾸면 공개 지역 목록에서 빠지고, 해당 지역을 참조하는 신규 조회와 기존 지도 세션의 다음 페이지가 RESTAURANT-012로 거절됩니다.
      */
     put: operations['upsert']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/exchange-rates/jpy/{appliedDate}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put: operations['correct']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/event-banners/{bannerId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['detail_2']
+    put: operations['update_2']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/event-banners/{bannerId}/activation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * 맨 뒤 순서로 활성화한다.
+     * @description 맨 뒤 순서로 활성화한다. 이미 활성인 배너는 그대로 성공한다.
+     */
+    put: operations['activate']
+    post?: never
+    /**
+     * 비활성화하고 뒤 배너의 순서를 당긴다.
+     * @description 비활성화하고 뒤 배너의 순서를 당긴다. 이미 비활성인 배너는 그대로 성공한다.
+     */
+    delete: operations['deactivate']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/event-banners/active-order': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * 현재 활성 배너 전체를 새 순서로 나열한다.
+     * @description 현재 활성 배너 전체를 새 순서로 나열한다. 응답은 반영된 활성 배너 목록이다.
+     */
+    put: operations['reorder']
     post?: never
     delete?: never
     options?: never
@@ -290,10 +394,31 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * 예약 상태 변경 — 어떤 상태로든 전이 가능.
-     * @description 예약 상태 변경 — 어떤 상태로든 전이 가능. CANCELED 진입 시 진행중 예약의 포인트가 복원된다.
+     * 예약 상태 변경 — 유상 예약은 입금 대기 후 입금을 확인하면 확정하고, 0원 예약은 바로 확정한다.
+     * @description 예약 상태 변경 — 유상 예약은 입금 대기 후 입금을 확인하면 확정하고, 0원 예약은 바로 확정한다.
      */
     post: operations['changeStatus']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/reservations/{reservationId}/refund': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 환불 완료 처리 — 운영이 송금을 마친 뒤 실제 환불 금액을 입력한다.
+     * @description 환불 완료 처리 — 운영이 송금을 마친 뒤 실제 환불 금액을 입력한다. 금액과 처리 시각을 기록하고 예약자에게 그 금액으로
+     *      환불 완료 알림을 보낸다. 취소된 예약에 한 번만 처리할 수 있고 처리한 뒤에는 금액을 바꿀 수 없다.
+     */
+    post: operations['completeRefund']
     delete?: never
     options?: never
     head?: never
@@ -310,6 +435,26 @@ export interface paths {
     get: operations['list']
     put?: never
     post: operations['create_2']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/notices/{noticeId}/push': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 공지 푸시 발송
+     * @description 게시된 공지의 푸시를 보냅니다. 게시·수정만으로는 푸시가 나가지 않고, 이 API를 호출할 때마다 한 번 발송합니다. 같은 공지는 마지막 요청 뒤 1분이 지나야 다시 보낼 수 있고, 그 전의 요청은 409(SUPPORT-014)로 거절합니다. 푸시 제목은 공지 제목 그대로이고 본문은 입력값입니다. 전체 알림을 켠 기기가 대상이며(로그인 여부 무관), advertising이 true면 그중 광고성 정보 수신에 동의한 기기에만 보냅니다. 발송은 요청 뒤 비동기로 진행됩니다.
+     */
+    post: operations['sendPush']
     delete?: never
     options?: never
     head?: never
@@ -354,6 +499,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/event-banners': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 활성 배너를 노출 순서대로, 이어서 비활성 배너를 최근 등록순으로 반환한다.
+     * @description 활성 배너를 노출 순서대로, 이어서 비활성 배너를 최근 등록순으로 반환한다.
+     */
+    get: operations['list_1']
+    put?: never
+    post: operations['create_4']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/restaurants/{restaurantId}': {
     parameters: {
       query?: never
@@ -383,7 +548,7 @@ export interface paths {
      *     동일한 값을 다시 보내거나 위치와 무관한 소개·가격만 바꾸면 위치와 revision을 유지합니다.
      *     200 응답은 식당 저장과 필요한 위치 작업 등록 성공을 뜻하며, Google 위치 확인 완료를 뜻하지 않습니다.
      */
-    patch: operations['update_2']
+    patch: operations['update_3']
     trace?: never
   }
   '/api/v1/admin/magazines/{magazineId}': {
@@ -410,7 +575,7 @@ export interface paths {
      *      카드뉴스에서 빠진 asset은 같은 트랜잭션에서 사용 종료 처리된다.
      *      삭제된 식당은 연결할 수 없으며, 없는 식당과 같이 MAGAZINE-002로 거절한다.
      */
-    patch: operations['update_3']
+    patch: operations['update_4']
     trace?: never
   }
   '/api/v1/admin/users': {
@@ -563,6 +728,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/exchange-rates/jpy/history': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['history_1']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -648,6 +829,44 @@ export interface components {
       message?: string
       data?: components['schemas']['Assignment']
     }
+    /** @description 빈 목록도 허용한다. 식당 ID는 어드민에 입력한 순서로 표시한다. */
+    SetReservationAlternativesRequest: {
+      /**
+       * @deprecated
+       * @description 사용 중단. 보내도 무시한다
+       */
+      times?: string[]
+      restaurantIds: number[]
+    }
+    AdminReservationAlternativesResponse: {
+      /**
+       * @deprecated
+       * @description 사용 중단. 항상 빈 목록
+       */
+      times?: string[]
+      restaurants?: components['schemas']['Restaurant'][]
+      /**
+       * Format: int64
+       * @description 재요청 자리를 차지한 예약 ID. 고객이 직접 취소해 자리가 풀렸으면 null
+       */
+      rebookedReservationId?: number
+    }
+    Restaurant: {
+      /** Format: int64 */
+      restaurantId?: number
+      name?: string
+      area?: string
+      foodCategory?: string
+      rating?: number
+      imageUrls?: string[]
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminReservationAlternativesResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminReservationAlternativesResponse']
+    }
     /** @description 본문 구조. text는 HTML이 아닌 일반 텍스트이며 줄바꿈을 그대로 표시한다. */
     NoticeBlock: {
       /** @enum {string} */
@@ -656,6 +875,11 @@ export interface components {
     }
     /** @description 전체 저장 입력. 상세 서식·중복 이미지 검증은 support가 소유한다. */
     SaveNoticeRequest: {
+      /**
+       * @description 공지 유형. NOTICE(공지), EVENT(이벤트), UPDATE(업데이트). 생략하면 등록은 NOTICE, 수정은 기존 유형을 유지합니다.
+       * @enum {string}
+       */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title: string
       body: components['schemas']['NoticeBlock'][]
       imageAssetIds: string[]
@@ -668,6 +892,8 @@ export interface components {
     AdminNoticeResponse: {
       /** Format: int64 */
       noticeId?: number
+      /** @enum {string} */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title?: string
       body?: components['schemas']['NoticeBlock'][]
       status?: string
@@ -779,7 +1005,7 @@ export interface components {
       name: string
       /** @description 지역 선택 시 지도의 대표 중심점. cameraBounds 안에 있어야 하며 식당 배정에는 사용하지 않음. 좌표는 소수 6자리로 정확히 표현되는 값이어야 하고 서버가 반올림하지 않음 */
       clusterPosition: components['schemas']['Position']
-      /** @description 지역 필터·공개 집계에서 식당의 유효 좌표를 재검사하는 경계. 식당 소속을 자동 결정하지 않음. 모든 경계는 소수 6자리로 정확히 표현되어야 하며 서버가 반올림하지 않음. active=true이면 서버 지원 범위 안에 있고 위도·경도 폭이 각각 1도 이하여야 함 */
+      /** @description 식당이 없을 때도 사용할 기본 화면 범위. 식당 소속이나 집계 대상을 제한하지 않음. 모든 경계는 소수 6자리로 정확히 표현되어야 하며 서버가 반올림하지 않음. active=true이면 서버 지원 범위 안에 있고 위도·경도 폭이 각각 1도 이하여야 함 */
       cameraBounds: components['schemas']['Bounds']
       /**
        * Format: int32
@@ -812,7 +1038,7 @@ export interface components {
       name?: string
       /** @description 지역 선택 시 지도의 대표 중심점 */
       clusterPosition?: components['schemas']['Position']
-      /** @description 지역 필터·공개 집계의 좌표 경계 */
+      /** @description 관리자가 설정한 기본 화면 범위. 공개 지역 조회의 확장 cameraBounds와 다를 수 있음 */
       cameraBounds?: components['schemas']['Bounds']
       /**
        * Format: int32
@@ -832,6 +1058,88 @@ export interface components {
       code?: string
       message?: string
       data?: components['schemas']['AdminMapRegionResponse']
+    }
+    AdminExchangeRateCorrectionRequest: {
+      /** Format: date */
+      quotedDate: string
+      krwPer100Jpy: number
+    }
+    AdminExchangeRateRevisionResponse: {
+      /** Format: int64 */
+      id?: number
+      quote?: components['schemas']['QuoteResponse']
+      source?: string
+      /** Format: int64 */
+      adminId?: number
+      /** Format: date-time */
+      createdAtUtc?: string
+    }
+    QuoteResponse: {
+      /** Format: date */
+      appliedDate?: string
+      /** Format: date */
+      quotedDate?: string
+      krwPer100Jpy?: number
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminExchangeRateRevisionResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminExchangeRateRevisionResponse']
+    }
+    /** @description 배너 저장 입력. 이동 주소의 형식 검증은 support가 소유한다. */
+    SaveEventBannerRequest: {
+      /**
+       * Format: uuid
+       * @description media 업로드 API에서 purpose NOTICE로 발급받아 READY가 된 이미지 ID
+       */
+      imageAssetId: string
+      /** @description 선택 시 이동할 http(s) 주소. 생략하거나 비우면 이동하지 않는 배너가 됩니다. */
+      linkUrl?: string
+    }
+    AdminEventBannerResponse: {
+      /** Format: int64 */
+      bannerId?: number
+      /** Format: uuid */
+      imageAssetId?: string
+      imageUrl?: string
+      image?: components['schemas']['MediaImage']
+      /** @description 이동 주소. 없으면 null입니다. */
+      linkUrl?: string
+      active?: boolean
+      /**
+       * Format: int32
+       * @description 활성 배너의 노출 순서(1부터). 비활성이면 null입니다.
+       */
+      displayOrder?: number
+      /** Format: date-time */
+      createdAt?: string
+      /** Format: date-time */
+      updatedAt?: string
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminEventBannerResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminEventBannerResponse']
+    }
+    /** @description 활성 배너 전체를 노출할 순서대로 나열한다. */
+    ReorderEventBannersRequest: {
+      /** @description 현재 활성 배너 ID 전체. 배열 순서가 노출 순서입니다. */
+      bannerIds: number[]
+    }
+    /** @description 순서 변경이 반영된 활성 배너 전체(최대 5개). 배열 순서가 노출 순서다. */
+    AdminActiveEventBannersResponse: {
+      banners?: components['schemas']['AdminEventBannerResponse'][]
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminActiveEventBannersResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminActiveEventBannersResponse']
     }
     /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
     SuccessResponseVoid: {
@@ -1297,14 +1605,21 @@ export interface components {
       message?: string
       data?: components['schemas']['RestaurantLocationPreviewResponse']
     }
-    /** @description 어드민 예약 상태 변경 요청 — 자유 전이라 대상 상태만 받는다. */
+    /** @description 어드민 예약 상태 변경 요청 — 입금 대기를 시작하거나 입금 확인 후 확정한다. */
     ChangeReservationStatusRequest: {
       /**
-       * @description 변경할 목표 상태
+       * @description 유상 예약은 AWAITING_PAYMENT를 거쳐 CONFIRMED로 확정합니다. 24시간 안내 기한이 지난 뒤에도 입금을 확인하면 확정할 수 있습니다. 결제 완료 건의 상태를 정정해도 PAID와 기존 입금 기한이 유지됩니다.
        * @example CONFIRMED
        * @enum {string}
        */
-      status: 'REQUESTED' | 'CONTACTING' | 'CONFIRMED' | 'VISITED' | 'CANCELED'
+      status:
+        | 'REQUESTED'
+        | 'CONTACTING'
+        | 'AWAITING_PAYMENT'
+        | 'CONFIRMED'
+        | 'VISITED'
+        | 'FAILED'
+        | 'CANCELED'
     }
     /**
      * @description 어드민 예약 단건 응답(목록 항목·상태 변경 결과). 사용자향 예약 응답 필드에 관리용
@@ -1337,8 +1652,10 @@ export interface components {
       reservationStatus?:
         | 'REQUESTED'
         | 'CONTACTING'
+        | 'AWAITING_PAYMENT'
         | 'CONFIRMED'
         | 'VISITED'
+        | 'FAILED'
         | 'CANCELED'
       /** @enum {string} */
       paymentStatus?: 'PENDING' | 'PAID' | 'CANCELED'
@@ -1347,6 +1664,20 @@ export interface components {
       amount?: number
       /** Format: int64 */
       confirmDDay?: number
+      /** Format: date-time */
+      paymentWaitStartedAt?: string
+      /**
+       * Format: date-time
+       * @description 입금 기한. 입금 대기 전환 시각부터 24시간입니다. 알림 연동 후에는 입금 안내 앱 알림이 알림함에 처음 저장된 시각부터 24시간으로 한 번 확정될 수 있습니다. 이때 기한은 전환 시각과 저장 시각 사이의 지연만큼 늦춰지며, 저장이 늦을수록 그만큼 늦춰집니다(상한 없음). 확정 후에는 다시 바뀌지 않으며, 경과 후에도 입금 확인이 가능합니다. 입금 대기를 거치지 않은 예약은 null입니다.
+       */
+      paymentDeadline?: string
+      /** @description 어드민이 환불 완료 처리하며 입력한 실제 환불 금액(원). 처리하지 않은 예약은 null입니다. */
+      refundedAmount?: number
+      /**
+       * Format: date-time
+       * @description 환불 완료 처리 시각(UTC). 송금 시각이 아니라 어드민이 처리한 시각입니다. 처리하지 않은 예약은 null입니다.
+       */
+      refundedAt?: string
     }
     /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
     SuccessResponseAdminReservationResponse: {
@@ -1354,6 +1685,25 @@ export interface components {
       code?: string
       message?: string
       data?: components['schemas']['AdminReservationResponse']
+    }
+    /** @description 어드민 환불 완료 처리 요청 — 운영이 예약자에게 송금을 마친 실제 환불 금액을 입력한다. */
+    CompleteReservationRefundRequest: {
+      /**
+       * Format: int64
+       * @description 실제로 송금한 환불 금액(원). 1원 이상, 해당 예약의 수수료(amount) 이하입니다. 이 금액이 예약자의 환불 완료 알림에 그대로 표시됩니다.
+       * @example 4000
+       */
+      refundedAmount: number
+    }
+    /** @description 공지 푸시 발송 입력. 푸시 제목은 공지 제목을 그대로 쓴다. */
+    SendNoticePushRequest: {
+      /**
+       * @description 푸시 본문
+       * @example 12월 연말 이벤트가 시작됐어요. 지금 확인해 보세요.
+       */
+      body: string
+      /** @description 광고성 정보 여부. true면 광고성 정보 수신에 동의한 기기에만 보냅니다. */
+      advertising: boolean
     }
     /**
      * @description 어드민 매거진 등록 요청. 각 이미지 슬롯은 legacy key 또는 public asset ID 중 하나를 받는다.
@@ -1885,6 +2235,8 @@ export interface components {
     AdminNoticeSummaryResponse: {
       /** Format: int64 */
       noticeId?: number
+      /** @enum {string} */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title?: string
       status?: string
       /** Format: date-time */
@@ -1937,6 +2289,42 @@ export interface components {
       code?: string
       message?: string
       data?: components['schemas']['Page']
+    }
+    AdminExchangeRateHistoryResponse: {
+      revisions?: components['schemas']['AdminExchangeRateRevisionResponse'][]
+      /** Format: int32 */
+      page?: number
+      /** Format: int32 */
+      size?: number
+      /** Format: int64 */
+      totalCount?: number
+      /** Format: int32 */
+      totalPages?: number
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminExchangeRateHistoryResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminExchangeRateHistoryResponse']
+    }
+    AdminEventBannerListResponse: {
+      banners?: components['schemas']['AdminEventBannerResponse'][]
+      /** Format: int32 */
+      page?: number
+      /** Format: int32 */
+      size?: number
+      /** Format: int64 */
+      totalCount?: number
+      /** Format: int32 */
+      totalPages?: number
+    }
+    /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
+    SuccessResponseAdminEventBannerListResponse: {
+      success?: boolean
+      code?: string
+      message?: string
+      data?: components['schemas']['AdminEventBannerListResponse']
     }
   }
   responses: never
@@ -2083,6 +2471,65 @@ export interface operations {
       }
     }
   }
+  getAssignment: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        restaurantId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 요청에 성공했습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAssignment']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
   assign: {
     parameters: {
       query?: never
@@ -2146,6 +2593,109 @@ export interface operations {
         }
         content: {
           'application/json': unknown
+        }
+      }
+    }
+  }
+  getAlternatives: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        reservationId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 예약을 찾을 수 없습니다 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationAlternativesResponse']
+        }
+      }
+    }
+  }
+  setAlternatives: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        reservationId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetReservationAlternativesRequest']
+      }
+    }
+    responses: {
+      /** @description 입력값이 유효하지 않거나 등록할 수 없는 대안입니다 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationAlternativesResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 예약 또는 복원할 포인트 사용 내역을 찾을 수 없습니다 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationAlternativesResponse']
+        }
+      }
+      /** @description 예약 상태를 실패로 변경할 수 없거나 포인트가 이미 복원되었습니다 */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationAlternativesResponse']
         }
       }
     }
@@ -2353,6 +2903,352 @@ export interface operations {
       }
       /** @description 에러 응답 */
       503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  correct: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        appliedDate: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminExchangeRateCorrectionRequest']
+      }
+    }
+    responses: {
+      /** @description 엔화 환율 보정을 반영했습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminExchangeRateRevisionResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  detail_2: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bannerId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 요청에 성공했습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  update_2: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bannerId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveEventBannerRequest']
+      }
+    }
+    responses: {
+      /** @description 이벤트 배너 수정 완료 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  activate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bannerId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 이벤트 배너 활성화 완료 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  deactivate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bannerId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 이벤트 배너 비활성화 완료 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  reorder: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReorderEventBannersRequest']
+      }
+    }
+    responses: {
+      /** @description 이벤트 배너 순서 변경 완료 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminActiveEventBannersResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      409: {
         headers: {
           [name: string]: unknown
         }
@@ -3030,7 +3926,6 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          '*/*': components['schemas']['SuccessResponseAdminReservationResponse']
           'application/json': unknown
         }
       }
@@ -3059,6 +3954,87 @@ export interface operations {
         }
         content: {
           'application/json': unknown
+        }
+      }
+      /** @description 현재 예약 또는 결제 상태에서는 요청한 상태로 변경할 수 없습니다 */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationResponse']
+        }
+      }
+    }
+  }
+  completeRefund: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        reservationId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CompleteReservationRefundRequest']
+      }
+    }
+    responses: {
+      /** @description 환불 완료 처리되었습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 환불 금액이 1원 미만이거나 예약 수수료보다 큽니다 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 예약을 찾을 수 없습니다 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationResponse']
+        }
+      }
+      /** @description 입금 안내 후 취소된 예약이 아니거나 이미 환불 완료 처리된 예약입니다 */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminReservationResponse']
         }
       }
     }
@@ -3148,6 +4124,78 @@ export interface operations {
       }
       /** @description 에러 응답 */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  sendPush: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        noticeId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SendNoticePushRequest']
+      }
+    }
+    responses: {
+      /** @description 공지사항 푸시 발송 요청 완료 */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseVoid']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      409: {
         headers: {
           [name: string]: unknown
         }
@@ -3277,6 +4325,100 @@ export interface operations {
       }
     }
   }
+  list_1: {
+    parameters: {
+      query?: {
+        page?: number
+        size?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 요청에 성공했습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerListResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  create_4: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveEventBannerRequest']
+      }
+    }
+    responses: {
+      /** @description 이벤트 배너 등록 완료 */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminEventBannerResponse']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
   delete_2: {
     parameters: {
       query?: never
@@ -3318,7 +4460,7 @@ export interface operations {
       }
     }
   }
-  update_2: {
+  update_3: {
     parameters: {
       query?: never
       header?: never
@@ -3440,7 +4582,7 @@ export interface operations {
       }
     }
   }
-  update_3: {
+  update_4: {
     parameters: {
       query?: never
       header?: never
@@ -3726,8 +4868,10 @@ export interface operations {
         status?:
           | 'REQUESTED'
           | 'CONTACTING'
+          | 'AWAITING_PAYMENT'
           | 'CONFIRMED'
           | 'VISITED'
+          | 'FAILED'
           | 'CANCELED'
         page?: number
         size?: number
@@ -3836,6 +4980,57 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['SuccessResponsePage']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  history_1: {
+    parameters: {
+      query?: {
+        page?: number
+        size?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 요청에 성공했습니다 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseAdminExchangeRateHistoryResponse']
           'application/json': unknown
         }
       }

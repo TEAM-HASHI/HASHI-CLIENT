@@ -36,6 +36,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/notices/{noticeId}/push': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 공지 푸시 발송
+     * @description 게시된 공지의 푸시를 보냅니다. 게시·수정만으로는 푸시가 나가지 않고, 이 API를 호출할 때마다 한 번 발송합니다. 같은 공지는 마지막 요청 뒤 1분이 지나야 다시 보낼 수 있고, 그 전의 요청은 409(SUPPORT-014)로 거절합니다. 푸시 제목은 공지 제목 그대로이고 본문은 입력값입니다. 전체 알림을 켠 기기가 대상이며(로그인 여부 무관), advertising이 true면 그중 광고성 정보 수신에 동의한 기기에만 보냅니다. 발송은 요청 뒤 비동기로 진행됩니다.
+     */
+    post: operations['sendPush']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/notices/{noticeId}/publication': {
     parameters: {
       query?: never
@@ -98,6 +118,8 @@ export interface components {
     AdminNoticeResponse: {
       /** Format: int64 */
       noticeId?: number
+      /** @enum {string} */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title?: string
       body?: components['schemas']['NoticeBlock'][]
       status?: string
@@ -145,8 +167,9 @@ export interface components {
         | 'MAGAZINE_THUMBNAIL'
         | 'MAGAZINE_CARD_NEWS'
         | 'NOTICE_DETAIL'
+        | 'PHOTO_DETAIL'
       /** @enum {string} */
-      status?: 'PROCESSING' | 'READY' | 'FAILED'
+      status?: 'PROCESSING' | 'READY' | 'FAILED' | 'UNAVAILABLE'
       defaultSource?: components['schemas']['Source']
       sourceSets?: components['schemas']['SourceSet'][]
     }
@@ -171,6 +194,11 @@ export interface components {
     }
     /** @description 전체 저장 입력. 상세 서식·중복 이미지 검증은 support가 소유한다. */
     SaveNoticeRequest: {
+      /**
+       * @description 공지 유형. NOTICE(공지), EVENT(이벤트), UPDATE(업데이트). 생략하면 등록은 NOTICE, 수정은 기존 유형을 유지합니다.
+       * @enum {string}
+       */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title: string
       body: components['schemas']['NoticeBlock'][]
       imageAssetIds: string[]
@@ -203,6 +231,8 @@ export interface components {
     AdminNoticeSummaryResponse: {
       /** Format: int64 */
       noticeId?: number
+      /** @enum {string} */
+      type?: 'NOTICE' | 'EVENT' | 'UPDATE'
       title?: string
       status?: string
       /** Format: date-time */
@@ -213,6 +243,16 @@ export interface components {
       createdAt?: string
       /** Format: date-time */
       updatedAt?: string
+    }
+    /** @description 공지 푸시 발송 입력. 푸시 제목은 공지 제목을 그대로 쓴다. */
+    SendNoticePushRequest: {
+      /**
+       * @description 푸시 본문
+       * @example 12월 연말 이벤트가 시작됐어요. 지금 확인해 보세요.
+       */
+      body: string
+      /** @description 광고성 정보 여부. true면 광고성 정보 수신에 동의한 기기에만 보냅니다. */
+      advertising: boolean
     }
     /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
     SuccessResponseMediaAssetStatusesResponse: {
@@ -528,6 +568,78 @@ export interface operations {
       }
       /** @description 에러 응답 */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  sendPush: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        noticeId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SendNoticePushRequest']
+      }
+    }
+    responses: {
+      /** @description 공지사항 푸시 발송 요청 완료 */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['SuccessResponseVoid']
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description 에러 응답 */
+      409: {
         headers: {
           [name: string]: unknown
         }
