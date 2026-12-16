@@ -13,6 +13,7 @@ export const ROUTES = {
   noticeNew: '/admin/notices/new',
   noticeDetail: '/admin/notices/:noticeId',
   terms: '/admin/terms',
+  exchangeRates: '/admin/exchange-rates',
   termsNew: '/admin/terms/new',
   termsDetail: '/admin/terms/:termsId',
 } as const
