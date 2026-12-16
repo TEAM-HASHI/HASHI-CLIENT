@@ -24,15 +24,10 @@ export const NotificationSettingsPage = () => {
   )
   const showBrowserNotice = !hasPreview && !isHashiApp()
   const [preferences, setPreferences] = useState<NotificationPreferences>(
-    () => {
-      const preview = import.meta.env.DEV
-        ? params.get('previewPreferences')
-        : null
-      return {
-        allNotifications: preview !== 'off-on' && preview !== 'off-off',
-        marketingConsent: preview === 'on-on' || preview === 'off-on',
-      }
-    },
+    () => ({
+      allNotifications: preview !== 'off-on' && preview !== 'off-off',
+      marketingConsent: preview === 'on-on' || preview === 'off-on',
+    }),
   )
   return (
     <div

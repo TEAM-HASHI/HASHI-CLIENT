@@ -23,6 +23,8 @@ import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { useShareLink } from '@/shared/components/shareIconButton'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
+const MENU_DETAIL_TAB_TOP = 'calc(var(--app-mobile-fixed-header-height) + 2px)'
+
 export const RestaurantMenuDetailPage = () => {
   const {
     error,
@@ -148,7 +150,7 @@ export const RestaurantMenuDetailPage = () => {
             className="z-fixed fixed inset-x-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)] bg-white"
             data-testid="restaurant-menu-detail-tab-fixed-container"
             data-page-scroll-top
-            style={{ top: 'calc(var(--app-mobile-fixed-header-height) + 2px)' }}
+            style={{ top: MENU_DETAIL_TAB_TOP }}
           >
             <RestaurantDetailTabs
               activeTab="menu"
@@ -162,7 +164,7 @@ export const RestaurantMenuDetailPage = () => {
           aria-hidden="true"
           data-testid="restaurant-menu-detail-fixed-spacer"
           style={{
-            height: `calc(var(--app-mobile-fixed-header-height) + 2px + ${RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
+            height: `calc(${MENU_DETAIL_TAB_TOP} + ${RESTAURANT_DETAIL_TAB_BAR_HEIGHT}px)`,
           }}
         />
 
