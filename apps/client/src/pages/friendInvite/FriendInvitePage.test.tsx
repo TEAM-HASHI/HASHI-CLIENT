@@ -73,6 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearAuthSession()
   vi.clearAllMocks()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -80,6 +81,16 @@ afterEach(() => {
 })
 
 describe('FriendInvitePage', () => {
+  it('심사 계정도 서버가 허용한 초대 정보를 표시하고 마이로 돌려보내지 않는다', async () => {
+    startAuthenticatedSession('review-access', 42, true)
+    renderPage()
+
+    expect(await screen.findByText(INVITE.inviteCode)).toBeVisible()
+    expect(getMyInvite).toHaveBeenCalledOnce()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
   it('복사 버튼을 누르면 초대코드를 복사하고 토스트를 보여준다', async () => {
     renderPage()
 
