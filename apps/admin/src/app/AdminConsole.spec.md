@@ -63,7 +63,7 @@
 - 등록은 `기본 정보 → 가격·이미지 → 영업시간 → 메뉴·노출` 4단계 large drawer입니다.
 - `genre`, `foodCategory`, `placeType`, `priceCurrency`, `curationTypes`는 백엔드 값에 고정된 선택 control입니다.
 - `placeType`(`restaurant`·`cafe`·`bar`)은 생성 시 필수이며 기본값은 `restaurant`입니다. 공개 API가 값을 내려주지 않아 수정 시에는 비워두고, 선택한 경우에만 PATCH에 포함합니다.
-- 생성 body는 `name`, `localName`, `summary`, `description`, `address`, `area`, `genre`, `foodCategory`, `placeType`, `priceCurrency`, `minPrice`, `maxPrice`, `imageKeys`, `menus`, `hashtags`, `curationTypes`, `businessHours`를 사용합니다.
+- 생성 body는 `name`, `localName`, `summary`, `description`, `address`, `area`, `genre`, `foodCategory`, `placeType`, `priceCurrency`, `minPrice`, `maxPrice`, `imageAssetIds`, `menus`, `hashtags`, `curationTypes`, `businessHours`를 사용합니다.
 - 식당 이미지는 최소 1개이며 첫 이미지가 대표 이미지입니다. 영업시간은 중복 없는 7개 요일을 전송합니다.
 - PATCH scalar는 dirty field만 전송합니다. images, menus, hashtags, curationTypes, businessHours는 `전체 교체`를 명시적으로 켠 경우에만 전송합니다.
 - 해시태그 입력은 쉼표 구분 문자열을 그대로 유지하고, create/update payload 생성 시 trim한 string[]로 변환합니다. 빈 항목은 제외합니다.
@@ -81,14 +81,14 @@
 ### UX and Contract
 
 - 공개 매거진 table은 배너, 제목, Instagram URL, 등록일을 표시합니다.
-- drawer는 `title`, 실제 업로드로 얻은 `bannerKey`, `thumbnailKey`, `instagramRedirectUrl`만 전송합니다.
+- drawer는 `title`, 실제 업로드로 얻은 `bannerImageAssetId`, `thumbnailImageAssetId`, `instagramRedirectUrl`과 입력한 상세 값을 전송합니다.
 - 수정 시 title/URL은 dirty field만, banner/thumbnail은 각 새 이미지 업로드가 성공했을 때만 전송합니다.
 - 공개 목록에 없는 매거진은 numeric ID로 직접 수정·삭제할 수 있습니다.
 - region, series, genre, card news 같은 미지원 field는 제공하지 않습니다.
 
 ## Upload
 
-- `POST /api/v1/uploads/presigned-urls`로 URL을 받은 뒤 같은 MIME type으로 object storage에 `PUT`합니다.
+- `POST /api/v1/media/assets`에서 슬롯별 업로드 URL을 받아 업로드·완료 처리하고, `READY`인 asset ID를 저장합니다.
 - 허용 형식은 JPEG/PNG/WebP, 크기는 파일당 최대 5MB입니다.
 - 식당, 메뉴, 매거진 usage를 구분하고 pending/failed 상태에서는 submit을 막습니다.
 - 이미 object storage에 올라간 뒤 form을 취소한 orphan object를 삭제하는 API는 현재 없으므로 자동 정리를 보장하지 않습니다.
@@ -100,7 +100,7 @@
 - 환경변수: `ADMIN_OPENAPI_SCHEMA_URL`, `USER_OPENAPI_SCHEMA_URL`
 - 명령: `pnpm gen:admin-api-types`, `pnpm gen:admin-user-api-types`, `pnpm gen:admin-all-api-types`
 - generated 파일은 직접 수정하지 않습니다.
-- `GET /api/v1/admin/users`가 admin OpenAPI에 배포되면 page-local 회원 타입을 generated 타입 alias로 교체합니다.
+- 회원 목록의 쿼리와 응답 타입은 관리자 OpenAPI 생성 타입을 사용합니다.
 
 ## UI States and Verification
 
