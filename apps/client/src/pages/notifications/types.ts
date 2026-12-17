@@ -39,6 +39,7 @@ export interface NewsNotificationTypes {
   createdAt: string
   isRead: boolean
   targetId: number | null
+  pointRefund?: true
 }
 
 export type NotificationDestinationTypes =
@@ -57,7 +58,7 @@ export type NotificationDestinationTypes =
 
 export type NewsNotificationSelectionTypes = Pick<
   NewsNotificationTypes,
-  'id' | 'kind' | 'targetId' | 'isRead'
+  'id' | 'kind' | 'targetId' | 'isRead' | 'pointRefund'
 >
 
 export type NotificationNewsStateTypes =

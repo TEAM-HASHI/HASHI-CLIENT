@@ -1,10 +1,9 @@
-import type { createPushInbox } from './pushInbox'
+import type { createPushInbox, PushMessage } from './pushInbox'
 
-type Message = { data?: unknown; messageId?: unknown }
 export interface PushEventSource {
-  onMessage: (listener: (message: Message) => void) => () => void
-  onOpened: (listener: (message: Message) => void) => () => void
-  getInitial: () => Promise<Message | null>
+  onMessage: (listener: (message: PushMessage) => void) => () => void
+  onOpened: (listener: (message: PushMessage) => void) => () => void
+  getInitial: () => Promise<PushMessage | null>
   readPermission: () => Promise<{ status: string }>
 }
 

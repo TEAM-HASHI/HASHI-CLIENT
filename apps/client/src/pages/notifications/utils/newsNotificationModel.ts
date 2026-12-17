@@ -1,3 +1,5 @@
+import { isPointRefundNotification } from '@hashi/mobile-webview-protocol/push'
+
 import type { NotificationData } from '@/features/notification/types'
 import type {
   NewsNotificationTypes,
@@ -26,13 +28,20 @@ const kinds = {
 >
 
 export const toNewsNotificationSelection = (
-  data: Pick<NotificationData, 'notificationId' | 'type' | 'targetId'>,
+  data: Pick<NotificationData, 'notificationId' | 'type' | 'targetId'> & {
+    title?: string
+    pointRefund?: true
+  },
   isRead = false,
 ): NewsNotificationSelectionTypes => ({
   id: String(data.notificationId),
   kind: kinds[data.type],
   targetId: data.targetId,
   isRead,
+  ...(data.type === 'REFUND_COMPLETED' &&
+  (data.pointRefund || isPointRefundNotification(data.type, data.title))
+    ? { pointRefund: true as const }
+    : {}),
 })
 
 export const toNewsNotification = (

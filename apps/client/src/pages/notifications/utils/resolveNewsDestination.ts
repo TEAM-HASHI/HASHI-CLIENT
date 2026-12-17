@@ -11,7 +11,6 @@ import type {
   NotificationDestinationTypes,
 } from '@/pages/notifications/types'
 import { getNotificationDestination } from '@/pages/notifications/utils/notificationNews'
-import { HttpStatusError } from '@/shared/api/apiError'
 
 export interface ResolvedNewsDestination {
   destination: NotificationDestinationTypes
@@ -22,33 +21,34 @@ export interface ResolvedNewsDestination {
 export const resolveNewsDestination = async (
   notification: NewsNotificationSelectionTypes,
 ): Promise<ResolvedNewsDestination> => {
-  if (notification.kind === 'pointsGranted')
-    return { destination: getNotificationDestination(notification) }
-  const id = notification.targetId
-  if (!Number.isSafeInteger(id) || id === null || id <= 0)
-    throw new HttpStatusError(404)
-  if (
-    notification.kind === 'paymentRequested' ||
-    notification.kind === 'paymentReminder'
-  ) {
-    const reservation = await getReservationDetail(id)
-    return {
-      destination: getNotificationDestination(notification, {
-        reservationStatus: reservation.reservationStatus,
-        paymentDeadline: reservation.paymentDeadline,
-      }),
-      reservation: { id, data: reservation },
-    }
+  const destination = getNotificationDestination(notification)
+  if (destination.kind !== 'reservationDetail') return { destination }
+
+  const id = Number(destination.reservationId)
+  const data = await getReservationDetail(id)
+  const reservation = { id, data }
+  const currentTarget = {
+    reservationStatus: data.reservationStatus,
+    paymentDeadline: data.paymentDeadline,
   }
+  const currentDestination = getNotificationDestination(
+    notification,
+    currentTarget,
+  )
+  if (currentDestination.kind === 'canceledReservations')
+    return { destination: currentDestination }
+
   if (notification.kind === 'reviewRequested') {
     const review = await getReviewContext(id)
     return {
       destination: getNotificationDestination(notification, {
+        ...currentTarget,
         reviewable: review.reviewable,
         restaurantId: review.restaurantId,
       }),
+      reservation,
       reviewContext: { id, data: review },
     }
   }
-  return { destination: getNotificationDestination(notification) }
+  return { destination: currentDestination, reservation }
 }

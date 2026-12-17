@@ -3,9 +3,10 @@ import {
   type PushTarget,
 } from '@hashi/mobile-webview-protocol/push'
 
-interface PushMessage {
+export interface PushMessage {
   data?: unknown
   messageId?: unknown
+  notification?: { title?: string }
 }
 interface Delivery {
   deliveryId: string
@@ -48,7 +49,7 @@ export const createPushInbox = () => {
     return true
   }
   const parse = (message: PushMessage) => {
-    const target = parsePushTarget(message.data)
+    const target = parsePushTarget(message.data, message.notification?.title)
     if (!target) return null
     const key =
       typeof message.messageId === 'string' &&
