@@ -74,7 +74,7 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
         session.status === 'apple-onboarding' &&
         canResumeAppleOnboarding()
       ) {
-        setOnboardingSession('apple')
+        setOnboardingSession('apple', session.onboarding)
       } else if (
         session.status === 'apple-onboarding-expired' &&
         canResumeAppleOnboarding()

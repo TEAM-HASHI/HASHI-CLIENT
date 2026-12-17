@@ -1,4 +1,7 @@
-import { APPLE_ONBOARDING_REQUEST } from '@hashi/mobile-webview-protocol/auth'
+import {
+  ACCOUNT_WITHDRAWN_ACTION,
+  APPLE_ONBOARDING_REQUEST,
+} from '@hashi/mobile-webview-protocol/auth'
 
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { requestSuccessResponse } from '@/shared/api/request'
@@ -9,7 +12,10 @@ import { getAuthSessionVersion } from '@/shared/auth/authSession'
 let queue: Promise<unknown> = Promise.resolve()
 
 export const requestAppWebViewSession = (
-  ...call: Exclude<Parameters<typeof requestAppAuth>, ['logout']>
+  ...call: Exclude<
+    Parameters<typeof requestAppAuth>,
+    ['logout' | typeof ACCOUNT_WITHDRAWN_ACTION]
+  >
 ) => {
   const version = getAuthSessionVersion()
   const isCurrent = () => getAuthSessionVersion() === version

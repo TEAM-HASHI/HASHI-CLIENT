@@ -1,12 +1,18 @@
 import {
+  ACCOUNT_WITHDRAWN_ACTION,
+  ACCOUNT_WITHDRAWAL_USER_AGENT,
   APPLE_AUTH_USER_AGENT,
   APPLE_LOGIN_ACTION,
   APPLE_ONBOARDING_REQUEST,
   APPLE_ONBOARDING_USER_AGENT,
   CANCEL_APPLE_ONBOARDING_REQUEST,
+  SAVE_APPLE_ONBOARDING_DRAFT,
   isAppAppleLoginFailureReason,
+  isAppleOnboardingResume,
   type AppAppleLoginFailure,
   type AppleOnboardingRequest,
+  type AppleOnboardingDraft,
+  type AppleOnboardingResume,
   type AppleOnboardingResponse,
 } from '@hashi/mobile-webview-protocol/auth'
 
@@ -14,7 +20,7 @@ const CHANNEL = 'hashi-app-auth-v1'
 
 type AuthCall =
   | [action: 'login' | typeof APPLE_LOGIN_ACTION]
-  | [action: 'logout']
+  | [action: 'logout' | typeof ACCOUNT_WITHDRAWN_ACTION]
   | [action: 'restore', options?: { resumeAppleOnboarding: true }]
   | [
       action: typeof APPLE_ONBOARDING_REQUEST,
@@ -27,12 +33,16 @@ type Action = AuthCall[0]
 
 type Reply =
   | { status: 'exchange'; code: string; codeVerifier: string }
-  | { status: 'apple-onboarding' | 'apple-onboarding-expired' }
+  | {
+      status: 'apple-onboarding' | 'unregistered'
+      onboarding?: AppleOnboardingResume
+    }
+  | { status: 'apple-onboarding-expired' }
   | { status: 'apple-onboarding-completed' }
   | AppleOnboardingResponse
   | AppAppleLoginFailure
   | {
-      status: 'signed-out' | 'unregistered' | 'cancelled' | 'logout-unconfirmed'
+      status: 'signed-out' | 'cancelled' | 'logout-unconfirmed'
     }
 
 export const isHashiApp = () =>
@@ -57,6 +67,30 @@ export const supportsAppAppleLogin = () =>
 export const supportsAppAppleOnboarding = () =>
   supportsAppAppleLogin() &&
   window.navigator.userAgent.split(/\s+/).includes(APPLE_ONBOARDING_USER_AGENT)
+
+export const supportsAppWithdrawalCleanup = () =>
+  Boolean(getBridge()) &&
+  window.navigator.userAgent
+    .split(/\s+/)
+    .includes(ACCOUNT_WITHDRAWAL_USER_AGENT)
+
+export const saveAppleOnboardingDraft = (
+  sessionId: number,
+  draft: AppleOnboardingDraft,
+) => {
+  try {
+    getBridge()?.postMessage(
+      JSON.stringify({
+        channel: CHANNEL,
+        action: SAVE_APPLE_ONBOARDING_DRAFT,
+        sessionId,
+        draft,
+      }),
+    )
+  } catch {
+    // The form remains usable if the WebView has already detached.
+  }
+}
 
 const parseReply = (
   value: unknown,
@@ -85,11 +119,16 @@ const parseReply = (
     (action === 'restore' &&
       resumeAppleOnboarding &&
       status === 'apple-onboarding') ||
-    ((resumeAppleOnboarding || action === APPLE_ONBOARDING_REQUEST) &&
-      status === 'apple-onboarding-expired')
-  ) {
+    status === 'unregistered'
+  )
+    return 'onboarding' in value && isAppleOnboardingResume(value.onboarding)
+      ? { status, onboarding: value.onboarding }
+      : { status }
+  if (
+    (resumeAppleOnboarding || action === APPLE_ONBOARDING_REQUEST) &&
+    status === 'apple-onboarding-expired'
+  )
     return { status }
-  }
   if (completingOnboarding && status === 'apple-onboarding-completed')
     return { status }
   if (
@@ -113,7 +152,6 @@ const parseReply = (
   }
   if (
     status === 'signed-out' ||
-    status === 'unregistered' ||
     status === 'cancelled' ||
     status === 'logout-unconfirmed'
   )
