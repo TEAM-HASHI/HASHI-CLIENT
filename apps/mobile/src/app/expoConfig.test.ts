@@ -112,6 +112,7 @@ it('rejects a missing Kakao key only when the build requires it', () => {
     'ios-qa-testflight',
     'android-qa',
     'android-play-closed',
+    'android-production',
     'ios-production',
   ]) {
     vi.stubEnv('EAS_BUILD_PROFILE', profile)
