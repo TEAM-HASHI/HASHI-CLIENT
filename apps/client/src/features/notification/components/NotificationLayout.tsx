@@ -24,7 +24,7 @@ export const NotificationLayout = ({
   onBack,
   children,
 }: NotificationLayoutProps) => (
-  <div className="min-h-dvh bg-white pt-31.25">
+  <div className="min-h-dvh bg-white pt-[calc(var(--app-mobile-fixed-header-height)+50px)]">
     <PageFixedArea>
       <div
         className="app-mobile-fixed-top z-fixed bg-white"

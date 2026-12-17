@@ -105,7 +105,6 @@ export const ReservationCompletePage = () => {
 
       <BottomActionBar
         aria-label="예약 완료 액션"
-        layout="padded"
         endAction={
           <Button onClick={handleConfirmClick} size="lg" width="full">
             확인 완료

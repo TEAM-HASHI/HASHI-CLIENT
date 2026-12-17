@@ -209,7 +209,9 @@ export const SearchPage = () => {
         }
         className={cn(
           'flex flex-1 flex-col',
-          isSearchIdle ? 'pt-[79px]' : 'pt-[127px]',
+          isSearchIdle
+            ? 'pt-[calc(79px-var(--app-mobile-fixed-header-trim))]'
+            : 'pt-[calc(127px-var(--app-mobile-fixed-header-trim))]',
         )}
       >
         {isSearchIdle ? (

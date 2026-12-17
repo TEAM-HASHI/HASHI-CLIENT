@@ -8,11 +8,14 @@ if (!Array.isArray(config.rewrites) || config.rewrites.length === 0) {
   throw new Error('Expected the existing HASHI route rewrites')
 }
 
-// Only the Preview checkout uses SPA HTML; keep the production route list.
-config.rewrites = config.rewrites.map((rewrite) => ({
-  ...rewrite,
-  destination: '/index.html',
-}))
+// Preview serves the existing SPA shell, including unknown routes handled by React Router.
+config.rewrites = [
+  ...config.rewrites.map((rewrite) => ({
+    ...rewrite,
+    destination: '/index.html',
+  })),
+  { source: '/(.*)', destination: '/index.html' },
+]
 config.headers = [
   ...(config.headers ?? []),
   {

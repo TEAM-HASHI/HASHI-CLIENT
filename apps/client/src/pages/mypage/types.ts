@@ -10,6 +10,9 @@ export type MypageMenuAction =
       type: 'logout'
     }
   | {
+      type: 'notification-settings'
+    }
+  | {
       type: 'navigate'
       path: string
     }

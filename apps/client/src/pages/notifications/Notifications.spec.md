@@ -52,13 +52,13 @@ HASHI-PLAN `8dd94df`의 NOTIFICATION_NOTICE, 최신 user OpenAPI의 NoticeListRe
 
 ## HASHI-301 Data Dependencies / API Integration Map
 
-| UI / 행동        | API                                                 | Key / 실행 조건                                          | 상태·동기화                                                                                                                                                                                                                                                                                                     |
-| ---------------- | --------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 소식 목록        | GET /api/v1/notifications (size=10, 첫 cursor 생략) | notificationQueryKeys.list(sessionVersion), 회원+소식 탭 | useInfiniteQuery. 숫자 cursor를 그대로 전달하고 중복 cursor·항목을 차단. 최초/빈 캐시 오류는 전체 재시도, 추가/배경 오류는 목록과 하단 재시도 유지. 모든 목록 요청 중 하단 감지 중지 후 재개.                                                                                                                   |
-| 홈 빨간 점       | GET /api/v1/notifications/unread                    | notificationQueryKeys.unread(sessionVersion), 회원 홈    | 서버 hasUnread만 사용. 홈 재진입·창 복귀 시 조회. 실패는 홈을 중단하지 않으며 이전 값이 있으면 유지. 기기 권한·알림 설정·공지 읽음과 독립.                                                                                                                                                                      |
-| 개별 선택 읽음   | POST /api/v1/notifications/{id}/read                | 회원의 안 읽은 항목 선택만                               | null 성공 허용. 성공 후 이전 목록/미읽음 요청 취소, 같은 세션 목록 항목 read=true, 목록 stale 및 미읽음 재조회. 부분 목록으로 hasUnread=false를 추측하지 않음. 실패 시 읽음 변경 없이 toast. 5xx·네트워크·timeout은 목적지 확인·이동을 계속하고, 4xx는 이동을 중단하며 재선택 가능. 이미 읽은 항목도 이동 가능. |
-| 입금 알림 목적지 | 기존 getReservationDetail                           | 선택 시에만 새 조회                                      | AWAITING_PAYMENT이며 paymentDeadline 이전이면 `/reservations/:reservationId/payment`, 그 외 예약 상세.                                                                                                                                                                                                          |
-| 리뷰 알림 목적지 | 공통 features/review/api/getReviewContext           | 선택 시에만 새 조회                                      | reviewable이면 현재 restaurantId의 리뷰 작성, 이미 작성/기타 작성 불가면 예약 상세.                                                                                                                                                                                                                             |
+| UI / 행동        | API                                                 | Key / 실행 조건                                            | 상태·동기화                                                                                                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 소식 목록        | GET /api/v1/notifications (size=10, 첫 cursor 생략) | notificationQueryKeys.list(sessionVersion), 회원+소식 탭   | useInfiniteQuery. 숫자 cursor를 그대로 전달하고 중복 cursor·항목을 차단. 최초/빈 캐시 오류는 전체 재시도, 추가/배경 오류는 목록과 하단 재시도 유지. 모든 목록 요청 중 하단 감지 중지 후 재개.                                                                                                                   |
+| 홈 빨간 점       | GET /api/v1/notifications/unread                    | notificationQueryKeys.unread(sessionVersion), 회원 홈      | 서버 hasUnread만 사용. 홈 재진입·창 복귀 시 조회. 실패는 홈을 중단하지 않으며 이전 값이 있으면 유지. 기기 권한·알림 설정·공지 읽음과 독립.                                                                                                                                                                      |
+| 개별 선택 읽음   | POST /api/v1/notifications/{id}/read                | 회원의 안 읽은 항목 선택만                                 | null 성공 허용. 성공 후 이전 목록/미읽음 요청 취소, 같은 세션 목록 항목 read=true, 목록 stale 및 미읽음 재조회. 부분 목록으로 hasUnread=false를 추측하지 않음. 실패 시 읽음 변경 없이 toast. 5xx·네트워크·timeout은 목적지 확인·이동을 계속하고, 4xx는 이동을 중단하며 재선택 가능. 이미 읽은 항목도 이동 가능. |
+| 예약 알림 목적지 | 기존 `getReservationDetail`                         | 예약 상세·입금·리뷰로 이어지는 알림 선택 시 최신 상태 조회 | CANCELED면 예약 취소 목록. 입금 2종은 AWAITING_PAYMENT이며 paymentDeadline 이전이면 입금 안내, 그 외 예약 상세. 상세·입금·리뷰 이동 시 조회 결과는 기존 상세 캐시에 반영.                                                                                                                                       |
+| 리뷰 알림 목적지 | 공통 `features/review/api/getReviewContext`         | 선택 시 연결된 예약이 취소 상태가 아니면 조회              | reviewable이면 현재 restaurantId의 리뷰 작성, 그 외 예약 상세.                                                                                                                                                                                                                                                  |
 
 - 서버의 15종 type을 아이콘 종류에 매핑하되 title/body는 발송 당시 문자열을 그대로 표시한다. POINT_REWARDED는 targetId와 무관하게 마이페이지로 이동한다.
 - 서버 NotificationService의 japanClock(Asia/Tokyo) LocalDateTime createdAt에 시간대가 없으면 +09:00으로 정상화하고, 명시적인 offset은 보존한다. 기기 현지 시간으로 임의 해석하지 않는다. 경과 시간은 분마다 갱신한다.
@@ -68,7 +68,8 @@ HASHI-PLAN `8dd94df`의 NOTIFICATION_NOTICE, 최신 user OpenAPI의 NoticeListRe
 - 입금 안내는 `/reservations/:reservationId/payment`의 전용 ReservationPaymentInfoPage로 연결한다. 예약 대안·만료 안내는 기존 `/coming-soon` 연결을 유지하며 후속 화면/API 작업에서 아래 조건으로 같은 resolver의 목적지를 연결한다.
   - 수수료 입금 요청·기한 임박: 입금 대기이며 기한이 남으면 수수료 입금 안내, 입금 완료 또는 기한 경과 후에는 예약 상세.
   - 예약 진행 불가: 실패 시점부터 24시간 이내에는 대안 식당·시간 제시, 만료 후에는 만료 안내. 현재는 실패 시점 기반 만료 분기를 구현하지 않았다.
-- 사용자 요청(2026-12-15)에 따라 사용자 취소·식당 사정 취소·입금 기한 경과 취소는 `/my-reservations?status=CANCELED` 예약 취소 목록으로 연결한다. 취소된 예약 상세를 열거나 별도 취소 API를 호출하지 않는다. 기획 확정으로 목적지가 바뀌면 이 계약을 갱신한다.
+- HASHI-318 및 HASHI-PLAN `669c0b9` §4·§5.4에 따라 사용자 취소·식당 사정 취소·입금 기한 경과 취소는 대상 ID 없이도 `/my-reservations?status=CANCELED`로 이동한다. 기존 예약 알림도 선택 시 확인한 예약 상태가 CANCELED이면 같은 목록으로 이동한다. 예약 실패 2종은 각 실패 목적지를 유지한다.
+- 포인트 반환은 `/mypage`로 이동한다. 서버에서 현금 환불과 포인트 반환에 모두 REFUND_COMPLETED를 사용하므로 알림 제목 `사용한 포인트가 반환됐어요` 또는 모바일 브리지의 `pointRefund`로 포인트 반환을 구분한다. 포인트 반환·포인트 지급·취소 3종은 목적지 확인을 위한 예약 상세 조회 없이 이동한다.
 - query cache가 만료되면 저장한 페이지 수까지 순차 조회 후 스크롤을 복원한다. 복원 실패·탭 전환 중에도 목표 개수와 스크롤을 보존한다.
 - 탭별 스크롤은 해당 탭의 목록에서만 저장한다. 서비스 공지에서 소식 탭으로 전환해 로딩·오류 화면의 스크롤이 0이 되어도 공지 위치를 덮어쓰지 않으며, 소식 조회가 진행 중이거나 성공·실패한 뒤 공지로 돌아오면 저장한 위치를 복원한다.
 
@@ -96,8 +97,8 @@ SERVICE_NOTICE는 notificationId 없는 공지 targetId만 받고 기존 공개 
 - AuthOnlyRoute 아래의 실제 `ReservationPaymentInfoPage`를 사용한다. 이전 ComingSoon 임시 경로는 같은 URL을 가로채지 않도록 제거한다.
 - 알림 선택 시 resolver가 최신 예약 상태·입금 기한을 확인하고, 그 응답을 예약 상세 캐시에 전달한다. 유효한 입금 대기 알림은 안내 화면, 입금 완료·기한 경과 알림은 예약 상세로 이동한다.
 - 비회원 직접 진입은 로그인 안내를 따른다. Vercel은 private-noindex-shell로 rewrite하고 SEO는 `noindex, nofollow`를 적용하며 sitemap에 포함하지 않는다.
-- 회귀 검증: 실제 입금 안내 화면의 라우터 렌더링, 비회원 차단, 입금 알림 2종의 이동 및 상태 변경·취소·실패·환불의 기존 목적지 유지.
+- 회귀 검증: 실제 입금 안내 화면의 라우터 렌더링, 비회원 차단, 입금 알림 2종의 상태별 이동, 취소 목록 및 실패 목적지.
 
 ### develop 실패 결과 통합
 
-develop의 HASHI-307 실패 결과를 보존하며 ALTERNATIVE_RESERVATION_FAILED는 `/reservations/:reservationId/failure`, 일반 RESERVATION_UNAVAILABLE는 기존 대안 안내 임시 경로, REFUND_COMPLETED는 예약 상세로 이동한다. runtime preview fixture는 복원하지 않고 실제 소식 API 테스트로 세 유형의 이동·읽음 복귀를 검증한다. 취소 목록과 payment 경로는 기존 계약을 유지한다.
+HASHI-307의 ALTERNATIVE_RESERVATION_FAILED는 `/reservations/:reservationId/failure`, 일반 RESERVATION_UNAVAILABLE는 기존 대안 안내 경로로 이동한다. 소식 API 테스트로 실패·환불·취소 유형의 이동과 읽음 상태 복귀를 검증한다.

@@ -23,7 +23,7 @@ export const MypagePage = () => {
   }
 
   return (
-    <section className="app-mobile-bottom-nav-content px-5 pt-[calc(42px+var(--safe-area-top,0px))]">
+    <section className="app-mobile-bottom-nav-content px-5 pt-[calc(42px+var(--safe-area-top,0px))] pb-5">
       <MypageProfile
         nickname={summary.nickname}
         onEdit={handleProfileEdit}

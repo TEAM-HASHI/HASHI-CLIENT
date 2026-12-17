@@ -15,7 +15,7 @@ describe('useAdminImageUpload', () => {
   it('rejects unsupported and oversized files before calling the API', async () => {
     const onUploaded = vi.fn()
     const { result } = renderHook(() =>
-      useAdminImageUpload({ usage: 'restaurant', onUploaded }),
+      useAdminImageUpload({ usage: 'RESTAURANT', onUploaded }),
     )
 
     await act(async () => {
@@ -33,15 +33,14 @@ describe('useAdminImageUpload', () => {
 
   it('uploads a valid image and reports the result', async () => {
     const uploaded = {
-      fileKey: 'restaurant/a.webp',
+      assetId: 'restaurant/a.webp',
       fileUrl: 'https://cdn.example/a.webp',
       fileName: 'a.webp',
-      contentType: 'image/webp',
     }
     vi.mocked(uploadApi.uploadImage).mockResolvedValue(uploaded)
     const onUploaded = vi.fn()
     const { result } = renderHook(() =>
-      useAdminImageUpload({ usage: 'restaurant', onUploaded }),
+      useAdminImageUpload({ usage: 'RESTAURANT', onUploaded }),
     )
 
     await act(async () => {
@@ -66,7 +65,7 @@ describe('useAdminImageUpload', () => {
       )
       const onUploaded = vi.fn()
       const { result, unmount } = renderHook(() =>
-        useAdminImageUpload({ usage: 'restaurant', onUploaded }),
+        useAdminImageUpload({ usage: 'RESTAURANT', onUploaded }),
       )
       let completion!: Promise<void>
       await act(async () => {
@@ -79,10 +78,9 @@ describe('useAdminImageUpload', () => {
       else unmount()
       await act(async () => {
         resolveUpload({
-          fileKey: 'a.png',
+          assetId: 'a.png',
           fileUrl: 'https://example.com/a.png',
           fileName: 'a.png',
-          contentType: 'image/png',
         })
         await completion
       })
@@ -93,17 +91,16 @@ describe('useAdminImageUpload', () => {
 
   it('retries a failed upload and reports the successful result once', async () => {
     const uploaded = {
-      fileKey: 'a.png',
+      assetId: 'a.png',
       fileUrl: 'https://example.com/a.png',
       fileName: 'a.png',
-      contentType: 'image/png',
     }
     vi.mocked(uploadApi.uploadImage)
       .mockRejectedValueOnce(new Error('failed'))
       .mockResolvedValueOnce(uploaded)
     const onUploaded = vi.fn()
     const { result } = renderHook(() =>
-      useAdminImageUpload({ usage: 'restaurant', onUploaded }),
+      useAdminImageUpload({ usage: 'RESTAURANT', onUploaded }),
     )
     await act(async () => {
       await result.current.addFiles([
@@ -131,7 +128,7 @@ describe('useAdminImageUpload', () => {
     )
     const onUploaded = vi.fn()
     const { result } = renderHook(() =>
-      useAdminImageUpload({ usage: 'restaurant', onUploaded }),
+      useAdminImageUpload({ usage: 'RESTAURANT', onUploaded }),
     )
     let completion!: Promise<void>
     await act(async () => {
@@ -149,10 +146,9 @@ describe('useAdminImageUpload', () => {
     await act(async () => {
       resolvers.forEach((resolve, index) =>
         resolve({
-          fileKey: `${index}.png`,
+          assetId: `${index}.png`,
           fileUrl: `https://example.com/${index}.png`,
           fileName: `${index}.png`,
-          contentType: 'image/png',
         }),
       )
       await completion
@@ -160,7 +156,7 @@ describe('useAdminImageUpload', () => {
     expect(uploadApi.uploadImage).toHaveBeenCalledTimes(3)
     expect(onUploaded).toHaveBeenCalledTimes(2)
     expect(onUploaded).not.toHaveBeenCalledWith(
-      expect.objectContaining({ fileKey: '0.png' }),
+      expect.objectContaining({ assetId: '0.png' }),
       expect.any(Number),
     )
     expect(result.current.items).toHaveLength(0)

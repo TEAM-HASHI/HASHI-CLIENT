@@ -28,7 +28,7 @@ export const SearchHeader = ({
 
   return (
     <form
-      className="flex w-full items-center gap-2.5 px-5 pt-[30px] pb-1"
+      className="flex w-full items-center gap-2.5 px-5 pt-[calc(30px-var(--app-mobile-fixed-header-trim))] pb-1"
       onSubmit={handleSubmit}
       role="search"
     >

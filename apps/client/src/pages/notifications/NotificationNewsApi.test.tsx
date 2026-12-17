@@ -185,6 +185,9 @@ beforeEach(() => {
     nextCursor: null,
   }))
   unreadApi.mockResolvedValue({ hasUnread: true })
+  vi.mocked(getReservationDetail).mockResolvedValue({
+    reservationStatus: 'CONFIRMED',
+  })
   readApi.mockImplementation(async (id) => {
     serverReadIds.add(id)
   })
@@ -398,7 +401,7 @@ describe('news notification API', () => {
     async (type) => {
       startAuthenticatedSession('member', 1)
       listApi.mockImplementation(async () => ({
-        notifications: [{ ...item(), type }],
+        notifications: [{ ...item(), type, targetId: null }],
         hasNext: false,
         nextCursor: null,
       }))
@@ -417,6 +420,66 @@ describe('news notification API', () => {
       expect(
         await screen.findByRole('button', { name: '읽음: 서버 소식 1' }),
       ).toBeVisible()
+    },
+  )
+  it.each([42, null])(
+    'opens My Page for a points refund with target ID %s',
+    async (targetId) => {
+      startAuthenticatedSession('member', 1)
+      listApi.mockResolvedValue({
+        notifications: [
+          {
+            ...item(),
+            type: 'REFUND_COMPLETED',
+            title: '사용한 포인트가 반환됐어요',
+            targetId,
+          },
+        ],
+        hasNext: false,
+        nextCursor: null,
+      })
+      mount()
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: '안 읽음: 사용한 포인트가 반환됐어요',
+        }),
+      )
+      expect(
+        await screen.findByRole('heading', { name: '/mypage' }),
+      ).toBeVisible()
+      expect(readApi).toHaveBeenCalledExactlyOnceWith(1)
+      expect(getReservationDetail).not.toHaveBeenCalled()
+    },
+  )
+  it.each([
+    'RESERVATION_REQUESTED',
+    'PAYMENT_REQUESTED',
+    'REFUND_COMPLETED',
+    'REVIEW_REQUESTED',
+  ] as const)(
+    'opens canceled reservations for earlier %s news',
+    async (type) => {
+      startAuthenticatedSession('member', 1)
+      listApi.mockResolvedValue({
+        notifications: [{ ...item(), type }],
+        hasNext: false,
+        nextCursor: null,
+      })
+      vi.mocked(getReservationDetail).mockResolvedValue({
+        reservationStatus: 'CANCELED',
+      })
+      mount()
+      fireEvent.click(
+        await screen.findByRole('button', { name: '안 읽음: 서버 소식 1' }),
+      )
+      expect(
+        await screen.findByRole('heading', { name: '/my-reservations' }),
+      ).toBeVisible()
+      expect(screen.getByLabelText('목적지 검색 조건')).toHaveTextContent(
+        '?status=CANCELED',
+      )
+      expect(getReservationDetail).toHaveBeenCalledExactlyOnceWith(42)
+      expect(getReviewContext).not.toHaveBeenCalled()
     },
   )
   it.each(['PAYMENT_REQUESTED', 'PAYMENT_DEADLINE_REMINDER'] as const)(
@@ -944,13 +1007,14 @@ const pushEntry = (
   type = 'RESERVATION_REQUESTED',
   deliveryId = 'fcm:1',
   notificationId = 1,
+  metadata: { targetId?: number | null; pointRefund?: true } = {},
 ) => {
   const nativePush = {
     channel: 'hashi:push:v1',
     documentId: getNavigationDocumentId(),
     kind: 'opened',
     deliveryId,
-    target: { notificationId, type, targetId: 42 },
+    target: { notificationId, type, targetId: 42, ...metadata },
   }
   const dispose = nativePushBridge.connectNativePush(() => undefined)
   window.dispatchEvent(new CustomEvent('hashi:push:v1', { detail: nativePush }))
@@ -1013,6 +1077,28 @@ it('푸시 선택 실패에서 소식 알림 보기를 누르면 목록으로 �
   expect(nativePushBridge.isCurrentNativePushDelivery('fcm:1')).toBe(false)
   expect(readApi).toHaveBeenCalledOnce()
 })
+
+it.each([
+  ['REFUND_COMPLETED', { pointRefund: true, targetId: null }, '/mypage', ''],
+  [
+    'RESERVATION_CANCELED_BY_USER',
+    { targetId: null },
+    '/my-reservations',
+    '?status=CANCELED',
+  ],
+] as const)(
+  '푸시 %s는 예약 ID 없이도 목적지로 이동한다',
+  async (type, metadata, pathname, search) => {
+    startAuthenticatedSession('member', 1)
+    mount(pushEntry(type, 'fcm:1', 1, metadata))
+    expect(await screen.findByRole('heading', { name: pathname })).toBeVisible()
+    expect(screen.getByLabelText('목적지 검색 조건').textContent).toBe(search)
+    expect(getReservationDetail).not.toHaveBeenCalled()
+    expect(
+      nativePushBridge.acknowledgeNativePush,
+    ).toHaveBeenCalledExactlyOnceWith('fcm:1')
+  },
+)
 it('푸시 선택 실패에서 서비스 공지 탭 한 번으로 URL과 클릭 의도를 함께 교체한다', async () => {
   startAuthenticatedSession('member', 1)
   readApi.mockRejectedValueOnce(new HttpStatusError(503))

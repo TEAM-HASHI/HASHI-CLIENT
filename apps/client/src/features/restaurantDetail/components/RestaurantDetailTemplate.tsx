@@ -164,7 +164,7 @@ export const RestaurantDetailTemplate = ({
   const headerTitle = activeTab === 'info' ? title : restaurant.name
 
   return (
-    <main className="app-mobile-bottom-action-compact-content min-h-dvh bg-white">
+    <main className="app-mobile-bottom-action-content min-h-dvh bg-white">
       {menuReturnScrollTop !== undefined &&
         activeTab === 'menu' &&
         (content.isMenuListLoading || content.isRestoringMenuPages) && (
@@ -173,12 +173,12 @@ export const RestaurantDetailTemplate = ({
       <h1 className="sr-only">{title}</h1>
       <PageFixedArea>
         <div
-          className="z-fixed fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)]"
+          className="app-mobile-fixed-top z-fixed"
           data-testid="restaurant-detail-fixed-header"
           ref={headerRef}
         >
           <Header
-            className="ios-large-text:h-auto ios-large-text:min-h-18.75"
+            className="ios-large-text:h-auto ios-large-text:min-h-[var(--app-mobile-fixed-header-height)]"
             contentClassName="ios-large-text:static ios-large-text:mx-[45px] ios-large-text:py-4 ios-large-text:[&>div]:overflow-visible ios-large-text:[&>div]:whitespace-normal ios-large-text:[&>div]:wrap-anywhere"
             leftAction={
               <IconButton aria-label="뒤로가기" onClick={onPressBack} size="xs">

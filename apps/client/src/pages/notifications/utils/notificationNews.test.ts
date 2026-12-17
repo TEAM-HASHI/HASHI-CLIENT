@@ -78,11 +78,14 @@ describe('소식 알림 선택 목적지', () => {
           now: Date.parse('2026-12-13T11:00:00Z'),
         }),
       ).toEqual({ kind: 'paymentInfo', reservationId: '42' })
-      for (const reservationStatus of ['CONFIRMED', 'CANCELED', 'VISITED'])
+      for (const reservationStatus of ['CONFIRMED', 'VISITED'])
         expect(getNotificationDestination(n, { reservationStatus })).toEqual({
           kind: 'reservationDetail',
           reservationId: '42',
         })
+      expect(
+        getNotificationDestination(n, { reservationStatus: 'CANCELED' }),
+      ).toEqual({ kind: 'canceledReservations' })
       expect(
         getNotificationDestination(n, {
           reservationStatus: 'AWAITING_PAYMENT',

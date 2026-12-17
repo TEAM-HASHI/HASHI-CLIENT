@@ -289,6 +289,7 @@ ReservationDetailPage
 
 ## Verification
 
+- [x] HASHI-319: `e2e/reservation-failure-expiry.spec.ts`에서 Chromium 320·393·430×852px의 실패 화면·실패 식당 정보·문의하기 노출과 `다른 식당 찾아보기` → 실제 홈 route 이동을 확인합니다(API 응답 모킹).
 - [ ] `pnpm --filter @hashi/client typecheck`
 - [ ] `pnpm --filter @hashi/client lint`
 - [ ] `/reservations/:reservationId` route 접근 확인

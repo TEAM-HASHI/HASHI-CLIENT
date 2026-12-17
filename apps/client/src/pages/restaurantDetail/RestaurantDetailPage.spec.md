@@ -2,6 +2,8 @@
 
 ## HASHI-264 리뷰 리디자인
 
+- 리뷰 목록의 최초·추가 조회는 기존 cursor 흐름으로 5개씩 요청하며 정렬 변경·재시도에도 같은 조회 개수를 유지한다.
+
 - 기준: [Figma 리뷰·사진 구역](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-78167)의 리뷰 목록·작성 안내 모달과 사진 상세보기. 신고·차단의 신규 구현은 제외한다.
 - 기획 기준: `HASHI-PLAN`의 `RESTAURANT_REVIEW`, `RES_TODAY_RESTAURANT_REVIEW`, `RESTAURANT_PHOTO`. 2026-12-01 원격 main `3ac2f43`을 확인했다.
 - 작성 안내 모달은 기존 작성 가능 여부 판정을 유지한다. `확인`, 바깥 영역, Escape로 닫을 수 있다.
@@ -91,6 +93,7 @@
 - 필터 변경 시 이전 목록과 스크롤을 초기화하고 첫 20장을 조회합니다. 리뷰 작성 후 돌아오면 목록을 갱신합니다.
 - 대표·메뉴 사진은 선택한 사진부터 이미지 중심 뷰어로 열고, 현재 필터의 사진을 좌우로 탐색합니다.
 - 사진 탭과 리뷰 카드의 리뷰 사진은 선택한 사진부터 같은 리뷰의 전체 사진과 작성자·별점·작성일·본문·키워드를 표시합니다.
+- 사진·리뷰 상세보기 모두 사진이 2장 이상일 때만 위치 점을 표시하고, 1장일 때는 숨깁니다.
 - 두 뷰어 모두 두 번 탭 또는 핀치로 확대할 수 있습니다. 원래 크기로 돌아오면 사진 전환을 재개하고, 닫으면 선택 전 목록과 스크롤을 유지합니다.
 - 로딩, 빈 결과, 최초 조회 실패, 추가 조회 실패를 구분합니다. 빈 결과와 오류에서도 필터를 유지하고, 빈 상태의 시각 디자인은 디자인 기준을 확인해 적용합니다.
 - 네트워크·타임아웃·5xx는 자동으로 한 번 재시도하고 4xx는 반복하지 않습니다. 최초 조회 실패는 사진 영역에 오류와 재시도 버튼을, 추가 조회 실패는 기존 목록을 유지한 채 하단에 오류와 재시도 버튼을 표시합니다.
@@ -109,7 +112,7 @@
 - response data:
   - `restaurantId`, `name`, `localName`, `rating`, `reviewCount`, `summary`, `address`, `thumbnailUrl`, `thumbnailImage`, `imageUrls`, `heroImages`, `reservationFee`
 - loading state: 요약/매장 정보 준비 전 page `LoadingScreen`
-- error state: `NotFoundPage`, 자동 재시도 없음
+- error state: 기존 `BottomNavigationLayout`으로 감싼 `NotFoundPage`로 하단 탐색을 유지하며, 자동 재시도 없음
 - empty state: 필수 요약 데이터가 없으면 `NotFoundPage`
 - refetch condition: route param `restaurantId` 변경
 
@@ -121,7 +124,7 @@
 - response data:
   - `description`, `businessHours`, `priceRange`
 - loading state: 요약/매장 정보 준비 전 page `LoadingScreen`
-- error state: `NotFoundPage`, 자동 재시도 없음
+- error state: 기존 `BottomNavigationLayout`으로 감싼 `NotFoundPage`로 하단 탐색을 유지하며, 자동 재시도 없음
 - empty state: 필수 응답 누락은 조회 실패로 처리하고 설명/영업시간/가격은 mapper fallback 적용
 - refetch condition: route param `restaurantId` 변경
 

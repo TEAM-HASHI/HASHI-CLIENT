@@ -7,17 +7,15 @@ import {
 } from '@/pages/magazines/magazineForm'
 
 const uploadedBanner = {
-  fileKey: 'magazines/tokyo.webp',
+  assetId: 'magazines/tokyo.webp',
   fileUrl: 'https://cdn.example/tokyo.webp',
   fileName: 'tokyo.webp',
-  contentType: 'image/webp',
 }
 
 const uploadedThumbnail = {
-  fileKey: 'magazines/tokyo-thumbnail.webp',
+  assetId: 'magazines/tokyo-thumbnail.webp',
   fileUrl: 'https://cdn.example/tokyo-thumbnail.webp',
   fileName: 'tokyo-thumbnail.webp',
-  contentType: 'image/webp',
 }
 
 describe('magazineForm', () => {
@@ -25,7 +23,7 @@ describe('magazineForm', () => {
     const form = createMagazineForm()
     form.cardNews = Array.from({ length: 21 }, (_, index) => ({
       ...uploadedBanner,
-      fileKey: `card-${index}`,
+      assetId: `card-${index}`,
     }))
     expect(
       validateMagazineForm(form, 'create', new Set()).cardNews,
@@ -42,7 +40,7 @@ describe('magazineForm', () => {
       validateMagazineForm(form, 'update', new Set()).cardNews,
     ).toBeUndefined()
   })
-  it('serializes the banner and thumbnail keys for create', () => {
+  it('serializes the banner and thumbnail asset IDs for create', () => {
     expect(
       toCreateMagazineBody({
         ...createMagazineForm(),
@@ -55,8 +53,8 @@ describe('magazineForm', () => {
       }),
     ).toEqual({
       title: '도쿄의 밤',
-      bannerKey: 'magazines/tokyo.webp',
-      thumbnailKey: 'magazines/tokyo-thumbnail.webp',
+      bannerImageAssetId: 'magazines/tokyo.webp',
+      thumbnailImageAssetId: 'magazines/tokyo-thumbnail.webp',
       instagramRedirectUrl: 'https://instagram.com/p/hashi',
       content: '',
       hashtags: [],
@@ -91,7 +89,7 @@ describe('magazineForm', () => {
     form.thumbnail = uploadedThumbnail
 
     expect(toUpdateMagazineBody(form, new Set())).toEqual({
-      thumbnailKey: 'magazines/tokyo-thumbnail.webp',
+      thumbnailImageAssetId: 'magazines/tokyo-thumbnail.webp',
     })
   })
 

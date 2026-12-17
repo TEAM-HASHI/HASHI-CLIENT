@@ -51,3 +51,40 @@ export const useUpdateReservationStatusMutation = () => {
     },
   })
 }
+
+export const useReservationAlternativesQuery = (reservationId: number) =>
+  useQuery({
+    queryKey: adminQueryKeys.reservations.alternatives(reservationId),
+    queryFn: () => reservationApi.getAlternatives(reservationId),
+  })
+
+export const useSaveReservationAlternativesMutation = (
+  reservationId: number,
+) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (restaurantIds: number[]) =>
+      reservationApi.saveAlternatives(reservationId, restaurantIds),
+    onSuccess: async (alternatives) => {
+      queryClient.setQueryData(
+        adminQueryKeys.reservations.alternatives(reservationId),
+        alternatives,
+      )
+      await queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.reservations.lists(),
+      })
+    },
+  })
+}
+
+export const useCompleteReservationRefundMutation = (reservationId: number) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (refundedAmount: number) =>
+      reservationApi.completeRefund(reservationId, refundedAmount),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.reservations.lists(),
+      }),
+  })
+}

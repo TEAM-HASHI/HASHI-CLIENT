@@ -171,7 +171,7 @@ export const BottomNavigationLayout = ({
               }
             }}
             className={cn(
-              'app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[max(20px,var(--safe-area-bottom,0px))]',
+              'app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[var(--app-mobile-bottom-nav-inset)]',
               isNotifications && 'h-21 pb-2.5',
             )}
             items={bottomNavigationItems}

@@ -71,7 +71,10 @@ export const SavedPageLayout = ({
   >
     <div
       data-testid="saved-fixed-header"
-      className="relative z-10 shrink-0 bg-white"
+      className={cn(
+        'relative z-10 shrink-0 bg-white',
+        !embedded && 'app-mobile-compact-header',
+      )}
     >
       {panelHeader ?? (
         <>
@@ -81,7 +84,7 @@ export const SavedPageLayout = ({
             >
               <Header
                 title={
-                  <h1 className="max-w-full truncate" title={title}>
+                  <h1 className="w-full truncate text-center" title={title}>
                     {detail ? title : '저장 컬렉션'}
                   </h1>
                 }
@@ -97,17 +100,15 @@ export const SavedPageLayout = ({
                     </IconButton>
                   ) : undefined
                 }
-                contentClassName={
-                  detail
-                    ? cn(
-                        '[&>div:first-child]:typo-sub-header-2',
-                        headerActions ? 'inset-x-22' : 'inset-x-12',
-                      )
-                    : undefined
-                }
+                contentClassName={cn(
+                  '[&>div:first-child]:w-full',
+                  detail &&
+                    'top-[calc(33px-var(--hds-header-top-trim,0px))] [&>div:first-child]:typo-sub-header-2 [&>div:first-child]:flex [&>div:first-child]:min-h-6 [&>div:first-child]:items-center',
+                  headerActions ? 'inset-x-22' : 'inset-x-12',
+                )}
               />
               {headerActions && (
-                <div className="absolute top-7 right-5 flex items-center gap-1">
+                <div className="absolute top-[calc(33px-var(--hds-header-top-trim,0px))] right-5 flex items-center gap-1">
                   {headerActions}
                 </div>
               )}

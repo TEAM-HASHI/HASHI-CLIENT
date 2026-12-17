@@ -23,6 +23,7 @@ export interface NewsPushTarget {
   notificationId: number
   type: (typeof PUSH_TYPES)[number]
   targetId: number | null
+  pointRefund?: true
 }
 export interface ServiceNoticePushTarget {
   type: 'SERVICE_NOTICE'
@@ -54,7 +55,13 @@ const positiveId = (value: unknown) => {
 }
 export const isPushDeliveryId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 256
-export const parsePushTarget = (value: unknown): PushTarget | null => {
+export const isPointRefundNotification = (type: unknown, title: unknown) =>
+  type === 'REFUND_COMPLETED' && title === '사용한 포인트가 반환됐어요'
+
+export const parsePushTarget = (
+  value: unknown,
+  notificationTitle?: string,
+): PushTarget | null => {
   if (isRecord(value) && value.type === 'SERVICE_NOTICE') {
     const targetId = positiveId(value.targetId)
     return targetId ? { type: 'SERVICE_NOTICE', targetId } : null
@@ -67,12 +74,22 @@ export const parsePushTarget = (value: unknown): PushTarget | null => {
     return null
   const notificationId = positiveId(value.notificationId)
   const targetId = positiveId(value.targetId)
-  if (!notificationId || (value.type !== 'POINT_REWARDED' && !targetId))
-    return null
+  const pointRefund =
+    value.type === 'REFUND_COMPLETED' &&
+    (value.pointRefund === true ||
+      isPointRefundNotification(value.type, notificationTitle))
+  const canOpenWithoutTarget =
+    pointRefund ||
+    value.type === 'POINT_REWARDED' ||
+    value.type === 'RESERVATION_CANCELED_BY_USER' ||
+    value.type === 'RESERVATION_CANCELED_BY_RESTAURANT' ||
+    value.type === 'RESERVATION_PAYMENT_EXPIRED'
+  if (!notificationId || (!targetId && !canOpenWithoutTarget)) return null
   return {
     notificationId,
     type: value.type as NewsPushTarget['type'],
     targetId,
+    ...(pointRefund ? { pointRefund: true as const } : {}),
   }
 }
 export const parseWebPushMessage = (value: unknown): WebPushMessage | null => {

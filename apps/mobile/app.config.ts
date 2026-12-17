@@ -13,6 +13,7 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
       buildProfile === 'ios-qa-testflight' ||
       buildProfile === 'android-qa' ||
       buildProfile === 'android-play-closed' ||
+      buildProfile === 'android-production' ||
       buildProfile === 'ios-production') &&
     !nativeAppKey
   ) {

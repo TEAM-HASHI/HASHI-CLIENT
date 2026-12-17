@@ -319,18 +319,18 @@ describe('TodayRestaurantPage', () => {
   })
 
   it('renders today restaurant detail with recommend again action', async () => {
+    let tabMarkerTop = 200
     const getBoundingClientRectSpy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        bottom: 250,
-        height: 50,
-        left: 0,
-        right: 393,
-        top: 200,
-        width: 393,
-        x: 0,
-        y: 200,
-        toJSON: () => ({}),
+      .mockImplementation(function (this: HTMLElement) {
+        const isHeader =
+          this.dataset.testid === 'restaurant-detail-fixed-header'
+        return new DOMRect(
+          0,
+          isHeader ? 0 : tabMarkerTop,
+          393,
+          isHeader ? 59 : 50,
+        )
       })
 
     renderTodayRestaurantPage()
@@ -356,17 +356,7 @@ describe('TodayRestaurantPage', () => {
     expect(screen.getByRole('button', { name: '다시 추천 받기' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
 
-    getBoundingClientRectSpy.mockReturnValue({
-      bottom: 125,
-      height: 50,
-      left: 0,
-      right: 393,
-      top: 75,
-      width: 393,
-      x: 0,
-      y: 75,
-      toJSON: () => ({}),
-    })
+    tabMarkerTop = 59
     fireEvent.scroll(window)
 
     await waitFor(() => {
@@ -639,24 +629,28 @@ describe('TodayRestaurantPage', () => {
     )
   })
 
-  it('keeps the photo tab after a successful re-recommendation', async () => {
-    mockedGetRandomRestaurantRecommendation
-      .mockResolvedValueOnce(todayRestaurantSummary)
-      .mockResolvedValueOnce(nextRestaurantSummary)
+  it.each(['매장 정보', '메뉴', '사진', '리뷰'])(
+    'returns to store information after re-recommending from %s',
+    async (tab) => {
+      mockedGetRandomRestaurantRecommendation
+        .mockResolvedValueOnce(todayRestaurantSummary)
+        .mockResolvedValueOnce(nextRestaurantSummary)
 
-    renderTodayRestaurantPage()
-    fireEvent.click(await screen.findByRole('tab', { name: '사진' }))
-    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+      renderTodayRestaurantPage()
+      fireEvent.click(
+        await screen.findByRole('tab', { name: new RegExp(`^${tab}`) }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
 
-    expect(
-      await screen.findByRole('heading', { name: '하시 라멘' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '사진' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByText('등록된 사진이 없습니다.')).toBeInTheDocument()
-  })
+      expect(
+        await screen.findByRole('heading', { name: '하시 라멘' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: '매장 정보' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+    },
+  )
 
   it('copies the currently recommended restaurant detail link when share is pressed', async () => {
     renderTodayRestaurantPage()

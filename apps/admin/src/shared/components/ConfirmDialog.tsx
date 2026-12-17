@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   confirmLabel: string
   children?: ReactNode
   loading?: boolean
+  confirmDisabled?: boolean
   onCancel: () => void
   onConfirm: () => void
 }
@@ -19,6 +20,7 @@ export const ConfirmDialog = ({
   confirmLabel,
   children,
   loading = false,
+  confirmDisabled = false,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) => {
@@ -46,10 +48,20 @@ export const ConfirmDialog = ({
         </p>
         {children ? <div className="mt-4">{children}</div> : null}
         <div className="mt-6 flex justify-end gap-2">
-          <Button size="sm" variant="neutral" onClick={onCancel}>
+          <Button
+            size="sm"
+            variant="neutral"
+            disabled={loading}
+            onClick={onCancel}
+          >
             취소
           </Button>
-          <Button size="sm" loading={loading} onClick={onConfirm}>
+          <Button
+            size="sm"
+            loading={loading}
+            disabled={confirmDisabled}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </div>

@@ -79,16 +79,16 @@ pnpm dev:mobile
 - RNFB App/Messaging 27.2.0, Expo Notifications 58.1, expo-application을 사용합니다. iOS는 dynamic frameworks로 구성하며, Firebase 파일을 추가하거나 native dependency가 바뀐 뒤에는 새 네이티브 앱 빌드를 설치합니다. 기존 바이너리에 JS만 업데이트해서 FCM 지원을 추가할 수 없습니다.
 - 설치 ID·권한·브리지·로그인/로그아웃은 코드 테스트로 확인합니다. 실제 FCM 토큰·백그라운드 수신은 Firebase 설정과 물리 기기로 별도 검증합니다. HASHI-305는 설정 API와 최초 동의를, HASHI-306은 수신·클릭을 연결합니다. HASHIPush/1과 hashi:push:v1은 문서별 ready/ack로 RN의 메모리 보류 클릭을 인증 복원 후 재전달합니다. 실행 중에는 개인정보가 없는 일반 안내 배너를 제공하고, OS가 표시한 백그라운드 알림을 중복 표시하지 않습니다. 실제 수신·기기 종료/재설치·권한 상태별 동작은 Firebase/APNs 설정과 새 네이티브 빌드로 확인합니다.
 
-## iOS Apple Login QA
+## iOS Apple Login
 
-- `development`과 `ios-qa`의 iOS 빌드에서만 Apple 로그인을 활성화합니다. 로컬 Metro 개발은 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=1`로 직접 켜고 dev API를 사용합니다. Android, 일반 웹, TestFlight, 운영에서는 Apple 로그인 버튼이 표시되지 않습니다.
+- `development`과 `ios-qa`는 dev API, `ios-production`은 운영 웹과 운영 API에서 Apple 로그인을 활성화합니다. 로컬 Metro는 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=1`로 직접 켜고 dev API를 사용합니다. Android, 일반 웹, QA용 TestFlight 프로필의 노출 조건은 변경하지 않습니다.
 - 개발·QA 앱의 비로그인 화면에서 Apple 인증을 시작합니다. 앱은 `POST /api/v1/auth/app/apple/login`에 일회용 `authorizationCode`만 보냅니다. 기존 회원은 앱 세션을 저장한 뒤 기존 WebView 코드 교환·재발급·로그아웃과 기기 등록을 사용합니다. Apple 로그인도 카카오와 같은 미확인 로그아웃 정리 경로를 통과하며, 정리가 완료되기 전에는 Apple 인증과 새 기기 등록을 시작하지 않습니다. 미가입자는 유효한 가입 토큰을 받았을 때만 기존 프로필 생성 화면(`/profile/new`)으로 이동합니다.
 - `HASHIAppleAuth/1`은 Apple 로그인 지원, `HASHIAppleOnboarding/1`은 가입 API 중계 지원을 나타냅니다. 로그인만 지원하는 기존 QA 앱은 기존 회원 로그인을 유지하고 미가입자에게는 업데이트를 안내합니다.
 - Apple 온보딩 토큰과 현재 가입의 입력 초안·문자 인증 상태는 앱 메모리에만 보관합니다. 프로필 생성 WebView가 다시 로드되면 앱이 `GET /api/v1/auth/me`로 확인한 뒤 현재 가입의 초안과 인증 상태를 전달합니다. 토큰, 문자 본문, 선택한 사진 파일은 복원 메시지에 포함하지 않습니다. 인증 상태는 같은 번호의 서버 응답으로만 갱신합니다. 가입 완료·만료·로그아웃·새 로그인 시 초안을 폐기하며, 일시 오류에는 보존합니다. 앱 프로세스를 종료하면 Apple 인증부터 다시 시작합니다.
 - 휴대폰 인증이 켜진 환경에서는 Apple 가입의 문자 인증 요청·확인도 같은 프로필 생성 브리지로 전달합니다. 앱은 두 요청에 Apple 가입 토큰을 붙이고, 웹·카카오는 기존 온보딩 쿠키를 사용합니다. 문자 앱은 발급 응답이 유효할 때만 열리며 사용자가 직접 보내야 합니다. Apple 가입은 앱 복귀 시 프로필 생성 WebView에서 대기 중인 요청을 한 번 자동 확인하고, 미수신이면 수동으로 다시 확인할 수 있습니다.
 - 사용 가능 여부, 초대 코드, 프로필 이미지 업로드 URL 발급 및 가입 완료 요청은 신뢰된 프로필 생성 WebView에서만 앱으로 전달합니다. 앱이 기존 API에 가입 토큰을 붙입니다. 입력 변경으로 취소된 사용 가능 여부·초대 코드 검사는 앱 요청도 취소하며 가입 완료를 기다리게 하지 않습니다. 가입 완료 뒤 첫 교환 코드 발급이나 WebView 교환만 실패하면 가입 요청을 다시 보내지 않고 저장된 앱 세션에서 새 교환 코드를 요청합니다. 자동 복구까지 실패하면 프로필 생성 화면에서 완료를 다시 눌러 WebView 연결을 재시도할 수 있습니다. 웹·카카오의 가입 및 휴대폰 인증 흐름은 변경하지 않습니다.
 - Apple 인가 코드는 공백이 아닌 최대 4096자의 문자열만 전송합니다. 인증 실패·기기 한도·엔드포인트 미활성화·서버 장애는 서버 코드에 맞는 안내를 표시합니다. WebView에는 정해진 실패 사유만 전달하며 서버 메시지나 인증 값은 전달하지 않습니다. 요청 타임아웃을 포함해 실패한 코드를 자동으로 재전송하지 않습니다.
-- Apple Developer의 `kr.hashi.app` App ID에서 Sign in with Apple을 활성화하고 필요한 프로비저닝 프로필을 갱신합니다. 같은 App ID의 capability가 EAS 빌드 간에 꺼지지 않도록 entitlement는 공통 iOS 설정에 두고 기능 노출만 프로필별로 제한합니다. 기존 개발 빌드에는 모듈이 없으므로 QA 검증에는 새 iOS 빌드가 필요합니다.
+- Apple Developer의 `kr.hashi.app` App ID에서 Sign in with Apple을 활성화하고 필요한 프로비저닝 프로필을 갱신합니다. entitlement는 공통 iOS 설정에 두고 기능 노출만 프로필별로 제한합니다. 이미 Apple 인증 모듈이 포함된 개발 빌드는 Metro로 검증할 수 있습니다. 운영은 서버에서 Apple 인증을 활성화한 뒤 `ios-production` 출시 후보로 로그인과 WebView 세션을 검증합니다.
 - App ID에 연결된 Sign in with Apple 키의 Team ID·Key ID를 서버팀과 확인합니다. `.p8`은 서버팀이 지정한 비밀 전달 경로로만 전달하고 앱, EAS 환경변수, 저장소에는 넣지 않습니다. 웹 가입용 Services ID와 Return URL은 이 흐름에서 사용하지 않습니다.
 - 서버의 dev Apple API 활성화와 Apple 연동 기존 테스트 계정이 준비되면 iPhone에서 로그인 취소·재시도, WebView 세션 연결, 앱 재실행·재발급, 로그아웃 및 기존 카카오 로그인을 확인합니다. 일반 웹·Android에서 Apple 버튼이 표시되지 않는지도 확인합니다.
 

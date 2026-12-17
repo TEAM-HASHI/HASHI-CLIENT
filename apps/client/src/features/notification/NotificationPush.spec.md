@@ -4,7 +4,7 @@
 
 HASHI-302 기기 등록, HASHI-305 수신 설정/최초 동의, HASHI-301 소식 API를 사용한다. 서버 FcmPushSender의 개인 소식 data notificationId/type/targetId와 공지 data type=SERVICE_NOTICE/targetId를 구분한다. ID는 양의 안전한 정수여야 하며 공지에는 notificationId를 만들지 않는다. 제목·본문·토큰·임의 URL을 웹에 전달하거나 저장하지 않는다. 공지 계약은 HASHI-SERVER docs/support/notices.md의 푸시 발송 계약을 따른다.
 
-RN은 HASHIPush/1, hashi:push:v1 ready/ack 계약으로 현재 문서에 준비된 웹에 수신/클릭을 전달한다. 클릭은 완료 ACK 전까지 RN 메모리에 보관해 콜드 스타트·인증 복원·로그인 후 재전달한다. 중복 SDK 이벤트를 분리해서 막고 가장 최근 사용자 클릭을 우선한다. 로그아웃은 이전 보류 클릭을 지운다.
+RN은 HASHIPush/1, hashi:push:v1 ready/ack 계약으로 현재 문서에 준비된 웹에 수신/클릭을 전달한다. HASHI-318에서 포인트 반환은 REFUND_COMPLETED의 선택적 `pointRefund: true`로 전달하며 웹은 마이페이지로 이동한다. 기존 앱에서 전달된 해당 필드 없는 REFUND_COMPLETED는 예약 상태를 확인한다. 클릭은 완료 ACK 전까지 RN 메모리에 보관해 콜드 스타트·인증 복원·로그인 후 재전달한다. 중복 SDK 이벤트를 분리해서 막고 가장 최근 사용자 클릭을 우선한다. 로그아웃은 이전 보류 클릭을 지운다.
 
 ## API Integration Map / navigation
 

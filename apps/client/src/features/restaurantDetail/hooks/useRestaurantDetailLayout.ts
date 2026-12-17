@@ -10,7 +10,7 @@ const useMeasuredHeight = (minimumHeight: number) => {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const [height, setHeight] = useState(minimumHeight)
   const getHeight = useCallback(
-    () => Math.max(minimumHeight, element?.getBoundingClientRect().height ?? 0),
+    () => element?.getBoundingClientRect().height || minimumHeight,
     [element, minimumHeight],
   )
 

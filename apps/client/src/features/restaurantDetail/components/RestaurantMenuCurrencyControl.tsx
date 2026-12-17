@@ -1,6 +1,6 @@
 import { CancelIcon, InformationIcon } from '@hashi/hds-icons'
 import { Button, IconButton } from '@hashi/hds-ui'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import type { RestaurantMenuCurrency } from '@/features/restaurantDetail/types/restaurantDetail'
 
@@ -18,12 +18,27 @@ export const RestaurantMenuCurrencyControl = ({
   canDisplayWon: boolean
 }) => {
   const [isInformationOpen, setIsInformationOpen] = useState(false)
+  const informationContainerRef = useRef<HTMLDivElement | null>(null)
   const informationId = useId()
   const informationTriggerRef = useRef<HTMLButtonElement | null>(null)
   const closeInformation = () => {
     setIsInformationOpen(false)
     informationTriggerRef.current?.focus()
   }
+
+  useEffect(() => {
+    if (!isInformationOpen) return
+    const closeOutside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !informationContainerRef.current?.contains(event.target) &&
+        !informationTriggerRef.current?.contains(event.target)
+      )
+        setIsInformationOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [isInformationOpen])
 
   return (
     <div
@@ -73,6 +88,7 @@ export const RestaurantMenuCurrencyControl = ({
       </IconButton>
       {isInformationOpen && (
         <div
+          ref={informationContainerRef}
           id={informationId}
           className={cn(
             'bg-cool-gray-900 text-primary-100 z-raised absolute right-2 flex w-max max-w-[calc(100vw-40px)] items-center gap-1 rounded-full py-1 pr-2 pl-3',

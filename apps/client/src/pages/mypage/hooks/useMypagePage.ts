@@ -69,6 +69,9 @@ export const useMypagePage = () => {
       }
       return
     }
+    if (action.type === 'notification-settings') {
+      navigate(ROUTES.notificationSettings)
+    }
   }
 
   return {

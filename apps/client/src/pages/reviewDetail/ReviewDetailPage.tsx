@@ -28,7 +28,7 @@ export const ReviewDetailPage = () => {
   return (
     <section
       aria-label="리뷰 상세"
-      className="app-mobile-bottom-action-content min-h-dvh min-w-0 overflow-x-hidden bg-white pt-18.75"
+      className="app-mobile-fixed-header-content min-h-dvh min-w-0 overflow-x-hidden bg-white"
     >
       <PageFixedArea>
         <div className="app-mobile-fixed-top z-fixed">

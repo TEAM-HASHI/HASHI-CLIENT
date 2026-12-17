@@ -23,7 +23,7 @@ test('preview build uses Preview mode without injecting Sentry upload secrets', 
   assert.equal(workflow.jobs['deploy-preview'].env.SENTRY_AUTH_TOKEN, undefined)
 })
 
-test('Preview routes use one noindex SPA shell while keeping all known routes', () => {
+test('Preview routes keep known routes and send unknown paths to the noindex SPA shell', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'hashi-preview-routing-'))
   try {
     const file = path.join(directory, 'vercel.json')
@@ -43,15 +43,19 @@ test('Preview routes use one noindex SPA shell while keeping all known routes', 
     )
     assert.equal(result.status, 0, result.stderr)
     const preview = JSON.parse(readFileSync(file, 'utf8'))
-    assert.deepEqual(
-      preview.rewrites,
-      original.rewrites.map((rewrite) => ({
+    assert.deepEqual(preview.rewrites, [
+      ...original.rewrites.map((rewrite) => ({
         ...rewrite,
         destination: '/index.html',
       })),
-    )
+      { source: '/(.*)', destination: '/index.html' },
+    ])
     assert.ok(preview.rewrites.some(({ source }) => source === '/profile/new'))
-    assert.ok(!preview.rewrites.some(({ source }) => source === '/(.*)'))
+    assert.deepEqual(preview.rewrites.at(-1), {
+      source: '/(.*)',
+      destination: '/index.html',
+    })
+    assert.ok(!original.rewrites.some(({ source }) => source === '/(.*)'))
     assert.ok(
       preview.headers.some(
         ({ source, headers }) =>

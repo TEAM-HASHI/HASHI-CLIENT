@@ -13,7 +13,6 @@ export const ReservationBottomBar = ({
   return (
     <BottomActionBar
       aria-label="예약 입력 액션"
-      layout="padded"
       endAction={
         <Button
           disabled={disabled}
