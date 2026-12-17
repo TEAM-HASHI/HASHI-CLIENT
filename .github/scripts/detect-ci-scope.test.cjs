@@ -65,6 +65,7 @@ test('uses affected quality checks and skips tests for documentation-only change
   assert.deepEqual(detectScope(diff), {
     turbo_args: '--affected',
     run_tests: 'false',
+    run_admin_tests: 'false',
   })
 })
 
@@ -76,17 +77,19 @@ for (const app of ['client', 'mobile']) {
     assert.deepEqual(detectScope(diff), {
       turbo_args: '--affected',
       run_tests: 'true',
+      run_admin_tests: 'false',
     })
   })
 }
 
-test('uses affected quality checks and skips client tests for admin-only changes', (t) => {
+test('runs admin tests and skips client tests for admin-only changes', (t) => {
   const diff = createDiff('apps/admin/src/example.ts')
   t.after(() => fs.rmSync(diff.cwd, { force: true, recursive: true }))
 
   assert.deepEqual(detectScope(diff), {
     turbo_args: '--affected',
     run_tests: 'false',
+    run_admin_tests: 'true',
   })
 })
 
@@ -97,6 +100,7 @@ test('falls back to all quality checks and tests for shared configuration change
   assert.deepEqual(detectScope(diff), {
     turbo_args: '',
     run_tests: 'true',
+    run_admin_tests: 'true',
   })
 })
 
@@ -109,6 +113,7 @@ test('falls back to all quality checks and tests when a comparison commit is mis
     {
       turbo_args: '',
       run_tests: 'true',
+      run_admin_tests: 'true',
     },
   )
 })
