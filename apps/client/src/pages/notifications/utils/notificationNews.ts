@@ -2,6 +2,7 @@ import type {
   NewsNotificationSelectionTypes,
   NotificationDestinationTypes,
 } from '@/pages/notifications/types'
+import { HttpStatusError } from '@/shared/api/apiError'
 
 const KOREAN_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul',
@@ -39,25 +40,31 @@ export const getNotificationDestination = (
   notification: NewsNotificationSelectionTypes,
   target: NotificationCurrentTarget = {},
 ): NotificationDestinationTypes => {
-  if (notification.kind === 'pointsGranted') return { kind: 'mypage' }
-  const reservationId = notification.targetId
   if (
-    !Number.isSafeInteger(reservationId) ||
-    reservationId === null ||
-    reservationId <= 0
+    notification.kind === 'pointsGranted' ||
+    (notification.kind === 'feeRefunded' && notification.pointRefund)
   )
-    throw new Error('Missing notification target')
+    return { kind: 'mypage' }
   if (
     notification.kind === 'canceledByUser' ||
     notification.kind === 'canceledByRestaurant' ||
     notification.kind === 'paymentExpired'
   )
     return { kind: 'canceledReservations' }
+  const reservationId = notification.targetId
+  if (
+    !Number.isSafeInteger(reservationId) ||
+    reservationId === null ||
+    reservationId <= 0
+  )
+    throw new HttpStatusError(404)
   const id = String(reservationId)
   if (notification.kind === 'alternativeReservationUnavailable')
     return { kind: 'reservationFailure', reservationId: id }
   if (notification.kind === 'reservationUnavailable')
     return { kind: 'reservationAlternatives', reservationId: id }
+  if (target.reservationStatus === 'CANCELED')
+    return { kind: 'canceledReservations' }
   if (
     notification.kind === 'paymentRequested' ||
     notification.kind === 'paymentReminder'

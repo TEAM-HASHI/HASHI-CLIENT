@@ -12,8 +12,8 @@ HASHI-PLAN 8dd94df NOTIFICATION_NEWS.md 및 Figma UHaom01PvoRx2wRCYa1kS1: 목록
 - 상태는 guest/loading/error/success로 분리한다. success는 notifications/hasNextPage/isFetchingNextPage/isFetchNextPageError와 선택적인 isFetching을 받는다. isFetching은 배경 조회도 포함해 하단 감지를 중지한다.
 - 호출부가 최신 조회 상태·epoch milliseconds인 now·정상화된 ISO createdAt을 주입한다. 서버 DTO를 임의로 정의하지 않는다.
 - 조회만으로 읽음 처리하지 않는다. 읽은 항목도 선택 가능하며 onSelect에 표시 모델 하나를 전달한다. 목적지와 읽음 저장은 호출부가 서버 상태로 결정한다. isSelecting 동안 모든 행을 비활성화한다.
-- 사용자 취소·식당 사정 취소·입금 기한 경과 취소는 `/my-reservations?status=CANCELED` 예약 취소 목록으로 이동한다.
-- 환불은 예약 상세로 이동한다. 입금 요청·기한 안내는 awaiting일 때 입금 안내, paid/expired일 때 예약 상세다. 이미 작성한 리뷰의 요청은 예약 상세다.
+- 취소 알림 3종과 현재 상태가 CANCELED인 기존 예약 알림은 `/my-reservations?status=CANCELED`로 이동한다. 예약 실패 2종과 포인트 반환은 각 목적지 기준을 따른다.
+- 포인트 반환과 지급은 `/mypage`로 이동한다. 현금 환불은 연결된 예약의 현재 상태에 따라 예약 상세 또는 취소 목록으로 이동한다. 입금 안내와 리뷰 알림도 현재 취소 상태를 우선 확인한다.
 - 일반 예약 실패의 본문은 추천 식당 유무와 무관하게 `다른 시간으로 다시 요청하거나 추천 식당을 확인해 보세요.`이며 대안 화면으로 이동한다. 대안 식당 예약 실패는 별도 표시 종류 `alternativeReservationUnavailable`로 구분하고 기존 CalendarCancelIcon과 `/reservations/:reservationId/failure` 목적지를 사용한다. 서버의 ALTERNATIVE_RESERVATION_FAILED만 이 전용 실패 결과 경로로 연결하며 일반 예약 진행 불가의 대안 안내와 구분한다.
 - 목록 순서와 발송 당시 문구는 입력 모델을 따른다. 추가/배경 조회 오류는 onRetry로 위임해 호출부가 적절한 요청을 재시도한다. 10개 조회와 목록/탭 복귀 상태는 페이지 호출부가 소유한다.
 - 추가 조회 중에는 오류 재시도 및 수동 추가 조회 버튼을 숨긴다. onLoadMore 호출부는 중복 요청을 차단한다.

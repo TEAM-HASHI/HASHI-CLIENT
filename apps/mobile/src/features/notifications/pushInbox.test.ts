@@ -38,6 +38,43 @@ it('foreground receipt invalidates without opening; only the banner tap opens', 
   expect(inbox.getSnapshot().banner).toBeNull()
 })
 
+it('retains only the points refund marker and never the original copy', () => {
+  const inbox = createPushInbox()
+  const refund = {
+    data: { notificationId: '1', type: 'REFUND_COMPLETED', targetId: '42' },
+    notification: {
+      title: '사용한 포인트가 반환됐어요',
+      body: '예약에 사용한 500P를 돌려드렸어요.',
+    },
+  }
+  inbox.setActive(true)
+  inbox.receive(refund)?.()
+  inbox.tapBanner()
+  expect(inbox.getSnapshot().pending?.target).toEqual({
+    notificationId: 1,
+    type: 'REFUND_COMPLETED',
+    targetId: 42,
+    pointRefund: true,
+  })
+  expect(JSON.stringify(inbox.getSnapshot())).not.toContain(
+    refund.notification.title,
+  )
+  expect(JSON.stringify(inbox.getSnapshot())).not.toContain(
+    refund.notification.body,
+  )
+
+  inbox.open({
+    ...refund,
+    data: { ...refund.data, notificationId: '2' },
+    notification: { title: '예약 수수료 4,000원이 환불됐어요' },
+  })
+  expect(inbox.getSnapshot().pending?.target).toEqual({
+    notificationId: 2,
+    type: 'REFUND_COMPLETED',
+    targetId: 42,
+  })
+})
+
 it('retains the latest explicit tap and ignores ACK for an older tap', () => {
   const inbox = createPushInbox()
   inbox.open(message(1))
