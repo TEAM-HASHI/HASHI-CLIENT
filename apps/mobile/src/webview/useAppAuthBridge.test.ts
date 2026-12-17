@@ -236,21 +236,36 @@ describe('WebView app auth bridge', () => {
     expect(newView.injectJavaScript).not.toHaveBeenCalled()
   })
 
-  it('clears private previews only for an accepted logout request', async () => {
+  it('runs logout cleanup only for a trusted logout without dropping the reply', async () => {
     const bridge = useAppAuthBridge(webUrl)
-    bridge.ref.current = createView().view
-    vi.mocked(nativeAppAuth.logout).mockResolvedValue({ status: 'signed-out' })
-    const clearPreviews = vi.fn()
+    const { view, injectJavaScript } = createView()
+    bridge.ref.current = view
+    const pending = Promise.withResolvers<AppAuthResult>()
+    vi.mocked(nativeAppAuth.logout).mockReturnValueOnce(pending.promise)
+    const onLogout = vi.fn()
+    restore.mockResolvedValue({ status: 'signed-out' })
+
+    bridge.onMessage(messageFrom(webUrl, 'restore'), onLogout)
+    await Promise.resolve()
+    expect(onLogout).not.toHaveBeenCalled()
+    injectJavaScript.mockClear()
 
     bridge.onMessage(
       messageFrom('https://other.example.test/', 'logout'),
-      clearPreviews,
+      onLogout,
     )
-    expect(clearPreviews).not.toHaveBeenCalled()
+    expect(onLogout).not.toHaveBeenCalled()
 
-    bridge.onMessage(messageFrom(webUrl, 'logout'), clearPreviews)
-    await Promise.resolve()
-
-    expect(clearPreviews).toHaveBeenCalledOnce()
+    bridge.onMessage(messageFrom(webUrl, 'logout'), onLogout)
+    expect(onLogout).toHaveBeenCalledOnce()
+    expect(injectJavaScript).not.toHaveBeenCalled()
+    pending.resolve({ status: 'signed-out' })
+    await vi.waitFor(() =>
+      expect(injectJavaScript).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(
+          JSON.stringify({ id: requestId, status: 'signed-out' }),
+        ),
+      ),
+    )
   })
 })

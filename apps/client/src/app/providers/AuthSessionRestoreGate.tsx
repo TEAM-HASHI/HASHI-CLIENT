@@ -1,5 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { showToast } from '@hashi/hds-ui'
+import {
+  APP_SESSION_HANDOFF_ENDED,
+  APP_SESSION_HANDOFF_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/auth'
 
 import { ROUTES } from '@/app/router/path'
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
@@ -56,6 +60,13 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
 
   if (isHashiApp()) {
     if (previousToken) return
+    const expectsSavedSession = () =>
+      (window as Window & { [APP_SESSION_HANDOFF_ENDED]?: boolean })[
+        APP_SESSION_HANDOFF_ENDED
+      ] !== true &&
+      window.navigator.userAgent
+        .split(/\s+/)
+        .includes(APP_SESSION_HANDOFF_USER_AGENT)
     const canResumeAppleOnboarding = () =>
       supportsAppAppleOnboarding() && getCurrentPathname() === ROUTES.profileNew
     const resumeAppleOnboarding = canResumeAppleOnboarding()
@@ -82,7 +93,11 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
         notifyAppleOnboardingExpired()
       }
     } catch (error) {
-      if (resumeAppleOnboarding && canRestore() && canResumeAppleOnboarding())
+      if (
+        canRestore() &&
+        (expectsSavedSession() ||
+          (resumeAppleOnboarding && canResumeAppleOnboarding()))
+      )
         throw error
       // Do not invalidate a queued login if there was no web session to clear.
       if (canRestore() && previousStatus !== 'unauthenticated') {

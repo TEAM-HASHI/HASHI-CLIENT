@@ -9,15 +9,21 @@ import {
 } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
+import {
+  APP_SESSION_HANDOFF_ENDED,
+  APP_SESSION_HANDOFF_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/auth'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthSessionRestoreGate } from '@/app/providers/AuthSessionRestoreGate'
+import { AsyncErrorFallback } from '@/app/providers/AsyncErrorFallback'
 import { ROUTES } from '@/app/router/path'
 import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { notifyAppleOnboardingExpired } from '@/features/auth/api/appleOnboarding'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
+import { requestSuccessResponse } from '@/shared/api/request'
 import {
   isHashiApp,
   requestAppAuth,
@@ -61,6 +67,11 @@ vi.mock('@/shared/api/requestTokenReissue', () => ({
   requestTokenReissue: vi.fn(),
 }))
 
+vi.mock('@/shared/api/request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/api/request')>()),
+  requestSuccessResponse: vi.fn(),
+}))
+
 vi.mock('@/shared/auth/appAuthChannel', () => ({
   isHashiApp: vi.fn(() => false),
   supportsAppAppleOnboarding: vi.fn(() => false),
@@ -86,6 +97,7 @@ describe('AuthSessionRestoreGate', () => {
     mockedRequestTokenReissue.mockReset()
     mockedGetAuthMe.mockReset()
     mockedGetApiAccessToken.mockReset()
+    vi.mocked(requestSuccessResponse).mockReset()
     vi.mocked(isHashiApp).mockReturnValue(false)
     vi.mocked(supportsAppAppleOnboarding).mockReturnValue(false)
     vi.mocked(requestAppAuth).mockReset()
@@ -156,6 +168,123 @@ describe('AuthSessionRestoreGate', () => {
     expect(getAuthSessionStatus()).toBe('unauthenticated')
     expect(mockedRequestTokenReissue).not.toHaveBeenCalled()
   })
+
+  it.each(['bridge', 'exchange'] as const)(
+    'retries the saved app session after a temporary %s failure during handoff',
+    async (failure) => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const userAgent = vi
+        .spyOn(window.navigator, 'userAgent', 'get')
+        .mockReturnValue(`HASHIApp/1 ${APP_SESSION_HANDOFF_USER_AGENT}`)
+      vi.mocked(isHashiApp).mockReturnValue(true)
+      const bridge = vi.mocked(requestAppAuth)
+      const exchange = vi.mocked(requestSuccessResponse)
+      const unavailable = new HttpStatusError(503)
+
+      if (failure === 'bridge') {
+        bridge.mockRejectedValueOnce(unavailable)
+      } else {
+        bridge.mockResolvedValueOnce({
+          status: 'exchange',
+          code: 'first-code',
+          codeVerifier: 'first-verifier',
+        })
+        exchange.mockRejectedValueOnce(unavailable)
+      }
+      bridge.mockResolvedValueOnce({
+        status: 'exchange',
+        code: 'retry-code',
+        codeVerifier: 'retry-verifier',
+      })
+      exchange.mockResolvedValueOnce({
+        success: true,
+        code: 'ok',
+        message: '',
+        data: null,
+      })
+      mockedRequestTokenReissue.mockResolvedValueOnce({
+        accessToken: 'web-access',
+      })
+
+      try {
+        render(
+          <ErrorBoundary FallbackComponent={AsyncErrorFallback}>
+            <AuthSessionRestoreGate pathname={ROUTES.home}>
+              <div>홈 화면</div>
+            </AuthSessionRestoreGate>
+          </ErrorBoundary>,
+        )
+        expect(await screen.findByRole('alert')).toBeVisible()
+        expect(screen.queryByText('홈 화면')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+
+        expect(await screen.findByText('홈 화면')).toBeVisible()
+        expect(bridge.mock.calls).toEqual([['restore'], ['restore']])
+        expect(exchange).toHaveBeenLastCalledWith(
+          'api/v1/auth/webview/exchange',
+          expect.objectContaining({
+            json: { code: 'retry-code', codeVerifier: 'retry-verifier' },
+          }),
+        )
+        expect(mockedRequestTokenReissue).toHaveBeenCalledOnce()
+        expect(getAccessToken()).toBe('web-access')
+        expect(getAuthSessionStatus()).toBe('authenticated')
+      } finally {
+        userAgent.mockRestore()
+        consoleError.mockRestore()
+      }
+    },
+  )
+
+  it.each(['before restore', 'during restore'])(
+    'opens the guest home despite the original handoff user-agent after logout %s',
+    async (timing) => {
+      const userAgent = vi
+        .spyOn(window.navigator, 'userAgent', 'get')
+        .mockReturnValue(`HASHIApp/1 ${APP_SESSION_HANDOFF_USER_AGENT}`)
+      vi.mocked(isHashiApp).mockReturnValue(true)
+      const bridge = vi.mocked(requestAppAuth)
+      let failRestore!: (error: Error) => void
+      let finishRestore!: () => void
+      bridge.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          failRestore = reject
+          finishRestore = () => resolve({ status: 'signed-out' })
+        }),
+      )
+
+      try {
+        if (timing === 'before restore') {
+          vi.stubGlobal(APP_SESSION_HANDOFF_ENDED, true)
+        }
+        render(
+          <ErrorBoundary FallbackComponent={AsyncErrorFallback}>
+            <AuthSessionRestoreGate pathname={ROUTES.home}>
+              <div>홈 화면</div>
+            </AuthSessionRestoreGate>
+          </ErrorBoundary>,
+        )
+        await waitFor(() =>
+          expect(bridge).toHaveBeenCalledExactlyOnceWith('restore'),
+        )
+
+        if (timing === 'during restore') {
+          vi.stubGlobal(APP_SESSION_HANDOFF_ENDED, true)
+        }
+        await act(async () => failRestore(new HttpStatusError(503)))
+
+        expect(await screen.findByText('홈 화면')).toBeVisible()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(getAuthSessionStatus()).toBe('unauthenticated')
+      } finally {
+        finishRestore()
+        userAgent.mockRestore()
+      }
+    },
+  )
 
   it('restores access token before rendering children', async () => {
     mockedRequestTokenReissue.mockResolvedValue({
