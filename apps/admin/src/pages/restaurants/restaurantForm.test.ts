@@ -206,7 +206,43 @@ describe('restaurant form serializers', () => {
     })
   })
 
-  it('retains an existing menu ID without replacing its image when editing its text', () => {
+  it('replaces the selected restaurant photo in place', () => {
+    const form = createValidForm()
+    form.existingImages = [
+      { restaurantImageId: 1, sourceUrl: null },
+      { restaurantImageId: 2, sourceUrl: null, replacement: form.images[0] },
+      { restaurantImageId: 3, sourceUrl: null },
+      { restaurantImageId: 4, sourceUrl: null, removed: true },
+    ]
+    form.images = []
+
+    expect(
+      toUpdateRestaurantBody(form, new Set(), {
+        ...replacements,
+        images: true,
+      }),
+    ).toEqual({
+      images: [
+        { restaurantImageId: 1 },
+        { imageAssetId: 'uploads/restaurants/2026/07/12/a.webp' },
+        { restaurantImageId: 3 },
+      ],
+    })
+  })
+
+  it('does not infer a retained restaurant photo ID from a URL', () => {
+    const form = createValidForm()
+    form.existingImages = [{ sourceUrl: 'https://cdn.example/photo.webp' }]
+
+    expect(() =>
+      toUpdateRestaurantBody(form, new Set(), {
+        ...replacements,
+        images: true,
+      }),
+    ).toThrow('기존 식당 사진의 ID')
+  })
+
+  it('sends existing menu photo assets with text and price changes', () => {
     const form = createValidForm()
     form.menus = [
       {
@@ -214,6 +250,7 @@ describe('restaurant form serializers', () => {
         name: '스시',
         description: '새 설명',
         existingImageUrl: 'https://cdn.example/menu.png',
+        existingImageAssetId: 'existing-menu-asset',
         image: null,
         priceCurrency: 'JPY',
         priceAmount: '2000',
@@ -227,9 +264,28 @@ describe('restaurant form serializers', () => {
     expect(result.menus?.[0]).toMatchObject({
       menuId: 7,
       description: '새 설명',
+      imageAssetId: 'existing-menu-asset',
+      priceAmount: 2000,
     })
-    expect(result.menus?.[0]).not.toHaveProperty('imageAssetId')
     expect(result.menus?.[0]).not.toHaveProperty('imageKey')
+  })
+
+  it('does not submit a menu update that would clear a URL-only photo', () => {
+    const form = createValidForm()
+    form.menus[0] = {
+      menuId: 7,
+      name: '스시',
+      description: '새 설명',
+      existingImageUrl: 'https://cdn.example/legacy-menu.png',
+      image: null,
+      priceCurrency: 'JPY',
+      priceAmount: '2000',
+      main: true,
+    }
+
+    expect(() =>
+      toUpdateRestaurantBody(form, new Set(), { ...replacements, menus: true }),
+    ).toThrow('기존 메뉴 사진의 ID')
   })
 })
 

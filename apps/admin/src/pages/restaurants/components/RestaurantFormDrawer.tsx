@@ -84,6 +84,8 @@ export const RestaurantFormDrawer = ({
     pendingCount: 0,
     failedCount: 0,
   })
+  const [existingImageUploadStatuses, setExistingImageUploadStatuses] =
+    useState<Record<number, AdminImageUploadStatus>>({})
   const [menuUploadStatuses, setMenuUploadStatuses] = useState<
     Record<number, AdminImageUploadStatus>
   >({})
@@ -104,6 +106,7 @@ export const RestaurantFormDrawer = ({
     setDirtyFields(new Set())
     setReplacements(emptyReplacements)
     setUploadStatus({ pendingCount: 0, failedCount: 0 })
+    setExistingImageUploadStatuses({})
     setMenuUploadStatuses({})
     setErrors({})
     createMutation.reset()
@@ -121,14 +124,17 @@ export const RestaurantFormDrawer = ({
   const activeMutation = mode === 'create' ? createMutation : updateMutation
   const totalUploadStatus = useMemo(
     () =>
-      Object.values(menuUploadStatuses).reduce(
-        (status, menuStatus) => ({
-          pendingCount: status.pendingCount + menuStatus.pendingCount,
-          failedCount: status.failedCount + menuStatus.failedCount,
+      [
+        ...Object.values(menuUploadStatuses),
+        ...Object.values(existingImageUploadStatuses),
+      ].reduce(
+        (total, status) => ({
+          pendingCount: total.pendingCount + status.pendingCount,
+          failedCount: total.failedCount + status.failedCount,
         }),
         uploadStatus,
       ),
-    [menuUploadStatuses, uploadStatus],
+    [existingImageUploadStatuses, menuUploadStatuses, uploadStatus],
   )
 
   const setScalar = <TKey extends keyof RestaurantScalarFields>(
@@ -401,6 +407,17 @@ export const RestaurantFormDrawer = ({
               setScalar={setScalar}
               setReplacement={setReplacement}
               onUploadStatus={setUploadStatus}
+              onExistingUploadStatus={(index, status) =>
+                setExistingImageUploadStatuses((current) => {
+                  const previous = current[index]
+                  if (
+                    previous?.pendingCount === status.pendingCount &&
+                    previous.failedCount === status.failedCount
+                  )
+                    return current
+                  return { ...current, [index]: status }
+                })
+              }
             />
           ) : null}
           {step === 2 ? (
@@ -520,6 +537,7 @@ const MediaStep = ({
   setScalar,
   setReplacement,
   onUploadStatus,
+  onExistingUploadStatus,
 }: {
   mode: 'create' | 'update'
   form: RestaurantFormState
@@ -534,7 +552,22 @@ const MediaStep = ({
     enabled: boolean,
   ) => void
   onUploadStatus: (status: AdminImageUploadStatus) => void
+  onExistingUploadStatus: (
+    index: number,
+    status: AdminImageUploadStatus,
+  ) => void
 }) => {
+  const updateExistingImage = (
+    index: number,
+    patch: Partial<RestaurantFormState['existingImages'][number]>,
+  ) =>
+    setForm((current) => ({
+      ...current,
+      existingImages: current.existingImages.map((photo, position) =>
+        position === index ? { ...photo, ...patch } : photo,
+      ),
+    }))
+
   const uploader = (
     <AdminImageUploader
       label="식당 이미지 선택"
@@ -575,9 +608,54 @@ const MediaStep = ({
           enabled={replacements.images}
           onChange={(enabled) => setReplacement('images', enabled)}
         >
-          {form.existingImageUrls.length > 0 ? (
-            <ExistingImages urls={form.existingImageUrls} />
-          ) : null}
+          <div className="space-y-3">
+            {form.existingImages.map((photo, index) => (
+              <section
+                key={photo.restaurantImageId ?? `legacy-${index}`}
+                className="border-cool-gray-100 space-y-2 rounded-md border p-3"
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={!photo.removed}
+                    onChange={(event) => {
+                      updateExistingImage(index, {
+                        removed: !event.target.checked,
+                      })
+                      onExistingUploadStatus(index, {
+                        pendingCount: 0,
+                        failedCount: 0,
+                      })
+                    }}
+                  />
+                  식당 사진 {index + 1} 유지
+                </label>
+                {!photo.removed && (
+                  <>
+                    {!photo.replacement && photo.sourceUrl && (
+                      <img
+                        src={photo.sourceUrl}
+                        alt={`현재 식당 사진 ${index + 1}`}
+                        className="size-20 rounded object-cover"
+                      />
+                    )}
+                    <AdminImageUploader
+                      label={`식당 사진 ${index + 1} 교체`}
+                      usage="RESTAURANT"
+                      value={photo.replacement ? [photo.replacement] : []}
+                      previewFrames={RESTAURANT_IMAGE_FRAMES}
+                      onChange={(images) =>
+                        updateExistingImage(index, { replacement: images[0] })
+                      }
+                      onStatusChange={(status) =>
+                        onExistingUploadStatus(index, status)
+                      }
+                    />
+                  </>
+                )}
+              </section>
+            ))}
+          </div>
           {uploader}
         </RestaurantReplacementSection>
       ) : (
@@ -586,24 +664,6 @@ const MediaStep = ({
     </section>
   )
 }
-
-const ExistingImages = ({ urls }: { urls: string[] }) => (
-  <div className="mb-4">
-    <p className="text-cool-gray-500 mb-2 text-xs">
-      현재 공개 이미지(키로 변환하지 않음)
-    </p>
-    <div className="flex gap-2 overflow-x-auto">
-      {urls.map((url) => (
-        <img
-          key={url}
-          src={url}
-          alt="현재 식당"
-          className="size-20 rounded object-cover"
-        />
-      ))}
-    </div>
-  </div>
-)
 
 const HoursStep = ({
   mode,
@@ -857,6 +917,13 @@ const MenuEditor = ({
           />
           대표 메뉴
         </label>
+        {!menu.image && menu.existingImageUrl && (
+          <img
+            src={menu.existingImageUrl}
+            alt="현재 메뉴 사진"
+            className="size-20 rounded object-cover"
+          />
+        )}
         <AdminImageUploader
           label={`${menu.name || index + 1} 메뉴 이미지`}
           usage="RESTAURANT_MENU"
