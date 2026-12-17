@@ -26,7 +26,7 @@ type AuthCall =
 type Action = AuthCall[0]
 
 type Reply =
-  | { status: 'exchange'; code: string; codeVerifier: string; review?: true }
+  | { status: 'exchange'; code: string; codeVerifier: string }
   | { status: 'apple-onboarding' | 'apple-onboarding-expired' }
   | { status: 'apple-onboarding-completed' }
   | AppleOnboardingResponse
@@ -109,13 +109,7 @@ const parseReply = (
     typeof value.codeVerifier === 'string' &&
     /^[A-Za-z0-9._~-]{43,128}$/.test(value.codeVerifier)
   ) {
-    return {
-      status,
-      code: value.code,
-      codeVerifier: value.codeVerifier,
-      ...('review' in value &&
-        value.review === true && { review: true as const }),
-    }
+    return { status, code: value.code, codeVerifier: value.codeVerifier }
   }
   if (
     status === 'signed-out' ||

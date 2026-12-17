@@ -66,21 +66,6 @@ describe('app WebView login', () => {
     expect(requestTokenReissue).not.toHaveBeenCalled()
   })
 
-  it('carries review mode through the existing WebView exchange on restore', async () => {
-    vi.mocked(requestAppAuth).mockResolvedValue({
-      status: 'exchange',
-      code: 'review-code',
-      codeVerifier: 'verifier',
-      review: true,
-    })
-    await expect(requestAppWebViewSession('restore')).resolves.toEqual({
-      status: 'authenticated',
-      accessToken: 'web-access',
-      subjectId: 42,
-      review: true,
-    })
-  })
-
   it('keeps the user signed out when Apple rejects the login before exchange', async () => {
     vi.mocked(requestAppAuth).mockResolvedValue({
       status: 'apple-error',

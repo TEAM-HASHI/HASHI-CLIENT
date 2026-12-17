@@ -70,9 +70,6 @@ let notificationAuthGeneration = 0
 let deviceBindingRetry: Promise<void> | undefined
 let notificationWrites = Promise.resolve()
 
-const canRegisterNotificationDevice = ({ review }: { review: boolean }) =>
-  !review
-
 const bindDevice = async (access: string, isCurrent: () => boolean) => {
   if (!isCurrent()) return null
   const attempt = ++bindingAttempt
@@ -92,9 +89,8 @@ const bindDevice = async (access: string, isCurrent: () => boolean) => {
 
 const session = createAppAuthSession({
   ...api,
-  async onAuthenticated(access, isCurrent, context) {
-    if (canRegisterNotificationDevice(context))
-      await bindDevice(access, isCurrent)
+  async onAuthenticated(access, isCurrent) {
+    await bindDevice(access, isCurrent)
   },
   async logout(refresh) {
     await notificationWrites
@@ -112,7 +108,9 @@ const session = createAppAuthSession({
     if (lookupFailed)
       throw new Error('Notification device logout could not be confirmed')
   },
-  readRefresh: () => getItemAsync(APP_REFRESH_KEY),
+  // Older QA builds stored the review marker alongside the opaque token.
+  readRefresh: async () =>
+    (await getItemAsync(APP_REFRESH_KEY))?.replace(/^review:/, '') ?? null,
   writeRefresh: (token) => setItemAsync(APP_REFRESH_KEY, token),
   clearRefresh: () => deleteItemAsync(APP_REFRESH_KEY),
   readPendingLogout: readPendingAppLogout,
@@ -183,7 +181,7 @@ export const retryPendingDeviceBinding = () => {
   deviceBindingRetry ??= session
     .withAccessToken(async (access) => {
       await bindDevice(access, () => generation === notificationAuthGeneration)
-    }, canRegisterNotificationDevice)
+    })
     .then((authenticated) => {
       if (
         !authenticated &&
@@ -200,7 +198,6 @@ export const retryPendingDeviceBinding = () => {
 }
 
 export const refreshNotificationDevice = async () => {
-  if (await session.isReviewSession()) return null
   const generation = notificationAuthGeneration
   let registration: Promise<NotificationDeviceState | null> | undefined
   const authenticated = await session.withAccessToken(async (access) => {
@@ -210,18 +207,13 @@ export const refreshNotificationDevice = async () => {
     )
     // Keep token lookup and device HTTP work outside the auth/handoff queue.
     void registration.catch(() => undefined)
-  }, canRegisterNotificationDevice)
+  })
   if (generation !== notificationAuthGeneration) return null
-  if (authenticated) return registration ?? null
-  return (await session.isReviewSession())
-    ? null
-    : nativeNotifications.refresh()
+  return authenticated ? (registration ?? null) : nativeNotifications.refresh()
 }
 
-export const requestNotificationPermission = async () =>
-  (await session.isReviewSession())
-    ? null
-    : nativeNotifications.requestPermission(refreshNotificationDevice)
+export const requestNotificationPermission = () =>
+  nativeNotifications.requestPermission(refreshNotificationDevice)
 
 const logout = () => {
   notificationAuthGeneration += 1

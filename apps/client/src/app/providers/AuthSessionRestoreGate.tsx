@@ -69,7 +69,6 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
         startAuthenticatedSession(
           session.accessToken,
           session.subjectId ?? undefined,
-          session.review,
         )
       } else if (
         session.status === 'apple-onboarding' &&

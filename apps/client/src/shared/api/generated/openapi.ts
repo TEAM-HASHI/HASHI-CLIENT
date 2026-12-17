@@ -4430,7 +4430,6 @@ export interface components {
             /** Format: int64 */
             subjectId?: number;
             role?: string;
-            storeReview?: boolean;
         };
         /** @description 성공 응답 봉투. <code>data</code>는 <code>null</code>이어도 항상 노출한다(클래스 단위 NON_NULL 미적용). */
         SuccessResponseAuthMeResponse: {

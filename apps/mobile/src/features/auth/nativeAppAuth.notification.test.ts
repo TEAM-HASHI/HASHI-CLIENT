@@ -85,7 +85,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllEnvs())
 
-it('does not register a review account on restore, refresh, or permission request', async () => {
+it('normalizes a legacy QA token and restores the ordinary notification flow', async () => {
   mocks.storage.set('hashi.app.refresh.v1', 'review:review-refresh')
   const {
     nativeAppAuth,
@@ -94,16 +94,22 @@ it('does not register a review account on restore, refresh, or permission reques
   } = await import('./nativeAppAuth')
   await expect(nativeAppAuth.restore()).resolves.toMatchObject({
     status: 'exchange',
-    review: true,
   })
-  await expect(refreshNotificationDevice()).resolves.toBeNull()
-  await expect(requestNotificationPermission()).resolves.toBeNull()
-  expect(mocks.device.bind).not.toHaveBeenCalled()
+  expect(mocks.api.reissue).toHaveBeenCalledExactlyOnceWith('review-refresh')
+  expect(mocks.storage.get('hashi.app.refresh.v1')).toBe('rotated')
+  await refreshNotificationDevice()
+  await requestNotificationPermission()
+  expect(mocks.device.bind.mock.calls.map(([access]) => access)).toEqual([
+    'member',
+    'member',
+  ])
   expect(mocks.device.refresh).not.toHaveBeenCalled()
-  expect(mocks.device.requestPermission).not.toHaveBeenCalled()
+  expect(mocks.device.requestPermission).toHaveBeenCalledExactlyOnceWith(
+    refreshNotificationDevice,
+  )
 })
 
-it('waits for logout before review login and never registers the review device', async () => {
+it('waits for logout before review login and registers the device as a member', async () => {
   mocks.api.logout.mockRejectedValueOnce(new Error('offline'))
   mocks.api.loginForReview.mockResolvedValue({
     accessToken: 'review-access',
@@ -127,9 +133,9 @@ it('waits for logout before review login and never registers the review device',
   )
   await expect(nativeAppAuth.restore()).resolves.toMatchObject({
     status: 'exchange',
-    review: true,
   })
-  expect(mocks.device.bind).not.toHaveBeenCalled()
+  expect(mocks.api.reissue).toHaveBeenCalledExactlyOnceWith('review-refresh')
+  expect(mocks.device.bind).toHaveBeenCalledExactlyOnceWith('member')
 })
 
 it('preserves login on registration failure, then retries with the same valid access token', async () => {

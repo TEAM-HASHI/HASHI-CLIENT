@@ -9,7 +9,6 @@ let authSessionVersion = 0
 let expiredSessionVersion: number | undefined
 let currentAuthSessionStatus: AuthSessionStatus = 'unauthenticated'
 let appleOnboarding = false
-let reviewSession = false
 const authSessionListeners = new Set<() => void>()
 
 const notifyAuthSessionListeners = () => {
@@ -32,11 +31,9 @@ export const setAccessToken = (
 export const startAuthenticatedSession = (
   accessToken: string,
   subjectId?: number,
-  review = false,
 ) => {
   authSessionVersion += 1
   currentSubjectId = subjectId
-  reviewSession = review
   setAccessToken(accessToken)
 }
 
@@ -46,7 +43,6 @@ export const setOnboardingSession = (provider?: 'apple') => {
   currentSubjectId = undefined
   currentAuthSessionStatus = 'onboarding'
   appleOnboarding = provider === 'apple'
-  reviewSession = false
   notifyAuthSessionListeners()
 }
 
@@ -61,7 +57,6 @@ export const getAuthSessionStatus = () => {
 export const hasAppleOnboardingSession = () => appleOnboarding
 
 export const getAuthSubjectId = () => currentSubjectId
-export const isReviewAuthSession = () => reviewSession
 
 export const clearAuthSession = (reason?: 'expired') => {
   expiredSessionVersion = reason === 'expired' ? authSessionVersion : undefined
@@ -70,7 +65,6 @@ export const clearAuthSession = (reason?: 'expired') => {
   currentSubjectId = undefined
   currentAuthSessionStatus = 'unauthenticated'
   appleOnboarding = false
-  reviewSession = false
   notifyAuthSessionListeners()
 }
 

@@ -135,7 +135,7 @@ const setup = (
 }
 
 describe('review account', () => {
-  it('preserves review metadata after restart and revokes the unmarked token on logout', async () => {
+  it('stores and restores a regular member session after review sign-in', async () => {
     const notify = vi.fn(async () => undefined)
     const fixture = setup(null, notify)
     expect(await fixture.session.loginForReview('reviewer', 'password')).toBe(
@@ -143,24 +143,23 @@ describe('review account', () => {
     )
     expect(fixture.loginForReview).toHaveBeenCalledWith('reviewer', 'password')
     expect(fixture.issueCode).not.toHaveBeenCalled()
+    expect(fixture.read()).toBe('review-refresh')
     const restarted = fixture.restart()
-    expect(await restarted.isReviewSession()).toBe(true)
-    await expect(restarted.restore()).resolves.toMatchObject({
+    await expect(restarted.restore()).resolves.toEqual({
       status: 'exchange',
-      review: true,
+      code: 'code',
+      codeVerifier: 'verifier',
     })
     expect(fixture.reissue).toHaveBeenCalledWith('review-refresh')
-    expect(notify).toHaveBeenCalledWith('app-access', expect.any(Function), {
-      review: true,
-    })
-    const bind = vi.fn()
-    expect(await restarted.withAccessToken(bind, ({ review }) => !review)).toBe(
-      false,
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      'app-access',
+      expect.any(Function),
     )
-    expect(bind).not.toHaveBeenCalled()
+    const bind = vi.fn()
+    expect(await restarted.withAccessToken(bind)).toBe(true)
+    expect(bind).toHaveBeenCalledExactlyOnceWith('app-access')
     await expect(restarted.logout()).resolves.toEqual({ status: 'signed-out' })
     expect(fixture.logout).toHaveBeenCalledWith('refresh-new')
-    expect(await restarted.isReviewSession()).toBe(false)
   })
 
   it('does not replace an existing session or call the review endpoint', async () => {
