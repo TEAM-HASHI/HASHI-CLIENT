@@ -128,16 +128,17 @@ ReservationAlternativesPage
 ## Styling
 
 - Tailwind layout: 모바일 단일 컬럼, Header fixed
-- empty/loading/error layout: 만료 화면은 세로 중앙 정렬
+- empty/loading/error layout: 만료 화면은 하단 탭을 제외한 영역에서 중앙 정렬하고 상단 여백 80px을 더합니다. 시안의 이미지 위·버튼 아래 여백 차이(80px)를 유지하되 화면 높이에 따라 배치됩니다.
+- HASHI-319 만료 시안: [Figma 13355:47712](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=13355-47712). 기존 이미지 101×76px, 이미지→제목 24px, 제목 18px SemiBold(`sub-header-1`), 제목→본문 8px, 본문 13px Regular(`body-8`) 2줄, 본문→버튼 28px, 버튼 185×42px·cool-gray-900을 사용합니다. 상태 표시줄은 네이티브 영역이며 하단 탭은 앱 공통 레이아웃을 따릅니다.
 
 ## Open Questions
 
 - 어디든 예약(ANYWHERE) 실패 건의 재요청 방식과 화면. 현재는 버튼을 숨깁니다.
-- 만료 화면에 bottom navigation이 필요한지(현재는 단일 route라 없음).
 - 인원 표기가 시안은 `성인`, 예약 폼은 `어른`입니다. 시안을 따랐습니다.
 
 ## Verification
 
 - [x] vitest (`src/pages/reservationAlternatives`, `src/app/router`)
 - [x] typecheck / eslint / prettier
+- [x] HASHI-319: `e2e/reservation-failure-expiry.spec.ts`에서 Chromium 320·393·430×852px의 만료 문구·재요청/대안 목록 미노출·홈 이동을 확인합니다(API 응답 모킹).
 - [ ] 실제 서버 연동 수동 확인
