@@ -50,7 +50,11 @@ export const ReservationListSection = ({
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ReservationListSummary
-        className={selectedStatus === 'IN_PROGRESS' ? 'mb-3.5' : undefined}
+        className={cn(
+          selectedStatus === 'IN_PROGRESS' &&
+            (isLoading || hasReservations) &&
+            'mb-3.5',
+        )}
         totalCount={totalCount}
         showLatestOrder={selectedStatus === 'CANCELED'}
       />

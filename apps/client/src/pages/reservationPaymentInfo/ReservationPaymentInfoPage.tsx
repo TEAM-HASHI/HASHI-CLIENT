@@ -75,7 +75,7 @@ export const ReservationPaymentInfoPage = () => {
   }
 
   return (
-    <section className="app-mobile-bottom-action-content min-h-dvh pt-18.75">
+    <section className="app-mobile-bottom-action-content app-mobile-fixed-header-content min-h-dvh">
       <PageFixedArea>
         <Header
           leftAction={

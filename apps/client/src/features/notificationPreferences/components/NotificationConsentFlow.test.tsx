@@ -92,7 +92,10 @@ beforeEach(() => {
     ...(action === 'complete-consent' ? { consentCompleted: true } : {}),
   }))
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it('괜찮아요는 체크 값을 버리고 권한/API 저장 없이 완료 이력만 기록한다', async () => {
   setup()
@@ -213,6 +216,7 @@ it('저장 응답 대기 중 홈을 떠나면 뒤늦게 OS 권한을 요청하�
 })
 
 it('설정 변경이 끝나기 전 최초 수락을 막고 변경된 전체 알림 값을 유지한다', async () => {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('HASHIApp/1')
   const put = createDeferred<{
     pushEnabled: boolean
     marketingConsent: boolean

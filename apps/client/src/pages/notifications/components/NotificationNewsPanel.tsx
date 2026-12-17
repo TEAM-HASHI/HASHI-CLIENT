@@ -107,7 +107,7 @@ export const NotificationNewsPanel = ({
   if (state.notifications.length === 0) return <NewsEmptyState />
 
   return (
-    <section aria-label="소식 알림" className="px-5 pb-10">
+    <section aria-label="소식 알림" className="px-5">
       <ul ref={listRef} aria-label="소식 알림 목록">
         {state.notifications.map((notification) => (
           <NewsNotificationItem
@@ -136,7 +136,7 @@ export const NotificationNewsPanel = ({
       {state.hasNextPage &&
       !state.isFetchNextPageError &&
       !state.isFetchingNextPage ? (
-        <div ref={loadMoreRef} className="flex min-h-10 justify-center">
+        <div ref={loadMoreRef} className="flex min-h-px justify-center">
           <Button
             className="sr-only focus:not-sr-only"
             onClick={handleManualLoadMore}

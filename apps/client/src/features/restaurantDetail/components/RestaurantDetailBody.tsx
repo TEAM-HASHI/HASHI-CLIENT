@@ -156,7 +156,7 @@ export const RestaurantDetailBody = ({
   }
 
   const contentOffset = headerHeight + tabBarHeight
-  const menuEmptyHeight = `max(220px, calc(100dvh - ${contentOffset}px - var(--app-mobile-bottom-action-compact-height, 82px) - var(--safe-area-bottom, 0px)))`
+  const menuEmptyHeight = `max(220px, calc(100dvh - ${contentOffset}px - var(--app-mobile-bottom-action-height) - var(--safe-area-bottom, 0px)))`
   const sectionStyle: CSSProperties & {
     '--restaurant-menu-empty-height': string
   } = {

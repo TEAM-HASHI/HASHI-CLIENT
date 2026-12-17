@@ -29,7 +29,7 @@ export const TermsPage = () => {
   })
 
   return (
-    <div className="app-mobile-bottom-nav-content bg-white pt-18.75">
+    <div className="app-mobile-bottom-nav-content app-mobile-fixed-header-content bg-white">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"

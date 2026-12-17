@@ -13,8 +13,10 @@ import { useRef, useState } from 'react'
 import { cn } from '@/shared/utils'
 
 import { RestaurantImageList } from '@/features/restaurantList/components/RestaurantImageList'
-import recentEmpty from '@/shared/assets/images/mypage/recent-empty.svg'
+import { Empty } from '@/shared/components/empty'
+import emptyIllustration from '@/shared/assets/images/mypage/recent-empty.svg'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
+import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 export interface RecentRestaurant {
   id: number
@@ -61,31 +63,34 @@ export const RecentRestaurantsScreen = (
     state.status === 'success' && state.restaurants.length > 0
 
   return (
-    <section className="flex min-h-dvh flex-col bg-white pt-[var(--safe-area-top,0px)]">
-      <Header
-        title="최근 본 식당"
-        elevated={!hasRestaurants}
-        className="[&_button:not([aria-label])]:text-cool-gray-500 shrink-0 [&_button:not([aria-label])]:px-2.5"
-        rightAction={
-          hasRestaurants
-            ? {
-                type: 'text',
-                label: '전체 삭제',
-                disabled: pending,
-                onClick: () => {
-                  if (pending) return
-                  setOpenId(null)
-                  actions.onDeleteAll()
-                },
-              }
-            : undefined
-        }
-        leftAction={
-          <IconButton aria-label="뒤로가기" size="xs" onClick={onBack}>
-            <BackIcon className="size-6" />
-          </IconButton>
-        }
-      />
+    <section className="flex min-h-dvh flex-col bg-white pt-[calc(var(--app-mobile-fixed-header-height)+var(--safe-area-top,0px))]">
+      <PageFixedArea>
+        <div className="app-mobile-fixed-top z-fixed bg-white pt-[var(--safe-area-top,0px)]">
+          <Header
+            title="최근 본 식당"
+            className="[&_button:not([aria-label])]:text-cool-gray-500 [&_button:not([aria-label])]:px-2.5"
+            rightAction={
+              hasRestaurants
+                ? {
+                    type: 'text',
+                    label: '전체 삭제',
+                    disabled: pending,
+                    onClick: () => {
+                      if (pending) return
+                      setOpenId(null)
+                      actions.onDeleteAll()
+                    },
+                  }
+                : undefined
+            }
+            leftAction={
+              <IconButton aria-label="뒤로가기" size="xs" onClick={onBack}>
+                <BackIcon className="size-6" />
+              </IconButton>
+            }
+          />
+        </div>
+      </PageFixedArea>
       {state.status === 'loading' && (
         <LoadingScreen className="min-h-0 flex-1" />
       )}
@@ -117,17 +122,12 @@ export const RecentRestaurantsScreen = (
       )}
       {state.status === 'success' &&
         (state.restaurants.length === 0 ? (
-          <div className="flex flex-col items-center gap-6 px-5 pt-60 pb-5 text-center">
-            <img alt="" src={recentEmpty} />
-            <div>
-              <h1 className="typo-sub-header-1 text-cool-gray-900">
-                아직 둘러본 맛집이 없어요
-              </h1>
-              <p className="typo-body-8 text-cool-gray-500 mt-2">
-                마음에 드는 일본 맛집을 찾아보세요
-              </p>
-            </div>
-          </div>
+          <Empty
+            className="flex-none justify-start gap-6 px-5 pt-60 pb-5"
+            image={emptyIllustration}
+            title="아직 둘러본 맛집이 없어요"
+            description="마음에 드는 일본 맛집을 찾아보세요"
+          />
         ) : (
           <div className="overflow-hidden px-5 pt-4.5 pb-5">
             <p className="typo-body-6 text-cool-gray-600 py-1 leading-[1.36]">

@@ -48,7 +48,7 @@
 
 - 수정: `ROUTES.profileEdit`, 마이 리뷰: `ROUTES.myReviews`.
 - 공지사항: `ROUTES.notices`, 이용약관: `ROUTES.terms`, 회원탈퇴: `ROUTES.withdrawal`.
-- 서비스 알림: `ROUTES.notificationSettings` (`/notification-settings`). 기존 public route와 로컬 토글을 유지하며 서버 설정 저장은 후속 연동한다.
+- 서비스 알림: 앱은 `ROUTES.notificationSettings` (`/notification-settings`)로 이동한다. 브라우저는 마이페이지에서 이동하지 않고 Hashi 앱 안내 모달을 표시한다. 브라우저에서 설정 URL로 직접 접근하면 일러스트 안내 화면을 표시한다.
 - 문의하기·개선 제안: 기존 `HASHI_KAKAO_CHANNEL_URL`을 새 탭으로 열고 `rel="noreferrer"`를 제공한다.
 - 친구 초대: 이벤트 배너에서 `ROUTES.friendInvite`.
 - 최근 본 식당: `ROUTES.recentRestaurants`. 로그아웃 성공: 홈 replace 이동.

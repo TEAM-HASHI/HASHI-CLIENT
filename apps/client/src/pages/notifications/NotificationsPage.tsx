@@ -437,7 +437,7 @@ const NotificationsContent = () => {
 
   if (service.isDetail) {
     return (
-      <div className="min-h-dvh bg-white pt-18.75">
+      <div className="app-mobile-fixed-header-content min-h-dvh bg-white">
         <PageFixedArea>
           <div
             className="app-mobile-fixed-top z-fixed bg-white"

@@ -192,7 +192,7 @@ const MapDetailPanel = ({
         }
         footer={
           isExpanded && !model.isSummaryLoading ? (
-            <div className="min-h-[calc(var(--app-mobile-bottom-action-compact-height)+var(--safe-area-bottom,0px))]">
+            <div className="min-h-[calc(var(--app-mobile-bottom-action-height)+var(--safe-area-bottom,0px))]">
               <RestaurantBottomBar
                 variant="detail"
                 saved={restaurant.saved}

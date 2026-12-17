@@ -25,14 +25,33 @@
       ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
     --app-mobile-max-width: 430px;
-    --app-mobile-bottom-action-height: 106px;
-    --app-mobile-bottom-action-compact-height: 82px;
+    --app-mobile-fixed-header-trim: 0px;
+    --app-mobile-fixed-header-height: calc(
+      75px - var(--app-mobile-fixed-header-trim)
+    );
+    --app-mobile-bottom-action-padding: 16px;
+    --app-mobile-bottom-action-height: calc(
+      16px + 42px + var(--app-mobile-bottom-action-padding)
+    );
     --safe-area-top: env(safe-area-inset-top);
     --safe-area-bottom: env(safe-area-inset-bottom);
-    --app-mobile-bottom-nav-height: max(
-      73px,
-      calc(53px + var(--safe-area-bottom, 0px))
+    --app-mobile-bottom-nav-padding: 15px;
+    --app-mobile-bottom-nav-inset: max(
+      var(--app-mobile-bottom-nav-padding),
+      var(--safe-area-bottom, 0px)
     );
+    --app-mobile-bottom-nav-height: calc(
+      53px + var(--app-mobile-bottom-nav-inset)
+    );
+  }
+
+  :root[data-hashi-app] {
+    --app-mobile-fixed-header-trim: 16px;
+    --app-mobile-bottom-nav-padding: 20px;
+  }
+
+  :is(.app-mobile-fixed-top, .app-mobile-compact-header) {
+    --hds-header-top-trim: var(--app-mobile-fixed-header-trim);
   }
 
   :root[data-android-native-insets] {
@@ -161,6 +180,10 @@ body[style*='overflow: hidden'] [data-page-scroll] {
   margin-inline: auto;
 }
 
+@utility app-mobile-fixed-header-content {
+  padding-top: var(--app-mobile-fixed-header-height);
+}
+
 @utility app-mobile-fixed-bottom {
   position: fixed;
   right: 0;
@@ -183,22 +206,18 @@ body[style*='overflow: hidden'] [data-page-scroll] {
   min-height: calc(100dvh - var(--app-mobile-bottom-nav-height));
 }
 
+@utility app-mobile-bottom-action-padding {
+  padding-bottom: calc(
+    var(--app-mobile-bottom-action-padding) + var(--safe-area-bottom, 0px)
+  );
+}
+
 @utility app-mobile-bottom-action-content {
   padding-bottom: max(
     0px,
     calc(
       var(--app-mobile-bottom-action-height) + var(--safe-area-bottom, 0px) -
         var(--app-content-bottom, 0px)
-    )
-  );
-}
-
-@utility app-mobile-bottom-action-compact-content {
-  padding-bottom: max(
-    0px,
-    calc(
-      var(--app-mobile-bottom-action-compact-height) +
-        var(--safe-area-bottom, 0px) - var(--app-content-bottom, 0px)
     )
   );
 }

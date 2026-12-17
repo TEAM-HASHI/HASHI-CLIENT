@@ -81,7 +81,7 @@ export const InputReviewMain = ({
     <section
       {...props}
       className={cn(
-        'flex w-full min-w-0 flex-col items-start gap-5 px-5 py-7',
+        'flex w-full min-w-0 flex-col items-start gap-5 px-5 pt-7',
         className,
       )}
     >

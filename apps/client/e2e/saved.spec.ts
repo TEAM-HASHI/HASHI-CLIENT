@@ -39,6 +39,25 @@ test('저장 탭의 상세 화살표로 돌아오면 기존 목록 이력과 스
   })
 
   await page.goto('/saved')
+  const expectCenteredTitle = async (name: string) => {
+    const header = page.getByTestId('saved-fixed-header')
+    const title = header.getByRole('heading', { name, exact: true })
+    await expect(title).toBeVisible()
+    await expect
+      .poll(() =>
+        title.evaluate((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          const text = range.getBoundingClientRect()
+          const header = element.closest('header')!.getBoundingClientRect()
+          return Math.abs(
+            text.left + text.width / 2 - (header.left + header.width / 2),
+          )
+        }),
+      )
+      .toBeLessThan(1)
+  }
+  await expectCenteredTitle('저장 컬렉션')
   const row = page.getByRole('button', { name: '테스트 컬렉션 15 컬렉션 열기' })
   const list = page.getByRole('region', { name: '컬렉션 목록', exact: true })
   await row.scrollIntoViewIfNeeded()
@@ -48,6 +67,39 @@ test('저장 탭의 상세 화살표로 돌아오면 기존 목록 이력과 스
 
   await row.click()
   await expect(page).toHaveURL(/\/saved\/collections\/15$/)
+  await expectCenteredTitle('테스트 컬렉션 15')
+  const savedHeader = page.getByTestId('saved-fixed-header')
+  const title = savedHeader.getByRole('heading', { name: '테스트 컬렉션 15' })
+  const back = savedHeader.getByRole('button', {
+    name: '컬렉션 목록으로 돌아가기',
+  })
+  const share = savedHeader.getByRole('button', {
+    name: '컬렉션 공유',
+    exact: true,
+  })
+  const menu = savedHeader.getByRole('button', {
+    name: '컬렉션 더보기',
+    exact: true,
+  })
+  const expectAlignedTitleRow = () =>
+    expect
+      .poll(async () => {
+        const boxes = await Promise.all(
+          [title, back, share, menu].map((item) => item.boundingBox()),
+        )
+        if (boxes.some((box) => !box)) return Infinity
+        const centers = boxes.map((box) => box!.y + box!.height / 2)
+        return Math.max(...centers) - Math.min(...centers)
+      })
+      .toBeLessThan(1)
+  await expectAlignedTitleRow()
+  await page.evaluate(() => {
+    document.documentElement.dataset.hashiApp = ''
+  })
+  await expectAlignedTitleRow()
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.hashiApp
+  })
   await page.getByRole('button', { name: '컬렉션 목록으로 돌아가기' }).click()
 
   await expect(page).toHaveURL(/\/saved$/)

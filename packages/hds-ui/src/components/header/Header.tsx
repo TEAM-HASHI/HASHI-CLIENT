@@ -11,8 +11,8 @@ import { IconButton } from '../iconButton'
 const headerVariants = cva('relative w-full bg-white text-primary-200', {
   variants: {
     variant: {
-      center: 'h-[75px]',
-      largeTitle: 'h-[77px]',
+      center: 'h-[calc(75px-var(--hds-header-top-trim,0px))]',
+      largeTitle: 'h-[calc(77px-var(--hds-header-top-trim,0px))]',
     },
     elevated: {
       true: 'shadow-header',
@@ -114,7 +114,7 @@ export const Header = ({
       )}
     >
       {leftAction ? (
-        <div className="text-cool-gray-900 absolute top-[33px] left-[13px] flex size-6 items-center justify-center">
+        <div className="text-cool-gray-900 absolute top-[calc(33px-var(--hds-header-top-trim,0px))] left-[13px] flex size-6 items-center justify-center">
           {leftAction}
         </div>
       ) : null}
@@ -123,8 +123,8 @@ export const Header = ({
           className={cn(
             'text-cool-gray-900 absolute flex items-center',
             rightAction.type === 'text'
-              ? 'top-[26px] right-3 h-[39px] min-w-[45px] justify-end'
-              : 'top-[33px] right-5 size-6 justify-center',
+              ? 'top-[calc(26px-var(--hds-header-top-trim,0px))] right-3 h-[39px] min-w-[45px] justify-end'
+              : 'top-[calc(33px-var(--hds-header-top-trim,0px))] right-5 size-6 justify-center',
           )}
         >
           {rightAction.type === 'icon' ? (
@@ -154,12 +154,12 @@ export const Header = ({
             ? cn(
                 'pointer-events-none absolute inset-x-3 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto]',
                 isLargeTitle
-                  ? 'top-[33px] text-left'
-                  : 'top-[34.5px] text-center',
+                  ? 'top-[calc(33px-var(--hds-header-top-trim,0px))] text-left'
+                  : 'top-[calc(34.5px-var(--hds-header-top-trim,0px))] text-center',
               )
             : isLargeTitle
-              ? 'absolute top-[33px] right-16 left-[57px] min-w-0 text-left'
-              : 'absolute inset-x-[45px] top-[34.5px] flex min-w-0 flex-col items-center text-center',
+              ? 'absolute top-[calc(33px-var(--hds-header-top-trim,0px))] right-16 left-[57px] min-w-0 text-left'
+              : 'absolute inset-x-[45px] top-[calc(34.5px-var(--hds-header-top-trim,0px))] flex min-w-0 flex-col items-center text-center',
           contentClassName,
         )}
       >

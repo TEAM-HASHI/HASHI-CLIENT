@@ -38,7 +38,7 @@ const ProfileEditForm = (profile: MyInfo) => {
       </PageFixedArea>
 
       <form
-        className="px-5 pt-[75px]"
+        className="app-mobile-fixed-header-content px-5"
         id={PROFILE_EDIT_FORM_ID}
         onSubmit={handleSubmit}
       >

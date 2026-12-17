@@ -132,7 +132,7 @@ const ReservationAlternativesContent = ({
   }
 
   return (
-    <section className="min-h-dvh pt-18.75 pb-10">
+    <section className="app-mobile-fixed-header-content min-h-dvh pb-10">
       <PageFixedArea>
         <Header
           leftAction={

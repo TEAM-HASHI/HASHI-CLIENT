@@ -34,7 +34,7 @@ export const MagazinesPage = () => {
       ) : null}
       <PageFixedArea>
         <Header
-          className="fixed top-0 right-0 left-0 z-20 mx-auto w-full max-w-[var(--app-mobile-max-width)] bg-white"
+          className="app-mobile-fixed-top fixed z-20 bg-white"
           leftAction={
             <IconButton
               aria-label="홈으로 돌아가기"
@@ -49,7 +49,7 @@ export const MagazinesPage = () => {
       </PageFixedArea>
 
       <main
-        className="pt-[75px]"
+        className="app-mobile-fixed-header-content"
         data-back-preview-loading={
           isHeroBannerLoading ||
           isRecommendedMagazineLoading ||

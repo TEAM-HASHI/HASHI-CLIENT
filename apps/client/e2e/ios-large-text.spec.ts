@@ -74,6 +74,45 @@ const setTextScale = (page: Page, scale: number) =>
     root.toggleAttribute('data-hashi-ios-large-text', value > 1)
   }, scale)
 
+test('고정 메뉴 헤더와 탭은 웹에서 기존 높이를 유지하고 앱에서 함께 줄어든다', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto('/restaurants/10/menus/6')
+  const header = page.getByTestId('restaurant-menu-detail-fixed-header')
+  const tabs = page.getByTestId('restaurant-menu-detail-tab-fixed-container')
+  const spacer = page.getByTestId('restaurant-menu-detail-fixed-spacer')
+  const back = header.getByRole('button', { name: '뒤로가기' })
+  await expect(header).toBeVisible()
+
+  const offsets = async () => {
+    const [headerBox, tabsBox, spacerBox, backBox] = await Promise.all(
+      [header, tabs, spacer, back].map((locator) => locator.boundingBox()),
+    )
+    if (!headerBox || !tabsBox || !spacerBox || !backBox) return null
+    return {
+      header: headerBox.height,
+      tabsTop: tabsBox.y - headerBox.y,
+      spacer: spacerBox.height,
+      backTop: backBox.y - headerBox.y,
+    }
+  }
+  const web = await offsets()
+  expect(web).toMatchObject({ header: 77, tabsTop: 77, spacer: 127 })
+  if (!web) throw new Error('Expected the web header and tabs to be rendered')
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.hashiApp = ''
+  })
+  await expect.poll(offsets).toEqual({
+    header: 61,
+    tabsTop: 61,
+    spacer: 111,
+    backTop: web.backTop - 16,
+  })
+})
+
 for (const [path, width] of [
   ['/reservations/anywhere', 320],
   ['/restaurants/10/reservations/new', 393],
@@ -140,6 +179,10 @@ for (const path of ['/restaurants/10', '/restaurants/today']) {
     expect((await header.boundingBox())?.height).toBe(75)
     expect((await tabs.boundingBox())?.height).toBe(50)
 
+    await page.evaluate(() => {
+      document.documentElement.dataset.hashiApp = ''
+    })
+    await expect.poll(async () => (await header.boundingBox())?.height).toBe(59)
     await setTextScale(page, 3.143)
     await expect
       .poll(async () => (await header.boundingBox())?.height)
