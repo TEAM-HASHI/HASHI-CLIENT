@@ -16,6 +16,7 @@ import {
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import type { RestaurantPhotoRequest } from '@/features/restaurantDetail/types/restaurantPhoto'
 
 const { mockPhotoDataSource } = vi.hoisted(() => ({
@@ -87,6 +88,7 @@ vi.mock('react-router-dom', async () => {
   return {
     ...actual,
     useLocation: () => ({
+      key: 'restaurant-detail-test',
       hash: '',
       pathname: '/restaurants/default',
       search: '',
@@ -264,7 +266,9 @@ const renderPage = (
 ) => {
   return render(
     <QueryClientProvider client={queryClient}>
-      <RestaurantDetailPage />
+      <MemoryRouter>
+        <RestaurantDetailPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -1249,5 +1253,19 @@ describe('RestaurantDetailPage', () => {
       await screen.findByRole('heading', { name: '404 페이지' }),
     ).toBeTruthy()
     expect(mockedGetRestaurantSummary).not.toHaveBeenCalled()
+    expect(screen.getByRole('navigation')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '지도' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/map')
+  })
+
+  it('keeps bottom navigation when a restaurant summary returns 404', async () => {
+    mockedGetRestaurantSummary.mockRejectedValue(new HttpStatusError(404))
+    renderPage()
+    expect(
+      await screen.findByRole('heading', { name: '404 페이지' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('navigation')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '홈' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/')
   })
 })

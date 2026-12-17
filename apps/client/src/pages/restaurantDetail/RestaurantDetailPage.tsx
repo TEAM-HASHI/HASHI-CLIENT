@@ -9,6 +9,7 @@ import { useEffect, useMemo } from 'react'
 import { removeRecentRestaurants } from '@/features/recentRestaurants/recentRestaurants'
 import { useNavigate, useParams } from 'react-router-dom'
 
+import { BottomNavigationLayout } from '@/app/layout/BottomNavigationLayout'
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
@@ -73,7 +74,12 @@ const RestaurantDetailContent = ({
   const requestError = summaryQuery.error ?? detailContent.error
 
   if (requestError) {
-    if (checkIsNotFoundError(requestError)) return <NotFoundPage />
+    if (checkIsNotFoundError(requestError))
+      return (
+        <BottomNavigationLayout>
+          <NotFoundPage />
+        </BottomNavigationLayout>
+      )
     throw requestError
   }
 
@@ -144,7 +150,11 @@ export const RestaurantDetailPage = () => {
   )
 
   if (parsedRestaurantId === null) {
-    return <NotFoundPage />
+    return (
+      <BottomNavigationLayout>
+        <NotFoundPage />
+      </BottomNavigationLayout>
+    )
   }
 
   return (
