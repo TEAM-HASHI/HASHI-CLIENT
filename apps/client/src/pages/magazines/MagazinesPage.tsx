@@ -34,7 +34,7 @@ export const MagazinesPage = () => {
       ) : null}
       <PageFixedArea>
         <Header
-          className="app-mobile-fixed-top z-20 bg-white"
+          className="app-mobile-fixed-top fixed z-20 bg-white"
           leftAction={
             <IconButton
               aria-label="홈으로 돌아가기"
