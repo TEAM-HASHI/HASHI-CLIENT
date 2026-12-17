@@ -20,10 +20,12 @@ export interface RestaurantBusinessHourForm {
 }
 
 export interface RestaurantMenuForm {
+  menuId?: number
   name: string
   description: string
   image: UploadedImage | null
   existingImageUrl: string | null
+  existingImageAssetId?: string
   priceCurrency: string
   priceAmount: string
   main: boolean
@@ -46,7 +48,12 @@ export interface RestaurantScalarFields {
 
 export interface RestaurantFormState extends RestaurantScalarFields {
   images: UploadedImage[]
-  existingImageUrls: string[]
+  existingImages: {
+    restaurantImageId?: number
+    sourceUrl: string | null
+    replacement?: UploadedImage
+    removed?: boolean
+  }[]
   menus: RestaurantMenuForm[]
   hashtags: string
   curationTypes: string[]
@@ -104,7 +111,7 @@ export const createRestaurantForm = (): RestaurantFormState => ({
   minPrice: '',
   maxPrice: '',
   images: [],
-  existingImageUrls: [],
+  existingImages: [],
   menus: [],
   hashtags: '',
   curationTypes: [],
@@ -134,12 +141,14 @@ export const createRestaurantFormFromPrefill = (
     minPrice: view.minPrice == null ? '' : String(view.minPrice),
     maxPrice: view.maxPrice == null ? '' : String(view.maxPrice),
     images: [],
-    existingImageUrls: view.images.map(({ sourceUrl }) => sourceUrl),
+    existingImages: view.images,
     menus: view.menus.map((menu) => ({
+      menuId: menu.menuId,
       name: menu.name,
       description: menu.description,
       image: null,
       existingImageUrl: menu.image?.sourceUrl ?? null,
+      existingImageAssetId: menu.image?.assetId,
       priceCurrency: menu.priceCurrency || 'JPY',
       priceAmount: menu.priceAmount == null ? '' : String(menu.priceAmount),
       main: menu.main,
@@ -189,15 +198,49 @@ const serializeBusinessHours = (
     }
   })
 
-const serializeMenus = (menus: RestaurantMenuForm[]): MenuBody[] =>
+const missingMenuImageReference = (menu: RestaurantMenuForm) =>
+  menu.menuId != null &&
+  !menu.image &&
+  !menu.existingImageAssetId &&
+  !!menu.existingImageUrl
+
+// Swagger flattens the create and update menu DTOs under the same schema name.
+const serializeMenus = (
+  menus: RestaurantMenuForm[],
+  keepExistingIds = false,
+): (MenuBody & { menuId?: number })[] =>
   menus.map((menu) => ({
+    ...(keepExistingIds && menu.menuId != null ? { menuId: menu.menuId } : {}),
     name: menu.name.trim(),
     description: menu.description.trim(),
-    ...(menu.image ? { imageKey: menu.image.fileKey } : {}),
+    ...menuImageReference(menu, keepExistingIds),
     priceCurrency: menu.priceCurrency,
     priceAmount: parseMoney(menu.priceAmount, '메뉴 가격'),
     main: menu.main,
   }))
+
+const menuImageReference = (
+  menu: RestaurantMenuForm,
+  keepExistingIds: boolean,
+) => {
+  const assetId =
+    menu.image?.assetId ?? (keepExistingIds ? menu.existingImageAssetId : null)
+  return assetId ? { imageAssetId: assetId } : {}
+}
+
+const serializeRestaurantImages = (
+  form: RestaurantFormState,
+): NonNullable<UpdateRestaurantBody['images']> => [
+  ...form.existingImages
+    .filter((photo) => !photo.removed)
+    .map((photo) => {
+      if (photo.replacement) return { imageAssetId: photo.replacement.assetId }
+      if (photo.restaurantImageId == null)
+        throw new Error('기존 식당 사진의 ID가 없어 유지할 수 없어요.')
+      return { restaurantImageId: photo.restaurantImageId }
+    }),
+  ...form.images.map(({ assetId }) => ({ imageAssetId: assetId })),
+]
 
 export const parseRestaurantHashtags = (value: string): string[] =>
   value
@@ -220,7 +263,7 @@ export const toCreateRestaurantBody = (
   priceCurrency: form.priceCurrency,
   minPrice: parseMoney(form.minPrice, '최소 가격'),
   maxPrice: parseMoney(form.maxPrice, '최대 가격'),
-  imageKeys: form.images.map(({ fileKey }) => fileKey),
+  imageAssetIds: form.images.map(({ assetId }) => assetId),
   menus: serializeMenus(form.menus),
   hashtags: parseRestaurantHashtags(form.hashtags),
   curationTypes: form.curationTypes,
@@ -246,10 +289,12 @@ export const toUpdateRestaurantBody = (
   })
 
   if (replacements.images) {
-    body.imageKeys = form.images.map(({ fileKey }) => fileKey)
+    body.images = serializeRestaurantImages(form)
   }
   if (replacements.menus) {
-    body.menus = serializeMenus(form.menus)
+    if (form.menus.some(missingMenuImageReference))
+      throw new Error('기존 메뉴 사진의 ID가 없어 유지할 수 없어요.')
+    body.menus = serializeMenus(form.menus, true)
   }
   if (replacements.hashtags) {
     body.hashtags = parseRestaurantHashtags(form.hashtags)
@@ -383,8 +428,19 @@ export const validateRestaurantForm = (
     }
   }
 
-  if ((mode === 'create' || replacements.images) && form.images.length === 0) {
+  const retainedImages = form.existingImages.filter((photo) => !photo.removed)
+  if (
+    (mode === 'create' || replacements.images) &&
+    form.images.length + retainedImages.length === 0
+  ) {
     errors.images = '식당 이미지를 한 장 이상 업로드해주세요.'
+  } else if (
+    replacements.images &&
+    retainedImages.some(
+      (photo) => !photo.replacement && photo.restaurantImageId == null,
+    )
+  ) {
+    errors.images = 'ID가 없는 기존 식당 사진은 교체하거나 제외해주세요.'
   }
   if (mode === 'create' || replacements.hashtags) {
     const normalizedHashtags = hashtags.map((hashtag) => hashtag.toLowerCase())
@@ -424,6 +480,9 @@ export const validateRestaurantForm = (
     })
   ) {
     errors.menus = '메뉴명, 설명, 통화, 가격을 올바르게 입력해주세요.'
+  }
+  if (replacements.menus && form.menus.some(missingMenuImageReference)) {
+    errors.menus = 'ID가 없는 기존 메뉴 사진은 새 사진으로 교체해주세요.'
   }
   if (uploadStatus.pendingCount > 0 || uploadStatus.failedCount > 0) {
     errors.uploads = '업로드 중이거나 실패한 이미지를 확인해주세요.'

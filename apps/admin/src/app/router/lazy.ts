@@ -1,6 +1,13 @@
 import { lazy } from 'react'
 
 export const lazyPages = {
+  ExchangeRatesPage: lazy(() =>
+    import('@/pages/exchangeRates/ExchangeRatesPage').then(
+      ({ ExchangeRatesPage }) => ({
+        default: ExchangeRatesPage,
+      }),
+    ),
+  ),
   MapRegionsPage: lazy(() =>
     import('@/pages/mapRegions/MapRegionsPage').then(({ MapRegionsPage }) => ({
       default: MapRegionsPage,

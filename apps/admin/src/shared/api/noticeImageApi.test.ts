@@ -84,6 +84,24 @@ describe('notice asset upload', () => {
     expect(mockedRequest).toHaveBeenCalledTimes(1)
   })
 
+  it('accepts READY on the last permitted status poll', async () => {
+    vi.useFakeTimers()
+    const processing = { assets: [{ assetId: 'asset', status: 'PROCESSING' }] }
+    mockedRequest.mockResolvedValue(processing).mockResolvedValueOnce(upload)
+    for (let call = 0; call < 30; call += 1)
+      mockedRequest.mockResolvedValueOnce(processing)
+    mockedRequest.mockResolvedValueOnce({
+      assets: [{ assetId: 'asset', status: 'READY' }],
+    })
+
+    const result = expect(
+      uploadNoticeImage(file, new AbortController().signal),
+    ).resolves.toBe('asset')
+    await vi.advanceTimersByTimeAsync(60000)
+    await result
+    expect(mockedRequest).toHaveBeenCalledTimes(32)
+  })
+
   it('stops processing polls when the attachment is removed or the page unmounts', async () => {
     vi.useFakeTimers()
     mockedRequest.mockResolvedValueOnce(upload).mockResolvedValueOnce({

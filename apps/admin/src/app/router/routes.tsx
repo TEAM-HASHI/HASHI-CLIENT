@@ -10,6 +10,7 @@ import { RouteLoading } from '@/shared/components/RouteLoading'
 const {
   LoginPage,
   DashboardPage,
+  ExchangeRatesPage,
   UsersPage,
   RestaurantsPage,
   RestaurantLocationsPage,
@@ -53,6 +54,10 @@ export const appRoutes = [
             element: withSuspense(<RestaurantLocationsPage />),
           },
           { path: ROUTES.terms, element: withSuspense(<TermsPage />) },
+          {
+            path: ROUTES.exchangeRates,
+            element: withSuspense(<ExchangeRatesPage />),
+          },
           { path: ROUTES.termsNew, element: withSuspense(<TermsEditorPage />) },
           {
             path: ROUTES.termsDetail,

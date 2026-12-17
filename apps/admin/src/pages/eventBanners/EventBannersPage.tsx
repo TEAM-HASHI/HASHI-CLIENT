@@ -1,8 +1,10 @@
 import { PlusIcon } from '@hashi/hds-icons'
 import { Button } from '@hashi/hds-ui'
 import { useState } from 'react'
-import type { EventBanner } from '@/pages/eventBanners/api/eventBanners'
-import { BannerDrawer } from '@/pages/eventBanners/components/BannerDrawer'
+import {
+  BannerDrawer,
+  EditBannerDrawer,
+} from '@/pages/eventBanners/components/BannerDrawer'
 import {
   useChangeEventBanner,
   useEventBanners,
@@ -20,7 +22,7 @@ const columns = [
 
 export const EventBannersPage = () => {
   const [page, setPage] = useState(0)
-  const [editor, setEditor] = useState<EventBanner | null>()
+  const [editor, setEditor] = useState<number | null>()
   const query = useEventBanners(page)
   // 활성 배너는 항상 첫 페이지 맨 앞에 모여 있다.
   const first = useEventBanners(0)
@@ -135,7 +137,7 @@ export const EventBannersPage = () => {
                       size="sm"
                       variant="neutral"
                       disabled={busy}
-                      onClick={() => setEditor(item)}
+                      onClick={() => setEditor(id)}
                     >
                       수정
                     </Button>
@@ -165,8 +167,15 @@ export const EventBannersPage = () => {
           onPageChange={setPage}
         />
       </main>
-      {editor !== undefined && (
-        <BannerDrawer item={editor} onClose={() => setEditor(undefined)} />
+      {editor === null && (
+        <BannerDrawer item={null} onClose={() => setEditor(undefined)} />
+      )}
+      {typeof editor === 'number' && (
+        <EditBannerDrawer
+          key={editor}
+          id={editor}
+          onClose={() => setEditor(undefined)}
+        />
       )}
     </>
   )

@@ -1,7 +1,6 @@
 export const ADMIN_ENDPOINTS = {
   login: '/api/v1/auth/admin/login',
   logout: '/api/v1/auth/admin/logout',
-  presignedUpload: '/api/v1/uploads/presigned-urls',
   publicRestaurants: '/api/v1/restaurants',
   publicRestaurantSummary: (restaurantId: string | number) =>
     `/api/v1/restaurants/${restaurantId}/summary`,
@@ -18,6 +17,10 @@ export const ADMIN_ENDPOINTS = {
     `/api/v1/admin/reservations/${reservationId}/status`,
   reservationUser: (reservationId: string | number) =>
     `/api/v1/admin/reservations/${reservationId}/user`,
+  reservationAlternatives: (reservationId: string | number) =>
+    `/api/v1/admin/reservations/${reservationId}/alternatives`,
+  reservationRefund: (reservationId: string | number) =>
+    `/api/v1/admin/reservations/${reservationId}/refund`,
   magazines: '/api/v1/admin/magazines',
   magazine: (magazineId: string | number) =>
     `/api/v1/admin/magazines/${magazineId}`,
