@@ -387,7 +387,9 @@ export const createAppAuthSession = (deps: Dependencies) => {
           (await deps.readRefresh())
         )
           throw new ReviewSessionAlreadyPresent()
+        const hadLogoutIntent = await deps.readLogoutIntent()
         if (version !== generation) return false
+        if (hadLogoutIntent) restoreAllowed = false
         const tokens = await deps.loginForReview(loginId, password)
         pendingAppleOnboarding = undefined
         appleSignupCompleted = false

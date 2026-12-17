@@ -188,6 +188,54 @@ describe('review account', () => {
     expect(fixture.logout).toHaveBeenCalledWith('refresh-new')
   })
 
+  it('restores the WebView session after review sign-in immediately after an app restart', async () => {
+    const fixture = setup()
+    await expect(fixture.session.logout()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(fixture.read()).toBeNull()
+    expect(fixture.pendingLogout()).toBeNull()
+    expect(await fixture.readLogoutIntent()).toBe(true)
+
+    const restarted = fixture.restart()
+    await expect(
+      restarted.loginForReview('reviewer', 'password'),
+    ).resolves.toBe(true)
+    expect(await fixture.readLogoutIntent()).toBe(false)
+    await expect(restarted.restore()).resolves.toEqual({
+      status: 'exchange',
+      code: 'code',
+      codeVerifier: 'verifier',
+    })
+    expect(fixture.reissue).toHaveBeenCalledWith('review-refresh')
+    expect(fixture.issueCode).toHaveBeenCalledWith('app-access', 'challenge')
+  })
+
+  it('keeps the logout intent when review sign-in fails', async () => {
+    const fixture = setup(null)
+    await fixture.writeLogoutIntent(true)
+    fixture.loginForReview.mockRejectedValueOnce(
+      new Error('Invalid credentials'),
+    )
+
+    await expect(
+      fixture.session.loginForReview('reviewer', 'password'),
+    ).rejects.toThrow('Invalid credentials')
+    expect(fixture.writeLogoutIntent).not.toHaveBeenCalledWith(false)
+    expect(fixture.writeRefresh).not.toHaveBeenCalled()
+  })
+
+  it('does not sign in for review while logout is incomplete', async () => {
+    const fixture = setup(null)
+    await fixture.writePendingLogout({ refreshToken: 'pending-refresh' })
+
+    await expect(
+      fixture.session.loginForReview('reviewer', 'password'),
+    ).rejects.toBeInstanceOf(ReviewSessionAlreadyPresent)
+    expect(fixture.loginForReview).not.toHaveBeenCalled()
+    expect(fixture.pendingLogout()).toEqual({ refreshToken: 'pending-refresh' })
+  })
+
   it('does not replace an existing session or call the review endpoint', async () => {
     const fixture = setup()
     await expect(
