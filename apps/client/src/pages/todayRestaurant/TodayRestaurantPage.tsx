@@ -83,9 +83,7 @@ export const TodayRestaurantPage = () => {
     },
     onSuccess: (nextSummary) => {
       setRecommendedSummary(nextSummary)
-      detailContent.resetDetailState(
-        detailContent.activeTab === 'photo' ? 'photo' : 'info',
-      )
+      detailContent.resetDetailState('info')
     },
   })
   const requestError = initialSummaryQuery.error ?? detailContent.error

@@ -2,7 +2,7 @@
 
 ## HASHI-265 지도 화면 리디자인 (2026-11-23)
 
-- 디자인 기준은 [지도 확대](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-90561)와 필터 `11774:86149`다. 카테고리 명칭·순서와 상태 동작은 기획명세를 우선한다. `전체 → 카페 → 음식점 → 주점`을 표시하며 `음식점`의 API 값은 `restaurant`다.
+- 디자인 기준은 [지도 확대](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-90561)와 필터 `11774:86149`다. 카테고리 명칭·순서와 상태 동작은 기획명세를 우선한다. `전체 → 음식점 → 주점 → 카페`를 표시하며 `음식점`의 API 값은 `restaurant`다.
 - 카테고리 아이콘은 필터와 핀에서 재사용한다.
 - 선택된 카테고리는 시각적으로 강조하고 `aria-pressed`로 상태를 전달한다.
 - 기존 HDS Chip은 문자열 라벨·count 전용이므로 아이콘을 포함한 지도 칩은 MapToolbar 내부 native button으로 구성한다. `aria-pressed`, 키보드 포커스, 동일 카테고리 재선택 해제는 기존 제어 상태에 연결한다.

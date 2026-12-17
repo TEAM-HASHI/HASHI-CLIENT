@@ -42,23 +42,28 @@ describe('RestaurantPhotoViewer', () => {
     )
     expect(screen.getByLabelText('3 / 45').children).toHaveLength(6)
   })
-  it('shows an indicator even for a single photo and closes from the button', () => {
-    render(
-      <RestaurantPhotoViewer
-        {...props}
-        photos={photos.slice(0, 1)}
-        total={1}
-        initialIndex={0}
-      />,
-    )
-    expect(
-      screen.getByLabelText('1 / 1', {
+  it.each([1, 2])(
+    'only shows indicators for multiple photos and preserves closing (%i photos)',
+    (total) => {
+      render(
+        <RestaurantPhotoViewer
+          {...props}
+          photos={photos.slice(0, total)}
+          total={total}
+          initialIndex={0}
+        />,
+      )
+      const indicator = screen.queryByLabelText(`1 / ${total}`, {
         selector: ':not([aria-roledescription="slide"])',
-      }).children,
-    ).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: '사진 상세보기 닫기' }))
-    expect(props.onClose).toHaveBeenCalled()
-  })
+      })
+      if (total === 1) expect(indicator).toBeNull()
+      else expect(indicator?.children).toHaveLength(total)
+      fireEvent.click(
+        screen.getByRole('button', { name: '사진 상세보기 닫기' }),
+      )
+      expect(props.onClose).toHaveBeenCalled()
+    },
+  )
   it('preserves the page position without a second manual body scroll lock', () => {
     vi.stubGlobal('scrollY', 240)
     const initialStyles = document.body.style.cssText
