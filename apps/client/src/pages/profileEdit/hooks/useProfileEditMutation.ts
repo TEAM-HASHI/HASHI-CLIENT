@@ -34,6 +34,7 @@ import {
   wasAuthSessionExpired,
 } from '@/shared/auth/authSession'
 import { captureError } from '@/shared/lib/sentry'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 export const useProfileEditMutation = (
   initial: MyInfo,
@@ -190,9 +191,18 @@ export const useProfileEditMutation = (
   useEffect(() => {
     if (blocker.state === 'blocked') blocker.reset()
   }, [blocker])
+  const isPending = mutation.isPending && ownerVersion === currentVersion
+  useNativeBack(
+    () => {
+      if (!shouldBlock()) return goBackOr(navigate, ROUTES.home)
+    },
+    true,
+    'page',
+    isPending,
+  )
 
   return {
-    isPending: mutation.isPending && ownerVersion === currentVersion,
+    isPending,
     isCurrentSession: ownerVersion === currentVersion,
     handleBack: () => {
       if (!shouldBlock()) navigate(ROUTES.mypage)

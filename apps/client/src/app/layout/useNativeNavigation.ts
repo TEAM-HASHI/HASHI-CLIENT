@@ -58,7 +58,8 @@ const afterPagePaint = (notify: () => void) => {
 }
 
 export const useNativeNavigation = () => {
-  const { pathname, search, hash, key } = useLocation()
+  const { pathname, search, hash, key, state } = useLocation()
+  const allowsPreview = canPreviewBackRoute(pathname, state)
   const navigate = useNavigate()
   const historyAction = useNavigationType()
   const pendingBack = useRef<{ id: number; from: string; expiresAt: number }>(
@@ -108,9 +109,7 @@ export const useNativeNavigation = () => {
     }
     const guarded = isProtectedBackRoute(pathname)
     const getPreview = () =>
-      canPreviewBackRoute(pathname) &&
-      hasInAppBackEntry() &&
-      !isBackPreviewBlocked()
+      allowsPreview && hasInAppBackEntry() && !isBackPreviewBlocked()
         ? getBackPreviewId(key)
         : null
     let previewId = getPreview()
@@ -190,7 +189,7 @@ export const useNativeNavigation = () => {
         if (hasInAppBackEntry()) {
           void navigate(-1)
           // These pages can instead open a dialog through their router blocker.
-          navigating = canPreviewBackRoute(pathname)
+          navigating = allowsPreview
         } else if (pathname !== ROUTES.home) {
           void navigate(ROUTES.home, { replace: true })
           navigating = true
@@ -215,5 +214,5 @@ export const useNativeNavigation = () => {
       window.removeEventListener(BACK_PREVIEW_POLICY_EVENT, syncPreview)
       window.removeEventListener(NATIVE_NAVIGATION_CHANNEL, handleCommand)
     }
-  }, [hash, historyAction, key, navigate, pathname, search])
+  }, [allowsPreview, hash, historyAction, key, navigate, pathname, search])
 }

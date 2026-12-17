@@ -65,6 +65,41 @@ it('records previews for successive ordinary pages and preserves caller state', 
   }
 })
 
+it.each([
+  { source: '/mypage', path: '/profile/edit', state: undefined },
+  {
+    source: '/notifications',
+    path: '/reservations/12/payment',
+    state: { fromNotifications: true },
+  },
+])(
+  'captures $source as the preview for $path',
+  async ({ source, path, state }) => {
+    const { router, messages } = setup(source)
+    try {
+      const navigation = router.navigate(path, { state })
+      const capture = messages[0]
+      expect(capture?.type).toBe('preview-capture')
+      acknowledge(capture.id)
+      await navigation
+      expect(getBackPreviewId(router.state.location.key)).toBe(capture.id)
+    } finally {
+      router.dispose()
+    }
+  },
+)
+
+it('does not capture a preview for payment guidance outside the notification list', async () => {
+  const { router, messages } = setup('/reservations/12')
+  try {
+    await router.navigate('/reservations/12/payment')
+    expect(messages).toEqual([])
+    expect(getBackPreviewId(router.state.location.key)).toBeNull()
+  } finally {
+    router.dispose()
+  }
+})
+
 it('moves the preview on replace without evicting the previous screen after repeated replaces', async () => {
   const { router, messages } = setup()
   try {
