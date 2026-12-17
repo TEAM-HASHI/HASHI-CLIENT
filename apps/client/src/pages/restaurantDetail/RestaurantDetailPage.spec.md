@@ -2,6 +2,8 @@
 
 ## HASHI-264 리뷰 리디자인
 
+- 리뷰 목록의 최초·추가 조회는 기존 cursor 흐름으로 5개씩 요청하며 정렬 변경·재시도에도 같은 조회 개수를 유지한다.
+
 - 기준: [Figma 리뷰·사진 구역](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=11720-78167)의 리뷰 목록·작성 안내 모달과 사진 상세보기. 신고·차단의 신규 구현은 제외한다.
 - 기획 기준: `HASHI-PLAN`의 `RESTAURANT_REVIEW`, `RES_TODAY_RESTAURANT_REVIEW`, `RESTAURANT_PHOTO`. 2026-12-01 원격 main `3ac2f43`을 확인했다.
 - 작성 안내 모달은 기존 작성 가능 여부 판정을 유지한다. `확인`, 바깥 영역, Escape로 닫을 수 있다.

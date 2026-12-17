@@ -9,7 +9,7 @@ export const REVIEW_SORT_OPTIONS = [
   value: ReviewSortValue
 }[]
 
-export const REVIEW_PAGE_SIZE = 10
+export const REVIEW_PAGE_SIZE = 5
 export const RATING_DISTRIBUTION = [5, 4, 3, 2, 1] as const
 
 export const REVIEW_REPORT_DUPLICATE_MESSAGE = '이미 신고한 리뷰예요.'
