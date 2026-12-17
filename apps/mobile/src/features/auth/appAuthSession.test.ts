@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createAppAuthApi } from './appAuthApi'
+import { createAppAuthApi, ReviewCredentialsRejected } from './appAuthApi'
 import {
   AppSessionExpired,
+  ReviewSessionAlreadyPresent,
   createAppAuthSession,
   type AppTokens,
 } from './appAuthSession'
@@ -19,7 +20,9 @@ const deferred = <T>() => {
 
 const setup = (
   initialRefresh: string | null = 'refresh-old',
-  onAuthenticated?: (access: string, isCurrent: () => boolean) => Promise<void>,
+  onAuthenticated?: Parameters<
+    typeof createAppAuthSession
+  >[0]['onAuthenticated'],
 ) => {
   let stored = initialRefresh
   let logoutPending = false
@@ -31,6 +34,10 @@ const setup = (
   const login = vi.fn(async () => ({
     registered: true as const,
     tokens: { accessToken: 'kakao-app-access', refreshToken: 'login-refresh' },
+  }))
+  const loginForReview = vi.fn(async () => ({
+    accessToken: 'review-access',
+    refreshToken: 'review-refresh',
   }))
   const getAppleAuthorizationCode = vi.fn<() => Promise<string | null>>(
     async () => 'apple-code',
@@ -85,6 +92,7 @@ const setup = (
       writePendingLogout,
       getKakaoAccessToken,
       login,
+      loginForReview,
       apple: {
         getAuthorizationCode: getAppleAuthorizationCode,
         login: loginWithApple,
@@ -111,6 +119,7 @@ const setup = (
     pendingLogout: () => pendingLogout,
     issueCode,
     login,
+    loginForReview,
     loginWithApple,
     canRestoreOnboarding,
     getAppleAuthorizationCode,
@@ -149,6 +158,131 @@ it('clears a revoked withdrawal session so the same Apple account can start onbo
   expect(auth.getAppleAuthorizationCode).toHaveBeenCalledOnce()
   expect(auth.reissue).not.toHaveBeenCalled()
   expect(auth.logout).not.toHaveBeenCalled()
+})
+
+describe('review account', () => {
+  it('stores and restores a regular member session after review sign-in', async () => {
+    const notify = vi.fn(async () => undefined)
+    const fixture = setup(null, notify)
+    expect(await fixture.session.loginForReview('reviewer', 'password')).toBe(
+      true,
+    )
+    expect(fixture.loginForReview).toHaveBeenCalledWith('reviewer', 'password')
+    expect(fixture.issueCode).not.toHaveBeenCalled()
+    expect(fixture.read()).toBe('review-refresh')
+    const restarted = fixture.restart()
+    await expect(restarted.restore()).resolves.toEqual({
+      status: 'exchange',
+      code: 'code',
+      codeVerifier: 'verifier',
+    })
+    expect(fixture.reissue).toHaveBeenCalledWith('review-refresh')
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      'app-access',
+      expect.any(Function),
+    )
+    const bind = vi.fn()
+    expect(await restarted.withAccessToken(bind)).toBe(true)
+    expect(bind).toHaveBeenCalledExactlyOnceWith('app-access')
+    await expect(restarted.logout()).resolves.toEqual({ status: 'signed-out' })
+    expect(fixture.logout).toHaveBeenCalledWith('refresh-new')
+  })
+
+  it('restores the WebView session after review sign-in immediately after an app restart', async () => {
+    const fixture = setup()
+    await expect(fixture.session.logout()).resolves.toEqual({
+      status: 'signed-out',
+    })
+    expect(fixture.read()).toBeNull()
+    expect(fixture.pendingLogout()).toBeNull()
+    expect(await fixture.readLogoutIntent()).toBe(true)
+
+    const restarted = fixture.restart()
+    await expect(
+      restarted.loginForReview('reviewer', 'password'),
+    ).resolves.toBe(true)
+    expect(await fixture.readLogoutIntent()).toBe(false)
+    await expect(restarted.restore()).resolves.toEqual({
+      status: 'exchange',
+      code: 'code',
+      codeVerifier: 'verifier',
+    })
+    expect(fixture.reissue).toHaveBeenCalledWith('review-refresh')
+    expect(fixture.issueCode).toHaveBeenCalledWith('app-access', 'challenge')
+  })
+
+  it('keeps the logout intent when review sign-in fails', async () => {
+    const fixture = setup(null)
+    await fixture.writeLogoutIntent(true)
+    fixture.loginForReview.mockRejectedValueOnce(
+      new Error('Invalid credentials'),
+    )
+
+    await expect(
+      fixture.session.loginForReview('reviewer', 'password'),
+    ).rejects.toThrow('Invalid credentials')
+    expect(fixture.writeLogoutIntent).not.toHaveBeenCalledWith(false)
+    expect(fixture.writeRefresh).not.toHaveBeenCalled()
+  })
+
+  it('does not sign in for review while logout is incomplete', async () => {
+    const fixture = setup(null)
+    await fixture.writePendingLogout({ refreshToken: 'pending-refresh' })
+
+    await expect(
+      fixture.session.loginForReview('reviewer', 'password'),
+    ).rejects.toBeInstanceOf(ReviewSessionAlreadyPresent)
+    expect(fixture.loginForReview).not.toHaveBeenCalled()
+    expect(fixture.pendingLogout()).toEqual({ refreshToken: 'pending-refresh' })
+  })
+
+  it('does not replace an existing session or call the review endpoint', async () => {
+    const fixture = setup()
+    await expect(
+      fixture.session.loginForReview('reviewer', 'password'),
+    ).rejects.toBeInstanceOf(ReviewSessionAlreadyPresent)
+    expect(fixture.loginForReview).not.toHaveBeenCalled()
+    expect(fixture.read()).toBe('refresh-old')
+  })
+
+  it('revokes a late review login response instead of saving it after logout', async () => {
+    const fixture = setup(null)
+    const late = deferred<AppTokens>()
+    fixture.loginForReview.mockReturnValueOnce(late.promise)
+    const login = fixture.session.loginForReview('reviewer', 'password')
+    await vi.waitFor(() =>
+      expect(fixture.loginForReview).toHaveBeenCalledOnce(),
+    )
+    const logout = fixture.session.logout()
+    late.resolve({ accessToken: 'review-access', refreshToken: 'late-review' })
+    await expect(login).resolves.toBe(false)
+    await expect(logout).resolves.toEqual({ status: 'signed-out' })
+    expect(fixture.writeRefresh).not.toHaveBeenCalled()
+    expect(fixture.logout).toHaveBeenCalledExactlyOnceWith('late-review')
+  })
+
+  it('posts credentials only to the review endpoint and classifies AUTH-009', async () => {
+    const send = vi.fn(async () =>
+      Response.json(
+        { success: false, code: 'AUTH-009', data: null },
+        { status: 401 },
+      ),
+    )
+    vi.stubGlobal('fetch', send)
+    const api = createAppAuthApi('https://dev-api.hashi.kr')
+    await expect(
+      api.loginForReview('reviewer', 'password'),
+    ).rejects.toBeInstanceOf(ReviewCredentialsRejected)
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      new URL('https://dev-api.hashi.kr/api/v1/auth/app/review/login'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ loginId: 'reviewer', password: 'password' }),
+        credentials: 'omit',
+        redirect: 'error',
+      }),
+    )
+  })
 })
 
 describe('authenticated device binding retry', () => {

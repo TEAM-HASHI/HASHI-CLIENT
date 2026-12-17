@@ -7,7 +7,7 @@ import {
   toastQueue,
 } from '@hashi/hds-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { useMyInviteQuery } from '@/features/friendInvite'
@@ -18,13 +18,15 @@ import {
 } from '@/pages/friendInvite/components/InviteGuideIcons'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
-import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import {
+  hasInAppBackEntry,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 import { copyTextToClipboard } from '@/shared/utils'
 
 const COPY_FAILED_MESSAGE = '복사하지 못했어요. 다시 시도해주세요.'
 
-// 실패하면 안내만 하고, 사용자가 같은 버튼을 다시 눌러 재시도한다.
 const copyWithToast = async (
   text: string,
   icon: ReactNode,
@@ -65,6 +67,10 @@ const GUIDE_STEPS: { Icon: typeof InviteLinkIcon; text: ReactNode }[] = [
 
 export const FriendInvitePage = () => {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const canReturnToMypage =
+    (state as { fromMypage?: boolean } | null)?.fromMypage === true &&
+    hasInAppBackEntry()
   const inviteQuery = useMyInviteQuery()
   const active = useRef(true)
   const pending = useRef(false)
@@ -96,10 +102,11 @@ export const FriendInvitePage = () => {
 
   const handleBack = () => {
     active.current = false
-    void navigate(ROUTES.mypage, { replace: true })
+    if (canReturnToMypage) void navigate(-1)
+    else void navigate(ROUTES.mypage, { replace: true })
     return 'navigating' as const
   }
-  useNativeBack(handleBack, true, 'page', true)
+  useNativeBack(handleBack, true, 'page', !canReturnToMypage)
 
   // 조회 실패는 공통 AsyncBoundary 오류 화면(다시 시도)으로 넘긴다.
   if (inviteQuery.error) throw inviteQuery.error
@@ -132,7 +139,6 @@ export const FriendInvitePage = () => {
           }
           return
         } catch (error) {
-          // 사용자가 공유 시트를 닫은 경우는 실패가 아니다.
           if (error instanceof DOMException && error.name === 'AbortError')
             return
         }

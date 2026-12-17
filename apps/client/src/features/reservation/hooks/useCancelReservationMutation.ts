@@ -18,7 +18,7 @@ export const useCancelReservationMutation = ({
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (reservationId: number) => cancelReservation(reservationId),
+    mutationFn: cancelReservation,
     onSuccess: async (result) => {
       try {
         await onCanceled?.(result)

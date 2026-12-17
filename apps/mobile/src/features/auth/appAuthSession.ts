@@ -29,6 +29,7 @@ export type AppAuthResult =
 
 export class AppSessionExpired extends Error {}
 export class AppSessionRestoreRejected extends Error {}
+export class ReviewSessionAlreadyPresent extends Error {}
 
 const isAccessRejected = (error: unknown) =>
   error instanceof AppSessionExpired ||
@@ -47,6 +48,7 @@ type Dependencies = {
   writePendingLogout: (pending: PendingAppLogout | null) => Promise<void>
   getKakaoAccessToken: (signal: AbortSignal) => Promise<string | null>
   login: (kakaoAccessToken: string) => Promise<LoginResult>
+  loginForReview?: (loginId: string, password: string) => Promise<AppTokens>
   apple?: {
     getAuthorizationCode: (signal: AbortSignal) => Promise<string | null>
     login: (authorizationCode: string) => Promise<LoginResult>
@@ -375,6 +377,25 @@ export const createAppAuthSession = (deps: Dependencies) => {
   }
 
   return {
+    loginForReview(loginId: string, password: string) {
+      const version = generation
+      return enqueue(async () => {
+        if (!deps.loginForReview || version !== generation) return false
+        if (
+          (await deps.readPendingLogout()) ||
+          refreshForLogout ||
+          (await deps.readRefresh())
+        )
+          throw new ReviewSessionAlreadyPresent()
+        const hadLogoutIntent = await deps.readLogoutIntent()
+        if (version !== generation) return false
+        if (hadLogoutIntent) restoreAllowed = false
+        const tokens = await deps.loginForReview(loginId, password)
+        pendingAppleOnboarding = undefined
+        appleSignupCompleted = false
+        return saveTokens(tokens, version)
+      })
+    },
     invalidateAccessToken(token: string) {
       if (cachedAccess?.token === token) cachedAccess = undefined
     },

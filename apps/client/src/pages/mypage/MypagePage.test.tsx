@@ -56,7 +56,9 @@ describe('MypagePage', () => {
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
     await user.click(await screen.findByRole('button', { name: '친구 초대' }))
-    expect(mockNavigate).toHaveBeenCalledWith('/friend-invite')
+    expect(mockNavigate).toHaveBeenCalledWith('/friend-invite', {
+      state: { fromMypage: true },
+    })
     expect(screen.getAllByRole('button', { name: '친구 초대' })).toHaveLength(1)
     expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
   })

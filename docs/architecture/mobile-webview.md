@@ -24,6 +24,16 @@ HASHI Mobile (`apps/mobile`)은 Expo 기반 iOS/Android 앱입니다. 단일 Web
 - 문서 로드를 시작하면 이전 RN 탭·헤더·토스트를 숨기고, RN 탭·헤더는 새 문서의 영역을 수신한 뒤 표시합니다. 같은 화면에서 모달을 닫을 때는 앱이 새 탭 영역을 수락할 때까지 웹 탭을 유지합니다.
 - 신규 가입 및 운영 배포는 후속 작업
 
+## App review sign-in link
+
+- `https://www.hashi.kr/app-review/sign-in` opens the separate native review screen without changing the existing login UI or WebView location. The URL accepts no credentials or redirect parameters.
+- The native form sends credentials to `POST /api/v1/auth/app/review/login` only. A successful login stores a regular member session and reopens the WebView through the existing one-time exchange flow. A review login does not replace a saved account session. Reissue and logout use the same session APIs as normal app login.
+- When the WebView reopens after native sign-in, the handoff user-agent marker lets a temporary restore failure show the existing retry screen instead of rendering the home screen as signed out. Retry requests a fresh exchange code from the saved session without submitting the sign-in form again. Native logout ends this handoff in the current and subsequent documents without reloading the WebView.
+- After sign-in, reservations, payment instructions, notification device registration and settings, and recent-restaurant history all use the normal member flow. The server applies standard member permissions and business rules; a reservation submitted against production can enter the operator queue. Use seeded sample data for review and avoid asking for personal information.
+- iOS associates this exact path with the release app through `apps/client/public/.well-known/apple-app-site-association`. Deploy the file and its `Content-Type: application/json` entry in `vercel.json` together, including on `main`. Before building, use an App Store provisioning profile generated after enabling Associated Domains for the release App ID. After deployment, check the production URL and Apple CDN, and verify the signed release app includes `applinks:www.hashi.kr`.
+- Android has the exact-path verification filter in the app config. `apps/client/public/.well-known/assetlinks.json` uses the Digital Asset Links JSON from the Play Console App signing page for `kr.hashi.app`, not the upload certificate. Before release, verify that the file is served directly as JSON at `https://www.hashi.kr/.well-known/assetlinks.json` and that the Play-signed build verifies the domain.
+- Before submission, test the link with clean installs of the iOS and Play-signed Android release builds and verify that unrelated HASHI URLs still open as before. Put the exact URL and separate credentials in the store review instructions after the API and end-to-end verification are complete.
+
 ## Run
 
 저장소 루트에서 실행합니다.

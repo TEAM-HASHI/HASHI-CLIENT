@@ -1,4 +1,6 @@
 export const APPLE_AUTH_USER_AGENT = 'HASHIAppleAuth/1'
+export const APP_SESSION_HANDOFF_USER_AGENT = 'HASHIAppSessionHandoff/1'
+export const APP_SESSION_HANDOFF_ENDED = '__hashiAppSessionHandoffEnded'
 export const APPLE_ONBOARDING_USER_AGENT = 'HASHIAppleOnboarding/1'
 export const APPLE_LOGIN_ACTION = 'login-apple'
 export const APPLE_ONBOARDING_PATH = '/profile/new'

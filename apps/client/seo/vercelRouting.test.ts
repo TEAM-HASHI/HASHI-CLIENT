@@ -9,6 +9,10 @@ import { getRouteSeoFallback } from '../src/shared/seo/routePolicy'
 
 interface VercelConfig {
   cleanUrls?: boolean
+  headers?: Array<{
+    source: string
+    headers: Array<{ key: string; value: string }>
+  }>
   rewrites?: Array<{ destination: string; source: string }>
   trailingSlash?: boolean
 }
@@ -73,6 +77,49 @@ const privateNoindexRoutes = [
 ]
 
 describe('Vercel SEO routing', () => {
+  it('serves the review Universal Link association as static JSON', async () => {
+    const path = '/.well-known/apple-app-site-association'
+    const config = JSON.parse(
+      await readFile(resolve(process.cwd(), '../../vercel.json'), 'utf8'),
+    ) as VercelConfig
+    const association = JSON.parse(
+      await readFile(resolve(process.cwd(), `public${path}`), 'utf8'),
+    )
+
+    expect(config.headers).toContainEqual({
+      source: path,
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+    })
+    expect(config.rewrites?.some(({ source }) => source === path)).toBe(false)
+    expect(association.applinks.details).toHaveLength(1)
+  })
+
+  it('serves Android App Links as static JSON instead of a page shell', async () => {
+    const path = '/.well-known/assetlinks.json'
+    const config = JSON.parse(
+      await readFile(resolve(process.cwd(), '../../vercel.json'), 'utf8'),
+    ) as VercelConfig
+    const statements = JSON.parse(
+      await readFile(resolve(process.cwd(), `public${path}`), 'utf8'),
+    )
+
+    expect(config.headers).toContainEqual({
+      source: path,
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+    })
+    expect(config.rewrites?.some(({ source }) => source === path)).toBe(false)
+    expect(statements).toContainEqual({
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'kr.hashi.app',
+        sha256_cert_fingerprints: [
+          expect.stringMatching(/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/),
+        ],
+      },
+    })
+  })
+
   it('maps canonical indexable URLs to generated directory index documents', async () => {
     const config = JSON.parse(
       await readFile(resolve(process.cwd(), '../../vercel.json'), 'utf8'),

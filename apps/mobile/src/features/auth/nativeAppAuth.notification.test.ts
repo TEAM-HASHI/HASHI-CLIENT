@@ -5,13 +5,20 @@ const mocks = vi.hoisted(() => ({
   api: {
     login: vi.fn(),
     loginWithApple: vi.fn(),
+    loginForReview: vi.fn(),
     canRestoreAppleOnboarding: vi.fn(),
     requestOnboarding: vi.fn(),
     reissue: vi.fn(),
     logout: vi.fn(),
     issueCode: vi.fn(),
   },
-  device: { bind: vi.fn(), prepareLogout: vi.fn(), finishLogout: vi.fn() },
+  device: {
+    bind: vi.fn(),
+    prepareLogout: vi.fn(),
+    finishLogout: vi.fn(),
+    refresh: vi.fn(),
+    requestPermission: vi.fn(),
+  },
   kakaoLogin: vi.fn(),
   appleSignIn: vi.fn(),
   getId: vi.fn(),
@@ -77,6 +84,59 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.unstubAllEnvs())
+
+it('normalizes a legacy QA token and restores the ordinary notification flow', async () => {
+  mocks.storage.set('hashi.app.refresh.v1', 'review:review-refresh')
+  const {
+    nativeAppAuth,
+    refreshNotificationDevice,
+    requestNotificationPermission,
+  } = await import('./nativeAppAuth')
+  await expect(nativeAppAuth.restore()).resolves.toMatchObject({
+    status: 'exchange',
+  })
+  expect(mocks.api.reissue).toHaveBeenCalledExactlyOnceWith('review-refresh')
+  expect(mocks.storage.get('hashi.app.refresh.v1')).toBe('rotated')
+  await refreshNotificationDevice()
+  await requestNotificationPermission()
+  expect(mocks.device.bind.mock.calls.map(([access]) => access)).toEqual([
+    'member',
+    'member',
+  ])
+  expect(mocks.device.refresh).not.toHaveBeenCalled()
+  expect(mocks.device.requestPermission).toHaveBeenCalledExactlyOnceWith(
+    refreshNotificationDevice,
+  )
+})
+
+it('waits for logout before review login and registers the device as a member', async () => {
+  mocks.api.logout.mockRejectedValueOnce(new Error('offline'))
+  mocks.api.loginForReview.mockResolvedValue({
+    accessToken: 'review-access',
+    refreshToken: 'review-refresh',
+  })
+  const { nativeAppAuth } = await import('./nativeAppAuth')
+
+  expect((await nativeAppAuth.logout()).status).toBe('logout-unconfirmed')
+  const revocation = Promise.withResolvers<void>()
+  mocks.api.logout.mockReturnValueOnce(revocation.promise)
+  const login = nativeAppAuth.loginForReview('tester', 'test-secret')
+  await vi.waitFor(() => expect(mocks.api.logout).toHaveBeenCalledTimes(2))
+  expect(mocks.api.loginForReview).not.toHaveBeenCalled()
+
+  revocation.resolve()
+
+  await expect(login).resolves.toBe(true)
+  expect(mocks.api.loginForReview).toHaveBeenCalledExactlyOnceWith(
+    'tester',
+    'test-secret',
+  )
+  await expect(nativeAppAuth.restore()).resolves.toMatchObject({
+    status: 'exchange',
+  })
+  expect(mocks.api.reissue).toHaveBeenCalledExactlyOnceWith('review-refresh')
+  expect(mocks.device.bind).toHaveBeenCalledExactlyOnceWith('member')
+})
 
 it('preserves login on registration failure, then retries with the same valid access token', async () => {
   mocks.device.bind.mockRejectedValueOnce(new Error('offline'))

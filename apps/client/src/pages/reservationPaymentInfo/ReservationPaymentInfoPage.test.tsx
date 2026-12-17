@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useNativeNavigation } from '@/app/layout/useNativeNavigation'
+import * as backPreview from '@/app/router/installBackPreview'
 import {
   getReservationDetail,
   type ReservationDetailResponse,
@@ -53,11 +54,12 @@ const renderPage = ({
     defaultOptions: { queries: { retry: false } },
   })
   const paymentPath = `/reservations/${id}/payment`
+  const postMessage = vi.fn<(message: string) => void>()
   if (native) {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
-      'HASHIApp/1 HASHINavigation/1',
+      'HASHIApp/1 HASHINavigation/1 HASHIBackPreview/2',
     )
-    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    vi.stubGlobal('ReactNativeWebView', { postMessage })
     window.history.replaceState(
       { idx: fromNotifications ? 1 : 0 },
       '',
@@ -65,7 +67,7 @@ const renderPage = ({
     )
   }
 
-  return render(
+  const rendered = render(
     <QueryClientProvider client={client}>
       <MemoryRouter
         initialEntries={[
@@ -89,6 +91,7 @@ const renderPage = ({
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { ...rendered, postMessage }
 }
 
 afterEach(() => {
@@ -109,9 +112,20 @@ describe('ReservationPaymentInfoPage', () => {
     async ({ fromNotifications, expected }) => {
       vi.setSystemTime(new Date(now))
       vi.mocked(getReservationDetail).mockResolvedValue(reservation)
-      renderPage({ native: true, fromNotifications })
+      vi.spyOn(backPreview, 'getBackPreviewId').mockReturnValue(
+        'payment-preview',
+      )
+      const { postMessage } = renderPage({ native: true, fromNotifications })
       await screen.findByText('4,000원')
 
+      expect(
+        postMessage.mock.calls.map(([message]) => JSON.parse(message)),
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'preview-route',
+          previewId: fromNotifications ? 'payment-preview' : null,
+        }),
+      )
       fireEvent(
         window,
         new CustomEvent(NATIVE_NAVIGATION_CHANNEL, {

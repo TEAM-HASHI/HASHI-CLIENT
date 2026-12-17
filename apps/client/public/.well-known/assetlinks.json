@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kr.hashi.app",
+      "sha256_cert_fingerprints": [
+        "55:BF:73:74:3F:7F:F4:2A:40:AF:E0:D0:BF:59:BF:3D:A5:0B:24:ED:46:0D:31:83:8D:67:C5:5E:5C:FE:17:DE"
+      ]
+    }
+  }
+]

@@ -14,13 +14,11 @@ const guardedPaths = [
 export const isProtectedBackRoute = (pathname: string) =>
   guardedPaths.some((path) => matchPath(path, pathname))
 
-const otherBlockedPaths = [
-  ROUTES.profileEdit,
-  ROUTES.withdrawal,
-  ROUTES.reservationComplete,
-  ROUTES.reservationPaymentInfo,
-]
+const otherBlockedPaths = [ROUTES.withdrawal, ROUTES.reservationComplete]
 
-export const canPreviewBackRoute = (pathname: string) =>
+export const canPreviewBackRoute = (pathname: string, state?: unknown) =>
   !isProtectedBackRoute(pathname) &&
-  !otherBlockedPaths.some((path) => matchPath(path, pathname))
+  !otherBlockedPaths.some((path) => matchPath(path, pathname)) &&
+  (!matchPath(ROUTES.reservationPaymentInfo, pathname) ||
+    (state as { fromNotifications?: boolean } | null)?.fromNotifications ===
+      true)

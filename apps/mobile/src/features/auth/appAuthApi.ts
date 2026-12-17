@@ -31,6 +31,7 @@ const tokens = (value: unknown): AppTokens => {
 }
 
 const APPLE_LOGIN_PATH = 'app/apple/login'
+const REVIEW_LOGIN_PATH = 'app/review/login'
 const appleFailureByCode = new Map<string, AppAppleLoginFailureReason>([
   ['COMMON-400', 'invalid-code'],
   ['AUTH-013', 'apple-rejected'],
@@ -47,6 +48,8 @@ export class AppAppleLoginError extends Error {
     super('Apple app login failed')
   }
 }
+
+export class ReviewCredentialsRejected extends Error {}
 
 export const createAppAuthApi = (apiUrl: string | undefined) => {
   const base = getHttpsUrl(apiUrl)
@@ -71,7 +74,9 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         body: JSON.stringify(body),
         signal: controller.signal,
         credentials: 'omit',
-        ...(path === 'me' ? { redirect: 'error' } : {}),
+        ...(path === 'me' || path === REVIEW_LOGIN_PATH
+          ? { redirect: 'error' }
+          : {}),
       })
       if (
         (response.status === 401 && !path.endsWith('/login')) ||
@@ -93,6 +98,16 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
         if (reason) throw new AppAppleLoginError(reason)
         if (response.status === 404)
           throw new AppAppleLoginError('route-unavailable')
+      }
+      if (path === REVIEW_LOGIN_PATH && response.status === 401) {
+        const failure: unknown = await response.json().catch(() => null)
+        if (
+          failure &&
+          typeof failure === 'object' &&
+          'code' in failure &&
+          failure.code === 'AUTH-009'
+        )
+          throw new ReviewCredentialsRejected()
       }
       if (!response.ok) throw new Error('App auth request failed')
       const result = record(await response.json())
@@ -130,6 +145,17 @@ export const createAppAuthApi = (apiUrl: string | undefined) => {
   return {
     login: (kakaoAccessToken: string) =>
       login('app/kakao/login', { kakaoAccessToken }),
+    async loginForReview(
+      loginId: string,
+      password: string,
+    ): Promise<AppTokens> {
+      const result = record(
+        await request(REVIEW_LOGIN_PATH, { loginId, password }),
+      )
+      if (result.registered !== true)
+        throw new Error('Invalid review login result')
+      return tokens(result.tokens)
+    },
     async loginWithApple(authorizationCode: string) {
       if (!authorizationCode.trim() || authorizationCode.length > 4096) {
         throw new AppAppleLoginError('invalid-code')

@@ -120,7 +120,7 @@ export const installBackPreview = (
           : null
     if (historyAction === 'REPLACE') previews.delete(previousKey)
     pending = undefined
-    if (previewId && canPreviewBackRoute(location.pathname)) {
+    if (previewId && canPreviewBackRoute(location.pathname, location.state)) {
       previews.set(key, previewId)
       if (previews.size > MAX_PREVIEWS)
         previews.delete(previews.keys().next().value!)
@@ -146,8 +146,8 @@ export const installBackPreview = (
       !options?.replace &&
       (typeof method !== 'string' || method.toLowerCase() === 'get') &&
       !isBackPreviewBlocked() &&
-      canPreviewBackRoute(source.pathname) &&
-      canPreviewBackRoute(destination)
+      canPreviewBackRoute(source.pathname, source.state) &&
+      canPreviewBackRoute(destination, options?.state)
     ) {
       const browserEntry = window.history.state
       const epoch = captureEpoch

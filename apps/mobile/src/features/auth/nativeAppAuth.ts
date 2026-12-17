@@ -108,7 +108,9 @@ const session = createAppAuthSession({
     if (lookupFailed)
       throw new Error('Notification device logout could not be confirmed')
   },
-  readRefresh: () => getItemAsync(APP_REFRESH_KEY),
+  // Older QA builds stored the review marker alongside the opaque token.
+  readRefresh: async () =>
+    (await getItemAsync(APP_REFRESH_KEY))?.replace(/^review:/, '') ?? null,
   writeRefresh: (token) => setItemAsync(APP_REFRESH_KEY, token),
   clearRefresh: () => deleteItemAsync(APP_REFRESH_KEY),
   readPendingLogout: readPendingAppLogout,
@@ -228,6 +230,7 @@ let logoutVersion = 0
 let pendingNativeLogin:
   | { provider: 'Kakao' | 'Apple'; result: Promise<AppAuthResult> }
   | undefined
+let pendingReviewLogin: Promise<boolean> | undefined
 let pendingExplicitLogout: Promise<AppAuthResult> | undefined
 let pendingLogoutRetry: Promise<AppAuthResult | null> | undefined
 export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
@@ -252,22 +255,32 @@ export const retryPendingLogout = (): Promise<AppAuthResult | null> => {
   return pendingLogoutRetry
 }
 
+const loginAfterPendingLogout = <Result>(
+  login: () => Promise<Result>,
+  interrupted: Result,
+) => {
+  const version = logoutVersion
+  return retryPendingLogout().then((pending) => {
+    if (version !== logoutVersion) return interrupted
+    if (pending && pending.status !== 'signed-out')
+      throw new Error('App logout must be confirmed before login')
+    return login()
+  })
+}
+
 const startNativeLogin = (provider: 'Kakao' | 'Apple') => {
+  if (pendingReviewLogin)
+    return Promise.resolve({ status: 'cancelled' } as const)
   if (pendingNativeLogin)
     return pendingNativeLogin.provider === provider
       ? pendingNativeLogin.result
       : Promise.resolve({ status: 'cancelled' } as const)
-  const version = logoutVersion
-  const result = retryPendingLogout()
-    .then((pending) => {
-      if (version !== logoutVersion) return { status: 'signed-out' } as const
-      if (pending && pending.status !== 'signed-out')
-        throw new Error('App logout must be confirmed before login')
-      return provider === 'Apple' ? session.loginWithApple() : session.login()
-    })
-    .finally(() => {
-      if (pendingNativeLogin?.result === result) pendingNativeLogin = undefined
-    })
+  const result = loginAfterPendingLogout(
+    provider === 'Apple' ? session.loginWithApple : session.login,
+    { status: 'signed-out' },
+  ).finally(() => {
+    if (pendingNativeLogin?.result === result) pendingNativeLogin = undefined
+  })
   pendingNativeLogin = { provider, result }
   return result
 }
@@ -284,6 +297,17 @@ const startLogout = (accountWithdrawn = false) => {
 }
 
 export const nativeAppAuth = {
+  loginForReview(loginId: string, password: string) {
+    if (pendingNativeLogin || pendingReviewLogin) return Promise.resolve(false)
+    const result = loginAfterPendingLogout(
+      () => session.loginForReview(loginId, password),
+      false,
+    ).finally(() => {
+      if (pendingReviewLogin === result) pendingReviewLogin = undefined
+    })
+    pendingReviewLogin = result
+    return result
+  },
   login: () => startNativeLogin('Kakao'),
   loginWithApple: () => startNativeLogin('Apple'),
   restoreAppleOnboarding: session.restoreAppleOnboarding,
