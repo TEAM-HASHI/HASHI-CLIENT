@@ -117,7 +117,7 @@ it('applies a successful sort and retains it when a later sort request fails', a
     await result.current.onSelectReviewSort('rating-low')
   })
   expect(getRestaurantReviews).toHaveBeenCalledWith(
-    expect.objectContaining({ sort: 'rating-low', cursor: undefined }),
+    expect.objectContaining({ sort: 'rating-low', cursor: undefined, size: 5 }),
   )
   expect(result.current.selectedReviewSort).toBe('rating-high')
   expect(result.current.restaurant?.reviews[0].id).toBe('2')
@@ -153,7 +153,7 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
   const { result } = setup({ client, initialTab: 'review' })
   await waitFor(() => expect(getRestaurantReviews).toHaveBeenCalledTimes(1))
   expect(getRestaurantReviews).toHaveBeenCalledWith(
-    expect.objectContaining({ sort: 'latest', cursor: undefined }),
+    expect.objectContaining({ sort: 'latest', cursor: undefined, size: 5 }),
   )
   await waitFor(() =>
     expect(
