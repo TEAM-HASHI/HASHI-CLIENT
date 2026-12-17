@@ -109,7 +109,7 @@
 - response data:
   - `restaurantId`, `name`, `localName`, `rating`, `reviewCount`, `summary`, `address`, `thumbnailUrl`, `thumbnailImage`, `imageUrls`, `heroImages`, `reservationFee`
 - loading state: 요약/매장 정보 준비 전 page `LoadingScreen`
-- error state: `NotFoundPage`, 자동 재시도 없음
+- error state: 기존 `BottomNavigationLayout`으로 감싼 `NotFoundPage`로 하단 탐색을 유지하며, 자동 재시도 없음
 - empty state: 필수 요약 데이터가 없으면 `NotFoundPage`
 - refetch condition: route param `restaurantId` 변경
 
@@ -121,7 +121,7 @@
 - response data:
   - `description`, `businessHours`, `priceRange`
 - loading state: 요약/매장 정보 준비 전 page `LoadingScreen`
-- error state: `NotFoundPage`, 자동 재시도 없음
+- error state: 기존 `BottomNavigationLayout`으로 감싼 `NotFoundPage`로 하단 탐색을 유지하며, 자동 재시도 없음
 - empty state: 필수 응답 누락은 조회 실패로 처리하고 설명/영업시간/가격은 mapper fallback 적용
 - refetch condition: route param `restaurantId` 변경
 

@@ -225,6 +225,7 @@ Vercel은 canonical URL을 build가 생성한 실제 HTML 파일로 명시적으
 - 알려진 검색·탐색 route는 `public-noindex-shell.html`로 rewrite합니다.
 - 인증·사용자 전용 route는 `private-noindex-shell.html`로 rewrite합니다.
 - 생성되지 않은 식당·메뉴 ID는 rewrite 목적 파일이 없으므로, 알 수 없는 경로와 함께 `404.html` 및 HTTP 404를 반환합니다.
+- Preview 빌드는 SEO HTML을 생성하지 않으므로 기존 Preview 라우팅 준비 스크립트에서 마지막에 SPA fallback을 추가합니다. 알 수 없는 경로도 기존 `NotFoundPage`와 하단 탐색을 표시하며, 모든 Preview 응답의 `noindex, nofollow` 헤더를 유지합니다. 이 fallback은 production 설정에는 추가하지 않습니다.
 - 디렉터리형 `index.html`은 `cleanUrls`가 자동 해석하지 않으므로 `cleanUrls: false`를 사용하고, `trailingSlash: false`로 canonical의 slash 없는 형태를 유지합니다.
 
 동적 식당·메뉴 HTML, sitemap, robots와 noindex shell은 PWA precache에서 제외합니다. service worker의 `navigateFallback`은 `null`로 비활성화합니다. navigation 요청은 캐시된 홈으로 대체하지 않고 서버의 route별 HTML 또는 실제 HTTP 404를 받습니다. 오프라인 navigation을 홈 화면으로 대체하는 동작은 제공하지 않습니다. service worker는 앱 실행에 필요한 JavaScript, CSS와 기본 asset을 cache해 콘텐츠 증가가 cache 크기 증가로 직결되지 않게 합니다.
