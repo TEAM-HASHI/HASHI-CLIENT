@@ -215,12 +215,12 @@ export const refreshNotificationDevice = async () => {
 export const requestNotificationPermission = () =>
   nativeNotifications.requestPermission(refreshNotificationDevice)
 
-const logout = () => {
+const logout = (accountWithdrawn = false) => {
   notificationAuthGeneration += 1
   bindingAttempt += 1
   pendingDeviceBinding = false
   notificationWrites = nativeNotifications.prepareLogout()
-  return session.logout().then((result) => {
+  return session.logout({ accountWithdrawn }).then((result) => {
     if (result.status === 'signed-out') nativeNotifications.finishLogout()
     return result
   })
@@ -285,6 +285,17 @@ const startNativeLogin = (provider: 'Kakao' | 'Apple') => {
   return result
 }
 
+const startLogout = (accountWithdrawn = false) => {
+  logoutVersion += 1
+  pendingLogoutRetry = undefined
+  pendingNativeLogin = undefined
+  const result = logout(accountWithdrawn).finally(() => {
+    if (pendingExplicitLogout === result) pendingExplicitLogout = undefined
+  })
+  pendingExplicitLogout = result
+  return result
+}
+
 export const nativeAppAuth = {
   loginForReview(loginId: string, password: string) {
     if (pendingNativeLogin || pendingReviewLogin) return Promise.resolve(false)
@@ -300,16 +311,9 @@ export const nativeAppAuth = {
   login: () => startNativeLogin('Kakao'),
   loginWithApple: () => startNativeLogin('Apple'),
   restoreAppleOnboarding: session.restoreAppleOnboarding,
+  saveAppleOnboardingDraft: session.saveAppleOnboardingDraft,
   requestAppleOnboarding: session.requestAppleOnboarding,
   restore: async () => (await retryPendingLogout()) ?? session.restore(),
-  logout: () => {
-    logoutVersion += 1
-    pendingLogoutRetry = undefined
-    pendingNativeLogin = undefined
-    const result = logout().finally(() => {
-      if (pendingExplicitLogout === result) pendingExplicitLogout = undefined
-    })
-    pendingExplicitLogout = result
-    return result
-  },
+  logout: () => startLogout(),
+  completeWithdrawal: () => startLogout(true),
 }

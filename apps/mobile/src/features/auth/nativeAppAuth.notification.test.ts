@@ -616,6 +616,7 @@ it('binds an Apple member only after onboarding completes and discards onboardin
   expect(mocks.device.bind).not.toHaveBeenCalled()
   expect(await nativeAppAuth.restoreAppleOnboarding()).toEqual({
     status: 'apple-onboarding',
+    onboarding: { id: 1 },
   })
   const request = { operation: 'complete' as const, body: {} }
   expect((await nativeAppAuth.requestAppleOnboarding(request)).status).toBe(

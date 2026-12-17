@@ -134,6 +134,32 @@ const setup = (
   }
 }
 
+it('clears a revoked withdrawal session so the same Apple account can start onboarding', async () => {
+  const auth = setup('withdrawn-refresh')
+  await auth.writePendingLogout({ refreshToken: 'withdrawn-refresh' })
+  auth.logout.mockRejectedValue(new Error('Withdrawn token rejected'))
+  auth.loginWithApple.mockResolvedValueOnce({
+    registered: false,
+    onboardingToken: 'fresh-signup',
+  })
+
+  await expect(
+    auth.session.logout({ accountWithdrawn: true }),
+  ).resolves.toEqual({
+    status: 'signed-out',
+  })
+  expect(auth.read()).toBeNull()
+  expect(auth.pendingLogout()).toBeNull()
+
+  await expect(auth.restart().loginWithApple()).resolves.toEqual({
+    status: 'unregistered',
+    onboarding: { id: 1 },
+  })
+  expect(auth.getAppleAuthorizationCode).toHaveBeenCalledOnce()
+  expect(auth.reissue).not.toHaveBeenCalled()
+  expect(auth.logout).not.toHaveBeenCalled()
+})
+
 describe('review account', () => {
   it('stores and restores a regular member session after review sign-in', async () => {
     const notify = vi.fn(async () => undefined)
@@ -368,6 +394,7 @@ describe('app auth session', () => {
     })
     await expect(auth.session.loginWithApple()).resolves.toEqual({
       status: 'unregistered',
+      onboarding: { id: 1 },
     })
     expect(auth.writeRefresh).not.toHaveBeenCalled()
     await expect(auth.restart().restoreAppleOnboarding()).resolves.toBeNull()
@@ -380,6 +407,7 @@ describe('app auth session', () => {
     )
     await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
       status: 'apple-onboarding',
+      onboarding: { id: 1 },
     })
     expect(auth.canRestoreOnboarding).toHaveBeenLastCalledWith('signup-only')
     expect(auth.issueCode).not.toHaveBeenCalled()
@@ -390,6 +418,76 @@ describe('app auth session', () => {
     })
     await expect(auth.session.restoreAppleOnboarding()).resolves.toBeNull()
     expect(auth.canRestoreOnboarding).toHaveBeenCalledTimes(3)
+  })
+
+  it('restores the draft and server-backed SMS state only for the same Apple session', async () => {
+    const auth = setup(null)
+    const draft = {
+      nickname: 'Draft',
+      birthDate: '19980512',
+      phoneNumber: '010-1234-5678',
+      englishName: 'Hashi',
+      email: 'draft@example.com',
+      inviteCode: '',
+    }
+    const phone = '01012345678'
+    const challengeId = '12345678-1234-1234-1234-123456789abc'
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          data: { challengeId, expiresInSeconds: 300 },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: { verified: true } }),
+      )
+    vi.stubGlobal('fetch', fetch)
+    auth.loginWithApple.mockResolvedValue({
+      registered: false,
+      onboardingToken: 'signup-only',
+    })
+    await auth.session.loginWithApple()
+    auth.session.saveAppleOnboardingDraft(1, draft)
+    await auth.session.requestAppleOnboarding({
+      operation: 'issuePhoneChallenge',
+      body: { phone },
+    })
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
+      status: 'apple-onboarding',
+      onboarding: {
+        id: 1,
+        draft,
+        phone: {
+          phase: 'issued',
+          phone,
+          challengeId,
+          expiresAt: expect.any(Number),
+        },
+      },
+    })
+    await auth.session.requestAppleOnboarding({
+      operation: 'confirmPhoneChallenge',
+      body: { phone, challengeId },
+    })
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toMatchObject({
+      onboarding: { phone: { phase: 'verified', phone } },
+    })
+    const edited = { ...draft, phoneNumber: '01087654321' }
+    auth.session.saveAppleOnboardingDraft(1, edited)
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
+      status: 'apple-onboarding',
+      onboarding: { id: 1, draft: edited },
+    })
+    await auth.session.loginWithApple()
+    auth.session.saveAppleOnboardingDraft(1, draft)
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
+      status: 'apple-onboarding',
+      onboarding: { id: 2 },
+    })
+    await auth.session.logout()
+    await expect(auth.session.restoreAppleOnboarding()).resolves.toBeNull()
   })
 
   it('checks the nickname with the fresh Apple onboarding token without browser cookies', async () => {
@@ -422,6 +520,53 @@ describe('app auth session', () => {
     )
     expect(auth.writeRefresh).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['issuePhoneChallenge', 'challenges', { phone: '01012345678' }],
+    [
+      'confirmPhoneChallenge',
+      'confirm',
+      {
+        phone: '01012345678',
+        challengeId: '12345678-1234-1234-1234-123456789abc',
+      },
+    ],
+  ] as const)(
+    'uses the Apple onboarding bearer token for %s',
+    async (operation, path, requestBody) => {
+      const auth = setup(null)
+      const body = { success: true }
+      const fetch = vi.fn(async () => Response.json(body))
+      vi.stubGlobal('fetch', fetch)
+      auth.loginWithApple.mockResolvedValueOnce({
+        registered: false,
+        onboardingToken: 'fresh-apple-signup',
+      })
+      await auth.session.loginWithApple()
+
+      await expect(
+        auth.session.requestAppleOnboarding({ operation, body: requestBody }),
+      ).resolves.toEqual({
+        status: 'onboarding-response',
+        httpStatus: 200,
+        body,
+      })
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        new URL(
+          `https://dev-api.hashi.kr/api/v1/users/onboarding/phone/${path}`,
+        ),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer fresh-apple-signup',
+          }),
+          credentials: 'omit',
+          body: JSON.stringify(requestBody),
+        }),
+      )
+      expect(auth.writeRefresh).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps signup completion app tokens native and returns only the WebView exchange proof', async () => {
     const auth = setup(null)
@@ -591,6 +736,7 @@ describe('app auth session', () => {
     await expect(old).resolves.toEqual({ status: 'signed-out' })
     await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
       status: 'apple-onboarding',
+      onboarding: { id: 1 },
     })
   })
 
@@ -624,6 +770,7 @@ describe('app auth session', () => {
       )
       await expect(auth.session.restoreAppleOnboarding()).resolves.toEqual({
         status: 'apple-onboarding',
+        onboarding: { id: 1 },
       })
       expect(auth.canRestoreOnboarding.mock.calls).toEqual([
         ['signup-only'],

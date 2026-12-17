@@ -3,6 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
 import { checkProfileAvailability } from '@/features/profile/api/checkProfileAvailability'
+import {
+  confirmPhoneChallenge,
+  issuePhoneChallenge,
+} from '@/features/profile/api/profilePhoneVerification'
 import { requestOnboarding } from '@/pages/profileNew/api/requestOnboarding'
 import { apiClient } from '@/shared/api/apiClient'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
@@ -35,6 +39,15 @@ const installBridge = (reply: (message: { action: string }) => object) => {
 const checkNickname = () =>
   checkProfileAvailability('nickname', '백전1', new AbortController().signal)
 
+const phone = '01012345678'
+const challengeId = '12345678-1234-1234-1234-123456789abc'
+const challenge = {
+  challengeId,
+  recipient: '1666-3538',
+  text: 'HASHI',
+  expiresInSeconds: 300,
+}
+
 beforeEach(() => {
   vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
     'HASHIApp/1 HASHIAppleAuth/1 HASHIAppleOnboarding/1',
@@ -66,6 +79,35 @@ it('checks an Apple signup nickname through the native session instead of web co
     action: 'apple-onboarding-request',
     request: { operation: 'availability', body: { nickname: '백전1' } },
   })
+  expect(apiClient).not.toHaveBeenCalled()
+})
+
+it('issues and confirms an Apple onboarding phone challenge without web cookies', async () => {
+  let response: typeof challenge | { verified: boolean } = challenge
+  const postMessage = installBridge(() => ({
+    status: 'onboarding-response',
+    httpStatus: 200,
+    body: { success: true, code: 'OK', message: 'ok', data: response },
+  }))
+  const { signal } = new AbortController()
+
+  await expect(
+    issuePhoneChallenge('onboarding', phone, signal),
+  ).resolves.toEqual({
+    ...challenge,
+    recipient: '16663538',
+  })
+  response = { verified: true }
+  await expect(
+    confirmPhoneChallenge('onboarding', phone, challengeId, signal),
+  ).resolves.toBe(true)
+
+  expect(
+    postMessage.mock.calls.map(([message]) => JSON.parse(message).request),
+  ).toEqual([
+    { operation: 'issuePhoneChallenge', body: { phone } },
+    { operation: 'confirmPhoneChallenge', body: { phone, challengeId } },
+  ])
   expect(apiClient).not.toHaveBeenCalled()
 })
 

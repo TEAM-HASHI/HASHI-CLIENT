@@ -32,6 +32,7 @@ import {
 import {
   clearAuthSession,
   getAccessToken,
+  getAppleOnboardingResume,
   getAuthSessionStatus,
   getAuthSessionVersion,
   setAccessToken,
@@ -357,7 +358,10 @@ describe('AuthSessionRestoreGate', () => {
       window.history.pushState({}, '', ROUTES.profileNew)
       vi.mocked(isHashiApp).mockReturnValue(true)
       vi.mocked(supportsAppAppleOnboarding).mockReturnValue(true)
-      vi.mocked(requestAppAuth).mockResolvedValue({ status })
+      const onboarding = { id: 1 }
+      vi.mocked(requestAppAuth).mockResolvedValue(
+        status === 'apple-onboarding' ? { status, onboarding } : { status },
+      )
       render(
         <AuthSessionRestoreGate>
           <div>라우트</div>
@@ -372,6 +376,9 @@ describe('AuthSessionRestoreGate', () => {
         status === 'apple-onboarding' ? 'onboarding' : 'unauthenticated',
       )
       expect(getAccessToken()).toBeUndefined()
+      expect(getAppleOnboardingResume()).toEqual(
+        status === 'apple-onboarding' ? onboarding : undefined,
+      )
       expect(notifyAppleOnboardingExpired).toHaveBeenCalledTimes(
         status === 'apple-onboarding-expired' ? 1 : 0,
       )

@@ -36,7 +36,7 @@ export const RestaurantCard = ({
             </span>
           ) : null}
           <span className="flex flex-col gap-0.5">
-            <span className="typo-body-3 text-cool-gray-900 line-clamp-1">
+            <span className="typo-sub-header-1 text-cool-gray-900 line-clamp-1">
               {restaurant.name}
             </span>
             <span className="text-primary-200 flex h-6 items-center gap-1">

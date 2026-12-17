@@ -1,22 +1,37 @@
+import { requestOnboardingPreparation } from '@/features/auth/api/appleOnboarding'
 import type { components } from '@/shared/api/generated/openapi'
 import { request } from '@/shared/api/request'
 
-const PHONE_PATH = {
-  onboarding: 'api/v1/users/onboarding/phone',
-  member: 'api/v1/users/me/phone',
+const memberPhoneEndpoints = {
+  issuePhoneChallenge: 'api/v1/users/me/phone/challenges',
+  confirmPhoneChallenge: 'api/v1/users/me/phone/confirm',
 } as const
 
-export type PhoneVerificationScope = keyof typeof PHONE_PATH
+export type PhoneVerificationScope = 'onboarding' | 'member'
+
+const requestPhoneVerification = <TData>(
+  scope: PhoneVerificationScope,
+  operation: keyof typeof memberPhoneEndpoints,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+) =>
+  scope === 'onboarding'
+    ? requestOnboardingPreparation<TData>(operation, body, signal)
+    : request<TData>(memberPhoneEndpoints[operation], {
+        method: 'post',
+        credentials: 'include',
+        json: body,
+        signal,
+      })
 
 export const issuePhoneChallenge = async (
   scope: PhoneVerificationScope,
   phone: string,
   signal: AbortSignal,
 ) => {
-  const data = await request<components['schemas']['Challenge']>(
-    `${PHONE_PATH[scope]}/challenges`,
-    { method: 'post', credentials: 'include', json: { phone }, signal },
-  )
+  const data = await requestPhoneVerification<
+    components['schemas']['Challenge']
+  >(scope, 'issuePhoneChallenge', { phone }, signal)
   if (
     typeof data?.challengeId !== 'string' ||
     !data.challengeId ||
@@ -44,14 +59,11 @@ export const confirmPhoneChallenge = async (
   challengeId: string,
   signal: AbortSignal,
 ) => {
-  const data = await request<components['schemas']['Result']>(
-    `${PHONE_PATH[scope]}/confirm`,
-    {
-      method: 'post',
-      credentials: 'include',
-      json: { phone, challengeId },
-      signal,
-    },
+  const data = await requestPhoneVerification<components['schemas']['Result']>(
+    scope,
+    'confirmPhoneChallenge',
+    { phone, challengeId },
+    signal,
   )
   if (typeof data?.verified !== 'boolean') {
     throw new Error('Invalid profile phone verification result')

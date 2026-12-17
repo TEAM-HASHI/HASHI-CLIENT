@@ -14,7 +14,8 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동), HASHI-293 (휴대
 
 - `VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED=true`일 때 가입하려는 번호로 OCTOMO 인증을 진행한다. 백엔드 `HASHI_SIGNUP_PHONE_ENABLED` 설정과 함께 활성화한다. 비활성 환경에서는 기존 가입 흐름을 유지한다.
 - 입력값은 `010`으로 시작하는 11자리로 확인하고 하이픈을 제거해 보낸다. 번호 사용 가능 여부 검사에 통과한 뒤 인증 요청을 발급할 수 있다.
-- 발급 응답의 수신번호와 문구로 기기의 문자 작성 화면을 열고, 사용자가 직접 문자를 보낸다. 돌아온 뒤 `인증 확인`을 눌러 확인한다. 문자 작성 화면을 여는 동작이 실패하면 `다시 인증`으로 새 요청을 발급한다.
+- 발급 응답의 수신번호와 문구로 기기의 문자 작성 화면을 열고, 사용자가 직접 문자를 보낸다. Apple 앱 가입은 앱 복귀 시 같은 요청을 한 번 자동 확인하며, 확인되지 않으면 버튼으로 다시 시도할 수 있다. 웹과 카카오는 돌아온 뒤 `인증 확인`을 눌러 확인한다. 문자 작성 화면을 여는 동작이 실패하면 `다시 인증`으로 새 요청을 발급한다.
+- Apple 앱 가입 중 WebView가 새로 열려도 같은 가입 세션의 텍스트 입력과 휴대폰 인증 상태를 복원한다. 대기 중인 요청은 다시 발급하거나 문자를 열지 않고 확인하며, 유효시간이 지나면 `다시 인증`을 표시한다. 사진 파일은 다시 선택해야 한다.
 - 서버가 `verified: true`를 반환하면 `휴대폰 번호 인증이 완료되었어요.`를 표시하고, 같은 번호로만 가입할 수 있다. 미수신은 `다시 확인`, 요청 만료·확인 한도 초과·번호 변경은 `다시 인증`을 표시한다.
 - 번호 변경·세션 변경·화면 이탈 시 진행 중인 요청을 중단하고 이전 응답을 무시한다. 발급 요청 시작 시각부터 서버 유효시간을 적용한다. 서버가 가입 시 재인증을 요구하면 인증 상태를 해제한다.
 - 기존 회원의 번호 변경 인증은 [프로필 수정 페이지 명세](../profileEdit/ProfileEditPage.spec.md)를 따른다.
@@ -95,7 +96,7 @@ Jira: HASHI-287 (리디자인), HASHI-120 (기존 API 연동), HASHI-293 (휴대
 
 ### Query
 
-- `POST /api/v1/users/onboarding/phone/challenges`에 `phone`을 보내고 발급 ID, 수신번호, 문자 내용, 유효시간을 받는다. `POST /api/v1/users/onboarding/phone/confirm`에 같은 번호와 `challengeId`를 보내 `verified`를 확인한다. 두 요청 모두 온보딩 세션 쿠키를 포함한다.
+- `POST /api/v1/users/onboarding/phone/challenges`에 `phone`을 보내고 발급 ID, 수신번호, 문자 내용, 유효시간을 받는다. `POST /api/v1/users/onboarding/phone/confirm`에 같은 번호와 `challengeId`를 보내 `verified`를 확인한다. 웹·카카오는 온보딩 세션 쿠키를 사용하고, Apple 앱 가입은 RN 브리지가 네이티브에 보관한 가입 토큰으로 두 요청을 보낸다.
 - `POST /api/v1/users/availability`로 닉네임, 휴대폰 번호, 이메일을 필드별로 사전 검사한다. POST 요청이지만 입력값별 검사 상태와 응답 경합을 Query로 관리한다.
 - 생성과 수정은 `features/profile/api/checkProfileAvailability.ts`와 `features/profile/hooks/useProfileAvailability.ts`를 공유한다. 오류와 blur 연결도 공통 훅의 `bindFields`에서 처리한다.
 - 형식 검증 통과 후 500ms 추가 입력이 없거나 blur 시 검사한다. 검사 중 및 값 변경 후 재검사 전에는 버튼과 submit 핸들러 모두 제출을 차단한다.
