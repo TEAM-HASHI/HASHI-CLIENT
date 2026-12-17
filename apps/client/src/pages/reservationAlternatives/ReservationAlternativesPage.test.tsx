@@ -16,10 +16,6 @@ import { getReservationAlternatives } from '@/pages/reservationAlternatives/api/
 import { startReservationRebook } from '@/pages/reservationAlternatives/api/startReservationRebook'
 import { ReservationAlternativesPage } from '@/pages/reservationAlternatives/ReservationAlternativesPage'
 import { ApiError } from '@/shared/api/apiError'
-import {
-  clearAuthSession,
-  startAuthenticatedSession,
-} from '@/shared/auth/authSession'
 import { createQueryClient } from '@/shared/lib/queryClient'
 
 const { mockNavigate, mockParams, mockShowToast } = vi.hoisted(() => ({
@@ -124,23 +120,7 @@ describe('ReservationAlternativesPage', () => {
   })
   afterEach(() => {
     cleanup()
-    clearAuthSession()
     vi.clearAllMocks()
-  })
-
-  it('keeps review alternatives readable but blocks starting a new reservation', async () => {
-    startAuthenticatedSession('review-access', 42, true)
-    mockAlternatives(createResponse())
-    renderPage()
-
-    fireEvent.click(await screen.findByText('다른 시간으로 예약하기'))
-    await waitFor(() =>
-      expect(mockShowToast).toHaveBeenCalledExactlyOnceWith({
-        children: '이 심사 계정은 조회만 가능합니다.',
-      }),
-    )
-    expect(startReservationRebook).not.toHaveBeenCalled()
-    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('대안 식당이 4개여도 3개만 표시한다', async () => {

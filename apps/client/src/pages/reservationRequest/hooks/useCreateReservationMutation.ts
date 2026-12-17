@@ -4,10 +4,6 @@ import { createElement } from 'react'
 
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { myReservationsQueryKeys } from '@/features/reservation'
-import {
-  assertReservationWriteAllowed,
-  ReviewReservationWriteBlocked,
-} from '@/features/reservation/reviewReservationAccess'
 import { isApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { captureError } from '@/shared/lib/sentry'
@@ -28,27 +24,23 @@ export const useCreateReservationMutation = () => {
     mutationFn: ({
       draft,
       usedPoint,
-    }: Parameters<typeof createReservation>[0]) => {
-      assertReservationWriteAllowed()
-      return draft.source !== 'anywhere' && draft.rebook
+    }: Parameters<typeof createReservation>[0]) =>
+      draft.source !== 'anywhere' && draft.rebook
         ? rebookReservation({
             draft: { ...draft, rebook: draft.rebook },
             usedPoint,
           })
-        : createReservation({ draft, usedPoint })
-    },
+        : createReservation({ draft, usedPoint }),
     onError: (error) => {
-      if (!(error instanceof ReviewReservationWriteBlocked)) captureError(error)
+      captureError(error)
       showToast({
         icon: createElement(WarningToastBridgeIcon, {
           bridgeId: 'warning-triangle-dark',
         }),
         children:
-          error instanceof ReviewReservationWriteBlocked
-            ? error.message
-            : isApiError(error) && REBOOK_ERROR_CODES.includes(error.code)
-              ? getErrorPresentation(error).message
-              : '예약 진행 중 문제가 발생했어요. 잠시후 다시 시도해주세요',
+          isApiError(error) && REBOOK_ERROR_CODES.includes(error.code)
+            ? getErrorPresentation(error).message
+            : '예약 진행 중 문제가 발생했어요. 잠시후 다시 시도해주세요',
       })
     },
     onSuccess: () => {
