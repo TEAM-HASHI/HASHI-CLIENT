@@ -639,24 +639,28 @@ describe('TodayRestaurantPage', () => {
     )
   })
 
-  it('keeps the photo tab after a successful re-recommendation', async () => {
-    mockedGetRandomRestaurantRecommendation
-      .mockResolvedValueOnce(todayRestaurantSummary)
-      .mockResolvedValueOnce(nextRestaurantSummary)
+  it.each(['매장 정보', '메뉴', '사진', '리뷰'])(
+    'returns to store information after re-recommending from %s',
+    async (tab) => {
+      mockedGetRandomRestaurantRecommendation
+        .mockResolvedValueOnce(todayRestaurantSummary)
+        .mockResolvedValueOnce(nextRestaurantSummary)
 
-    renderTodayRestaurantPage()
-    fireEvent.click(await screen.findByRole('tab', { name: '사진' }))
-    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+      renderTodayRestaurantPage()
+      fireEvent.click(
+        await screen.findByRole('tab', { name: new RegExp(`^${tab}`) }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
 
-    expect(
-      await screen.findByRole('heading', { name: '하시 라멘' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '사진' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByText('등록된 사진이 없습니다.')).toBeInTheDocument()
-  })
+      expect(
+        await screen.findByRole('heading', { name: '하시 라멘' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: '매장 정보' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+    },
+  )
 
   it('copies the currently recommended restaurant detail link when share is pressed', async () => {
     renderTodayRestaurantPage()
