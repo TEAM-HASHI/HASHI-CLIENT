@@ -15,6 +15,7 @@ import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
 import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import hashiPickBanner from '@/shared/assets/images/hashi-pick-banner.png'
+import popularRestaurantsBanner from '@/shared/assets/images/popular-restaurants-banner.png'
 import snsHotBanner from '@/shared/assets/images/sns-hot-banner.png'
 
 type RestaurantListTemplateProps = {
@@ -58,7 +59,7 @@ export const RestaurantListTemplate = ({
       ? hashiPickBanner
       : restaurantType === 'sns-hot'
         ? snsHotBanner
-        : undefined
+        : popularRestaurantsBanner
   const {
     activeBottomSheet,
     categoryLabel,
