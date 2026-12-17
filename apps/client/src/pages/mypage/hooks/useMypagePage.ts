@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { resolvePath, useNavigate } from 'react-router-dom'
 
 import { useEventBanners } from '@/pages/mypage/queries/useEventBanners'
 import { ROUTES } from '@/app/router/path'
@@ -62,7 +62,11 @@ export const useMypagePage = () => {
     }
 
     if (action.type === 'navigate') {
-      navigate(action.path)
+      if (resolvePath(action.path).pathname === ROUTES.friendInvite) {
+        navigate(action.path, { state: { fromMypage: true } })
+      } else {
+        navigate(action.path)
+      }
       return
     }
   }

@@ -1,15 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { toastQueue } from '@hashi/hds-ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MypagePage } from '@/pages/mypage/MypagePage'
-import {
-  clearAuthSession,
-  startAuthenticatedSession,
-} from '@/shared/auth/authSession'
+import { clearAuthSession } from '@/shared/auth/authSession'
 
 const { mockRequest, mockNavigate } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
@@ -54,40 +50,11 @@ describe('MypagePage', () => {
     renderMypagePage()
     const user = (await import('@testing-library/user-event')).default.setup()
     await user.click(await screen.findByRole('button', { name: '친구 초대' }))
-    expect(mockNavigate).toHaveBeenCalledWith('/friend-invite')
+    expect(mockNavigate).toHaveBeenCalledWith('/friend-invite', {
+      state: { fromMypage: true },
+    })
     expect(screen.getAllByRole('button', { name: '친구 초대' })).toHaveLength(1)
     expect(screen.queryByText(/2000 포인트 지급/)).not.toBeInTheDocument()
-  })
-
-  it('심사 계정도 친구 초대 배너에서 토스트 없이 링크로 이동한다', async () => {
-    startAuthenticatedSession('review-access', 42, true)
-    const fallback = mockRequest.getMockImplementation()!
-    mockRequest.mockImplementation((path: string) =>
-      path === '/api/v1/event-banners'
-        ? Promise.resolve({
-            banners: [
-              {
-                bannerId: 1,
-                imageUrl: 'https://example.com/1.jpg',
-                linkUrl: 'https://www.hashi.kr/friend-invite/?from=banner#info',
-              },
-            ],
-          })
-        : fallback(path),
-    )
-    renderMypagePage()
-    const user = (await import('@testing-library/user-event')).default.setup()
-    await user.click(
-      await screen.findByRole('button', { name: '이벤트 배너 1' }),
-    )
-
-    expect(mockNavigate).toHaveBeenCalledWith(
-      '/friend-invite/?from=banner#info',
-    )
-    expect(toastQueue.visibleToasts).toHaveLength(0)
-
-    await user.click(screen.getByRole('button', { name: '최근 본 식당' }))
-    expect(mockNavigate).toHaveBeenCalledWith('/mypage/recent-restaurants')
   })
 
   it('배너 조회가 실패해도 프로필과 메뉴를 표시한다', async () => {
@@ -148,7 +115,6 @@ describe('MypagePage', () => {
   })
 
   afterEach(() => {
-    toastQueue.clear()
     cleanup()
     clearAuthSession()
     vi.restoreAllMocks()

@@ -67,7 +67,7 @@ Jira: [HASHI-290](https://siksa.atlassian.net/browse/HASHI-290) (2차 스프린�
 ## Navigation
 
 - entry: 마이페이지 이벤트 배너(`MypageEventBanner`)
-- back behavior: 이전 기록과 관계없이 헤더 뒤로가기와 앱 뒤로가기(`useNativeBack`) 모두 `/mypage`로 replace
+- back behavior: 마이페이지 배너에서 진입했고 이전 기록이 있으면 헤더·앱 뒤로가기 모두 그 기록으로 돌아간다. iOS 앱 스와이프에서는 이전 화면 미리보기를 허용한다. 직접 진입 등 이전 기록을 사용할 수 없는 경우 `/mypage`로 replace한다.
 
 ## Component Mapping
 

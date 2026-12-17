@@ -9,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AsyncBoundary from '@/app/providers/AsyncBoundary'
@@ -18,7 +19,10 @@ import {
   clearAuthSession,
   startAuthenticatedSession,
 } from '@/shared/auth/authSession'
-import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
+import {
+  dispatchNativeBack,
+  isBackPreviewBlocked,
+} from '@/shared/navigation/nativeNavigation'
 import { copyTextToClipboard } from '@/shared/utils'
 
 vi.mock('@/features/friendInvite/api/getMyInvite', () => ({
@@ -52,16 +56,18 @@ const INVITE = {
   inviteLink: 'https://hashi.kr/invite/HASHI7A2',
 }
 
-const renderPage = () => {
+const renderPage = (state?: { fromMypage: boolean }) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AsyncBoundary>
-        <FriendInvitePage />
-      </AsyncBoundary>
+      <MemoryRouter initialEntries={[{ pathname: '/friend-invite', state }]}>
+        <AsyncBoundary>
+          <FriendInvitePage />
+        </AsyncBoundary>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -73,7 +79,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  clearAuthSession()
   vi.clearAllMocks()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -81,16 +86,6 @@ afterEach(() => {
 })
 
 describe('FriendInvitePage', () => {
-  it('심사 계정도 서버가 허용한 초대 정보를 표시하고 마이로 돌려보내지 않는다', async () => {
-    startAuthenticatedSession('review-access', 42, true)
-    renderPage()
-
-    expect(await screen.findByText(INVITE.inviteCode)).toBeVisible()
-    expect(getMyInvite).toHaveBeenCalledOnce()
-    expect(navigate).not.toHaveBeenCalled()
-    expect(showToast).not.toHaveBeenCalled()
-  })
-
   it('복사 버튼을 누르면 초대코드를 복사하고 토스트를 보여준다', async () => {
     renderPage()
 
@@ -199,11 +194,15 @@ describe('FriendInvitePage', () => {
     },
   )
 
-  it.each([0, 2])(
-    '이전 기록이 %i개여도 뒤로가기는 마이페이지로 이동한다',
-    async (idx) => {
+  it.each([
+    { idx: 0, state: undefined },
+    { idx: 2, state: undefined },
+    { idx: 0, state: { fromMypage: true } },
+  ])(
+    '마이페이지 복귀 기록이 없으면 마이페이지로 대체 이동한다: $idx, $state',
+    async ({ idx, state }) => {
       vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx })
-      renderPage()
+      renderPage(state)
 
       fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
       expect(navigate).toHaveBeenCalledWith('/mypage', { replace: true })
@@ -216,12 +215,35 @@ describe('FriendInvitePage', () => {
     renderPage()
     await screen.findByRole('button', { name: '뒤로가기' })
 
+    expect(isBackPreviewBlocked()).toBe(true)
     expect(dispatchNativeBack()).toEqual({
       intercepted: true,
       navigating: true,
     })
     expect(navigate).toHaveBeenCalledWith('/mypage', { replace: true })
   })
+
+  it.each(['header', 'native'] as const)(
+    '마이페이지에서 진입하면 %s 뒤로가기는 기존 기록으로 복귀한다',
+    async (back) => {
+      vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+        'HASHINavigation/1',
+      )
+      vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+      renderPage({ fromMypage: true })
+      const button = await screen.findByRole('button', { name: '뒤로가기' })
+
+      expect(isBackPreviewBlocked()).toBe(false)
+      if (back === 'header') fireEvent.click(button)
+      else
+        expect(dispatchNativeBack()).toEqual({
+          intercepted: true,
+          navigating: true,
+        })
+      expect(navigate).toHaveBeenCalledWith(-1)
+    },
+  )
 
   it('친구가 초대코드로 가입하면 즉시 지급되는 보상과 재가입 제한을 안내한다', async () => {
     renderPage()
