@@ -41,11 +41,6 @@ export const mypageMenuSections: MypageMenuSection[] = [
         },
       },
       {
-        id: 'notification-settings',
-        label: '서비스 알림',
-        action: { type: 'notification-settings' },
-      },
-      {
         id: 'contact',
         label: '문의하기',
         action: {
@@ -68,6 +63,11 @@ export const mypageMenuSections: MypageMenuSection[] = [
           type: 'navigate',
           path: ROUTES.terms,
         },
+      },
+      {
+        id: 'notification-settings',
+        label: '서비스 알림',
+        action: { type: 'notification-settings' },
       },
     ],
   },
