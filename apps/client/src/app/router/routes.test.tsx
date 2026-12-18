@@ -213,6 +213,23 @@ const renderRoute = async (
 }
 
 describe('appRoutes', () => {
+  it.each([
+    '/notifications',
+    '/notifications?tab=notice',
+    '/notices',
+    '/notices/42',
+  ])(
+    'opens %s with a back button and without bottom navigation',
+    async (path) => {
+      await renderRoute(path)
+      expect(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('navigation', { name: '하단 내비게이션' }),
+      ).not.toBeInTheDocument()
+    },
+  )
   it('입금 안내 경로는 회원에게 실제 입금 안내 화면을 표시하고 직접 주소를 유지한다', async () => {
     setAccessToken('test-session')
     vi.mocked(getReservationDetail).mockResolvedValueOnce({

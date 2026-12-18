@@ -59,7 +59,7 @@ export const NoticeDetailPage = () => {
     }) ?? []
 
   return (
-    <div className="app-mobile-bottom-nav-content app-mobile-fixed-header-content bg-white">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"

@@ -22,7 +22,7 @@ Jira: HASHI-208
 - path constant:
   - `ROUTES.noticeDetail`
 - route owner: `apps/client/src/app/router/routes.ts`
-- layout: `RootLayout` > `BottomNavigationLayout`
+- layout: `RootLayout`
 - access type:
   - `public`
 - guard:
@@ -30,7 +30,7 @@ Jira: HASHI-208
 - lazy loading:
   - `lazyPages.noticeDetail`
 - bottom navigation:
-  - yes (`마이` 탭 활성)
+  - no
 - redirect: none
 
 ## Location
@@ -121,7 +121,7 @@ NoticeDetailPage
 - 제목·날짜는 헤더 아래 최소 100px 영역에서 세로 가운데 정렬하고, 서로 8px 간격을 둔다. 긴 제목은 영역 높이가 늘어나며 본문을 아래로 밀어낸다.
 - 제목 `typo-sub-header-2 text-black leading-[1.27]`, 날짜 `typo-body-6 text-primary-200 leading-[1.38]` (14px Medium, Figma 날짜 레이어 `8317-34300`)
 - 한 줄 제목 기준 본문은 헤더 하단에서 100px 아래에 시작한다.
-- 페이지 최소 높이는 `app-mobile-bottom-nav-content`로 하단 내비게이션 높이를 제외한다.
+- 페이지 최소 높이는 `min-h-dvh`를 사용한다.
 - 제목과 날짜 자간은 공통 타이포 기준 0을 유지합니다.
 - 본문 `typo-caption-2` + 행간 150% + `text-black`, 목록 들여쓰기 18px
 - 첨부 이미지: 본문과 20px 간격, 이미지 사이 8px

@@ -13,19 +13,11 @@ import {
   type TabId,
 } from '@hashi/mobile-webview-protocol/chrome'
 import { type ReactNode, useMemo } from 'react'
-import {
-  matchPath,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom'
+import { matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { isCollectionMapState } from '@/features/collection/utils/collectionMapState'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
-import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
-import { cn } from '@/shared/utils'
 import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
 
 const tabIcons = {
@@ -86,7 +78,6 @@ const getBottomNavigationValue = (
 
   if (
     targetPathname === ROUTES.mypage ||
-    matchPath({ path: ROUTES.notices, end: false }, targetPathname) ||
     matchPath({ path: ROUTES.terms, end: false }, targetPathname)
   ) {
     return 'mypage'
@@ -106,21 +97,13 @@ export const BottomNavigationLayout = ({
 }) => {
   const location = useLocation()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const { isAuthenticated } = useAuthStatus()
-  const isNotifications = !!matchPath(ROUTES.notifications, location.pathname)
-  const isGuestNews = !isAuthenticated
-  const showNavigation =
-    !isNotifications ||
-    (isGuestNews && params.get('tab') !== 'notice' && !params.get('notice'))
   const loginRequiredState = location.state as LoginRequiredLocationState | null
   const collectionMap =
     location.pathname === ROUTES.map && isCollectionMapState(location.state)
       ? location.state
       : null
-  const navigationPath = isNotifications
-    ? ROUTES.home
-    : collectionMap && collectionMap.origin !== 'map'
+  const navigationPath =
+    collectionMap && collectionMap.origin !== 'map'
       ? ROUTES.saved
       : location.pathname
   const selected = getBottomNavigationValue(
@@ -131,7 +114,6 @@ export const BottomNavigationLayout = ({
     if (!isTabId(value)) return
     if (
       value !== selected ||
-      isNotifications ||
       (value === 'myReservations' &&
         location.pathname !== ROUTES.myReservations)
     )
@@ -144,42 +126,35 @@ export const BottomNavigationLayout = ({
     [selected],
   )
   const { ref: tabsRef, replaced } = useNativeChromeSlot<HTMLElement>(
-    showNavigation ? tabs : null,
+    tabs,
     selectTab,
   )
 
   return (
     <>
-      <div
-        className={isNotifications ? undefined : 'app-mobile-bottom-nav-layout'}
-      >
+      <div className="app-mobile-bottom-nav-layout">
         {children ?? <Outlet />}
       </div>
-      {showNavigation ? (
-        <PageFixedArea>
-          <BottomNavigation
-            ref={tabsRef}
-            data-back-preview-bar=""
-            style={replaced ? { visibility: 'hidden' } : undefined}
-            onClick={(event) => {
-              if (
-                selected &&
-                event.target instanceof Element &&
-                event.target.closest('button[aria-current="page"]')
-              ) {
-                selectTab(selected)
-              }
-            }}
-            className={cn(
-              'app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[var(--app-mobile-bottom-nav-inset)]',
-              isNotifications && 'h-21 pb-2.5',
-            )}
-            items={bottomNavigationItems}
-            onValueChange={selectTab}
-            value={selected}
-          />
-        </PageFixedArea>
-      ) : null}
+      <PageFixedArea>
+        <BottomNavigation
+          ref={tabsRef}
+          data-back-preview-bar=""
+          style={replaced ? { visibility: 'hidden' } : undefined}
+          onClick={(event) => {
+            if (
+              selected &&
+              event.target instanceof Element &&
+              event.target.closest('button[aria-current="page"]')
+            ) {
+              selectTab(selected)
+            }
+          }}
+          className="app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[var(--app-mobile-bottom-nav-inset)]"
+          items={bottomNavigationItems}
+          onValueChange={selectTab}
+          value={selected}
+        />
+      </PageFixedArea>
     </>
   )
 }

@@ -22,7 +22,7 @@ Jira: HASHI-208
 - path constant:
   - `ROUTES.notices`
 - route owner: `apps/client/src/app/router/routes.ts`
-- layout: `RootLayout` > `BottomNavigationLayout`
+- layout: `RootLayout`
 - access type:
   - `public`
 - guard:
@@ -30,7 +30,7 @@ Jira: HASHI-208
 - lazy loading:
   - `lazyPages.notices`
 - bottom navigation:
-  - yes (`마이` 탭 활성)
+  - no
 - redirect: none
 - auth status:
   - uses `useAuthStatus`: no
@@ -142,7 +142,7 @@ NoticesPage
 - 제목: `typo-sub-header-2 text-black truncate` (Figma 16px/600 `#101010`)
 - 날짜: `typo-body-7 text-primary-200` (14px Regular/400). 최신 Figma `UI [디자인 2차 스프린트]`의 `9343-111942` 내부 목록 항목 기준, 2026-10-19 확인.
 - 화살표: `NextIcon` 24px, `text-cool-gray-900`, 제목 영역 상단 정렬
-- 페이지 최소 높이: `app-mobile-bottom-nav-content`로 하단 내비게이션 높이를 제외한다.
+- 페이지 최소 높이: `min-h-dvh`를 사용한다.
 
 - 다음 아이콘: 24px (`size-6`), 제목·날짜 묶음과 상단 정렬 (`items-start`)
 
