@@ -13,7 +13,10 @@ import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSh
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
 import { RestaurantDetailTabs } from '@/features/restaurantDetail/components/RestaurantDetailTabs'
 import { RestaurantImage } from '@/features/restaurantDetail/components/RestaurantImage'
-import { RESTAURANT_DETAIL_TAB_BAR_HEIGHT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
+import {
+  RESTAURANT_DETAIL_TAB_BAR_HEIGHT,
+  RESTAURANT_HEADER_TITLE_ALIGNMENT,
+} from '@/features/restaurantDetail/constants/restaurantDetailLayout'
 import { NotFoundPage } from '@/pages/notFound'
 import { RestaurantOtherMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantOtherMenuSection'
 import { RestaurantSelectedMenuSection } from '@/pages/restaurantMenuDetail/components/RestaurantSelectedMenuSection'
@@ -120,6 +123,7 @@ export const RestaurantMenuDetailPage = () => {
             data-testid="restaurant-menu-detail-fixed-header"
           >
             <Header
+              contentClassName={RESTAURANT_HEADER_TITLE_ALIGNMENT}
               leftAction={
                 <IconButton
                   aria-label="뒤로가기"

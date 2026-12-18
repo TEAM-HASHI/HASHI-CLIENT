@@ -69,7 +69,7 @@ export const NotificationNewsPanel = ({
 
   if (state.status === 'guest')
     return (
-      <div className="app-mobile-bottom-nav-content flex flex-col items-center px-5 pt-40.25 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center px-5 text-center">
         <img
           alt=""
           aria-hidden="true"

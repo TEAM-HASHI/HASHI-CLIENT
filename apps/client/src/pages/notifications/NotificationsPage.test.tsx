@@ -1,14 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BottomNavigationLayout } from '@/app/layout/BottomNavigationLayout'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { clearAuthSession } from '@/shared/auth/authSession'
 
@@ -44,9 +37,7 @@ const mount = (entry = '/notifications') =>
     >
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route element={<BottomNavigationLayout />}>
-            <Route path="/notifications" element={<NotificationsPage />} />
-          </Route>
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/" element={<h1>홈 도착</h1>} />
         </Routes>
       </MemoryRouter>
@@ -64,23 +55,9 @@ describe('소식 비회원 경로', () => {
     fireEvent.click(screen.getByRole('button', { name: '카카오로 로그인하기' }))
     expect(startKakaoOAuth).toHaveBeenCalledWith('/notifications')
   })
-  it('비회원 소식에만 하단 메뉴를 표시한다', () => {
+  it('비회원이 직접 진입한 뒤 상단 뒤로가기를 누르면 홈으로 이동한다', () => {
     mount()
-    expect(
-      screen.getByRole('navigation', { name: '하단 내비게이션' }),
-    ).toBeVisible()
-    fireEvent.click(screen.getByRole('tab', { name: '서비스 공지' }))
-    expect(
-      screen.queryByRole('navigation', { name: '하단 내비게이션' }),
-    ).not.toBeInTheDocument()
-  })
-  it('비회원 하단 홈 메뉴로 이동한다', () => {
-    mount()
-    fireEvent.click(
-      within(
-        screen.getByRole('navigation', { name: '하단 내비게이션' }),
-      ).getByRole('button', { name: '홈' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
     expect(screen.getByRole('heading', { name: '홈 도착' })).toBeVisible()
   })
   it('이전 검수 파라미터로 회원 화면이나 예시 알림을 노출하지 않는다', () => {
@@ -91,8 +68,5 @@ describe('소식 비회원 경로', () => {
     expect(
       screen.queryByRole('list', { name: '소식 알림 목록' }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('navigation', { name: '하단 내비게이션' }),
-    ).toBeVisible()
   })
 })

@@ -149,7 +149,16 @@ describe('FriendInvitePage', () => {
         expect.objectContaining({ children: '전송이 완료되었어요!' }),
       ),
     )
-    expect(share.mock.calls[0][0].url).toBe(INVITE.inviteLink)
+    expect(share).toHaveBeenCalledWith({
+      title: 'HASHI 친구 초대',
+      text: [
+        '일본 맛집, Hashi에서 같이 찾아봐요!',
+        '내 초대 코드로 가입을 완료하면 우리 둘 다 4,000P를 받아요.',
+        '',
+        `초대 코드: ${INVITE.inviteCode}`,
+        INVITE.inviteLink,
+      ].join('\n'),
+    })
     expect(copyTextToClipboard).not.toHaveBeenCalled()
   })
 

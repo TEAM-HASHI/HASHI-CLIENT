@@ -9,7 +9,7 @@ HASHI-PLAN `8dd94df`의 NOTIFICATION_NOTICE, 최신 user OpenAPI의 NoticeListRe
 ## Route / access / layout
 
 - `/notifications`: 기존 public route. 기본 탭은 소식이며 `?tab=notice`는 서비스 공지, `?tab=notice&notice={id}`는 실제 상세를 연다.
-- 회원·비회원 모두 공지 조회 가능. 비회원 소식에만 기존 하단 내비게이션을 표시한다. 서비스 공지·상세에는 표시하지 않는다.
+- 회원·비회원 모두 공지 조회 가능. 소식 알림과 서비스 공지 목록·상세에는 하단 내비게이션을 표시하지 않는다.
 - 목록 뒤로가기는 이전 화면, 직접 진입은 홈 replace. 상세에서 뒤로가면 목록 진입 시 저장한 탭·조회 페이지 수·스크롤을 복원한다.
 - 기기 상태바·모서리를 웹에서 그리지 않고 기존 RN 공통 레이아웃을 유지한다.
 

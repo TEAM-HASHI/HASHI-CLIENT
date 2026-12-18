@@ -33,20 +33,8 @@ export const appRoutes: RouteObject[] = [
             element: createElement(HomePage),
           },
           {
-            path: ROUTES.notifications,
-            element: lazyPages.notifications(),
-          },
-          {
             path: ROUTES.map,
             element: lazyPages.map(),
-          },
-          {
-            path: ROUTES.notices,
-            element: lazyPages.notices(),
-          },
-          {
-            path: ROUTES.noticeDetail,
-            element: lazyPages.noticeDetail(),
           },
           {
             path: ROUTES.collectionDetail,
@@ -61,6 +49,18 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.termsDetail(),
           },
         ],
+      },
+      {
+        path: ROUTES.notifications,
+        element: withLazyFallback(lazyPages.notifications()),
+      },
+      {
+        path: ROUTES.notices,
+        element: withLazyFallback(lazyPages.notices()),
+      },
+      {
+        path: ROUTES.noticeDetail,
+        element: withLazyFallback(lazyPages.noticeDetail()),
       },
       {
         path: ROUTES.notificationSettings,

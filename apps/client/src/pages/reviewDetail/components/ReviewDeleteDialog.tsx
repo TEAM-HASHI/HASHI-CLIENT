@@ -31,7 +31,7 @@ export const ReviewDeleteDialog = ({
         <Dialog.Footer>
           <Button
             className="text-black"
-            size="sm"
+            size="md"
             variant="neutral"
             width="full"
             onClick={() => onOpenChange(false)}
@@ -41,7 +41,7 @@ export const ReviewDeleteDialog = ({
           <Button
             disabled={isPending}
             onClick={onConfirmDeleteClick}
-            size="sm"
+            size="md"
             variant="primary"
             width="full"
           >
