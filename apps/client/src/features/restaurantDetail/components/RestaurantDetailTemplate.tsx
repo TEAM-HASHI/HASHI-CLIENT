@@ -15,6 +15,7 @@ import { RestaurantBottomBar } from '@/features/restaurantDetail/components/Rest
 import { RestaurantDetailHero } from '@/features/restaurantDetail/components/RestaurantDetailHero'
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
 import { ReviewUnavailableModal } from '@/features/restaurantDetail/components/ReviewUnavailableModal'
+import { RESTAURANT_HEADER_TITLE_ALIGNMENT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
 import { useRestaurantDetailLayout } from '@/features/restaurantDetail/hooks/useRestaurantDetailLayout'
 import type { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import type { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
@@ -26,7 +27,7 @@ import type {
   RestaurantDetailVariant,
 } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useShareLink } from '@/shared/components/shareIconButton'
-import { copyTextToClipboard } from '@/shared/utils'
+import { cn, copyTextToClipboard } from '@/shared/utils'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
@@ -161,7 +162,8 @@ export const RestaurantDetailTemplate = ({
     })
   }
 
-  const headerTitle = activeTab === 'info' ? title : restaurant.name
+  const showsRestaurantName = activeTab !== 'info'
+  const headerTitle = showsRestaurantName ? restaurant.name : title
 
   return (
     <main className="app-mobile-bottom-action-content min-h-dvh bg-white">
@@ -178,8 +180,17 @@ export const RestaurantDetailTemplate = ({
           ref={headerRef}
         >
           <Header
-            className="ios-large-text:h-auto ios-large-text:min-h-[var(--app-mobile-fixed-header-height)]"
-            contentClassName="ios-large-text:static ios-large-text:mx-[45px] ios-large-text:py-4 ios-large-text:[&>div]:overflow-visible ios-large-text:[&>div]:whitespace-normal ios-large-text:[&>div]:wrap-anywhere"
+            variant={showsRestaurantName ? 'largeTitle' : 'center'}
+            className="ios-large-text:h-auto ios-large-text:min-h-[var(--app-mobile-fixed-header-height)] h-[var(--app-mobile-fixed-header-height)]"
+            contentClassName={cn(
+              'ios-large-text:static ios-large-text:py-4 ios-large-text:[&>div]:overflow-visible ios-large-text:[&>div]:whitespace-normal ios-large-text:[&>div]:wrap-anywhere',
+              showsRestaurantName
+                ? cn(
+                    RESTAURANT_HEADER_TITLE_ALIGNMENT,
+                    'ios-large-text:mr-16 ios-large-text:ml-[57px] ios-large-text:translate-y-0',
+                  )
+                : 'ios-large-text:mx-[45px]',
+            )}
             leftAction={
               <IconButton aria-label="뒤로가기" onClick={onPressBack} size="xs">
                 <BackIcon className="size-6" />
