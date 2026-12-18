@@ -50,7 +50,7 @@ export const ReservationCompletePage = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-34.25 pb-5">
+    <div className="min-h-dvh bg-white pt-20 pb-5">
       <section
         aria-labelledby="reservation-complete-heading"
         className="flex flex-col items-center px-10 text-center"
@@ -72,13 +72,13 @@ export const ReservationCompletePage = () => {
         </p>
       </section>
 
-      <ReservationCompleteProgress className="mx-auto mt-12.5" />
+      <ReservationCompleteProgress className="mx-auto mt-8" />
 
-      <div aria-hidden="true" className="bg-cool-gray-50 mt-10 h-2" />
+      <div aria-hidden="true" className="bg-cool-gray-50 mt-7 h-2" />
 
       <section
         aria-labelledby="reservation-receipt-info-heading"
-        className="bg-cool-gray-50 mx-5 mt-7.75 rounded-[10px] pt-4.5 pr-5 pb-12 pl-4.5"
+        className="bg-cool-gray-50 mx-5 mt-6 rounded-[10px] pt-4.5 pr-5 pb-6 pl-4.5"
       >
         <h2
           className="typo-sub-header-2 text-primary-200"
@@ -86,7 +86,7 @@ export const ReservationCompletePage = () => {
         >
           예약 접수 정보
         </h2>
-        <dl className="mt-14.5 space-y-6.25">
+        <dl className="mt-5 space-y-4">
           {receiptInfoItems.map(({ label, value }) => (
             <div
               className="flex items-start justify-between gap-12"
