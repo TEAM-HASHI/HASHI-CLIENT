@@ -130,8 +130,13 @@ export const FriendInvitePage = () => {
         try {
           await navigator.share({
             title: 'HASHI 친구 초대',
-            text: '친구도 나도 각각 4,000P',
-            url: inviteLink,
+            text: [
+              '일본 맛집, Hashi에서 같이 찾아봐요!',
+              '내 초대 코드로 가입을 완료하면 우리 둘 다 4,000P를 받아요.',
+              '',
+              `초대 코드: ${inviteCode}`,
+              inviteLink,
+            ].join('\n'),
           })
           if (isCurrent()) {
             toastQueue.clear()
