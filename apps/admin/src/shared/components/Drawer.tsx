@@ -7,6 +7,7 @@ interface DrawerProps {
   title: string
   description?: string
   children: ReactNode
+  toolbar?: ReactNode
   footer?: ReactNode
   size?: 'md' | 'lg'
   onClose: () => void
@@ -22,6 +23,7 @@ export const Drawer = ({
   title,
   description,
   children,
+  toolbar,
   footer,
   size = 'md',
   onClose,
@@ -67,6 +69,7 @@ export const Drawer = ({
             <CloseSmallIcon aria-hidden="true" className="size-5" />
           </button>
         </header>
+        {toolbar && <div className="px-6 pt-4">{toolbar}</div>}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
           {children}
         </div>

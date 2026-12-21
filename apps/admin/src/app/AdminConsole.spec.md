@@ -26,7 +26,7 @@
 - 로그인은 `POST /api/v1/auth/admin/login`, 로그아웃은 `POST /api/v1/auth/admin/logout`을 사용합니다.
 - bearer token과 credential cookie를 함께 사용합니다.
 - access token 만료로 보호 API가 `401`을 반환하면 `POST /api/v1/auth/reissue`를 한 번 호출하고 원 요청을 한 번 재시도합니다.
-- 동시 `401` 요청은 하나의 token reissue를 공유합니다. 재발급 실패 또는 재시도 `401`은 session을 지우고 `/admin/login`으로 이동합니다.
+- 동시 `401` 요청은 하나의 token reissue를 공유합니다. 재발급 또는 재요청 중 통신 오류와 5xx는 세션을 유지합니다. 재발급 `401/403` 또는 재시도 `401`은 session을 지우고 `/admin/login`으로 이동합니다.
 - 예약 목록은 `GET /api/v1/admin/reservations`, 예약자 조회와 상태 변경은 각 admin endpoint를 사용합니다.
 - 예약 목록 query는 상태·page·size를 key에 포함하고 상태 변경 성공 후 목록 prefix를 invalidate합니다.
 - 회원·예약의 offset 목록은 공용 숫자 pagination을 사용합니다.

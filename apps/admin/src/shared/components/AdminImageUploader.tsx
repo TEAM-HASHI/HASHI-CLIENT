@@ -62,9 +62,13 @@ export const AdminImageUploader = ({
     },
     [multiple, onChange, preserveOrder],
   )
+  const latestUpload = useRef(handleUploaded)
+  useEffect(() => {
+    latestUpload.current = handleUploaded
+  }, [handleUploaded])
   const { items, status, addFiles, retry, remove } = useAdminImageUpload({
     usage,
-    onUploaded: handleUploaded,
+    onUploaded: (image, order) => latestUpload.current(image, order),
   })
 
   useEffect(() => {
