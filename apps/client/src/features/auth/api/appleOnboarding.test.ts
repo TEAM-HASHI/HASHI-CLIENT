@@ -82,6 +82,26 @@ it('checks an Apple signup nickname through the native session instead of web co
   expect(apiClient).not.toHaveBeenCalled()
 })
 
+it('does not replace the web signup session with a member refresh on a phone availability 401', async () => {
+  setOnboardingSession()
+  vi.mocked(apiClient).mockResolvedValueOnce(
+    new Response(null, { status: 401 }),
+  )
+
+  await expect(
+    checkProfileAvailability('phone', phone, new AbortController().signal),
+  ).rejects.toMatchObject({ status: 401 })
+  expect(apiClient).toHaveBeenCalledExactlyOnceWith(
+    'api/v1/users/availability',
+    expect.objectContaining({
+      credentials: 'include',
+      json: { phone },
+    }),
+  )
+  expect(requestTokenReissue).not.toHaveBeenCalled()
+  expect(getAuthSessionStatus()).toBe('onboarding')
+})
+
 it('issues and confirms an Apple onboarding phone challenge without web cookies', async () => {
   let response: typeof challenge | { verified: boolean } = challenge
   const postMessage = installBridge(() => ({
