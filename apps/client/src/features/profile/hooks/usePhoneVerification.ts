@@ -13,6 +13,7 @@ import {
 import { PROFILE_PHONE_DUPLICATE_MESSAGE } from '@/features/profile/utils/profileApiError'
 import { isApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
 import {
   getAuthSessionVersion,
   hasAppleOnboardingSession,
@@ -82,6 +83,10 @@ export const usePhoneVerification = ({
   const [errorMessage, setErrorMessage] = useState('')
   const pending = useRef<AbortController | null>(null)
   const lastAutoChecked = useRef<Challenge | null>(null)
+  const webSmsReturn = useRef<{
+    challenge: Challenge
+    phase: 'opened' | 'hidden' | 'returned'
+  } | null>(null)
   const { reset, mutateAsync, isPending } = useMutation({
     mutationFn: async ({
       challenge,
@@ -106,6 +111,12 @@ export const usePhoneVerification = ({
   const challenge = 'challenge' in state ? state.challenge : undefined
   const isAppleOnboarding =
     scope === 'onboarding' && hasAppleOnboardingSession()
+  const isMobileWebOnboarding =
+    scope === 'onboarding' &&
+    !isAppleOnboarding &&
+    typeof window !== 'undefined' &&
+    !isHashiApp() &&
+    /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent)
 
   useEffect(() => {
     let sessionVersion = getAuthSessionVersion()
@@ -115,6 +126,7 @@ export const usePhoneVerification = ({
       sessionVersion = nextVersion
       pending.current?.abort()
       pending.current = null
+      webSmsReturn.current = null
       reset()
       setState({ phase: 'idle' })
       setErrorMessage('')
@@ -144,6 +156,7 @@ export const usePhoneVerification = ({
   const resetVerification = () => {
     pending.current?.abort()
     pending.current = null
+    webSmsReturn.current = null
     reset()
     setState(state.phase === 'idle' ? state : { phase: 'changed' })
     setErrorMessage('')
@@ -152,6 +165,8 @@ export const usePhoneVerification = ({
   const submitVerification = async () => {
     if (!enabled || !canIssue || pending.current || state.phase === 'verified')
       return
+    if (challenge && webSmsReturn.current?.challenge === challenge)
+      webSmsReturn.current = null
     if (challenge && Date.now() >= challenge.expiresAt) {
       setState({ phase: 'expired' })
       setErrorMessage('')
@@ -191,13 +206,14 @@ export const usePhoneVerification = ({
         ? '&'
         : '?'
       const smsHref = `sms:${result.recipient}${separator}body=${encodeURIComponent(result.text)}`
-      setState({
-        phase: 'issued',
-        challenge: { challengeId: result.challengeId, expiresAt },
-      })
+      const issuedChallenge = { challengeId: result.challengeId, expiresAt }
+      setState({ phase: 'issued', challenge: issuedChallenge })
+      if (isMobileWebOnboarding)
+        webSmsReturn.current = { challenge: issuedChallenge, phase: 'opened' }
       try {
         openSmsComposer(smsHref)
       } catch {
+        webSmsReturn.current = null
         setState({ phase: 'changed' })
         setErrorMessage('문자 앱을 열지 못했어요. 다시 인증해 주세요.')
       }
@@ -232,13 +248,14 @@ export const usePhoneVerification = ({
     }
   }
 
-  const confirmOnAppReturn = useEffectEvent(() => {
+  const confirmOnReturn = useEffectEvent((webChallenge?: Challenge) => {
     if (
-      !isAppleOnboarding ||
+      (webChallenge ? !isMobileWebOnboarding : !isAppleOnboarding) ||
       !enabled ||
       !canIssue ||
       pending.current ||
       state.phase !== 'issued' ||
+      (webChallenge && state.challenge !== webChallenge) ||
       lastAutoChecked.current === state.challenge
     )
       return
@@ -249,7 +266,7 @@ export const usePhoneVerification = ({
 
   useEffect(() => {
     if (scope !== 'onboarding' || !enabled) return
-    const onResume = () => confirmOnAppReturn()
+    const onResume = () => confirmOnReturn()
     window.addEventListener(APPLE_ONBOARDING_RESUMED_EVENT, onResume)
     return () =>
       window.removeEventListener(APPLE_ONBOARDING_RESUMED_EVENT, onResume)
@@ -257,8 +274,34 @@ export const usePhoneVerification = ({
 
   useEffect(() => {
     // A replacement WebView can mount after the native foreground event.
-    if (state === restoredState && canIssue) confirmOnAppReturn()
+    if (state === restoredState && canIssue) confirmOnReturn()
   }, [state, restoredState, canIssue])
+
+  useEffect(() => {
+    if (!isMobileWebOnboarding || !enabled) return
+    const onVisibilityChange = () => {
+      const attempt = webSmsReturn.current
+      if (!attempt) return
+      if (document.visibilityState === 'hidden' && attempt.phase === 'opened') {
+        attempt.phase = 'hidden'
+      } else if (
+        document.visibilityState === 'visible' &&
+        attempt.phase === 'hidden'
+      ) {
+        attempt.phase = 'returned'
+        confirmOnReturn(attempt.challenge)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () =>
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [enabled, isMobileWebOnboarding])
+
+  useEffect(() => {
+    // A fast return can arrive before the issued challenge is rendered.
+    const attempt = webSmsReturn.current
+    if (attempt?.phase === 'returned') confirmOnReturn(attempt.challenge)
+  }, [state, isPending, canIssue, enabled])
 
   const labels = {
     idle: '인증하기',
@@ -270,12 +313,17 @@ export const usePhoneVerification = ({
   }
   const initialInstructions = isAppleOnboarding
     ? '문자를 보낸 뒤 앱으로 돌아오면 인증을 확인해요.'
-    : scope === 'onboarding'
-      ? '문자를 보낸 후 인증하기를 눌러주세요'
-      : INSTRUCTIONS
+    : isMobileWebOnboarding
+      ? '문자를 보낸 뒤 이 화면으로 돌아오면 인증을 확인해요.'
+      : scope === 'onboarding'
+        ? '문자를 보낸 후 인증하기를 눌러주세요'
+        : INSTRUCTIONS
   const messages = {
     idle: phone ? initialInstructions : '',
-    issued: isAppleOnboarding ? initialInstructions : INSTRUCTIONS,
+    issued:
+      isAppleOnboarding || isMobileWebOnboarding
+        ? initialInstructions
+        : INSTRUCTIONS,
     unconfirmed: '문자를 확인하지 못했어요. 다시 확인해주세요.',
     expired: EXPIRED_MESSAGE,
     changed: '번호를 변경했어요. 다시 인증해주세요.',

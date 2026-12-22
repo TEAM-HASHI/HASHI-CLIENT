@@ -343,7 +343,56 @@ describe('ProfileNewPage', () => {
       },
     )
 
-    it('enables signup only after the server confirms the current number', async () => {
+    it.each([true, false])(
+      'checks mobile web SMS once after the page becomes visible again (received: %s)',
+      async (verified) => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile Safari',
+        )
+        const visibility = vi
+          .spyOn(document, 'visibilityState', 'get')
+          .mockReturnValue('visible')
+        const originalRequest = vi.mocked(request).getMockImplementation()!
+        const confirmations = vi.fn().mockResolvedValue({ verified })
+        vi.mocked(request).mockImplementation((path, options) =>
+          path.endsWith('/phone/confirm')
+            ? confirmations(options?.json)
+            : originalRequest(path, options),
+        )
+        const changeVisibility = (value: DocumentVisibilityState) =>
+          act(() => {
+            visibility.mockReturnValue(value)
+            document.dispatchEvent(new Event('visibilitychange'))
+          })
+
+        renderProfileNewPage()
+        await issueChallenge()
+        changeVisibility('visible')
+        changeVisibility('hidden')
+        expect(confirmations).not.toHaveBeenCalled()
+        changeVisibility('visible')
+        changeVisibility('visible')
+
+        if (verified) {
+          expect(
+            await screen.findByRole('button', { name: '인증완료' }),
+          ).toBeDisabled()
+        } else {
+          expect(
+            await screen.findByRole('button', { name: '다시 확인' }),
+          ).toBeEnabled()
+        }
+        changeVisibility('hidden')
+        changeVisibility('visible')
+        expect(confirmations).toHaveBeenCalledExactlyOnceWith({
+          phone: '01012345678',
+          challengeId: 'test-challenge',
+        })
+        expect(mockedRequestOnboarding).not.toHaveBeenCalled()
+      },
+    )
+
+    it('enables desktop signup only after manual confirmation for the current number', async () => {
       renderProfileNewPage()
       const confirm = await issueChallenge()
       expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
@@ -362,6 +411,11 @@ describe('ProfileNewPage', () => {
       )
       act(() => {
         resumeApp()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get')
+        visibility.mockReturnValue('hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+        visibility.mockReturnValue('visible')
+        document.dispatchEvent(new Event('visibilitychange'))
       })
       expect(request).not.toHaveBeenCalledWith(
         'api/v1/users/onboarding/phone/confirm',
