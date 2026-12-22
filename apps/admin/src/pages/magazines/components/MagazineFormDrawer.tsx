@@ -1,3 +1,4 @@
+import { useRegistrationDraft } from '@/shared/hooks/useRegistrationDraft'
 import { Button } from '@hashi/hds-ui'
 import { useState } from 'react'
 import type {
@@ -79,11 +80,12 @@ const MagazineEditor = ({
   onClose,
   detail,
 }: MagazineFormDrawerProps & { detail?: MagazineDetailData }) => {
-  const [form, setForm] = useState(() =>
+  const [initial] = useState(() =>
     mode === 'update'
       ? createMagazineFormFromItem(item ?? {}, detail)
       : createMagazineForm(),
   )
+  const [form, setForm] = useState(initial)
   const [dirtyFields, setDirtyFields] = useState<MagazineDirtyFields>(new Set())
   const [bannerUploadStatus, setBannerUploadStatus] =
     useState<AdminImageUploadStatus>({ pendingCount: 0, failedCount: 0 })
@@ -96,13 +98,29 @@ const MagazineEditor = ({
   const updateMutation = useUpdateMagazineMutation()
   const activeMutation = mode === 'create' ? createMutation : updateMutation
 
+  const draft = useRegistrationDraft({
+    kind: 'magazine',
+    title: form.title,
+    create: mode === 'create',
+    form,
+    pending: activeMutation.isPending,
+    uploading: !!(
+      bannerUploadStatus.pendingCount ||
+      thumbnailUploadStatus.pendingCount ||
+      cardNewsUploadStatus.pendingCount
+    ),
+    changed: form !== initial,
+    restore: (data) => setForm(data.form),
+    close: onClose,
+  })
+
   const setText = (key: MagazineTextField, value: string) => {
     setForm((current) => ({ ...current, [key]: value }))
     setDirtyFields((current) => new Set(current).add(key))
   }
 
   const submit = () => {
-    if (activeMutation.isPending) return
+    if (draft.blocked) return
     const nextErrors = validateMagazineForm(form, mode, dirtyFields)
     if (
       bannerUploadStatus.pendingCount ||
@@ -117,7 +135,9 @@ const MagazineEditor = ({
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
     if (mode === 'create') {
-      createMutation.mutate(toCreateMagazineBody(form), { onSuccess: onClose })
+      createMutation.mutate(toCreateMagazineBody(form), {
+        onSuccess: draft.success,
+      })
       return
     }
     if (magazineId == null) return
@@ -139,28 +159,25 @@ const MagazineEditor = ({
       title={
         mode === 'create' ? '매거진 등록' : `매거진 수정 #${magazineId ?? ''}`
       }
-      onClose={() => {
-        if (!activeMutation.isPending) onClose()
-      }}
+      onClose={draft.requestClose}
+      compact={draft.compact}
+      toolbar={draft.controls}
       footer={
-        <>
+        <fieldset disabled={draft.blocked} className="flex items-center gap-2">
           <Button
             variant="neutral"
             disabled={activeMutation.isPending}
-            onClick={onClose}
+            onClick={draft.requestClose}
           >
             취소
           </Button>
           <Button loading={activeMutation.isPending} onClick={submit}>
             {mode === 'create' ? '매거진 등록' : '변경사항 저장'}
           </Button>
-        </>
+        </fieldset>
       }
     >
-      <fieldset
-        disabled={activeMutation.isPending}
-        className="min-w-0 space-y-5"
-      >
+      <fieldset disabled={draft.blocked} className="min-w-0 space-y-5">
         {Object.keys(errors).length ? (
           <p
             role="alert"

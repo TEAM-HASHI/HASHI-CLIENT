@@ -1,3 +1,4 @@
+import { useRegistrationDraft } from '@/shared/hooks/useRegistrationDraft'
 import { Button } from '@hashi/hds-ui'
 import { useEffect, useMemo, useState } from 'react'
 import type { RestaurantCatalogItem } from '@/pages/restaurants/api/restaurantCatalogApi'
@@ -73,7 +74,8 @@ export const RestaurantFormDrawer = ({
   loadPrefill,
   onClose,
 }: RestaurantFormDrawerProps) => {
-  const [form, setForm] = useState(createRestaurantForm)
+  const [initial] = useState(createRestaurantForm)
+  const [form, setForm] = useState(initial)
   const [step, setStep] = useState(0)
   const [dirtyFields, setDirtyFields] = useState<RestaurantDirtyFields>(
     new Set(),
@@ -96,40 +98,48 @@ export const RestaurantFormDrawer = ({
     listItem,
   )
 
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- drawer props and asynchronous prefill data define the editing session state. */
   useEffect(() => {
-    preview.clear()
-    if (!open) return
-    setStep(0)
-    setDirtyFields(new Set())
-    setReplacements(emptyReplacements)
-    setUploadStatus({ pendingCount: 0, failedCount: 0 })
-    setMenuUploadStatuses({})
-    setErrors({})
-    createMutation.reset()
-    updateMutation.reset()
-    if (mode === 'create' || !loadPrefill) setForm(createRestaurantForm())
-  }, [open, mode, loadPrefill])
-
-  useEffect(() => {
-    if (open && mode === 'update' && prefillQuery.data) {
-      setForm(createRestaurantFormFromPrefill(prefillQuery.data))
+    const data = prefillQuery.data
+    if (open && mode === 'update' && data) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize the editor once from the asynchronous prefill
+      setForm((current) =>
+        current === initial ? createRestaurantFormFromPrefill(data) : current,
+      )
     }
-  }, [mode, open, prefillQuery.data])
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  }, [mode, open, prefillQuery.data, initial])
 
   const activeMutation = mode === 'create' ? createMutation : updateMutation
   const totalUploadStatus = useMemo(
     () =>
-      Object.values(menuUploadStatuses).reduce(
-        (status, menuStatus) => ({
-          pendingCount: status.pendingCount + menuStatus.pendingCount,
-          failedCount: status.failedCount + menuStatus.failedCount,
+      [...Object.values(menuUploadStatuses).slice(0, form.menus.length)].reduce(
+        (total, status) => ({
+          pendingCount: total.pendingCount + status.pendingCount,
+          failedCount: total.failedCount + status.failedCount,
         }),
         uploadStatus,
       ),
-    [menuUploadStatuses, uploadStatus],
+    [menuUploadStatuses, uploadStatus, form.menus.length],
   )
+
+  const draft = useRegistrationDraft({
+    kind: 'restaurant',
+    title: form.name,
+    create: mode === 'create',
+    form,
+    step,
+    hadLocation: !!preview.selected,
+    pending: activeMutation.isPending,
+    uploading: totalUploadStatus.pendingCount > 0,
+    changed:
+      mode === 'create'
+        ? form !== initial || step > 0
+        : dirtyFields.size > 0 || Object.values(replacements).some(Boolean),
+    restore: (data) => {
+      setForm(data.form)
+      setStep(data.hadLocation ? 0 : data.step)
+    },
+    close: onClose,
+  })
 
   const setScalar = <TKey extends keyof RestaurantScalarFields>(
     key: TKey,
@@ -147,6 +157,7 @@ export const RestaurantFormDrawer = ({
   ) => setReplacements((current) => ({ ...current, [key]: enabled }))
 
   const handleSubmit = () => {
+    if (draft.blocked) return
     const nextErrors = validateRestaurantForm(
       form,
       mode,
@@ -185,7 +196,7 @@ export const RestaurantFormDrawer = ({
             ...toCreateRestaurantBody(form),
             ...(token ? { locationSelectionToken: token } : {}),
           },
-          { onSuccess: onClose, onError },
+          { onSuccess: draft.success, onError },
         )
       } catch (error) {
         setErrors({ submit: getErrorMessage(error) })
@@ -255,184 +266,205 @@ export const RestaurantFormDrawer = ({
           ? '공개 정보를 불러오되, 목록형 항목은 명시적으로 전체 교체할 때만 전송합니다.'
           : undefined
       }
-      onClose={onClose}
+      onClose={draft.requestClose}
+      compact={draft.compact}
+      toolbar={draft.controls}
       footer={
-        <>
-          <Button variant="neutral" onClick={onClose}>
+        <fieldset disabled={draft.blocked} className="flex items-center gap-2">
+          <Button variant="neutral" onClick={draft.requestClose}>
             취소
           </Button>
           {step > 0 ? (
             <Button
               variant="neutral"
+              disabled={
+                totalUploadStatus.pendingCount > 0 ||
+                totalUploadStatus.failedCount > 0
+              }
               onClick={() => setStep((value) => value - 1)}
             >
               이전
             </Button>
           ) : null}
           {step < 3 ? (
-            <Button onClick={handleNext}>다음</Button>
+            <Button
+              disabled={totalUploadStatus.pendingCount > 0}
+              onClick={handleNext}
+            >
+              다음
+            </Button>
           ) : (
             <Button loading={activeMutation.isPending} onClick={handleSubmit}>
               {mode === 'create' ? '식당 등록 완료' : '변경사항 저장'}
             </Button>
           )}
-        </>
+        </fieldset>
       }
     >
-      <RestaurantFormStepper step={step} />
-      {prefillQuery.isLoading ? (
-        <p className="text-cool-gray-500 py-16 text-center text-sm">
-          식당 정보를 불러오는 중입니다…
-        </p>
-      ) : prefillQuery.isError ? (
-        <p
-          role="alert"
-          className="rounded-md bg-red-50 p-4 text-sm text-red-600"
-        >
-          공개 식당 정보를 불러오지 못했습니다. ID 직접 수정으로 다시
-          시도해주세요.
-        </p>
-      ) : canShowForm ? (
-        <>
-          {Object.keys(errors).length > 0 ? (
-            <p
-              role="alert"
-              className="mb-4 rounded-md bg-red-50 p-3 text-sm font-semibold text-red-600"
-            >
-              입력값을 확인해주세요. {Object.values(errors)[0]}
-            </p>
-          ) : null}
-          {activeMutation.isError ? (
-            <p
-              role="alert"
-              className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-600"
-            >
-              {getErrorMessage(activeMutation.error)}
-            </p>
-          ) : null}
-          {step === 0 ? (
-            <>
-              <BasicStep form={form} errors={errors} setScalar={setScalar} />
-              {mode === 'create' && (
-                <section
-                  className="border-cool-gray-100 mt-6 space-y-4 border-t pt-5"
-                  aria-label="등록 전 위치 미리보기"
-                >
-                  <h3 className="text-cool-gray-900 text-sm font-bold">
-                    등록 전 위치 확인
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="neutral"
-                      loading={preview.busy}
-                      disabled={activeMutation.isPending || preview.busy}
-                      onClick={() =>
-                        void preview.search({
-                          name: form.name.trim(),
-                          localName: form.localName.trim(),
-                          address: form.address.trim(),
-                        })
-                      }
-                    >
-                      위치 미리보기
-                    </Button>
-                    {preview.selected && (
+      <fieldset className="min-w-0" disabled={draft.blocked}>
+        <RestaurantFormStepper step={step} />
+        {prefillQuery.isLoading ? (
+          <p className="text-cool-gray-500 py-16 text-center text-sm">
+            식당 정보를 불러오는 중입니다…
+          </p>
+        ) : prefillQuery.isError ? (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 p-4 text-sm text-red-600"
+          >
+            공개 식당 정보를 불러오지 못했습니다. ID 직접 수정으로 다시
+            시도해주세요.
+          </p>
+        ) : canShowForm ? (
+          <>
+            {Object.keys(errors).length > 0 ? (
+              <p
+                role="alert"
+                className="mb-4 rounded-md bg-red-50 p-3 text-sm font-semibold text-red-600"
+              >
+                입력값을 확인해주세요. {Object.values(errors)[0]}
+              </p>
+            ) : null}
+            {activeMutation.isError ? (
+              <p
+                role="alert"
+                className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-600"
+              >
+                {getErrorMessage(activeMutation.error)}
+              </p>
+            ) : null}
+            {step === 0 ? (
+              <>
+                <BasicStep form={form} errors={errors} setScalar={setScalar} />
+                {mode === 'create' && (
+                  <section
+                    className="border-cool-gray-100 mt-6 space-y-4 border-t pt-5"
+                    aria-label="등록 전 위치 미리보기"
+                  >
+                    <h3 className="text-cool-gray-900 text-sm font-bold">
+                      등록 전 위치 확인
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="neutral"
-                        onClick={preview.clear}
+                        loading={preview.busy}
+                        disabled={activeMutation.isPending || preview.busy}
+                        onClick={() =>
+                          void preview.search({
+                            name: form.name.trim(),
+                            localName: form.localName.trim(),
+                            address: form.address.trim(),
+                          })
+                        }
                       >
-                        선택 해제
+                        위치 미리보기
                       </Button>
+                      {preview.selected && (
+                        <Button
+                          size="sm"
+                          variant="neutral"
+                          onClick={preview.clear}
+                        >
+                          선택 해제
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-cool-gray-500 text-xs leading-5">
+                      장소를 선택하지 않아도 등록할 수 있습니다. 선택한 위치는
+                      등록 후 검증이 완료되면 지도에 표시됩니다.
+                    </p>
+                    {preview.error && (
+                      <p role="alert" className="text-error text-sm">
+                        {preview.error}
+                      </p>
                     )}
-                  </div>
-                  <p className="text-cool-gray-500 text-xs leading-5">
-                    장소를 선택하지 않아도 등록할 수 있습니다. 선택한 위치는
-                    등록 후 검증이 완료되면 지도에 표시됩니다.
-                  </p>
-                  {preview.error && (
-                    <p role="alert" className="text-error text-sm">
-                      {preview.error}
-                    </p>
-                  )}
-                  {preview.selected && (
-                    <p role="status" className="text-cool-gray-900 text-sm">
-                      선택한 장소: {preview.selected.displayName} —{' '}
-                      {preview.selected.address}
-                    </p>
-                  )}
-                  {preview.candidates && (
-                    <PlaceCandidates
-                      candidates={preview.candidates}
-                      disabled={preview.busy || activeMutation.isPending}
-                      onSelect={preview.select}
+                    {preview.selected && (
+                      <p role="status" className="text-cool-gray-900 text-sm">
+                        선택한 장소: {preview.selected.displayName} —{' '}
+                        {preview.selected.address}
+                      </p>
+                    )}
+                    {preview.candidates && (
+                      <PlaceCandidates
+                        candidates={preview.candidates}
+                        disabled={preview.busy || activeMutation.isPending}
+                        onSelect={preview.select}
+                      />
+                    )}
+                  </section>
+                )}
+                {mode === 'update' && restaurantId != null && (
+                  <div className="border-cool-gray-100 mt-6 border-t pt-5">
+                    <RestaurantLocationPanel
+                      key={restaurantId}
+                      restaurantId={restaurantId}
+                      disabled={
+                        activeMutation.isPending ||
+                        ['name', 'localName', 'address'].some((field) =>
+                          dirtyFields.has(
+                            field as keyof RestaurantScalarFields,
+                          ),
+                        )
+                      }
                     />
-                  )}
-                </section>
-              )}
-              {mode === 'update' && restaurantId != null && (
-                <div className="border-cool-gray-100 mt-6 border-t pt-5">
-                  <RestaurantLocationPanel
-                    key={restaurantId}
-                    restaurantId={restaurantId}
-                    disabled={
-                      activeMutation.isPending ||
-                      ['name', 'localName', 'address'].some((field) =>
-                        dirtyFields.has(field as keyof RestaurantScalarFields),
-                      )
-                    }
-                  />
-                  <RestaurantRegionAssignment
-                    key={`region-${restaurantId}`}
-                    restaurantId={restaurantId}
-                    disabled={activeMutation.isPending}
-                  />
-                </div>
-              )}
-            </>
-          ) : null}
-          {step === 1 ? (
-            <MediaStep
-              mode={mode}
-              form={form}
-              replacements={replacements}
-              setForm={setForm}
-              setScalar={setScalar}
-              setReplacement={setReplacement}
-              onUploadStatus={setUploadStatus}
-            />
-          ) : null}
-          {step === 2 ? (
-            <HoursStep
-              mode={mode}
-              hours={form.businessHours}
-              enabled={replacements.businessHours}
-              onEnabledChange={(enabled) =>
-                setReplacement('businessHours', enabled)
-              }
-              onChange={(businessHours) =>
-                setForm((current) => ({ ...current, businessHours }))
-              }
-            />
-          ) : null}
-          {step === 3 ? (
-            <MenuAndExposureStep
-              mode={mode}
-              form={form}
-              replacements={replacements}
-              setForm={setForm}
-              setReplacement={setReplacement}
-              onMenuUploadStatus={(index, status) =>
-                setMenuUploadStatuses((current) => ({
-                  ...current,
-                  [index]: status,
-                }))
-              }
-            />
-          ) : null}
-        </>
-      ) : null}
+                    <RestaurantRegionAssignment
+                      key={`region-${restaurantId}`}
+                      restaurantId={restaurantId}
+                      disabled={activeMutation.isPending}
+                    />
+                  </div>
+                )}
+              </>
+            ) : null}
+            {step === 1 ? (
+              <MediaStep
+                mode={mode}
+                form={form}
+                replacements={replacements}
+                setForm={setForm}
+                setScalar={setScalar}
+                setReplacement={setReplacement}
+                onUploadStatus={setUploadStatus}
+              />
+            ) : null}
+            {step === 2 ? (
+              <HoursStep
+                mode={mode}
+                hours={form.businessHours}
+                enabled={replacements.businessHours}
+                onEnabledChange={(enabled) =>
+                  setReplacement('businessHours', enabled)
+                }
+                onChange={(businessHours) =>
+                  setForm((current) => ({ ...current, businessHours }))
+                }
+              />
+            ) : null}
+            {step === 3 ? (
+              <MenuAndExposureStep
+                mode={mode}
+                form={form}
+                replacements={replacements}
+                setForm={setForm}
+                setReplacement={setReplacement}
+                uploading={totalUploadStatus.pendingCount > 0}
+                onMenuUploadStatus={(index, status) =>
+                  setMenuUploadStatuses((current) => {
+                    const previous = current[index]
+                    if (
+                      previous?.pendingCount === status.pendingCount &&
+                      previous.failedCount === status.failedCount
+                    )
+                      return current
+                    return { ...current, [index]: status }
+                  })
+                }
+              />
+            ) : null}
+          </>
+        ) : null}
+      </fieldset>
     </Drawer>
   )
 }
@@ -704,6 +736,7 @@ const MenuAndExposureStep = ({
   replacements,
   setForm,
   setReplacement,
+  uploading,
   onMenuUploadStatus,
 }: {
   mode: 'create' | 'update'
@@ -714,10 +747,12 @@ const MenuAndExposureStep = ({
     key: keyof RestaurantReplacementFlags,
     enabled: boolean,
   ) => void
+  uploading: boolean
   onMenuUploadStatus: (index: number, status: AdminImageUploadStatus) => void
 }) => {
   const menus = (
     <MenuEditor
+      uploading={uploading}
       menus={form.menus}
       onChange={(menus) => setForm((current) => ({ ...current, menus }))}
       onUploadStatus={onMenuUploadStatus}
@@ -798,10 +833,12 @@ const MenuAndExposureStep = ({
 }
 
 const MenuEditor = ({
+  uploading,
   menus,
   onChange,
   onUploadStatus,
 }: {
+  uploading: boolean
   menus: RestaurantMenuForm[]
   onChange: (menus: RestaurantMenuForm[]) => void
   onUploadStatus: (index: number, status: AdminImageUploadStatus) => void
@@ -870,6 +907,7 @@ const MenuEditor = ({
         <button
           type="button"
           className="text-error text-xs font-bold"
+          disabled={uploading}
           onClick={() =>
             onChange(menus.filter((_, current) => current !== index))
           }
