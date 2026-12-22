@@ -74,6 +74,17 @@ describe('MagazinesPage', () => {
     )
   })
 
+  it('keeps the title until discard is explicit', async () => {
+    const user = userEvent.setup()
+    render(<MagazinesPage />)
+    await user.click(screen.getByRole('button', { name: '매거진 등록' }))
+    await user.type(screen.getByLabelText('제목'), '도쿄 산책')
+    await user.click(screen.getByLabelText('드로어 닫기'))
+    expect(screen.getByLabelText('제목')).toHaveValue('도쿄 산책')
+    await user.click(screen.getByText('작성 내용 삭제'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('renders the published list and upload-first create drawer', async () => {
     const user = userEvent.setup()
     render(<MagazinesPage />)

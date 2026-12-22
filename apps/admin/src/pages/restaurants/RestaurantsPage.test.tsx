@@ -113,6 +113,25 @@ describe('RestaurantsPage', () => {
     )
   })
 
+  it('keeps menu editing responsive and protects input on backdrop clicks', async () => {
+    vi.spyOn(restaurantForm, 'validateRestaurantForm').mockReturnValue({})
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <RestaurantsPage />
+      </MemoryRouter>,
+    )
+    const click = (name: string) =>
+      user.click(screen.getByRole('button', { name }))
+    await click('식당 등록')
+    for (let i = 0; i < 3; i++) await click('다음')
+    await click('메뉴 추가')
+    await user.type(screen.getByLabelText('메뉴명'), '스시')
+    await click('드로어 닫기')
+    await click('계속 작성')
+    expect(screen.getByLabelText('메뉴명')).toHaveValue('스시')
+  })
+
   it('renders the published list and opens the four-step create drawer', async () => {
     const user = userEvent.setup()
     render(

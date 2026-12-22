@@ -217,14 +217,16 @@ export const RestaurantsPage = () => {
         ) : null}
       </main>
 
-      <RestaurantFormDrawer
-        open={drawer != null}
-        mode={drawer?.mode ?? 'create'}
-        restaurantId={drawer?.id ?? null}
-        listItem={drawer?.item ?? null}
-        loadPrefill={drawer?.loadPrefill ?? false}
-        onClose={() => setDrawer(null)}
-      />
+      {drawer && (
+        <RestaurantFormDrawer
+          open={drawer != null}
+          mode={drawer?.mode ?? 'create'}
+          restaurantId={drawer?.id ?? null}
+          listItem={drawer?.item ?? null}
+          loadPrefill={drawer?.loadPrefill ?? false}
+          onClose={() => setDrawer(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={deleteTarget != null}

@@ -40,7 +40,7 @@
 2. 동시 `401` 요청은 하나의 in-flight reissue를 공유합니다.
 3. 새 access token을 session에 반영한 뒤 각 원 요청을 한 번만 재시도합니다.
 4. auth endpoint는 recursive reissue 대상에서 제외합니다.
-5. reissue 실패 또는 재시도 `401`은 session을 지우고 route guard가 `/admin/login`으로 이동합니다.
+5. 재발급 또는 재요청 중 통신 오류와 5xx는 세션을 유지합니다. 재발급 `401/403` 또는 재시도 `401`은 session을 지우고 route guard가 `/admin/login`으로 이동합니다.
 
 ## Mutation Map
 
