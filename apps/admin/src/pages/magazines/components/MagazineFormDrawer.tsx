@@ -160,6 +160,7 @@ const MagazineEditor = ({
         mode === 'create' ? '매거진 등록' : `매거진 수정 #${magazineId ?? ''}`
       }
       onClose={draft.requestClose}
+      compact={draft.compact}
       toolbar={draft.controls}
       footer={
         <fieldset disabled={draft.blocked} className="flex items-center gap-2">

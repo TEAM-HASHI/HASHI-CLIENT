@@ -1,3 +1,5 @@
+import { CheckIcon, ClockLineIcon } from '@hashi/hds-icons'
+import { Button } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import { getAdminSession } from '@/shared/auth/adminSession'
 import {
@@ -40,7 +42,7 @@ export function useRegistrationDraft<T>({
   const [existing, setExisting] = useState<SavedRegistration<T>>()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState<number>()
+  const [saved, setSaved] = useState<SavedRegistration<T>>()
   const [error, setError] = useState(false)
   const [restored, setRestored] = useState(false)
   const previousStep = useRef(step)
@@ -74,15 +76,16 @@ export function useRegistrationDraft<T>({
     const id = ++revision.current
     const savedAt = Date.now()
     try {
-      await registrationStore.write(key, {
+      const snapshot = {
         form,
         title,
         step,
         savedAt,
         hadLocation,
-      })
+      }
+      await registrationStore.write(key, snapshot)
       if (id === revision.current) {
-        setSaved(savedAt)
+        setSaved(snapshot)
         setError(false)
       }
       return true
@@ -141,6 +144,7 @@ export function useRegistrationDraft<T>({
   }
   const requestClose = () => {
     if (pending || busy) return
+    if (confirm) return setConfirm(false)
     if (!dirty || existing) return close()
     setConfirm(true)
   }
@@ -170,84 +174,120 @@ export function useRegistrationDraft<T>({
     }
   }
 
+  const compact = loading || !!existing || confirm
+  const current =
+    saved &&
+    saved.form === form &&
+    saved.step === step &&
+    saved.hadLocation === hadLocation
+  const handleStartOver = async () => {
+    if (!window.confirm('임시저장 내용을 삭제하고 새로 작성할까요?')) return
+    setBusy(true)
+    try {
+      await remove()
+      setExisting(undefined)
+      setError(false)
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
   const controls =
     !create && !confirm ? null : (
-      <div className="mb-4 text-sm">
+      <div className="text-cool-gray-900 text-sm">
         {loading ? (
-          <p>임시저장 확인 중…</p>
+          <p role="status">임시저장 확인 중…</p>
         ) : existing ? (
-          <div className="rounded-xl bg-orange-50 p-5">
-            <p className="font-bold">
-              작성 중인 {kind === 'restaurant' ? '식당' : '매거진'}이 있어요
+          <>
+            <h3 className="text-xl font-bold tracking-tight">
+              이어서 작성할까요?
+            </h3>
+            <p className="text-cool-gray-600 mt-2">
+              이 브라우저에 임시저장한 내용이 있어요.
             </p>
-            <p className="mt-3 truncate font-semibold">
-              {existing.title || '제목 없음'}
-            </p>
-            <p className="my-2 text-xs">
-              {new Date(existing.savedAt).toLocaleString('ko-KR')} 저장{' '}
-              {kind === 'restaurant' && ' · ' + (existing.step + 1) + '단계'}
-            </p>
-            {existing.hadLocation && (
-              <p>위치 선택은 만료될 수 있어 1단계에서 다시 확인해주세요.</p>
-            )}
-            <div className="mt-3 flex gap-4">
-              <button
-                type="button"
-                className="bg-primary-200 rounded-lg px-4 py-2 font-bold text-white"
+            <div className="bg-cool-gray-50 my-5 rounded-xl p-4">
+              <p className="font-bold wrap-anywhere">
+                {existing.title || '제목 없음'}
+              </p>
+              <div className="text-cool-gray-600 mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <ClockLineIcon aria-hidden="true" className="size-4" />
+                {new Date(existing.savedAt).toLocaleString('ko-KR', {
+                  month: 'long',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}{' '}
+                저장
+                {kind === 'restaurant' && (
+                  <span className="border-cool-gray-200 border-l pl-2">
+                    {existing.step + 1}단계까지 작성
+                  </span>
+                )}
+              </div>
+              {existing.hadLocation && (
+                <p className="mt-3">
+                  저장된 위치는 1단계에서 다시 확인해주세요.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="neutral"
+                disabled={busy}
+                onClick={() => void handleStartOver()}
+              >
+                삭제 후 새로 작성
+              </Button>
+              <Button
+                disabled={busy}
                 onClick={() => {
                   restore(existing)
                   setRestored(true)
-                  setSaved(existing.savedAt)
+                  setSaved(existing)
                   setExisting(undefined)
                 }}
               >
                 이어서 작성
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (
-                    window.confirm('임시저장 내용을 삭제하고 새로 작성할까요?')
-                  )
-                    void remove()
-                      .then(() => setExisting(undefined))
-                      .catch(() => setError(true))
-                }}
-              >
-                삭제 후 새로 작성
-              </button>
+              </Button>
             </div>
-          </div>
+          </>
         ) : confirm ? (
-          <div
-            role="alertdialog"
-            aria-label="작성 종료"
-            className="rounded-xl bg-orange-50 p-4"
-          >
-            <p className="font-bold">작성을 종료할까요?</p>
-            {uploading && <p>업로드 중인 이미지는 저장되지 않아요.</p>}
-            <div className="mt-3 flex flex-wrap gap-4">
-              <button
-                type="button"
+          <div role="alertdialog" aria-label="작성 종료">
+            <h3 className="text-xl font-bold tracking-tight">
+              작성을 종료할까요?
+            </h3>
+            <p className="text-cool-gray-600 mt-2 leading-6">
+              {uploading
+                ? '이미지 업로드가 끝나면 임시저장할 수 있어요.'
+                : key
+                  ? '임시저장하면 이 브라우저에서 이어서 작성할 수 있어요.'
+                  : '저장하지 않고 나가면 변경한 내용이 사라져요.'}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Button
+                className="flex-1"
+                variant={key ? 'neutral' : 'primary'}
                 disabled={busy}
                 onClick={() => setConfirm(false)}
               >
                 계속 작성
-              </button>
+              </Button>
               {key && (
-                <button
-                  type="button"
-                  className="text-primary-200 font-bold"
+                <Button
+                  className="flex-1"
                   disabled={busy || uploading}
                   onClick={() => void finish(true)}
                 >
                   임시저장 후 나가기
-                </button>
+                </Button>
               )}
+            </div>
+            <div className="border-cool-gray-100 mt-5 border-t pt-4 text-center">
               <button
                 type="button"
                 disabled={busy}
-                className="text-red-600"
+                className="cursor-pointer px-3 py-1 font-semibold text-red-600 hover:underline"
                 onClick={() => void finish(false)}
               >
                 작성 내용 삭제
@@ -256,15 +296,36 @@ export function useRegistrationDraft<T>({
           </div>
         ) : (
           key && (
-            <div className="bg-cool-gray-50 flex items-center justify-between rounded-lg px-4 py-3">
-              <span role="status">
-                {saved
-                  ? '마지막 저장 ' + new Date(saved).toLocaleTimeString('ko-KR')
-                  : '이 브라우저에 자동 저장돼요'}
+            <div className="bg-cool-gray-50 flex items-center justify-between gap-2 rounded-xl py-2 pr-2 pl-4">
+              <span
+                role="status"
+                className="flex items-center gap-2 text-xs font-medium"
+              >
+                {current && !error && !uploading ? (
+                  <CheckIcon
+                    aria-hidden="true"
+                    className="size-5 shrink-0 rounded-full bg-emerald-100 text-emerald-800"
+                  />
+                ) : (
+                  <ClockLineIcon
+                    aria-hidden="true"
+                    className="size-5 shrink-0"
+                  />
+                )}
+                {error
+                  ? '임시저장 실패'
+                  : uploading
+                    ? '이미지 업로드 중…'
+                    : current
+                      ? '마지막 저장 ' +
+                        new Date(saved.savedAt).toLocaleTimeString('ko-KR')
+                      : dirty
+                        ? '변경 내용 저장 중…'
+                        : '이 브라우저에 자동 저장돼요'}
               </span>
               <button
                 type="button"
-                className="text-primary-200 font-bold"
+                className="border-cool-gray-200 shrink-0 cursor-pointer rounded-lg border bg-white px-3 py-2 text-xs font-bold disabled:cursor-default disabled:opacity-50"
                 disabled={!dirty || pending || uploading}
                 onClick={() => void save()}
               >
@@ -274,11 +335,11 @@ export function useRegistrationDraft<T>({
           )
         )}
         {error && (
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="mt-3 text-red-600">
             임시저장에 문제가 있어요. 브라우저 저장 공간을 확인해주세요.
           </p>
         )}
       </div>
     )
-  return { controls, blocked, requestClose, success }
+  return { controls, compact, blocked, requestClose, success }
 }
