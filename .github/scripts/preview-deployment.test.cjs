@@ -215,23 +215,10 @@ test('preview build uses the fixed callback rather than a changing deployment or
   )
 })
 
-test('enables onboarding phone verification only for the selected QA preview', () => {
-  const build = steps.find(({ name }) => name === 'Build Vercel Output')
-  assert.equal(
-    build.env.ENABLE_OCTOMO_SIGNUP_QA,
-    "${{ github.event_name == 'pull_request' && github.event.pull_request.number == 314 }}",
-  )
-
-  for (const enabled of ['true', 'false']) {
-    const result = runStep('Build Vercel Output', {
-      ENABLE_OCTOMO_SIGNUP_QA: enabled,
-    })
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(
-      result.calls[0].onboardingPhone,
-      enabled === 'true' ? 'true' : undefined,
-    )
-  }
+test('always enables onboarding phone verification in the shared client QA build', () => {
+  const result = runStep('Build Vercel Output')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.calls[0].onboardingPhone, 'true')
 })
 
 function aliasWrites(result) {
