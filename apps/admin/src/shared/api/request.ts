@@ -1,6 +1,9 @@
 import type { Options } from 'ky'
 import { apiClient } from '@/shared/api/apiClient'
-import { parseAdminApiResponse } from '@/shared/api/apiResponse'
+import {
+  AdminApiRequestError,
+  parseAdminApiResponse,
+} from '@/shared/api/apiResponse'
 import {
   checkIsSameAdminSession,
   clearAdminSession,
@@ -28,14 +31,18 @@ export const request = async <TData>(
   ) {
     try {
       await reissueAdminSession()
-      sessionToClear = getAdminSession()
-      response = await apiClient(normalizedPath, options)
     } catch (error) {
-      if (checkIsSameAdminSession(getAdminSession(), sessionToClear)) {
+      if (
+        error instanceof AdminApiRequestError &&
+        [401, 403].includes(error.status) &&
+        checkIsSameAdminSession(getAdminSession(), sessionToClear)
+      ) {
         clearAdminSession()
       }
       throw error
     }
+    sessionToClear = getAdminSession()
+    response = await apiClient(normalizedPath, options)
   }
 
   if (

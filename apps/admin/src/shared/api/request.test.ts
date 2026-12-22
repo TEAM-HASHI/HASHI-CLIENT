@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/shared/api/apiClient'
-import { request } from '@/shared/api/request'
+import { AdminApiRequestError, request } from '@/shared/api/request'
 import {
   clearAdminSession,
   getAdminSession,
@@ -70,15 +70,29 @@ describe('admin request auth recovery', () => {
     expect(apiClientMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['reissue', 'replay'])(
+    'keeps the session on %s network failure',
+    async (stage) => {
+      apiClientMock.mockResolvedValueOnce(
+        createResponse({ status: 401, success: false }),
+      )
+      if (stage === 'reissue')
+        reissueAdminSessionMock.mockRejectedValueOnce(new TypeError('offline'))
+      else apiClientMock.mockRejectedValueOnce(new TypeError('offline'))
+      await expect(request('/api/v1/admin/users')).rejects.toThrow('offline')
+      expect(getAdminSession()).not.toBeNull()
+    },
+  )
+
   it('clears the session when token reissue fails', async () => {
     apiClientMock.mockResolvedValueOnce(
       createResponse({ status: 401, success: false }),
     )
-    reissueAdminSessionMock.mockRejectedValue(new Error('refresh failed'))
-
-    await expect(request('/api/v1/admin/users')).rejects.toThrow(
-      'refresh failed',
+    reissueAdminSessionMock.mockRejectedValue(
+      new AdminApiRequestError(401, null),
     )
+
+    await expect(request('/api/v1/admin/users')).rejects.toThrow('HTTP 401')
 
     expect(getAdminSession()).toBeNull()
   })
