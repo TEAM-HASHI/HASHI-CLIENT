@@ -31,7 +31,7 @@ test('preview session proxy uses the same planning QA host as the rewrite', () =
   )
 })
 
-test('Preview routes keep known routes and send unknown paths to the noindex SPA shell', () => {
+test('Preview routes forward signup completion without a trailing slash before matching child paths', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'hashi-preview-routing-'))
   try {
     const file = path.join(directory, 'vercel.json')
@@ -63,6 +63,7 @@ test('Preview routes keep known routes and send unknown paths to the noindex SPA
       '/api/v1/auth/reissue',
       '/api/v1/auth/logout',
       '/api/v1/users/availability',
+      '/api/v1/users/onboarding',
       '/api/v1/users/onboarding/:path*',
       '/api/v1/uploads/presigned-urls',
     ].map((source) => ({

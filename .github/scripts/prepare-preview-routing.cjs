@@ -19,6 +19,7 @@ const qaSessionRoutes = [
   '/api/v1/auth/reissue',
   '/api/v1/auth/logout',
   '/api/v1/users/availability',
+  '/api/v1/users/onboarding',
   '/api/v1/users/onboarding/:path*',
   '/api/v1/uploads/presigned-urls',
 ].map((source) => ({
