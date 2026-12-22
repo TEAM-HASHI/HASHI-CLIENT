@@ -20,6 +20,8 @@ import type { SuccessResponse } from '@/shared/api/types'
 
 const normalizePath = (path: string) => path.replace(/^\/+/, '')
 
+type RequestOptions = Options & { skipTokenReissue?: boolean }
+
 let pendingTokenReissue:
   | { sessionVersion: number; promise: Promise<string> }
   | undefined
@@ -167,15 +169,18 @@ const refreshForSession = async (
 
 export const requestSuccessResponse = async <TData>(
   path: string,
-  options?: Options,
+  options?: RequestOptions,
 ): Promise<SuccessResponse<TData>> => {
   const normalizedPath = normalizePath(path)
+  const { skipTokenReissue, ...rest } = options ?? {}
+  const httpOptions = options ? rest : undefined
   const sessionVersion = getAuthSessionVersion()
 
   try {
-    return await requestSuccessResponseOnce<TData>(normalizedPath, options)
+    return await requestSuccessResponseOnce<TData>(normalizedPath, httpOptions)
   } catch (cause) {
     if (
+      skipTokenReissue ||
       getAuthSessionVersion() !== sessionVersion ||
       !shouldTryTokenReissue(normalizedPath, cause)
     ) {
@@ -184,7 +189,7 @@ export const requestSuccessResponse = async <TData>(
 
     await refreshForSession(sessionVersion, cause)
     if (getAuthSessionVersion() !== sessionVersion) throw cause
-    return requestSuccessResponseOnce<TData>(normalizedPath, options)
+    return requestSuccessResponseOnce<TData>(normalizedPath, httpOptions)
   }
 }
 
@@ -204,7 +209,7 @@ const expiresSoon = (token: string) => {
 
 export const request = async <TData>(
   path: string,
-  options?: Options & { refreshExpiringToken?: boolean },
+  options?: RequestOptions & { refreshExpiringToken?: boolean },
 ): Promise<TData | null> => {
   if (!options) return (await requestSuccessResponse<TData>(path)).data
   const { refreshExpiringToken, ...httpOptions } = options

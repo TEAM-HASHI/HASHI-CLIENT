@@ -13,8 +13,11 @@ import {
 } from '@/features/profile/api/checkProfileAvailability'
 import { PROFILE_PHONE_DUPLICATE_MESSAGE } from '@/features/profile/utils/profileApiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
-import { isApiError } from '@/shared/api/apiError'
-import { getAuthSessionVersion } from '@/shared/auth/authSession'
+import { checkIsAuthRequiredError, isApiError } from '@/shared/api/apiError'
+import {
+  getAuthSessionStatus,
+  getAuthSessionVersion,
+} from '@/shared/auth/authSession'
 
 export const PROFILE_AVAILABILITY_DEBOUNCE_MS = 500
 
@@ -66,9 +69,12 @@ const useFieldAvailability = (
   }, [needsCheck, value])
 
   const validationMessage =
-    isApiError(query.error) && query.error.code === 'COMMON-400'
-      ? query.error.fieldErrors.find((error) => error.field === field)?.reason
-      : undefined
+    getAuthSessionStatus() === 'onboarding' &&
+    checkIsAuthRequiredError(query.error)
+      ? '가입 인증을 확인할 수 없어요. 다시 로그인해 주세요.'
+      : isApiError(query.error) && query.error.code === 'COMMON-400'
+        ? query.error.fieldErrors.find((error) => error.field === field)?.reason
+        : undefined
   const isDuplicatePhone =
     field === 'phone' &&
     (query.isError

@@ -23,6 +23,14 @@ test('preview build uses Preview mode without injecting Sentry upload secrets', 
   assert.equal(workflow.jobs['deploy-preview'].env.SENTRY_AUTH_TOKEN, undefined)
 })
 
+test('preview session proxy uses the same planning QA host as the rewrite', () => {
+  const build = steps.find(({ name }) => name === 'Build Vercel Output')
+  assert.equal(
+    build.env.VITE_QA_SESSION_PROXY_ORIGIN,
+    'https://${{ env.PREVIEW_HOST }}',
+  )
+})
+
 test('Preview routes keep known routes and send unknown paths to the noindex SPA shell', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'hashi-preview-routing-'))
   try {
@@ -39,11 +47,31 @@ test('Preview routes keep known routes and send unknown paths to the noindex SPA
     const result = spawnSync(
       process.execPath,
       [path.join(__dirname, 'prepare-preview-routing.cjs'), file],
-      { encoding: 'utf8' },
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PREVIEW_HOST: workflow.jobs['deploy-preview'].env.PREVIEW_HOST,
+        },
+      },
     )
     assert.equal(result.status, 0, result.stderr)
     const preview = JSON.parse(readFileSync(file, 'utf8'))
+    const qaSessionRoutes = [
+      '/api/v1/auth/kakao/login',
+      '/api/v1/auth/me',
+      '/api/v1/auth/reissue',
+      '/api/v1/auth/logout',
+      '/api/v1/users/availability',
+      '/api/v1/users/onboarding/:path*',
+      '/api/v1/uploads/presigned-urls',
+    ].map((source) => ({
+      source,
+      has: [{ type: 'host', value: webHost }],
+      destination: `https://dev-api.hashi.kr${source}`,
+    }))
     assert.deepEqual(preview.rewrites, [
+      ...qaSessionRoutes,
       ...original.rewrites.map((rewrite) => ({
         ...rewrite,
         destination: '/index.html',
@@ -56,6 +84,17 @@ test('Preview routes keep known routes and send unknown paths to the noindex SPA
       destination: '/index.html',
     })
     assert.ok(!original.rewrites.some(({ source }) => source === '/(.*)'))
+    for (const { source, has } of qaSessionRoutes) {
+      assert.ok(!original.rewrites.some((rewrite) => rewrite.source === source))
+      assert.deepEqual(
+        preview.headers.find((rule) => rule.source === source),
+        {
+          source,
+          has,
+          headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+        },
+      )
+    }
     assert.ok(
       preview.headers.some(
         ({ source, headers }) =>

@@ -94,6 +94,7 @@ jobs:
           HASHI_PREVIEW_BUILD: 'true'
           VITE_KAKAO_REDIRECT_URI: https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao
           VITE_ONBOARDING_PHONE_VERIFICATION_ENABLED: 'true'
+          VITE_QA_SESSION_PROXY_ORIGIN: https://${{ env.PREVIEW_HOST }}
         run: pnpm exec vercel build --token="$VERCEL_TOKEN"
 
       - name: Deploy Preview

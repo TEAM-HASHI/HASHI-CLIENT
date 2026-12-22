@@ -156,6 +156,27 @@ describe('ProfileNewPage', () => {
       })
     })
 
+    it('keeps the phone input on screen when the signup availability check is unauthorized', async () => {
+      setOnboardingSession()
+      vi.mocked(request).mockRejectedValueOnce(
+        createErrorResponse('COMMON-401', 401, '인증이 필요합니다'),
+      )
+      renderProfileNewPage()
+      const phoneInput = screen.getByLabelText('휴대폰 번호')
+      fireEvent.change(phoneInput, { target: { value: '01012345678' } })
+      fireEvent.blur(phoneInput)
+
+      expect(
+        await screen.findByText(
+          '가입 인증을 확인할 수 없어요. 다시 로그인해 주세요.',
+        ),
+      ).toBeVisible()
+      expect(phoneInput).toHaveValue('010-1234-5678')
+      expect(screen.getByRole('button', { name: '인증하기' })).toBeDisabled()
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(mockedRequestOnboarding).not.toHaveBeenCalled()
+    })
+
     const issueChallenge = async () => {
       fillValidProfileFields()
       const verify = screen.getByRole('button', { name: '인증하기' })
