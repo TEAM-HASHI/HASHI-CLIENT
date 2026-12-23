@@ -4,9 +4,10 @@ import {
   DragPanel,
   DRAG_PANEL_HEIGHTS,
   IconButton,
+  showToast,
 } from '@hashi/hds-ui'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   getCollectionDetailPath,
@@ -93,6 +94,20 @@ export const CollectionMapQueryPage = ({
     [error, detail.data, markers.data, clock],
   )
   const positions = useMemo(() => pins.map((pin) => pin.position), [pins])
+  const notifiedNoLocation = useRef(false)
+  const hasNoDisplayableLocation =
+    !error &&
+    !!regions.data &&
+    markers.isSuccess &&
+    !markers.isFetching &&
+    !detail.isFetching &&
+    (detail.data?.savedCount ?? 0) > 0 &&
+    pins.length === 0
+  useEffect(() => {
+    if (!hasNoDisplayableLocation || notifiedNoLocation.current) return
+    notifiedNoLocation.current = true
+    showToast({ children: '지도에 표시할 수 있는 식당 위치가 없어요.' })
+  }, [hasNoDisplayableLocation])
   const close = () => {
     if (view.origin === 'map') {
       if (hasInAppBackEntry()) {

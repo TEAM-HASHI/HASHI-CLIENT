@@ -605,6 +605,11 @@ describe('appRoutes', () => {
           name: '다음 페이지 식당 컬렉션 지도 핀',
         }),
       ).toBeVisible()
+      expect(showToast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+        }),
+      )
       expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute(
         'aria-current',
         'page',
@@ -633,6 +638,29 @@ describe('appRoutes', () => {
       historyState.mockRestore()
       rect.mockRestore()
     }
+  })
+
+  it('저장한 식당에 표시할 좌표가 없으면 목록은 유지하고 토스트를 한 번 표시한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute('/saved/collections/8')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '지도로 보기' }))
+
+    expect(router.state.location.pathname).toBe('/map')
+    const panel = await screen.findByRole('region', {
+      name: '저장 컬렉션 패널',
+    })
+    expect(await within(panel).findByText('서버 식당')).toBeVisible()
+    expect(getCollectionMapMarkers).toHaveBeenCalledWith(
+      8,
+      expect.any(AbortSignal),
+    )
+    expect(screen.queryByRole('button', { name: /컬렉션 지도 핀/ })).toBeNull()
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({
+        children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+      }),
+    )
   })
 
   it('식당 상세의 컬렉션 저장 진입 상태를 기존 API 선택창에 연결한다', async () => {
