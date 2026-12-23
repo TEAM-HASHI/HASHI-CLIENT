@@ -79,7 +79,7 @@ const BannerSlides = ({ banners, onNavigate }: Props) => {
       onBlur={() => setFocused(false)}
     >
       <Carousel.Viewport>
-        <Carousel.Track>
+        <Carousel.Track className="gap-2">
           {items.map((banner, i) => {
             const target = resolveLink(banner.linkUrl)
             const label =
