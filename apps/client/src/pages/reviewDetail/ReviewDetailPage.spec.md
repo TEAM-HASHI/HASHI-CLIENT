@@ -79,6 +79,7 @@
 - success:
   - 해당 review detail cache를 제거한다.
   - 작성한 리뷰 목록과 방문 완료 예약 목록을 invalidate한다.
+  - 포인트 잔액 query를 invalidate해 삭제 후 서버가 계산한 보상 회수 결과를 다시 조회한다. 프론트에서 회수액을 직접 차감하지 않는다.
   - `ROUTES.myReviews`에 `tab=written` 검색 파라미터를 붙여 이동한다.
 - error:
   - 공통 mutation error toast 정책을 사용한다.
