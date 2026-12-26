@@ -1208,6 +1208,16 @@ describe('appRoutes', () => {
               ],
         hasNext: false,
       }))
+      vi.mocked(getCollectionMapMarkers).mockResolvedValue([
+        {
+          id: '55',
+          name: '도쿄 식당',
+          category: 'restaurant',
+          position: { lat: 35.6, lng: 139.7 },
+          validUntil: '2099-01-01T00:00:00Z',
+          attributions: [],
+        },
+      ])
       const { router } = await renderRoute(
         '/saved/collections/8?sort=rating&category=cafe',
       )
@@ -1217,8 +1227,15 @@ describe('appRoutes', () => {
           await screen.findByRole('button', { name: '지도로 보기' }),
         )
         await screen.findByRole('region', { name: '저장 컬렉션 패널' })
+        expect(
+          await screen.findByRole('button', {
+            name: '도쿄 식당 컬렉션 지도 핀',
+          }),
+        ).toBeVisible()
       }
-      await screen.findByText('카페')
+      expect(
+        await screen.findByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).toBeVisible()
       expect(screen.queryByText('도쿄 식당')).not.toBeInTheDocument()
       const { key, pathname, search, state } = router.state.location
       filteredList.mockClear()
@@ -1233,6 +1250,9 @@ describe('appRoutes', () => {
       expect(
         screen.getByRole('checkbox', { name: '도쿄 주점 선택' }),
       ).toBeVisible()
+      expect(
+        screen.queryByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).not.toBeInTheDocument()
       expect(filteredList).toHaveBeenCalledWith(
         8,
         { sort: 'rating', size: 20 },
