@@ -156,9 +156,13 @@ describe('컬렉션 서버 삭제 확인', () => {
     expect(client.getQueryData(collectionQueryKeys.detail(8))).toEqual(detail)
     expect(onRemoved).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: '삭제하기' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(onRemoved).toHaveBeenCalledExactlyOnceWith([55, 56])
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ children: '삭제가 완료되었어요.' }),
+    )
     expect(client.getQueryData(collectionQueryKeys.detail(8))).toMatchObject({
       savedCount: 1,
     })

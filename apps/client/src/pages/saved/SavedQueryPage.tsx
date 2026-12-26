@@ -16,6 +16,7 @@ import {
 } from '@/app/router/routePaths'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import { CollectionDropdown } from '@/pages/saved/components/CollectionDropdown'
+import { CollectionFilterEmptyState } from '@/pages/saved/components/CollectionFilterEmptyState'
 import { CollectionPanelHeader } from '@/pages/saved/components/CollectionPanelHeader'
 import { CollectionListRow } from '@/pages/saved/components/CollectionListRow'
 import { CollectionListSkeleton } from '@/pages/saved/components/CollectionListSkeleton'
@@ -176,6 +177,18 @@ export const SavedQueryPage = ({
   const { scrollRef, isRestoringPages } = detail
     ? restaurantReturn
     : collectionReturn
+  const emptyCategory =
+    detail &&
+    category !== 'all' &&
+    hasContent &&
+    !error &&
+    !listQuery.isFetching &&
+    !listQuery.hasNextPage &&
+    !isRestoringPages &&
+    restaurants.length === 0 &&
+    (count === undefined || count === 0)
+      ? category
+      : null
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const setScrollRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -318,6 +331,11 @@ export const SavedQueryPage = ({
       }
       scrollRef={setScrollRef}
       scrollKey={`${routeId ?? 'list'}:${sort}:${category}`}
+      emptyState={
+        emptyCategory ? (
+          <CollectionFilterEmptyState category={emptyCategory} />
+        ) : undefined
+      }
     >
       {((isPending && !hasContent) || isRestoringPages) && (
         <span hidden data-back-preview-loading="" />
@@ -329,21 +347,23 @@ export const SavedQueryPage = ({
       {hasContent && (
         <>
           {detail ? (
-            <ul aria-label="저장 식당" className="px-5 pb-20">
-              {restaurants.map((restaurant) => (
-                <SavedRestaurantRow
-                  key={restaurant.id}
-                  restaurant={restaurant}
-                  onSelect={selectRestaurant}
-                  moreAction={
-                    isAuthenticated && collection?.owner === true
-                      ? (renderRestaurantActions?.(restaurant, collection) ??
-                        false)
-                      : false
-                  }
-                />
-              ))}
-            </ul>
+            !emptyCategory && (
+              <ul aria-label="저장 식당" className="px-5 pb-20">
+                {restaurants.map((restaurant) => (
+                  <SavedRestaurantRow
+                    key={restaurant.id}
+                    restaurant={restaurant}
+                    onSelect={selectRestaurant}
+                    moreAction={
+                      isAuthenticated && collection?.owner === true
+                        ? (renderRestaurantActions?.(restaurant, collection) ??
+                          false)
+                        : false
+                    }
+                  />
+                ))}
+              </ul>
+            )
           ) : (
             <div className="px-5">
               <ul

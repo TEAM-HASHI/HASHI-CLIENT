@@ -9,6 +9,7 @@ import { formatNoticeLastUpdatedDate } from '@/features/notice/utils/formatNotic
 import { NotFoundPage } from '@/pages/notFound'
 import { NoticeAttachmentImage } from '@/features/notice/components/NoticeAttachmentImage'
 import { NoticeContent } from '@/features/notice/components/NoticeContent'
+import { NoticeDetailHeading } from '@/features/notice/components/NoticeDetailHeading'
 import { NoticeImageViewer } from '@/features/notice/components/NoticeImageViewer'
 import { checkIsNotFoundError } from '@/shared/api/apiError'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
@@ -79,14 +80,10 @@ export const NoticeDetailPage = () => {
       </PageFixedArea>
       {notice ? (
         <article className="px-5 pb-10">
-          <div className="flex min-h-25 flex-col justify-center gap-2 py-6">
-            <h1 className="typo-sub-header-2 leading-[1.27] break-keep text-black">
-              {notice.title}
-            </h1>
-            <p className="typo-body-6 text-primary-200 leading-[1.38]">
-              {formatNoticeLastUpdatedDate(notice)}
-            </p>
-          </div>
+          <NoticeDetailHeading
+            displayDate={formatNoticeLastUpdatedDate(notice)}
+            title={notice.title}
+          />
           <NoticeContent body={notice.body} />
           {images.length > 0 ? (
             <ul className="mt-5 flex flex-col gap-2">

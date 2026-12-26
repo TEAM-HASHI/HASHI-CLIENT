@@ -102,6 +102,26 @@ const intersect = async () => {
 }
 
 describe('컬렉션 서버 조회 화면', () => {
+  it('카페 필터 결과가 비어 있을 때만 분류별 안내를 표시한다', async () => {
+    vi.mocked(getCollection).mockResolvedValue({
+      collectionId: 8,
+      name: '여행',
+    })
+    vi.mocked(getSavedRestaurants).mockResolvedValue({
+      content: [],
+      hasNext: false,
+      totalCount: 0,
+    })
+    const message = '아직 이 컬렉션에 저장된 카페가 없어요'
+    const { user } = setup('/saved/collections/8?category=cafe')
+    expect(await screen.findByText(message)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '분류 선택' }))
+    await user.click(screen.getByRole('menuitemradio', { name: '전체' }))
+    await screen.findByRole('list', { name: '저장 식당' })
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+  })
+
   it('서버 전체 개수를 표시하고 추가 조회 실패에도 기존 목록을 보존해 재시도한다', async () => {
     vi.mocked(getCollections)
       .mockResolvedValueOnce({
