@@ -44,7 +44,7 @@ export const getMagazineDetail = async (
 ) => {
   const data = await request<MagazineDetailSchema>(
     `/api/v1/magazines/${magazineId}`,
-    { signal },
+    { signal, refreshExpiringToken: true, cache: 'no-store' },
   )
   if (!checkDetailResponse(data, magazineId))
     throw new Error('Invalid magazine detail response')

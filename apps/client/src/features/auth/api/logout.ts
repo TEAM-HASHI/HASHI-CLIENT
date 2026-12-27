@@ -17,6 +17,12 @@ export const requestLogout = async (): Promise<void> => {
     throw new Error('Invalid API response', { cause })
   }
   if (isErrorResponse(response)) {
+    // 만료·누락·재사용으로 갱신할 수 없는 웹 세션은 로컬에서도 종료한다.
+    if (
+      httpResponse.status === 401 &&
+      ['AUTH-002', 'AUTH-003', 'AUTH-004'].includes(response.code)
+    )
+      return
     throw new ApiError(response, httpResponse.status)
   }
   if (!httpResponse.ok) {
