@@ -86,7 +86,7 @@ export const ReservationCompletePage = () => {
         >
           예약 접수 정보
         </h2>
-        <dl className="mt-5 space-y-4">
+        <dl className="mt-8.75 space-y-4">
           {receiptInfoItems.map(({ label, value }) => (
             <div
               className="flex items-start justify-between gap-12"
