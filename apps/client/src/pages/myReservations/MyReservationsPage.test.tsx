@@ -111,6 +111,10 @@ const renderMyReservationsPage = (
             path={ROUTES.reservationDetail}
           />
           <Route
+            element={<LocationPath />}
+            path={ROUTES.reservationPaymentInfo}
+          />
+          <Route
             element={<ReservationDetailBack />}
             path={ROUTES.reviewDetail}
           />
@@ -194,6 +198,33 @@ describe('MyReservationsPage', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     mockShowToast.mockClear()
+  })
+
+  it('shows an awaiting-payment reservation and opens its payment instructions', async () => {
+    mockedGetMyReservations.mockResolvedValue({
+      reservations: [
+        {
+          reservationId: 12,
+          restaurantName: '스시 하시',
+          reservedAt: '2026-07-20T18:30:00',
+          reservationStatus: 'AWAITING_PAYMENT',
+        },
+      ],
+      hasNext: false,
+      totalCount: 1,
+    })
+    renderMyReservationsPage()
+
+    const card = await screen.findByRole('article')
+    expect(within(card).getByText('스시 하시')).toBeVisible()
+    expect(within(card).getByText('입금 대기')).toBeVisible()
+    fireEvent.click(
+      within(card).getByRole('button', { name: '입금 안내 보기' }),
+    )
+
+    expect(screen.getByTestId('location-path')).toHaveTextContent(
+      '/reservations/12/payment',
+    )
   })
 
   it('resets the list scroll position when the reservation status changes', async () => {
