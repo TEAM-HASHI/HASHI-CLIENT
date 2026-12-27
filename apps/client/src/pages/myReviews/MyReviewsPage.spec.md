@@ -105,6 +105,7 @@ Jira: HASHI-83, HASHI-114, HASHI-196
 - success:
   - 삭제한 review detail cache를 제거한다.
   - 마이리뷰 count, list query prefix와 review feature의 방문 완료 예약 query를 invalidate한다.
+  - 포인트 잔액 query를 invalidate해 삭제 후 서버가 계산한 보상 회수 결과를 다시 조회한다. 프론트에서 회수액을 직접 차감하지 않는다.
 - error:
   - 공통 mutation error toast 정책을 사용하고 기존 목록을 유지한다.
 
