@@ -207,19 +207,23 @@ const expiresSoon = (token: string) => {
   }
 }
 
+export const refreshExpiringAccessToken = async () => {
+  const token = getAccessToken()
+  if (!token || !expiresSoon(token)) return
+
+  const sessionVersion = getAuthSessionVersion()
+  await refreshForSession(sessionVersion)
+  if (getAuthSessionVersion() !== sessionVersion) {
+    throw new Error('Auth session ended during token reissue')
+  }
+}
+
 export const request = async <TData>(
   path: string,
   options?: RequestOptions & { refreshExpiringToken?: boolean },
 ): Promise<TData | null> => {
   if (!options) return (await requestSuccessResponse<TData>(path)).data
   const { refreshExpiringToken, ...httpOptions } = options
-  const token = getAccessToken()
-  if (refreshExpiringToken && token && expiresSoon(token)) {
-    const sessionVersion = getAuthSessionVersion()
-    await refreshForSession(sessionVersion)
-    if (getAuthSessionVersion() !== sessionVersion) {
-      throw new Error('Auth session ended during token reissue')
-    }
-  }
+  if (refreshExpiringToken) await refreshExpiringAccessToken()
   return (await requestSuccessResponse<TData>(path, httpOptions)).data
 }

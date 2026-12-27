@@ -79,7 +79,7 @@ export const useMagazineLikeMutation = (magazineId: number, viewer: number) => {
     toggle: () => {
       if (locked.current || !isCurrent()) return
       const current = client.getQueryData<MagazineDetailResponse>(queryKey)
-      if (!current) return
+      if (!current || current.likeStateUnavailable) return
       locked.current = true
       controller.current = new AbortController()
       mutation.mutate(!current.liked)

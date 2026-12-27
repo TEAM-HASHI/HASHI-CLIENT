@@ -12,7 +12,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { MagazineDetailPage } from '@/pages/magazineDetail/MagazineDetailPage'
-import { request } from '@/shared/api/request'
+import { refreshExpiringAccessToken, request } from '@/shared/api/request'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { clearAuthSession, setAccessToken } from '@/shared/auth/authSession'
 import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
@@ -24,7 +24,10 @@ vi.mock('react-router-dom', async () => ({
   )),
   useParams: () => params,
 }))
-vi.mock('@/shared/api/request', () => ({ request: vi.fn() }))
+vi.mock('@/shared/api/request', () => ({
+  refreshExpiringAccessToken: vi.fn(),
+  request: vi.fn(),
+}))
 vi.mock('@/features/auth/hooks/useKakaoOAuthStart', () => ({
   useKakaoOAuthStart: () => ({ startKakaoOAuth: vi.fn() }),
 }))
@@ -69,6 +72,26 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('keeps the article visible and restores the viewer like state on retry', async () => {
+  vi.mocked(refreshExpiringAccessToken).mockRejectedValueOnce(
+    new HttpStatusError(503),
+  )
+  vi.mocked(request)
+    .mockResolvedValueOnce(detail)
+    .mockResolvedValue({ ...detail, liked: true })
+  renderPage()
+
+  expect(await screen.findByText('서버 본문')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /매거진 좋아요/ })).toBeNull()
+  fireEvent.click(
+    screen.getByRole('button', { name: '좋아요 상태 다시 불러오기' }),
+  )
+  expect(
+    await screen.findByRole('button', { name: /좋아요 취소/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('서버 본문')).toBeVisible()
 })
 
 it.each(['header', 'app'])(
