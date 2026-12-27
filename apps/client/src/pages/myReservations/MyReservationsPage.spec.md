@@ -367,7 +367,7 @@ const reservationStatusMap = {
 ```ts
 type InProgressReservation = MyReservation & {
   requestedAt: string
-  progressStep: 'RECEIVED' | 'CONTACTING' | 'AWAITING_PAYMENT' | 'CONFIRMED'
+  progressStep: 'RECEIVED' | 'CONTACTING' | 'AWAITING_PAYMENT'
   remainingDays: number
 }
 ```

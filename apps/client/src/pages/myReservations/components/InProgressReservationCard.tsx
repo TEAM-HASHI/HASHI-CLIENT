@@ -30,8 +30,7 @@ export const InProgressReservationCard = ({
     (step) => step.value === currentStep,
   )
   const activeStepIndex = Math.max(currentStepIndex, 0)
-  const isContacting = currentStep === 'CONTACTING'
-  const isConfirmed = reservation.progressStep === 'CONFIRMED'
+  const isMiddleStepActive = currentStep === 'CONTACTING'
 
   return (
     <article className="border-warm-gray-100 overflow-hidden rounded-[10px] border bg-white">
@@ -69,23 +68,15 @@ export const InProgressReservationCard = ({
           <span
             className={cn(
               'absolute top-3 left-[16.66%] h-px w-[33.34%]',
-              isContacting && 'bg-gradient-progress-line',
-              isConfirmed && 'bg-cool-gray-900',
-              !isContacting && !isConfirmed && 'bg-warm-gray-50',
+              isMiddleStepActive
+                ? 'bg-gradient-progress-line'
+                : 'bg-warm-gray-50',
             )}
           />
-          <span
-            className={cn(
-              'absolute top-3 left-1/2 h-px w-[33.34%]',
-              isConfirmed ? 'bg-cool-gray-900' : 'bg-warm-gray-50',
-            )}
-          />
+          <span className="bg-warm-gray-50 absolute top-3 left-1/2 h-px w-[33.34%]" />
           {progressSteps.map((step, index) => {
-            const isCompleted = index <= activeStepIndex && !isContacting
-            const isCurrent = isContacting && index === activeStepIndex
-            const isContactingCompleted =
-              isContacting && index < activeStepIndex
-            const shouldShowCheck = isCompleted || isContactingCompleted
+            const isCurrent = isMiddleStepActive && index === activeStepIndex
+            const shouldShowCheck = index <= activeStepIndex && !isCurrent
 
             return (
               <li

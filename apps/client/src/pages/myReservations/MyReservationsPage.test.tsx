@@ -217,7 +217,11 @@ describe('MyReservationsPage', () => {
 
     const card = await screen.findByRole('article')
     expect(within(card).getByText('스시 하시')).toBeVisible()
-    expect(within(card).getByText('입금 대기')).toBeVisible()
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual(['예약 접수', '입금 대기', '예약 확정'])
     fireEvent.click(
       within(card).getByRole('button', { name: '입금 안내 보기' }),
     )
