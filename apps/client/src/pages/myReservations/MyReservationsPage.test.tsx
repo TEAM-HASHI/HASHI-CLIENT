@@ -107,7 +107,12 @@ const renderMyReservationsPage = (
             path={ROUTES.myReservations}
           />
           <Route
-            element={<ReservationDetailBack />}
+            element={
+              <>
+                <ReservationDetailBack />
+                <LocationPath />
+              </>
+            }
             path={ROUTES.reservationDetail}
           />
           <Route
@@ -194,6 +199,103 @@ describe('MyReservationsPage', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     mockShowToast.mockClear()
+  })
+
+  it('shows payment guidance on the card but opens regular reservation detail', async () => {
+    mockedGetMyReservations.mockResolvedValue({
+      reservations: [
+        {
+          reservationId: 12,
+          restaurantName: '스시 하시',
+          reservedAt: '2026-07-20T18:30:00',
+          reservationStatus: 'AWAITING_PAYMENT',
+        },
+      ],
+      hasNext: false,
+      totalCount: 1,
+    })
+    renderMyReservationsPage()
+
+    const card = await screen.findByRole('article')
+    expect(within(card).getByText('스시 하시')).toBeVisible()
+    expect(
+      within(card).getByText('수수료를 입금하면 예약이 확정돼요.'),
+    ).toBeVisible()
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual(['예약 접수', '입금 대기', '예약 확정'])
+    expect(
+      within(card).queryByText(/안에 예약이 확정될 예정/),
+    ).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '상세보기' }))
+
+    expect(screen.getByTestId('location-path')).toHaveTextContent(
+      /^\/reservations\/12$/,
+    )
+  })
+
+  it.each([-2, 0, 3])(
+    'uses the delayed message only for a negative confirmation D-day (%s)',
+    async (confirmDDay) => {
+      mockedGetMyReservations.mockResolvedValue({
+        reservations: [
+          {
+            reservationId: 12,
+            restaurantName: '스시 하시',
+            reservationStatus: 'CONTACTING',
+            confirmDDay,
+          },
+        ],
+        hasNext: false,
+        totalCount: 1,
+      })
+      renderMyReservationsPage()
+
+      const card = within(await screen.findByRole('article'))
+      const delayed = '예약 확인이 지연되고 있어요'
+      if (confirmDDay < 0) {
+        expect(card.getByText(delayed)).toBeVisible()
+        expect(
+          card.queryByText(/안에 예약이 확정될 예정/),
+        ).not.toBeInTheDocument()
+      } else {
+        expect(card.getByText(`${confirmDDay}일`)).toBeVisible()
+        expect(card.queryByText(delayed)).not.toBeInTheDocument()
+      }
+    },
+  )
+
+  it('shows both failed and canceled reservations with distinct status labels', async () => {
+    mockedGetMyReservations.mockResolvedValue({
+      reservations: [
+        {
+          reservationId: 12,
+          restaurantName: '스시 하시',
+          reservationStatus: 'FAILED',
+        },
+        {
+          reservationId: 13,
+          restaurantName: '라멘 하시',
+          reservationStatus: 'CANCELED',
+        },
+      ],
+      hasNext: false,
+      totalCount: 2,
+    })
+    renderMyReservationsPage(`${ROUTES.myReservations}?status=CANCELED`)
+
+    const [failed, canceled] = await screen.findAllByRole('article')
+    expect(within(failed).getByText('스시 하시')).toBeVisible()
+    expect(within(failed).getByText('예약 실패')).toBeVisible()
+    expect(within(canceled).getByText('라멘 하시')).toBeVisible()
+    expect(within(canceled).getByText('예약 취소')).toBeVisible()
+    expect(mockedGetMyReservations).toHaveBeenLastCalledWith({
+      cursor: null,
+      size: 10,
+      status: 'CANCELED',
+    })
   })
 
   it('resets the list scroll position when the reservation status changes', async () => {

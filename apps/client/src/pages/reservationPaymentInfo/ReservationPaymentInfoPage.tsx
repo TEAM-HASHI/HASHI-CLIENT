@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { getReservationDetailPath } from '@/app/router/routePaths'
+import {
+  getCanceledReservationsPath,
+  getReservationDetailPath,
+} from '@/app/router/routePaths'
 import { useReservationDetailQuery } from '@/features/reservation/queries/useReservationDetailQuery'
 import { parseReservationId } from '@/features/reservation/utils/parseReservationId'
 import { NotFoundPage } from '@/pages/notFound'
@@ -69,6 +72,10 @@ export const ReservationPaymentInfoPage = () => {
   }
 
   if (error) throw error
+
+  if (reservation?.reservationStatus === 'CANCELED') {
+    return <Navigate to={getCanceledReservationsPath()} replace />
+  }
 
   if (shouldRedirect) {
     return <Navigate to={detailPath} replace state={location.state} />

@@ -67,6 +67,7 @@ export const useReservationDetailPage = () => {
   const canCancelReservation =
     reservationDetail?.reservationStatus === 'REQUESTED' ||
     reservationDetail?.reservationStatus === 'CONTACTING' ||
+    reservationDetail?.reservationStatus === 'AWAITING_PAYMENT' ||
     reservationDetail?.reservationStatus === 'CONFIRMED'
   const cancellation = useReservationDetailCancellation(
     reservationId,

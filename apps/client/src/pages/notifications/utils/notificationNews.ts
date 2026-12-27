@@ -63,7 +63,12 @@ export const getNotificationDestination = (
     return { kind: 'reservationFailure', reservationId: id }
   if (notification.kind === 'reservationUnavailable')
     return { kind: 'reservationAlternatives', reservationId: id }
-  if (target.reservationStatus === 'CANCELED')
+  if (
+    target.reservationStatus === 'CANCELED' ||
+    (target.reservationStatus === 'FAILED' &&
+      (notification.kind === 'reservationRequested' ||
+        notification.kind === 'reservationChecking'))
+  )
     return { kind: 'canceledReservations' }
   if (
     notification.kind === 'paymentRequested' ||

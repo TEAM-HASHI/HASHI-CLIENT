@@ -45,6 +45,11 @@ const NativeNavigation = () => {
   return null
 }
 
+const Reservations = () => {
+  const { search } = useLocation()
+  return <h1>{`내 예약${search}`}</h1>
+}
+
 const renderPage = ({
   fromNotifications = false,
   id = '12',
@@ -82,6 +87,7 @@ const renderPage = ({
         <Routes>
           <Route path="/" element={<h1>홈</h1>} />
           <Route path="/notifications" element={<h1>알림 목록</h1>} />
+          <Route path="/my-reservations" element={<Reservations />} />
           <Route path="/reservations/:reservationId" element={<Detail />} />
           <Route
             path="/reservations/:reservationId/payment"
@@ -188,6 +194,23 @@ describe('ReservationPaymentInfoPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '홈으로 돌아가기' }))
     expect(screen.getByRole('heading', { name: '홈' })).toBeVisible()
   })
+
+  it.each([false, true])(
+    '이미 취소된 예약의 입금 안내는 방문 취소 목록으로 이동한다 (알림 진입: %s)',
+    async (fromNotifications) => {
+      vi.setSystemTime(new Date(now))
+      vi.mocked(getReservationDetail).mockResolvedValue({
+        ...reservation,
+        reservationStatus: 'CANCELED',
+      })
+      renderPage({ fromNotifications })
+
+      expect(
+        await screen.findByRole('heading', { name: '내 예약?status=CANCELED' }),
+      ).toBeVisible()
+      expect(screen.queryByText('4,000원')).not.toBeInTheDocument()
+    },
+  )
 
   it.each([
     { ...reservation, reservationStatus: 'CONFIRMED' } as const,

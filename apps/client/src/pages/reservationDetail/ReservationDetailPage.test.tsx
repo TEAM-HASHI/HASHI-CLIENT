@@ -286,6 +286,21 @@ describe('ReservationDetailPage', () => {
     expect(screen.queryByText('스시 하시 긴자점')).not.toBeInTheDocument()
   })
 
+  it('explains payment before confirmation in the reservation notices', async () => {
+    renderReservationDetailPage()
+
+    const notice = await screen.findByText(
+      '예약이 가능한 경우 앱 알림으로 입금 계좌와 기한을 안내해 드립니다.',
+    )
+    const confirmation = notice.nextElementSibling
+    expect(confirmation).toHaveTextContent(
+      '안내된 계좌로 대행 수수료를 입금해 주세요. 입금 확인 후 예약이 확정됩니다.',
+    )
+    expect(confirmation?.nextElementSibling).toHaveTextContent(
+      '기한 내 입금하지 않으면 입금 내역 확인 후 예약이 취소될 수 있습니다.',
+    )
+  })
+
   it('shows only the contact action for a visited reservation', async () => {
     mockedGetReservationDetail.mockResolvedValue({
       ...reservationDetailFixture,
@@ -301,33 +316,58 @@ describe('ReservationDetailPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('cancels the reservation and moves to the canceled reservation list after confirming cancellation', async () => {
-    const { queryClient } = renderReservationDetailPage()
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: '예약 취소하기' }),
-    )
-
-    const dialog = screen.getByRole('alertdialog')
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: '예약 취소하기' }),
-    )
-
-    await waitFor(() => {
-      expect(mockedCancelReservation.mock.calls.map(([id]) => id)).toEqual([12])
-      expect(mockShowToast).toHaveBeenCalledTimes(1)
-      expect(mockShowToast).toHaveBeenCalledWith({
-        children: '예약 취소 요청이 완료되었습니다',
-      })
-      expect(mockNavigate).toHaveBeenCalledWith(
-        `${ROUTES.myReservations}?status=CANCELED`,
-      )
-      expect(queryClient.getQueryData(reservationDetailQueryKey(12))).toEqual({
+  it.each(['CONTACTING', 'AWAITING_PAYMENT'] as const)(
+    'cancels a %s reservation and moves to the canceled reservation list',
+    async (reservationStatus) => {
+      mockedGetReservationDetail.mockResolvedValue({
         ...reservationDetailFixture,
-        reservationStatus: 'CANCELED',
+        reservationStatus,
       })
-    })
-  })
+      const { queryClient } = renderReservationDetailPage()
+
+      expect(
+        await screen.findByText(
+          reservationStatus === 'AWAITING_PAYMENT'
+            ? '입금 대기 중'
+            : '식당 컨택 중',
+        ),
+      ).toBeVisible()
+      if (reservationStatus === 'AWAITING_PAYMENT') {
+        expect(screen.queryByText('식당 컨택 중')).not.toBeInTheDocument()
+        expect(
+          screen.getByText('입금 확인 후 예약 결과를 알려드릴게요'),
+        ).toBeVisible()
+      }
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: '예약 취소하기' }),
+      )
+
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: '예약 취소하기' }),
+      )
+
+      await waitFor(() => {
+        expect(mockedCancelReservation.mock.calls.map(([id]) => id)).toEqual([
+          12,
+        ])
+        expect(mockShowToast).toHaveBeenCalledTimes(1)
+        expect(mockShowToast).toHaveBeenCalledWith({
+          children: '예약 취소 요청이 완료되었습니다',
+        })
+        expect(mockNavigate).toHaveBeenCalledWith(
+          `${ROUTES.myReservations}?status=CANCELED`,
+        )
+        expect(queryClient.getQueryData(reservationDetailQueryKey(12))).toEqual(
+          {
+            ...reservationDetailFixture,
+            reservationStatus: 'CANCELED',
+          },
+        )
+      })
+    },
+  )
 
   it('shows an error toast and stays on the page when reservation cancellation fails', async () => {
     mockedCancelReservation.mockRejectedValue(

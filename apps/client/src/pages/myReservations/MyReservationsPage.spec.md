@@ -146,10 +146,13 @@ const reservationStatusLabels = {
 
 진행 중 예약은 예약 확정 전 상태입니다.
 
+`AWAITING_PAYMENT`는 진행 중 카드에 수수료 입금 안내 문구와 가운데 `입금 대기` 단계를 표시합니다. 확정 예정일까지 남은 일수는 표시하지 않고, `상세보기`는 일반 예약 상세로 이동합니다.
+
 카드에 표시할 정보:
 
 - 예약 확정 예정 안내 문구
   - 예: `3일 안에 예약이 확정될 예정이에요!`
+  - 확정 예정일이 지났으면 음수 대신 `예약 확인이 지연되고 있어요`를 표시합니다.
 - 식당 이미지
 - 식당명
 - 예약 신청일
@@ -236,7 +239,7 @@ const reservationStatusLabels = {
 
 ### 4. 예약 취소
 
-예약 취소 상태는 취소된 예약 목록을 보여줍니다.
+방문 취소 탭은 서버가 반환한 `CANCELED`와 `FAILED`를 모두 보여줍니다. 동일한 비활성 카드에서 각각 `예약 취소`와 `예약 실패`로 표시합니다.
 
 카드에 표시할 정보:
 
@@ -324,6 +327,7 @@ type ReservationResponse = {
   reservationStatus?:
     | 'REQUESTED'
     | 'CONTACTING'
+    | 'AWAITING_PAYMENT'
     | 'CONFIRMED'
     | 'VISITED'
     | 'CANCELED'
@@ -351,8 +355,10 @@ type MyReservation = {
 const reservationStatusMap = {
   REQUESTED: 'IN_PROGRESS',
   CONTACTING: 'IN_PROGRESS',
+  AWAITING_PAYMENT: 'IN_PROGRESS',
   CONFIRMED: 'UPCOMING',
   CANCELED: 'CANCELED',
+  FAILED: 'CANCELED',
 } as const
 ```
 
@@ -363,8 +369,8 @@ const reservationStatusMap = {
 ```ts
 type InProgressReservation = MyReservation & {
   requestedAt: string
-  progressStep: 'RECEIVED' | 'CONTACTING' | 'CONFIRMED'
-  remainingDays: number
+  progressStep: 'RECEIVED' | 'CONTACTING' | 'AWAITING_PAYMENT'
+  remainingDays: number | null
 }
 ```
 
@@ -374,6 +380,7 @@ type InProgressReservation = MyReservation & {
 const inProgressStepMap = {
   REQUESTED: 'RECEIVED',
   CONTACTING: 'CONTACTING',
+  AWAITING_PAYMENT: 'AWAITING_PAYMENT',
 } as const
 ```
 
