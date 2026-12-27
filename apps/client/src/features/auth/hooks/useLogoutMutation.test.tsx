@@ -126,7 +126,7 @@ describe('useLogoutMutation', () => {
     expect(onLoggedOut).toHaveBeenCalledOnce()
   })
 
-  it.each(['AUTH-002', 'AUTH-003', 'AUTH-004'])(
+  it.each(['AUTH-001', 'AUTH-002', 'AUTH-003', 'AUTH-004'])(
     'clears stale web state on logout when refresh is unavailable (%s)',
     async (code) => {
       vi.mocked(apiClient).mockResolvedValue(
