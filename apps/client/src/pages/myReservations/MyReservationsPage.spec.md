@@ -238,7 +238,7 @@ const reservationStatusLabels = {
 
 ### 4. 예약 취소
 
-예약 취소 상태는 취소된 예약 목록을 보여줍니다.
+방문 취소 탭은 서버가 반환한 `CANCELED`와 `FAILED`를 모두 보여줍니다. 동일한 비활성 카드에서 각각 `예약 취소`와 `예약 실패`로 표시합니다.
 
 카드에 표시할 정보:
 
@@ -357,6 +357,7 @@ const reservationStatusMap = {
   AWAITING_PAYMENT: 'IN_PROGRESS',
   CONFIRMED: 'UPCOMING',
   CANCELED: 'CANCELED',
+  FAILED: 'CANCELED',
 } as const
 ```
 

@@ -236,6 +236,37 @@ describe('MyReservationsPage', () => {
     )
   })
 
+  it('shows both failed and canceled reservations with distinct status labels', async () => {
+    mockedGetMyReservations.mockResolvedValue({
+      reservations: [
+        {
+          reservationId: 12,
+          restaurantName: '스시 하시',
+          reservationStatus: 'FAILED',
+        },
+        {
+          reservationId: 13,
+          restaurantName: '라멘 하시',
+          reservationStatus: 'CANCELED',
+        },
+      ],
+      hasNext: false,
+      totalCount: 2,
+    })
+    renderMyReservationsPage(`${ROUTES.myReservations}?status=CANCELED`)
+
+    const [failed, canceled] = await screen.findAllByRole('article')
+    expect(within(failed).getByText('스시 하시')).toBeVisible()
+    expect(within(failed).getByText('예약 실패')).toBeVisible()
+    expect(within(canceled).getByText('라멘 하시')).toBeVisible()
+    expect(within(canceled).getByText('예약 취소')).toBeVisible()
+    expect(mockedGetMyReservations).toHaveBeenLastCalledWith({
+      cursor: null,
+      size: 10,
+      status: 'CANCELED',
+    })
+  })
+
   it('resets the list scroll position when the reservation status changes', async () => {
     renderMyReservationsPage()
 

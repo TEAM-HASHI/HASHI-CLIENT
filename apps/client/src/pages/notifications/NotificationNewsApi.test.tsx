@@ -452,13 +452,15 @@ describe('news notification API', () => {
     },
   )
   it.each([
-    'RESERVATION_REQUESTED',
-    'PAYMENT_REQUESTED',
-    'REFUND_COMPLETED',
-    'REVIEW_REQUESTED',
+    ['RESERVATION_REQUESTED', 'CANCELED'],
+    ['PAYMENT_REQUESTED', 'CANCELED'],
+    ['REFUND_COMPLETED', 'CANCELED'],
+    ['REVIEW_REQUESTED', 'CANCELED'],
+    ['RESERVATION_REQUESTED', 'FAILED'],
+    ['RESERVATION_CONTACTING', 'FAILED'],
   ] as const)(
-    'opens canceled reservations for earlier %s news',
-    async (type) => {
+    'opens canceled reservations for earlier %s news when the reservation is %s',
+    async (type, reservationStatus) => {
       startAuthenticatedSession('member', 1)
       listApi.mockResolvedValue({
         notifications: [{ ...item(), type }],
@@ -466,7 +468,7 @@ describe('news notification API', () => {
         nextCursor: null,
       })
       vi.mocked(getReservationDetail).mockResolvedValue({
-        reservationStatus: 'CANCELED',
+        reservationStatus,
       })
       mount()
       fireEvent.click(

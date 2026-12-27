@@ -103,10 +103,14 @@ export const createMyReservationViewModel = (
     }
   }
 
-  if (reservation.reservationStatus === 'CANCELED') {
+  if (
+    reservation.reservationStatus === 'CANCELED' ||
+    reservation.reservationStatus === 'FAILED'
+  ) {
     return {
       ...baseReservation,
       status: 'CANCELED',
+      reservationStatus: reservation.reservationStatus,
     }
   }
 

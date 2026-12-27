@@ -45,6 +45,7 @@ export type VisitedReservation = MyReservationBase & {
 
 export type CanceledReservation = MyReservationBase & {
   status: 'CANCELED'
+  reservationStatus: 'CANCELED' | 'FAILED'
 }
 
 export type MyReservation =
