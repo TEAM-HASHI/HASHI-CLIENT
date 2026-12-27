@@ -13,6 +13,7 @@ import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import { requestAppAuth } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
+  getAuthSessionStatus,
   getAuthSessionVersion,
   hasAppleOnboardingSession,
 } from '@/shared/auth/authSession'
@@ -71,6 +72,10 @@ export const requestOnboardingPreparation = async <TData>(
     return request<TData>(appleOnboardingEndpoints[operation], {
       method: 'post',
       credentials: 'include',
+      ...(operation === 'availability' &&
+      getAuthSessionStatus() === 'onboarding'
+        ? { skipTokenReissue: true }
+        : {}),
       json: body,
       ...(signal ? { signal } : {}),
     })

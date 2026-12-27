@@ -156,6 +156,27 @@ describe('ProfileNewPage', () => {
       })
     })
 
+    it('keeps the phone input on screen when the signup availability check is unauthorized', async () => {
+      setOnboardingSession()
+      vi.mocked(request).mockRejectedValueOnce(
+        createErrorResponse('COMMON-401', 401, '인증이 필요합니다'),
+      )
+      renderProfileNewPage()
+      const phoneInput = screen.getByLabelText('휴대폰 번호')
+      fireEvent.change(phoneInput, { target: { value: '01012345678' } })
+      fireEvent.blur(phoneInput)
+
+      expect(
+        await screen.findByText(
+          '가입 인증을 확인할 수 없어요. 다시 로그인해 주세요.',
+        ),
+      ).toBeVisible()
+      expect(phoneInput).toHaveValue('010-1234-5678')
+      expect(screen.getByRole('button', { name: '인증하기' })).toBeDisabled()
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(mockedRequestOnboarding).not.toHaveBeenCalled()
+    })
+
     const issueChallenge = async () => {
       fillValidProfileFields()
       const verify = screen.getByRole('button', { name: '인증하기' })
@@ -322,7 +343,56 @@ describe('ProfileNewPage', () => {
       },
     )
 
-    it('enables signup only after the server confirms the current number', async () => {
+    it.each([true, false])(
+      'checks mobile web SMS once after the page becomes visible again (received: %s)',
+      async (verified) => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile Safari',
+        )
+        const visibility = vi
+          .spyOn(document, 'visibilityState', 'get')
+          .mockReturnValue('visible')
+        const originalRequest = vi.mocked(request).getMockImplementation()!
+        const confirmations = vi.fn().mockResolvedValue({ verified })
+        vi.mocked(request).mockImplementation((path, options) =>
+          path.endsWith('/phone/confirm')
+            ? confirmations(options?.json)
+            : originalRequest(path, options),
+        )
+        const changeVisibility = (value: DocumentVisibilityState) =>
+          act(() => {
+            visibility.mockReturnValue(value)
+            document.dispatchEvent(new Event('visibilitychange'))
+          })
+
+        renderProfileNewPage()
+        await issueChallenge()
+        changeVisibility('visible')
+        changeVisibility('hidden')
+        expect(confirmations).not.toHaveBeenCalled()
+        changeVisibility('visible')
+        changeVisibility('visible')
+
+        if (verified) {
+          expect(
+            await screen.findByRole('button', { name: '인증완료' }),
+          ).toBeDisabled()
+        } else {
+          expect(
+            await screen.findByRole('button', { name: '다시 확인' }),
+          ).toBeEnabled()
+        }
+        changeVisibility('hidden')
+        changeVisibility('visible')
+        expect(confirmations).toHaveBeenCalledExactlyOnceWith({
+          phone: '01012345678',
+          challengeId: 'test-challenge',
+        })
+        expect(mockedRequestOnboarding).not.toHaveBeenCalled()
+      },
+    )
+
+    it('enables desktop signup only after manual confirmation for the current number', async () => {
       renderProfileNewPage()
       const confirm = await issueChallenge()
       expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
@@ -341,6 +411,11 @@ describe('ProfileNewPage', () => {
       )
       act(() => {
         resumeApp()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get')
+        visibility.mockReturnValue('hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+        visibility.mockReturnValue('visible')
+        document.dispatchEvent(new Event('visibilitychange'))
       })
       expect(request).not.toHaveBeenCalledWith(
         'api/v1/users/onboarding/phone/confirm',
