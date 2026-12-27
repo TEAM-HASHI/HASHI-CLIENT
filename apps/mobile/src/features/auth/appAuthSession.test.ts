@@ -1651,3 +1651,27 @@ it('does not use cached access after logout while checking persisted state', asy
   await logout
   expect(action).not.toHaveBeenCalled()
 })
+
+it('shares the device refresh with the first automatic WebView restore', async () => {
+  const auth = setup()
+  await auth.session.withAccessToken(async () => {})
+  await expect(auth.session.restore()).resolves.toMatchObject({
+    status: 'exchange',
+  })
+  expect(auth.reissue).toHaveBeenCalledTimes(1)
+  expect(auth.issueCode).toHaveBeenCalledExactlyOnceWith(
+    'app-access',
+    'challenge',
+  )
+})
+
+it('rotates again if the WebView rejects the device access token', async () => {
+  const auth = setup()
+  await auth.session.withAccessToken(async () => {})
+  auth.issueCode.mockRejectedValueOnce(new AppSessionExpired())
+  await expect(auth.session.restore()).resolves.toMatchObject({
+    status: 'exchange',
+  })
+  expect(auth.reissue).toHaveBeenCalledTimes(2)
+  expect(auth.issueCode).toHaveBeenCalledTimes(2)
+})

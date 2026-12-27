@@ -145,9 +145,17 @@ const MagazineDetailContent = ({
         <MagazineArticle
           isLiked={query.data.liked}
           likeCount={magazine.likeCount}
-          isLikePending={like.isPending}
+          isLikePending={
+            like.isPending ||
+            (query.data.likeStateUnavailable === true && query.isFetching)
+          }
           magazine={magazine}
           onLikeToggle={handleLikeToggle}
+          onRetryLikeState={
+            query.data.likeStateUnavailable
+              ? () => void query.refetch()
+              : undefined
+          }
         />
 
         <MagazineRestaurantSection

@@ -17,6 +17,12 @@ export const requestLogout = async (): Promise<void> => {
     throw new Error('Invalid API response', { cause })
   }
   if (isErrorResponse(response)) {
+    // The web logout endpoint can reject an invalid or unusable refresh cookie.
+    if (
+      httpResponse.status === 401 &&
+      ['AUTH-001', 'AUTH-002', 'AUTH-003', 'AUTH-004'].includes(response.code)
+    )
+      return
     throw new ApiError(response, httpResponse.status)
   }
   if (!httpResponse.ok) {

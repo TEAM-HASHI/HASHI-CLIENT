@@ -126,6 +126,55 @@ describe('useLogoutMutation', () => {
     expect(onLoggedOut).toHaveBeenCalledOnce()
   })
 
+  it.each(['AUTH-001', 'AUTH-002', 'AUTH-003', 'AUTH-004'])(
+    'clears stale web state on logout when refresh is unavailable (%s)',
+    async (code) => {
+      vi.mocked(apiClient).mockResolvedValue(
+        Response.json(
+          {
+            success: false,
+            code,
+            message: '세션 만료',
+            data: null,
+            timestamp: '2026-12-22',
+            path: '/api/v1/auth/logout',
+          },
+          { status: 401 },
+        ),
+      )
+      const { result, client, onLoggedOut } = setup()
+      await act(async () => {
+        await result.current.mutateAsync()
+      })
+      expect(getAccessToken()).toBeUndefined()
+      expect(client.getQueryCache().getAll()).toHaveLength(0)
+      expect(onLoggedOut).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('keeps the session on an unrecognized logout rejection', async () => {
+    vi.mocked(apiClient).mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          code: 'COMMON-401',
+          message: '인증 필요',
+          data: null,
+          timestamp: '2026-12-22',
+          path: '/api/v1/auth/logout',
+        },
+        { status: 401 },
+      ),
+    )
+    const { result, client, onLoggedOut } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync()).rejects.toThrow()
+    })
+    expect(getAccessToken()).toBe('access-token')
+    expect(client.getQueryData(['my-profile'])).toBeDefined()
+    expect(onLoggedOut).not.toHaveBeenCalled()
+  })
+
   it('preserves session and caches when the server rejects logout', async () => {
     vi.mocked(apiClient).mockResolvedValue(
       new Response(

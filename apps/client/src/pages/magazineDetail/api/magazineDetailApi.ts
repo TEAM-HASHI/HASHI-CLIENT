@@ -1,5 +1,8 @@
-import { request } from '@/shared/api/request'
+import { isNetworkError, isTimeoutError } from 'ky'
+import { checkIsRetryableStatusError } from '@/shared/api/apiError'
+import { refreshExpiringAccessToken, request } from '@/shared/api/request'
 import type { components } from '@/shared/api/generated/openapi'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
 type MagazineDetailSchema = components['schemas']['MagazineDetailResponse']
 
@@ -14,7 +17,7 @@ export type MagazineDetailResponse = MagazineDetailSchema &
       MagazineDetailSchema,
       'title' | 'cardNewsImageUrls' | 'restaurants' | 'hashtags' | 'createdAt'
     >
-  >
+  > & { likeStateUnavailable?: true }
 
 const checkLikeResponse = (
   data: components['schemas']['MagazineLikeResponse'] | null,
@@ -41,14 +44,43 @@ const checkDetailResponse = (
 export const getMagazineDetail = async (
   magazineId: number,
   signal: AbortSignal,
-) => {
+): Promise<MagazineDetailResponse> => {
+  const sessionVersion = getAuthSessionVersion()
+  let likeStateUnavailable = false
+  try {
+    await refreshExpiringAccessToken()
+  } catch (error) {
+    if (
+      getAuthSessionVersion() !== sessionVersion ||
+      (!checkIsRetryableStatusError(error) &&
+        !isNetworkError(error) &&
+        !isTimeoutError(error))
+    ) {
+      throw error
+    }
+    likeStateUnavailable = true
+  }
+
+  signal.throwIfAborted()
+  if (getAuthSessionVersion() !== sessionVersion)
+    throw new Error('Auth session changed before magazine detail request')
+  const options = { signal, cache: 'no-store' } as const
   const data = await request<MagazineDetailSchema>(
     `/api/v1/magazines/${magazineId}`,
-    { signal },
+    {
+      ...options,
+      ...(likeStateUnavailable && {
+        credentials: 'omit',
+        headers: { Authorization: '' },
+        skipTokenReissue: true,
+      }),
+    },
   )
   if (!checkDetailResponse(data, magazineId))
     throw new Error('Invalid magazine detail response')
-  return data
+  if (getAuthSessionVersion() !== sessionVersion)
+    throw new Error('Auth session changed during magazine detail request')
+  return likeStateUnavailable ? { ...data, likeStateUnavailable: true } : data
 }
 
 export const changeMagazineLike = async (

@@ -73,7 +73,9 @@ export const createAppAuthSession = (deps: Dependencies) => {
   let generation = 0
   let restoreAllowed = true
   let refreshForLogout: string | undefined
-  let cachedAccess: { token: string; expiresAt: number } | undefined
+  let cachedAccess:
+    | { token: string; expiresAt: number; fromDeviceRefresh: boolean }
+    | undefined
   let unknownRevocation = false
   let pendingAppleOnboarding:
     | { token: string; resume: AppleOnboardingResume }
@@ -144,7 +146,11 @@ export const createAppAuthSession = (deps: Dependencies) => {
       : { status: 'signed-out' }
   }
 
-  const saveTokens = async (tokens: AppTokens, version: number) => {
+  const saveTokens = async (
+    tokens: AppTokens,
+    version: number,
+    fromDeviceRefresh = false,
+  ) => {
     // Rotation invalidates the persisted token even if SecureStore cannot save its replacement.
     cachedAccess = undefined
     refreshForLogout = tokens.refreshToken
@@ -161,6 +167,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
       cachedAccess = {
         token: tokens.accessToken,
         expiresAt: accessTokenExpiry(tokens.accessToken),
+        fromDeviceRefresh,
       }
     }
     return version === generation
@@ -288,6 +295,22 @@ export const createAppAuthSession = (deps: Dependencies) => {
     }
     if (version !== generation) return { status: 'signed-out' }
     if (refresh === null) return null
+
+    // Device registration may have rotated the session before the WebView loaded.
+    if (
+      mode === 'automatic' &&
+      cachedAccess?.fromDeviceRefresh &&
+      cachedAccess.expiresAt > Date.now() + 30_000
+    ) {
+      cachedAccess.fromDeviceRefresh = false
+      try {
+        return await exchange(cachedAccess.token, version)
+      } catch (error) {
+        if (!isAccessRejected(error)) throw error
+        cachedAccess = undefined
+        if (version !== generation) return { status: 'signed-out' }
+      }
+    }
 
     let tokens: AppTokens | undefined
     if (refresh.trim() && refresh.length <= MAX_REFRESH_LENGTH) {
@@ -437,7 +460,7 @@ export const createAppAuthSession = (deps: Dependencies) => {
           }
           return false
         }
-        if (!(await saveTokens(tokens, version))) return false
+        if (!(await saveTokens(tokens, version, true))) return false
         try {
           await action(tokens.accessToken)
         } catch (error) {
