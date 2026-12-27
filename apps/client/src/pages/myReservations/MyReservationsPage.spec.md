@@ -146,7 +146,7 @@ const reservationStatusLabels = {
 
 진행 중 예약은 예약 확정 전 상태입니다.
 
-`AWAITING_PAYMENT`는 진행 중 탭에서 `입금 대기` 단계와 `입금 안내 보기` 버튼을 표시합니다. 버튼을 누르면 수수료 입금 안내로 이동하고, 뒤로가면 진행 중 목록으로 복귀합니다.
+`AWAITING_PAYMENT`는 진행 중 카드에 수수료 입금 안내 문구와 가운데 `입금 대기` 단계를 표시합니다. 확정 예정일까지 남은 일수는 표시하지 않고, `상세보기`는 일반 예약 상세로 이동합니다.
 
 카드에 표시할 정보:
 
@@ -368,7 +368,7 @@ const reservationStatusMap = {
 type InProgressReservation = MyReservation & {
   requestedAt: string
   progressStep: 'RECEIVED' | 'CONTACTING' | 'AWAITING_PAYMENT'
-  remainingDays: number
+  remainingDays: number | null
 }
 ```
 

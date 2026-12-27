@@ -107,12 +107,13 @@ const renderMyReservationsPage = (
             path={ROUTES.myReservations}
           />
           <Route
-            element={<ReservationDetailBack />}
+            element={
+              <>
+                <ReservationDetailBack />
+                <LocationPath />
+              </>
+            }
             path={ROUTES.reservationDetail}
-          />
-          <Route
-            element={<LocationPath />}
-            path={ROUTES.reservationPaymentInfo}
           />
           <Route
             element={<ReservationDetailBack />}
@@ -200,7 +201,7 @@ describe('MyReservationsPage', () => {
     mockShowToast.mockClear()
   })
 
-  it('shows an awaiting-payment reservation and opens its payment instructions', async () => {
+  it('shows payment guidance on the card but opens regular reservation detail', async () => {
     mockedGetMyReservations.mockResolvedValue({
       reservations: [
         {
@@ -218,16 +219,20 @@ describe('MyReservationsPage', () => {
     const card = await screen.findByRole('article')
     expect(within(card).getByText('스시 하시')).toBeVisible()
     expect(
+      within(card).getByText('수수료를 입금하면 예약이 확정돼요.'),
+    ).toBeVisible()
+    expect(
       within(card)
         .getAllByRole('listitem')
         .map((step) => step.textContent),
     ).toEqual(['예약 접수', '입금 대기', '예약 확정'])
-    fireEvent.click(
-      within(card).getByRole('button', { name: '입금 안내 보기' }),
-    )
+    expect(
+      within(card).queryByText(/안에 예약이 확정될 예정/),
+    ).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '상세보기' }))
 
     expect(screen.getByTestId('location-path')).toHaveTextContent(
-      '/reservations/12/payment',
+      /^\/reservations\/12$/,
     )
   })
 

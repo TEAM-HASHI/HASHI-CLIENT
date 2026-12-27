@@ -13,7 +13,7 @@ type MyReservationBase = {
 export type InProgressReservation = MyReservationBase & {
   status: 'IN_PROGRESS'
   reservedAt: string
-  remainingDays: number
+  remainingDays: number | null
   progressStep: 'RECEIVED' | 'CONTACTING' | 'AWAITING_PAYMENT'
 }
 

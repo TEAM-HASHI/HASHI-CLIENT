@@ -7,10 +7,7 @@ import {
 } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import {
-  getReservationPaymentInfoPath,
-  getRestaurantReviewNewPath,
-} from '@/app/router/routePaths'
+import { getRestaurantReviewNewPath } from '@/app/router/routePaths'
 import { useCancelReservationMutation } from '@/features/reservation'
 import { useMyProfileSummaryQuery } from '@/features/user'
 import {
@@ -98,19 +95,10 @@ export const useMyReservationsPage = () => {
   }
 
   const handleDetailPress = (reservationId: string) => {
-    const reservation = reservationList.reservations.find(
-      (item) => item.reservationId === reservationId,
-    )
-    const isAwaitingPayment =
-      reservation?.status === 'IN_PROGRESS' &&
-      reservation.progressStep === 'AWAITING_PAYMENT'
     reservationList.captureListReturn()
-    navigate(
-      isAwaitingPayment
-        ? getReservationPaymentInfoPath(reservationId)
-        : generatePath(ROUTES.reservationDetail, { reservationId }),
-      { state: { fromReservationList: true } },
-    )
+    navigate(generatePath(ROUTES.reservationDetail, { reservationId }), {
+      state: { fromReservationList: true },
+    })
   }
 
   const handleReviewPress = (reservation: VisitedReservation) => {

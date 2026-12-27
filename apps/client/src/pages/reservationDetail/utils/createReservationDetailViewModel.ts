@@ -51,9 +51,14 @@ const createReservationProgressSteps = (
   reservationDetail: ReservationDetailResponse,
 ): ReservationProgressStep[] => {
   const stepStatuses = getStepStatuses(reservationDetail.reservationStatus)
-  const confirmExpectedDate = formatReservationMonthDay(
-    reservationDetail.confirmExpectedAt,
-  )
+  const isAwaitingPayment =
+    reservationDetail.reservationStatus === 'AWAITING_PAYMENT'
+  const confirmExpectedDate = isAwaitingPayment
+    ? null
+    : formatReservationMonthDay(reservationDetail.confirmExpectedAt)
+  const confirmationDescription = isAwaitingPayment
+    ? '입금 확인 후 예약 결과를 알려드릴게요'
+    : '식당 확인 후 예약 결과를 알려드릴게요'
 
   return [
     {
@@ -66,14 +71,19 @@ const createReservationProgressSteps = (
     },
     {
       id: 'contacting',
-      title: '식당 컨택 중',
-      description: '식당에 예약 가능 여부를 확인하고 있어요',
+      title: isAwaitingPayment ? '입금 대기 중' : '식당 컨택 중',
+      description: isAwaitingPayment
+        ? '수수료 입금 확인을 기다리고 있어요'
+        : '식당에 예약 가능 여부를 확인하고 있어요',
       status: stepStatuses.contacting,
     },
     {
       id: 'confirmed',
       title: '예약 확정',
-      description: '식당 확인 후 예약 결과를 알려드릴게요',
+      description:
+        stepStatuses.confirmed === 'completed'
+          ? '예약이 성공적으로 확정되었어요'
+          : confirmationDescription,
       requestedAt:
         stepStatuses.confirmed === 'pending' && confirmExpectedDate
           ? `예정 ${confirmExpectedDate}`

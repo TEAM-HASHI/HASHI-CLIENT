@@ -47,15 +47,9 @@ const NativeNavigation = () => {
 
 const renderPage = ({
   fromNotifications = false,
-  fromReservationList = false,
   id = '12',
   native = false,
-}: {
-  fromNotifications?: boolean
-  fromReservationList?: boolean
-  id?: string
-  native?: boolean
-} = {}) => {
+}: { fromNotifications?: boolean; id?: string; native?: boolean } = {}) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -67,7 +61,7 @@ const renderPage = ({
     )
     vi.stubGlobal('ReactNativeWebView', { postMessage })
     window.history.replaceState(
-      { idx: fromNotifications || fromReservationList ? 1 : 0 },
+      { idx: fromNotifications ? 1 : 0 },
       '',
       paymentPath,
     )
@@ -78,12 +72,9 @@ const renderPage = ({
       <MemoryRouter
         initialEntries={[
           ...(fromNotifications ? ['/notifications'] : []),
-          ...(fromReservationList
-            ? ['/my-reservations?status=IN_PROGRESS']
-            : []),
           {
             pathname: paymentPath,
-            state: { fromNotifications, fromReservationList },
+            state: fromNotifications ? { fromNotifications: true } : null,
           },
         ]}
       >
@@ -91,7 +82,6 @@ const renderPage = ({
         <Routes>
           <Route path="/" element={<h1>홈</h1>} />
           <Route path="/notifications" element={<h1>알림 목록</h1>} />
-          <Route path="/my-reservations" element={<h1>내 예약 목록</h1>} />
           <Route path="/reservations/:reservationId" element={<Detail />} />
           <Route
             path="/reservations/:reservationId/payment"
@@ -144,33 +134,6 @@ describe('ReservationPaymentInfoPage', () => {
       )
 
       expect(screen.getByRole('heading', { name: expected })).toBeVisible()
-    },
-  )
-
-  it.each([false, true])(
-    '예약 목록에서 진입하면 뒤로가기로 목록에 복귀한다 (앱 뒤로가기: %s)',
-    async (native) => {
-      vi.setSystemTime(new Date(now))
-      vi.mocked(getReservationDetail).mockResolvedValue(reservation)
-      renderPage({ fromReservationList: true, native })
-      await screen.findByText('4,000원')
-
-      if (native) {
-        fireEvent(
-          window,
-          new CustomEvent(NATIVE_NAVIGATION_CHANNEL, {
-            detail: { type: 'back', id: 1, expiresAt: Date.now() + 1_000 },
-          }),
-        )
-      } else {
-        fireEvent.click(
-          screen.getByRole('button', { name: '이전 페이지로 이동' }),
-        )
-      }
-
-      expect(
-        screen.getByRole('heading', { name: '내 예약 목록' }),
-      ).toBeVisible()
     },
   )
 

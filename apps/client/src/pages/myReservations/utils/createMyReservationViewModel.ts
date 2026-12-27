@@ -84,7 +84,10 @@ export const createMyReservationViewModel = (
       ...baseReservation,
       status: 'IN_PROGRESS',
       reservedAt: `${formatReservationDate(reservation.reservedAt) ?? '-'} 방문 예정`,
-      remainingDays: reservation.confirmDDay ?? 0,
+      remainingDays:
+        reservation.reservationStatus === 'AWAITING_PAYMENT'
+          ? null
+          : (reservation.confirmDDay ?? 0),
       progressStep: reservation.reservationStatus,
     }
   }

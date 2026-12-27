@@ -127,7 +127,7 @@ export const InProgressReservationCard = ({
             variant="primary"
             width="full"
           >
-            {isAwaitingPayment ? '입금 안내 보기' : '상세보기'}
+            상세보기
           </Button>
         </div>
       </div>

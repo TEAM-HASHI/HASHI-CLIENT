@@ -63,16 +63,6 @@ const getConnectorClassName = (
   return 'bg-warm-gray-300'
 }
 
-const getStepDescription = (step: ReservationProgressStep) => {
-  if (step.id !== 'confirmed') {
-    return step.description
-  }
-
-  return step.status === 'completed'
-    ? '예약이 성공적으로 확정되었어요'
-    : '식당 확인 후 예약 결과를 알려드릴게요'
-}
-
 const getStepDotClassName = (step: ReservationProgressStep) => {
   if (step.id === 'received' && step.status === 'current') {
     return stepStyleMap.completed.dot
@@ -148,7 +138,7 @@ export const ReservationProgressSection = ({
                   ) : null}
                 </div>
                 <p className={cn('typo-body-8 mt-px', stepStyle.description)}>
-                  {getStepDescription(step)}
+                  {step.description}
                 </p>
               </div>
             </li>

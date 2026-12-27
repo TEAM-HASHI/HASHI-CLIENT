@@ -42,9 +42,7 @@ export const ReservationPaymentInfoPage = () => {
     reservationId === null
       ? null
       : getReservationDetailPath(String(reservationId))
-  const returnsToPrevious =
-    location.state?.fromNotifications === true ||
-    location.state?.fromReservationList === true
+  const fromNotifications = location.state?.fromNotifications === true
   const shouldRedirect = Boolean(
     reservation &&
     (reservation.reservationStatus !== 'AWAITING_PAYMENT' || deadlinePassed),
@@ -57,7 +55,7 @@ export const ReservationPaymentInfoPage = () => {
   }
   useNativeBack(
     returnToDetail,
-    detailPath !== null && !error && !shouldRedirect && !returnsToPrevious,
+    detailPath !== null && !error && !shouldRedirect && !fromNotifications,
     'page',
     true,
   )
@@ -84,7 +82,7 @@ export const ReservationPaymentInfoPage = () => {
             <IconButton
               aria-label="이전 페이지로 이동"
               onClick={() =>
-                returnsToPrevious ? navigate(-1) : returnToDetail()
+                fromNotifications ? navigate(-1) : returnToDetail()
               }
               size="xs"
             >
