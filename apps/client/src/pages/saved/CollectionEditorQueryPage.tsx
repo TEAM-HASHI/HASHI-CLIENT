@@ -51,18 +51,18 @@ export const CollectionEditorQueryPage = () => {
   const sort =
     COLLECTION_SORT_OPTIONS.find((item) => item.value === params.get('sort'))
       ?.value ?? 'latest'
-  const category =
+  const returnCategory =
     COLLECTION_CATEGORY_OPTIONS.find(
       (item) => item.value === params.get('category'),
     )?.value ?? 'all'
   if (!isValidCollectionId(id)) return <Navigate to={ROUTES.saved} replace />
   return (
     <CollectionEditorQuery
-      key={`${id}:${sort}:${category}:${sessionVersion}`}
+      key={`${id}:${sort}:${sessionVersion}`}
       restoreState={initialSessionVersion === sessionVersion}
       collectionId={id}
       sort={sort}
-      category={category}
+      returnCategory={returnCategory}
     />
   )
 }
@@ -70,13 +70,13 @@ export const CollectionEditorQueryPage = () => {
 const CollectionEditorQuery = ({
   collectionId,
   sort,
-  category,
+  returnCategory,
   restoreState,
 }: {
   restoreState: boolean
   collectionId: number
   sort: (typeof COLLECTION_SORT_OPTIONS)[number]['value']
-  category: (typeof COLLECTION_CATEGORY_OPTIONS)[number]['value']
+  returnCategory: (typeof COLLECTION_CATEGORY_OPTIONS)[number]['value']
 }) => {
   const location = useLocation()
   const navigate = useNavigate()
@@ -101,7 +101,7 @@ const CollectionEditorQuery = ({
   const owned = detailQuery.data?.owner === true
   const listQuery = useSavedRestaurantsInfiniteQuery(
     isAuthenticated && owned ? collectionId : null,
-    { sort, category, size: 20 },
+    { sort, size: 20 },
   )
   const restaurants = (listQuery.data?.pages ?? []).flatMap((page) =>
     (page.content ?? []).map(mapSavedRestaurant),
@@ -176,7 +176,10 @@ const CollectionEditorQuery = ({
       navigate(
         {
           pathname: getCollectionDetailPath(String(collectionId)),
-          search: new URLSearchParams({ sort, category }).toString(),
+          search: new URLSearchParams({
+            sort,
+            category: returnCategory,
+          }).toString(),
         },
         { replace: true },
       )

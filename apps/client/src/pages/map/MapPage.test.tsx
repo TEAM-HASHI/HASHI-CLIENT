@@ -733,6 +733,35 @@ describe('MapPage API integration', () => {
       expect(current).toBeLessThan(Number(handle.getAttribute('aria-valuemax')))
     })
   })
+  it('shows a toast for a zero-count cluster without changing the map or querying that region', async () => {
+    const user = userEvent.setup()
+    const source = vi.mocked(getMapRestaurants)
+    vi.mocked(getMapRegions).mockResolvedValue({
+      ...mapRegionsFixture,
+      regions: mapRegionsFixture.regions.map((region) =>
+        region.name === '우에노' ? { ...region, restaurantCount: 0 } : region,
+      ),
+    })
+    render(mapView({ showToasts: true }))
+    await screen.findByRole('list', { name: '식당 검색 결과' })
+    const emptyArea = screen.getByRole('button', { name: '우에노 식당 보기' })
+    const handle = screen.getByRole('slider', { name: '식당 목록 높이 조절' })
+    const panelHeight = handle.getAttribute('aria-valuenow')
+    source.mockClear()
+
+    await user.click(emptyArea)
+
+    expect(
+      await screen.findByText('이 지역에는 아직 등록된 맛집이 없어요.'),
+    ).toBeVisible()
+    expect(emptyArea).toBeVisible()
+    expect(handle).toHaveAttribute('aria-valuenow', panelHeight)
+    expect(source).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: '전체 지역 보기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('keeps an empty region panel collapsed even when expanded by keyboard', async () => {
     const user = userEvent.setup()
     const source = vi.mocked(getMapRestaurants)

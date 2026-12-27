@@ -1,3 +1,4 @@
+import { ToastRegion, toastQueue } from '@hashi/hds-ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   act,
@@ -99,6 +100,7 @@ const setup = (mode: 'save' | 'move') => {
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
+      <ToastRegion />
     </QueryClientProvider>,
   )
   return { user: userEvent.setup(), onClose, onMoved, router, client }
@@ -128,6 +130,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  toastQueue.clear()
   clients.splice(0).forEach((client) => client.clear())
   clearAuthSession()
   observers.clear()
@@ -303,6 +306,7 @@ describe('컬렉션 API 대상 선택·이동', () => {
       restaurantIds: [55],
     })
     expect(onMoved).toHaveBeenCalledExactlyOnceWith([55])
+    expect(await screen.findByText('컬렉션 이동이 완료되었어요.')).toBeVisible()
   })
 
   it('중복 확인 실패는 이동 가능으로 간주하지 않고 서버 409에도 선택과 확인창을 유지한다', async () => {
@@ -340,6 +344,9 @@ describe('컬렉션 API 대상 선택·이동', () => {
     )
     expect(onClose).not.toHaveBeenCalled()
     expect(onMoved).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText('컬렉션 이동이 완료되었어요.'),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '대상' })).toHaveAttribute(
       'aria-checked',
       'true',

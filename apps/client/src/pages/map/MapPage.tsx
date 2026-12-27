@@ -51,6 +51,14 @@ import {
   getCollectionSaveState,
 } from '@/features/collection/utils/collectionNavigation'
 
+const emptyRegionMessage = '이 지역에는 아직 등록된 맛집이 없어요.'
+
+const showMapWarning = (message: string) =>
+  showToast({
+    icon: <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
+    children: message,
+  })
+
 export const MapPage = () => {
   const location = useLocation()
   const version = useCollectionSessionVersion()
@@ -266,20 +274,12 @@ const MapMainPage = () => {
     lastEmptyEvent.current = state.emptyEvent.id
     const isRegion = state.emptyEvent.kind === 'region'
     setStage(isRegion ? 'collapsed' : 'normal')
-    showToast({
-      icon: <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
-      children: isRegion
-        ? '이 지역에는 아직 등록된 맛집이 없어요.'
-        : '조건에 맞는 맛집이 없어요.',
-    })
+    showMapWarning(isRegion ? emptyRegionMessage : '조건에 맞는 맛집이 없어요.')
   }, [state.emptyEvent])
   useEffect(() => {
     if (!state.notice || lastNotice.current === state.notice.id) return
     lastNotice.current = state.notice.id
-    showToast({
-      icon: <WarningToastBridgeIcon bridgeId="map-toast-warning" />,
-      children: state.notice.message,
-    })
+    showMapWarning(state.notice.message)
   }, [state.notice])
   useLayoutEffect(() => {
     if (restoreSortFocus.current && sortTriggerRef.current) {
@@ -363,6 +363,14 @@ const MapMainPage = () => {
   const handleConditionsChange = (patch: Partial<MapConditions>) => {
     state.handleConditionsChange(patch)
     setStage('normal')
+  }
+  const handleSelectArea = (areaCode: string) => {
+    const area = state.areas.find(({ code }) => code === areaCode)
+    if (area?.restaurantCount === 0) {
+      showMapWarning(emptyRegionMessage)
+      return
+    }
+    handleConditionsChange({ areaCode })
   }
   const handleSelect = (id: string) => {
     if (savedCollectionsOpen) setSavedCollectionsVisible(false)
@@ -462,7 +470,7 @@ const MapMainPage = () => {
                       : height
               }
               onSelectRestaurant={handleSelect}
-              onSelectArea={(areaCode) => handleConditionsChange({ areaCode })}
+              onSelectArea={handleSelectArea}
               onResetArea={handleReset}
               onSaved={openSavedCollections}
               savedOpen={savedCollectionsOpen}

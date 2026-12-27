@@ -25,7 +25,15 @@ import {
   createMemoryRouter,
   type Location,
 } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import { getReservationDetail } from '@/features/reservation/api/getReservationDetail'
 import { requestLogout } from '@/features/auth/api/logout'
@@ -605,6 +613,11 @@ describe('appRoutes', () => {
           name: '다음 페이지 식당 컬렉션 지도 핀',
         }),
       ).toBeVisible()
+      expect(showToast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+        }),
+      )
       expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute(
         'aria-current',
         'page',
@@ -633,6 +646,29 @@ describe('appRoutes', () => {
       historyState.mockRestore()
       rect.mockRestore()
     }
+  })
+
+  it('저장한 식당에 표시할 좌표가 없으면 목록은 유지하고 토스트를 한 번 표시한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute('/saved/collections/8')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '지도로 보기' }))
+
+    expect(router.state.location.pathname).toBe('/map')
+    const panel = await screen.findByRole('region', {
+      name: '저장 컬렉션 패널',
+    })
+    expect(await within(panel).findByText('서버 식당')).toBeVisible()
+    expect(getCollectionMapMarkers).toHaveBeenCalledWith(
+      8,
+      expect.any(AbortSignal),
+    )
+    expect(screen.queryByRole('button', { name: /컬렉션 지도 핀/ })).toBeNull()
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({
+        children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+      }),
+    )
   })
 
   it('식당 상세의 컬렉션 저장 진입 상태를 기존 API 선택창에 연결한다', async () => {
@@ -1148,6 +1184,94 @@ describe('appRoutes', () => {
     expect(router.state.location.pathname).toBe('/saved')
     expect(updateCollection).not.toHaveBeenCalled()
   })
+
+  it.each(['detail', 'map'] as const)(
+    '카페로 필터된 %s에서 편집하면 전체 식당을 보고 종료 시 필터와 정렬을 유지한다',
+    async (entry) => {
+      if (entry === 'map') {
+        const rect = vi
+          .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue(new DOMRect(0, 0, 393, 768))
+        onTestFinished(() => {
+          rect.mockRestore()
+        })
+      }
+      setAccessToken('test-session')
+      const filteredList = vi.mocked(getSavedRestaurants)
+      filteredList.mockImplementation(async (_id, params) => ({
+        content:
+          params?.placeType === 'cafe'
+            ? []
+            : [
+                { restaurantId: 55, name: '도쿄 식당' },
+                { restaurantId: 56, name: '도쿄 주점' },
+              ],
+        hasNext: false,
+      }))
+      vi.mocked(getCollectionMapMarkers).mockResolvedValue([
+        {
+          id: '55',
+          name: '도쿄 식당',
+          category: 'restaurant',
+          position: { lat: 35.6, lng: 139.7 },
+          validUntil: '2099-01-01T00:00:00Z',
+          attributions: [],
+        },
+      ])
+      const { router } = await renderRoute(
+        '/saved/collections/8?sort=rating&category=cafe',
+      )
+      const user = userEvent.setup()
+      if (entry === 'map') {
+        await user.click(
+          await screen.findByRole('button', { name: '지도로 보기' }),
+        )
+        await screen.findByRole('region', { name: '저장 컬렉션 패널' })
+        expect(
+          await screen.findByRole('button', {
+            name: '도쿄 식당 컬렉션 지도 핀',
+          }),
+        ).toBeVisible()
+      }
+      expect(
+        await screen.findByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).toBeVisible()
+      expect(screen.queryByText('도쿄 식당')).not.toBeInTheDocument()
+      const { key, pathname, search, state } = router.state.location
+      filteredList.mockClear()
+
+      await user.click(
+        await screen.findByRole('button', { name: '컬렉션 더보기' }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: '편집하기' }))
+      expect(
+        await screen.findByRole('checkbox', { name: '도쿄 식당 선택' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('checkbox', { name: '도쿄 주점 선택' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).not.toBeInTheDocument()
+      expect(filteredList).toHaveBeenCalledWith(
+        8,
+        { sort: 'rating', size: 20 },
+        expect.any(AbortSignal),
+      )
+
+      await user.click(screen.getByRole('button', { name: '편집 종료' }))
+      expect(router.state.location).toMatchObject({
+        key,
+        pathname,
+        search,
+        state,
+      })
+      await screen.findByText('카페')
+      expect(screen.getByText('별점순')).toBeVisible()
+      expect(screen.getByText('카페')).toBeVisible()
+      expect(screen.queryByText('도쿄 식당')).not.toBeInTheDocument()
+    },
+  )
 
   it('API 식당 편집에서 이동을 취소하고 종료하면 원래 상세로 복귀하고 앞으로가기에서 선택을 초기화한다', async () => {
     setAccessToken('test-session')

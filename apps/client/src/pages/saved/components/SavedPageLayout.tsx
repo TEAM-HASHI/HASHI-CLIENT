@@ -41,6 +41,7 @@ type SavedPageLayoutProps = {
   onCreate?: () => void
   scrollRef?: Ref<HTMLDivElement>
   scrollKey: string
+  emptyState?: ReactNode
   children: ReactNode
   embedded?: boolean
 }
@@ -58,6 +59,7 @@ export const SavedPageLayout = ({
   onCreate,
   scrollRef,
   scrollKey,
+  emptyState,
   children,
   embedded = false,
 }: SavedPageLayoutProps) => (
@@ -161,13 +163,17 @@ export const SavedPageLayout = ({
       key={scrollKey}
       aria-label={detail ? '저장 식당 목록' : '컬렉션 목록'}
       tabIndex={0}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+      className={cn(
+        'min-h-0 flex-1 overflow-y-auto overscroll-y-contain',
+        !!emptyState && 'flex flex-col',
+      )}
     >
       {!panelHeader && detail && description && (
         <p className="typo-body-6 text-cool-gray-400 px-5 pt-2 pb-2 leading-[1.36] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
           {description}
         </p>
       )}
+      {emptyState}
       {children}
     </section>
   </div>

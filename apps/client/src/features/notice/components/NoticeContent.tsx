@@ -54,7 +54,7 @@ export const NoticeContent = ({
   body,
   onInternalNavigate,
 }: NoticeContentProps) => (
-  <div className="typo-caption-2 leading-normal break-keep whitespace-pre-wrap text-black">
+  <div className="typo-body-6 break-keep whitespace-pre-wrap text-black">
     {body.map((block, index) => {
       if (block.type === 'PARAGRAPH') {
         return (
