@@ -38,6 +38,9 @@ export const InProgressReservationCard = ({
         <ReservationIcon className="text-primary-200 size-4 shrink-0" />
         {isAwaitingPayment ? (
           <span>수수료를 입금하면 예약이 확정돼요.</span>
+        ) : reservation.remainingDays !== null &&
+          reservation.remainingDays < 0 ? (
+          <span>예약 확인이 지연되고 있어요</span>
         ) : (
           <span>
             <strong className="typo-sub-header-3 text-error">

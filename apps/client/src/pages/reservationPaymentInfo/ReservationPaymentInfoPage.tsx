@@ -70,6 +70,15 @@ export const ReservationPaymentInfoPage = () => {
 
   if (error) throw error
 
+  if (reservation?.reservationStatus === 'CANCELED') {
+    return (
+      <Navigate
+        to={{ pathname: ROUTES.myReservations, search: '?status=CANCELED' }}
+        replace
+      />
+    )
+  }
+
   if (shouldRedirect) {
     return <Navigate to={detailPath} replace state={location.state} />
   }

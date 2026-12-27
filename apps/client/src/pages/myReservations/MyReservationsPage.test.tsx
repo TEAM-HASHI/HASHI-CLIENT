@@ -236,6 +236,37 @@ describe('MyReservationsPage', () => {
     )
   })
 
+  it.each([-2, 0, 3])(
+    'uses the delayed message only for a negative confirmation D-day (%s)',
+    async (confirmDDay) => {
+      mockedGetMyReservations.mockResolvedValue({
+        reservations: [
+          {
+            reservationId: 12,
+            restaurantName: '스시 하시',
+            reservationStatus: 'CONTACTING',
+            confirmDDay,
+          },
+        ],
+        hasNext: false,
+        totalCount: 1,
+      })
+      renderMyReservationsPage()
+
+      const card = within(await screen.findByRole('article'))
+      const delayed = '예약 확인이 지연되고 있어요'
+      if (confirmDDay < 0) {
+        expect(card.getByText(delayed)).toBeVisible()
+        expect(
+          card.queryByText(/안에 예약이 확정될 예정/),
+        ).not.toBeInTheDocument()
+      } else {
+        expect(card.getByText(`${confirmDDay}일`)).toBeVisible()
+        expect(card.queryByText(delayed)).not.toBeInTheDocument()
+      }
+    },
+  )
+
   it('shows both failed and canceled reservations with distinct status labels', async () => {
     mockedGetMyReservations.mockResolvedValue({
       reservations: [
