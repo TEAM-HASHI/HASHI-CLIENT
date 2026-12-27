@@ -24,6 +24,7 @@ import {
 
 import { ROUTES } from '@/app/router/path'
 import {
+  getCanceledReservationsPath,
   getReservationAlternativesPath,
   getReservationDetailPath,
   getReservationFailurePath,
@@ -183,10 +184,7 @@ const NotificationsContent = () => {
         navigate(ROUTES.mypage, { state })
         break
       case 'canceledReservations':
-        navigate(
-          { pathname: ROUTES.myReservations, search: '?status=CANCELED' },
-          { state },
-        )
+        navigate(getCanceledReservationsPath(), { state })
         break
       case 'paymentInfo':
         navigate(getReservationPaymentInfoPath(destination.reservationId), {

@@ -49,10 +49,10 @@ const getConnectorClassName = (
   step: ReservationProgressStep,
   nextStep: ReservationProgressStep,
 ) => {
-  const isContactingCurrentStep =
+  const isMiddleStepCurrent =
     nextStep.id === 'contacting' && nextStep.status === 'current'
 
-  if (step.status === 'completed' && isContactingCurrentStep) {
+  if (step.status === 'completed' && isMiddleStepCurrent) {
     return 'bg-gradient-to-b from-cool-gray-900 to-primary-400'
   }
 
@@ -89,7 +89,7 @@ export const ReservationProgressSection = ({
         {steps.map((step, index) => {
           const nextStep = steps[index + 1]
           const stepStyle = stepStyleMap[step.status]
-          const isContactingCurrentStep =
+          const isMiddleStepCurrent =
             step.id === 'contacting' && step.status === 'current'
 
           return (
@@ -112,7 +112,7 @@ export const ReservationProgressSection = ({
                 className={cn(
                   'z-raised relative size-3.5 shrink-0 rounded-full',
                   getStepDotClassName(step),
-                  isContactingCurrentStep &&
+                  isMiddleStepCurrent &&
                     'text-primary-400 animate-reservation-progress-dot',
                 )}
                 data-testid={`reservation-progress-dot-${step.id}`}

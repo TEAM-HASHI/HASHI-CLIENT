@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 
-import { ROUTES } from '@/app/router/path'
+import { getCanceledReservationsPath } from '@/app/router/routePaths'
 import { useCancelReservationMutation } from '@/features/reservation'
 import { reservationDetailQueryKey } from '@/features/reservation/queries/useReservationDetailQuery'
 
@@ -64,7 +64,7 @@ export const useReservationDetailCancellation = (
       await cancelReservationMutation.mutateAsync(reservationId)
 
       setIsCancelDialogOpen(false)
-      navigate(`${ROUTES.myReservations}?status=CANCELED`)
+      navigate(getCanceledReservationsPath())
     } catch {
       // 실패 toast는 공통 mutation error handler에서 처리합니다.
     } finally {
