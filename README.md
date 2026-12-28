@@ -26,11 +26,11 @@
   <table>
     <thead>
       <tr>
-        <th>백지연</th>
-        <th>김충영</th>
-        <th>민경빈</th>
-        <th>송민서</th>
-        <th>황유림</th>
+        <th width="20%">백지연</th>
+        <th width="20%">김충영</th>
+        <th width="20%">민경빈</th>
+        <th width="20%">송민서</th>
+        <th width="20%">황유림</th>
       </tr>
     </thead>
     <tbody>
@@ -53,19 +53,19 @@
       </tr>
       <tr align="center">
         <td>
-          <a href="https://github.com/jyeon03" target="_blank">@jyeon03</a>
+          <a href="https://github.com/jyeon03" target="_blank">@&#8203;jy&#8203;eo&#8203;n0&#8203;3</a>
         </td>
         <td>
-          <a href="https://github.com/chungyo" target="_blank">@chungyo</a>
+          <a href="https://github.com/chungyo" target="_blank">@&#8203;ch&#8203;un&#8203;gy&#8203;o</a>
         </td>
         <td>
-          <a href="https://github.com/gyeongbibin" target="_blank">@gyeongbibin</a>
+          <a href="https://github.com/gyeongbibin" target="_blank">@&#8203;gy&#8203;eo&#8203;ng&#8203;bi&#8203;bi&#8203;n</a>
         </td>
         <td>
-          <a href="https://github.com/MinseoSONG" target="_blank">@MinseoSONG</a>
+          <a href="https://github.com/MinseoSONG" target="_blank">@&#8203;Mi&#8203;ns&#8203;eo&#8203;SO&#8203;NG</a>
         </td>
         <td>
-          <a href="https://github.com/yurimidaH" target="_blank">@yurimidaH</a>
+          <a href="https://github.com/yurimidaH" target="_blank">@&#8203;yu&#8203;ri&#8203;mi&#8203;da&#8203;H</a>
         </td>
       </tr>
     </tbody>
