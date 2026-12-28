@@ -207,9 +207,7 @@ export const AuthSessionRestoreGate = ({
   if (restoreError) throw restoreError
 
   if (!shouldRenderChildren) {
-    return isHashiApp() ? (
-      <LoadingScreen message="로그인 상태를 확인하고 있어요" />
-    ) : null
+    return <LoadingScreen message="로그인 상태를 확인하고 있어요" />
   }
 
   return children

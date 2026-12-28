@@ -296,7 +296,7 @@ describe('AuthSessionRestoreGate', () => {
     },
   )
 
-  it('restores access token before rendering children', async () => {
+  it('shows web loading while restoring access, then renders children', async () => {
     mockedRequestTokenReissue.mockResolvedValue({
       accessToken: 'restored-access-token',
     })
@@ -308,9 +308,9 @@ describe('AuthSessionRestoreGate', () => {
     )
 
     expect(screen.queryByText('앱 화면')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('로그인 상태를 확인하고 있어요'),
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '로그인 상태를 확인하고 있어요',
+    )
 
     await waitFor(() => {
       expect(screen.getByText('앱 화면')).toBeInTheDocument()
@@ -318,6 +318,7 @@ describe('AuthSessionRestoreGate', () => {
     expect(mockedRequestTokenReissue).toHaveBeenCalledTimes(1)
     expect(mockedGetAuthMe).toHaveBeenCalledWith('restored-access-token')
     expect(getAccessToken()).toBe('restored-access-token')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('renders children as unauthenticated when token restore fails', async () => {
