@@ -59,19 +59,25 @@ it('separates drafts by admin and registration type and clears on success', asyn
   act(() => window.dispatchEvent(new Event('pagehide')))
   await waitFor(() =>
     expect(registrationStore.write).toHaveBeenCalledWith(
-      'v1:magazine:one',
+      'fileKey-v1:magazine:one',
       expect.objectContaining({ form: options.form }),
     ),
   )
   act(() => first.result.current.success())
   first.unmount()
-  expect(registrationStore.remove).toHaveBeenCalledWith('v1:magazine:one')
+  expect(registrationStore.remove).toHaveBeenCalledWith(
+    'fileKey-v1:magazine:one',
+    'v1:magazine:one',
+  )
   expect(registrationStore.write).toHaveBeenCalledTimes(1)
   login('two')
   const second = renderHook(() =>
     useRegistrationDraft({ ...options, kind: 'restaurant', changed: false }),
   )
   await waitFor(() => expect(second.result.current.blocked).toBe(false))
+  expect(registrationStore.read).toHaveBeenCalledWith(
+    'fileKey-v1:restaurant:two',
+  )
   expect(registrationStore.read).toHaveBeenLastCalledWith('v1:restaurant:two')
 })
 it('does not overwrite a saved draft before the user chooses to resume', async () => {
@@ -92,7 +98,26 @@ it('does not overwrite a saved draft before the user chooses to resume', async (
   expect(screen.getByRole('textbox')).toBeVisible()
   expect(screen.getByRole('button', { name: '등록' })).toBeVisible()
   expect(options.restore).toHaveBeenCalledWith(data)
+  expect(registrationStore.read).toHaveBeenCalledExactlyOnceWith(
+    'fileKey-v1:magazine:one',
+  )
   expect(registrationStore.write).not.toHaveBeenCalled()
+})
+
+it('resumes an older asset-ID draft when there is no production draft', async () => {
+  const data = {
+    form: { title: 'asset ID 초안' },
+    title: 'asset ID 초안',
+    step: 0,
+    savedAt: 123,
+    hadLocation: false,
+  }
+  vi.mocked(registrationStore.read)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(data)
+  render(<Editor />)
+  await userEvent.click(await screen.findByText('이어서 작성'))
+  expect(options.restore).toHaveBeenCalledWith(data)
 })
 it('keeps the editor open when saving fails', async () => {
   vi.mocked(registrationStore.write).mockRejectedValue(new Error('quota'))

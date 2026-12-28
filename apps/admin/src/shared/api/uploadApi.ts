@@ -12,6 +12,10 @@ export interface UploadedImage {
   fileName: string
 }
 
+export type RegistrationImage =
+  | (UploadedImage & { fileKey?: never })
+  | (Omit<UploadedImage, 'assetId'> & { fileKey: string; assetId?: never })
+
 const readPreview = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()

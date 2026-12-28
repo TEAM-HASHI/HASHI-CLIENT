@@ -63,6 +63,34 @@ describe('magazineForm', () => {
     })
   })
 
+  it('submits restored production photo keys alongside newly uploaded assets', () => {
+    const legacy = {
+      fileKey: 'magazines/legacy.webp',
+      fileUrl: 'https://cdn.example/legacy.webp',
+      fileName: 'legacy.webp',
+    }
+    const form = {
+      ...createMagazineForm(),
+      title: '저장해 둔 글',
+      banner: legacy,
+      thumbnail: uploadedThumbnail,
+      instagramRedirectUrl: 'https://instagram.com/p/hashi',
+      cardNews: [uploadedBanner, legacy],
+    }
+
+    expect(validateMagazineForm(form, 'create', new Set())).toEqual({})
+    const body = toCreateMagazineBody(form)
+    expect(body).toMatchObject({
+      bannerKey: 'magazines/legacy.webp',
+      thumbnailImageAssetId: uploadedThumbnail.assetId,
+      cardNews: [
+        { imageAssetId: uploadedBanner.assetId },
+        { imageKey: 'magazines/legacy.webp' },
+      ],
+    })
+    expect(body).not.toHaveProperty('bannerImageAssetId')
+  })
+
   it('omits untouched fields and banner from update', () => {
     const form = createMagazineForm()
     form.title = '새 제목'

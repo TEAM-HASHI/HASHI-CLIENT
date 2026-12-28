@@ -38,5 +38,9 @@ export const registrationStore = {
     transact((store) => store.get(key)),
   write: <T>(key: string, data: SavedRegistration<T>) =>
     transact((store) => store.put(data, key)),
-  remove: (key: string) => transact((store) => store.delete(key)),
+  remove: (key: string, previousKey?: string) =>
+    transact((store) => {
+      if (previousKey) store.delete(previousKey)
+      return store.delete(key)
+    }),
 }

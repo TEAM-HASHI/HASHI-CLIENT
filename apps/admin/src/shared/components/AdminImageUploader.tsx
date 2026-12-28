@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import type { UploadedImage, UploadUsage } from '@/shared/api/uploadApi'
+import type {
+  RegistrationImage,
+  UploadedImage,
+  UploadUsage,
+} from '@/shared/api/uploadApi'
 import {
   useAdminImageUpload,
   type AdminImageUploadStatus,
@@ -14,14 +18,14 @@ export interface ImagePreviewFrame {
 interface AdminImageUploaderProps {
   label: string
   usage: UploadUsage
-  value: UploadedImage[]
+  value: RegistrationImage[]
   /** 앱에서 실제로 잘려 보이는 비율. 첫 번째는 크게, 나머지는 작은 썸네일로 보여준다. */
   previewFrames: readonly [ImagePreviewFrame, ...ImagePreviewFrame[]]
   multiple?: boolean
   preserveOrder?: boolean
   maxFiles?: number
   representativeLabel?: boolean
-  onChange: (value: UploadedImage[]) => void
+  onChange: (value: RegistrationImage[]) => void
   onStatusChange?: (status: AdminImageUploadStatus) => void
 }
 
@@ -52,7 +56,8 @@ export const AdminImageUploader = ({
       const index = preserveOrder
         ? nextValue.findIndex(
             (image) =>
-              (uploadOrders.current.get(image.assetId) ?? -Infinity) > order,
+              (uploadOrders.current.get(image.assetId ?? image.fileKey) ??
+                -Infinity) > order,
           )
         : -1
       nextValue.splice(index < 0 ? nextValue.length : index, 0, uploaded)
@@ -129,7 +134,7 @@ export const AdminImageUploader = ({
         <ul className="grid gap-3 sm:grid-cols-2">
           {value.map((image, index) => (
             <li
-              key={image.assetId}
+              key={image.assetId ?? image.fileKey}
               className="border-cool-gray-100 overflow-hidden rounded-lg border bg-white"
             >
               <div
