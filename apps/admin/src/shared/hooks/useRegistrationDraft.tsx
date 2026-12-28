@@ -34,10 +34,15 @@ export function useRegistrationDraft<T>({
   restore,
   close,
 }: Options<T>) {
-  const [key] = useState(() => {
+  const [keys] = useState(() => {
     const id = getAdminSession()?.loginId
-    return create && id ? 'v1:' + kind + ':' + id : null
+    if (!create || !id) return null
+    return {
+      production: `fileKey-v1:${kind}:${id}`,
+      previous: `v1:${kind}:${id}`,
+    }
   })
+  const key = keys?.production
   const [loading, setLoading] = useState(!!key)
   const [existing, setExisting] = useState<SavedRegistration<T>>()
   const [confirm, setConfirm] = useState(false)
@@ -52,10 +57,11 @@ export function useRegistrationDraft<T>({
   const blocked = loading || !!existing || busy || pending || confirm
 
   useEffect(() => {
-    if (!key) return
+    if (!keys) return
     let live = true
     registrationStore
-      .read<T>(key)
+      .read<T>(keys.production)
+      .then((data) => data ?? registrationStore.read<T>(keys.previous))
       .then((data) => {
         if (live) setExisting(data)
       })
@@ -68,7 +74,7 @@ export function useRegistrationDraft<T>({
     return () => {
       live = false
     }
-  }, [key])
+  }, [keys])
 
   const save = async () => {
     if (!key) return false
@@ -132,7 +138,7 @@ export function useRegistrationDraft<T>({
   const remove = async () => {
     queued.current = null
     revision.current++
-    if (key) await registrationStore.remove(key)
+    if (keys) await registrationStore.remove(keys.production, keys.previous)
   }
   const success = () => {
     void remove().catch(() =>

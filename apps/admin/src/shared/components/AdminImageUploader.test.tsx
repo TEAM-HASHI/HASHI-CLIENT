@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { uploadApi, type UploadedImage } from '@/shared/api/uploadApi'
+import {
+  uploadApi,
+  type RegistrationImage,
+  type UploadedImage,
+} from '@/shared/api/uploadApi'
 import { AdminImageUploader } from '@/shared/components/AdminImageUploader'
 
 vi.mock('@/shared/api/uploadApi', () => ({
@@ -15,7 +19,7 @@ const Harness = ({
   preserveOrder?: boolean
   maxFiles?: number
 }) => {
-  const [value, setValue] = useState<UploadedImage[]>([])
+  const [value, setValue] = useState<RegistrationImage[]>([])
   return (
     <AdminImageUploader
       label="식당 이미지"

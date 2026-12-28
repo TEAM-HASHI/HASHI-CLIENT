@@ -61,7 +61,7 @@
 
 ## Restaurant Write Rules
 
-- create required scalar와 imageAssetIds/hashtags 최소 1개, 7개 businessHours를 검증합니다.
+- create required scalar와 식당 사진·hashtags 최소 1개, 7개 businessHours를 검증합니다. 사진 목록은 이전에 업로드한 imageKeys 또는 새 imageAssetIds 중 하나만 전송합니다.
 - menu는 name, description, priceCurrency, priceAmount, main을 완전한 값으로 직렬화합니다.
 - 휴무일은 `{ dayOfWeek, closed: true }`만 전송합니다.
 - open/close 순서, paired break, break 범위를 검증합니다.

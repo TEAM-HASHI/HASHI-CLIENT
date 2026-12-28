@@ -145,7 +145,7 @@ export const RestaurantFormDrawer = ({
         ? form !== initial || step > 0
         : dirtyFields.size > 0 || Object.values(replacements).some(Boolean),
     restore: (data) => {
-      setForm(data.form)
+      setForm({ ...data.form, existingImages: data.form.existingImages ?? [] })
       setStep(data.hadLocation ? 0 : data.step)
     },
     close: onClose,

@@ -4,7 +4,7 @@ import type {
   CreateRestaurantBody,
   UpdateRestaurantBody,
 } from '@/shared/api/restaurantApi'
-import type { UploadedImage } from '@/shared/api/uploadApi'
+import type { RegistrationImage } from '@/shared/api/uploadApi'
 
 type BusinessHourBody = CreateRestaurantBody['businessHours'][number]
 type DayOfWeek = BusinessHourBody['dayOfWeek']
@@ -23,7 +23,7 @@ export interface RestaurantMenuForm {
   menuId?: number
   name: string
   description: string
-  image: UploadedImage | null
+  image: RegistrationImage | null
   existingImageUrl: string | null
   existingImageAssetId?: string
   priceCurrency: string
@@ -47,11 +47,11 @@ export interface RestaurantScalarFields {
 }
 
 export interface RestaurantFormState extends RestaurantScalarFields {
-  images: UploadedImage[]
+  images: RegistrationImage[]
   existingImages: {
     restaurantImageId?: number
     sourceUrl: string | null
-    replacement?: UploadedImage
+    replacement?: RegistrationImage
     removed?: boolean
   }[]
   menus: RestaurantMenuForm[]
@@ -223,6 +223,7 @@ const menuImageReference = (
   menu: RestaurantMenuForm,
   keepExistingIds: boolean,
 ) => {
+  if (menu.image?.fileKey) return { imageKey: menu.image.fileKey }
   const assetId =
     menu.image?.assetId ?? (keepExistingIds ? menu.existingImageAssetId : null)
   return assetId ? { imageAssetId: assetId } : {}
@@ -234,12 +235,16 @@ const serializeRestaurantImages = (
   ...form.existingImages
     .filter((photo) => !photo.removed)
     .map((photo) => {
-      if (photo.replacement) return { imageAssetId: photo.replacement.assetId }
+      if (photo.replacement?.assetId)
+        return { imageAssetId: photo.replacement.assetId }
       if (photo.restaurantImageId == null)
         throw new Error('기존 식당 사진의 ID가 없어 유지할 수 없어요.')
       return { restaurantImageId: photo.restaurantImageId }
     }),
-  ...form.images.map(({ assetId }) => ({ imageAssetId: assetId })),
+  ...form.images.map(({ assetId }) => {
+    if (!assetId) throw new Error(legacyRestaurantImageMessage)
+    return { imageAssetId: assetId }
+  }),
 ]
 
 export const parseRestaurantHashtags = (value: string): string[] =>
@@ -247,6 +252,24 @@ export const parseRestaurantHashtags = (value: string): string[] =>
     .split(',')
     .map((hashtag) => hashtag.trim())
     .filter(Boolean)
+
+const legacyRestaurantImageMessage =
+  '임시저장된 식당 사진과 새로 올린 사진을 함께 등록할 수 없어요. 새 사진을 쓰려면 이전 사진을 모두 교체해주세요.'
+
+const hasMixedRestaurantImages = (images: RegistrationImage[]) =>
+  images.some(({ fileKey }) => fileKey != null) &&
+  images.some(({ assetId }) => assetId != null)
+
+const createRestaurantImageFields = (images: RegistrationImage[]) => {
+  if (hasMixedRestaurantImages(images))
+    throw new Error(legacyRestaurantImageMessage)
+
+  const imageKeys = images.flatMap(({ fileKey }) => (fileKey ? [fileKey] : []))
+  if (imageKeys.length > 0) return { imageKeys }
+  return {
+    imageAssetIds: images.flatMap(({ assetId }) => (assetId ? [assetId] : [])),
+  }
+}
 
 export const toCreateRestaurantBody = (
   form: RestaurantFormState,
@@ -263,7 +286,7 @@ export const toCreateRestaurantBody = (
   priceCurrency: form.priceCurrency,
   minPrice: parseMoney(form.minPrice, '최소 가격'),
   maxPrice: parseMoney(form.maxPrice, '최대 가격'),
-  imageAssetIds: form.images.map(({ assetId }) => assetId),
+  ...createRestaurantImageFields(form.images),
   menus: serializeMenus(form.menus),
   hashtags: parseRestaurantHashtags(form.hashtags),
   curationTypes: form.curationTypes,
@@ -429,7 +452,9 @@ export const validateRestaurantForm = (
   }
 
   const retainedImages = form.existingImages.filter((photo) => !photo.removed)
-  if (
+  if (mode === 'create' && hasMixedRestaurantImages(form.images)) {
+    errors.images = legacyRestaurantImageMessage
+  } else if (
     (mode === 'create' || replacements.images) &&
     form.images.length + retainedImages.length === 0
   ) {

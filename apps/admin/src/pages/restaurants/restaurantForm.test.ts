@@ -137,6 +137,60 @@ describe('restaurant form serializers', () => {
     })
   })
 
+  it('submits restored production photo keys without treating them as asset IDs', () => {
+    const form = createValidForm()
+    const image = {
+      fileKey: 'restaurants/legacy.webp',
+      fileUrl: 'https://cdn.example/legacy.webp',
+      fileName: 'legacy.webp',
+    }
+    form.images = [image]
+    form.menus = [
+      {
+        name: '스시',
+        description: '오늘의 메뉴',
+        image,
+        existingImageUrl: null,
+        priceCurrency: 'JPY',
+        priceAmount: '1000',
+        main: true,
+      },
+    ]
+
+    expect(
+      validateRestaurantForm(form, 'create', replacements, {
+        pendingCount: 0,
+        failedCount: 0,
+      }).images,
+    ).toBeUndefined()
+    const body = toCreateRestaurantBody(form)
+    expect(body.imageKeys).toEqual(['restaurants/legacy.webp'])
+    expect(body).not.toHaveProperty('imageAssetIds')
+    expect(body.menus?.[0]).toHaveProperty(
+      'imageKey',
+      'restaurants/legacy.webp',
+    )
+    expect(body.menus?.[0]).not.toHaveProperty('imageAssetId')
+  })
+
+  it('blocks a mixed legacy and asset photo list without losing either image', () => {
+    const form = createValidForm()
+    form.images.push({
+      fileKey: 'restaurants/legacy.webp',
+      fileUrl: 'https://cdn.example/legacy.webp',
+      fileName: 'legacy.webp',
+    })
+
+    expect(
+      validateRestaurantForm(form, 'create', replacements, {
+        pendingCount: 0,
+        failedCount: 0,
+      }).images,
+    ).toContain('이전 사진을 모두 교체')
+    expect(() => toCreateRestaurantBody(form)).toThrow('이전 사진을 모두 교체')
+    expect(form.images).toHaveLength(2)
+  })
+
   it('serializes comma-separated hashtags as separate trimmed values', () => {
     const form = createValidForm()
     form.hashtags = ' 스시, , 현지인맛집, '
