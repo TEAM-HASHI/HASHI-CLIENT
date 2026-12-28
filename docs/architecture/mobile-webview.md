@@ -5,7 +5,7 @@ HASHI Mobile (`apps/mobile`)은 Expo 기반 iOS/Android 앱입니다. 단일 Web
 ## Current Scope
 
 - HTTPS 웹 주소 설정, WebView 오류 안내와 재시도. 페이지 로딩 표시는 웹에서 관리합니다.
-- 설치 앱 시작 시 iOS는 네이티브 로고, Android는 흰 배경을 표시합니다. RN 스플래시에서 로고와 문구를 약 3초 보여준 뒤 페이드아웃합니다.
+- 설치 앱 시작 시 iOS는 네이티브와 RN 스플래시에 같은 로고·문구 이미지를 사용합니다. Android는 네이티브에서 흰 배경, RN에서 로고와 문구를 표시합니다. RN 스플래시는 약 3초 뒤 페이드아웃합니다.
 - 같은 출처의 일반 이동은 WebView 안에서 처리하고, 외부 HTTPS·전화·메일 링크와 새 창은 OS에 전달
 - HASHI 카카오 채널 링크는 카카오톡 1:1 채팅을 먼저 열고, 열 수 없으면 HTTPS 채널 페이지로 이동합니다. 기존 웹의 HASHI 채널 HTTP 주소도 같은 방식으로 처리하며, 다른 HTTP 주소나 임의의 앱 스킴은 허용하지 않습니다.
 - iOS TestFlight용 EAS 프로젝트 연결, Apple 배포 서명 및 내부 테스트 배포 완료
