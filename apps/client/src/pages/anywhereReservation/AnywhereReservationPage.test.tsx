@@ -179,11 +179,11 @@ describe('AnywhereReservationPage', () => {
     render(<AnywhereReservationPage />)
     const nameField = screen.getByLabelText('식당명')
     const addressField = screen.getByLabelText('식당 주소')
-    expect(nameField).toHaveAttribute('maxlength', '100')
-    expect(addressField).toHaveAttribute('maxlength', '255')
+    expect(nameField).toHaveAttribute('maxlength', '200')
+    expect(addressField).toHaveAttribute('maxlength', '200')
 
-    fireEvent.change(nameField, { target: { value: '가'.repeat(100) } })
-    fireEvent.change(addressField, { target: { value: '나'.repeat(255) } })
+    fireEvent.change(nameField, { target: { value: '가'.repeat(200) } })
+    fireEvent.change(addressField, { target: { value: '나'.repeat(200) } })
     fireEvent.change(screen.getByLabelText('예약자명'), {
       target: { value: '김하시' },
     })
@@ -194,19 +194,19 @@ describe('AnywhereReservationPage', () => {
     expect(submitButton).toBeEnabled()
 
     // DOM maxLength를 우회한 값도 form 검증으로 차단한다.
-    fireEvent.change(nameField, { target: { value: '가'.repeat(101) } })
+    fireEvent.change(nameField, { target: { value: '가'.repeat(201) } })
     expect(submitButton).toBeDisabled()
     fireEvent.click(submitButton)
     expect(mockNavigate).not.toHaveBeenCalled()
-    fireEvent.change(nameField, { target: { value: '가'.repeat(100) } })
-    fireEvent.change(addressField, { target: { value: '나'.repeat(256) } })
+    fireEvent.change(nameField, { target: { value: '가'.repeat(200) } })
+    fireEvent.change(addressField, { target: { value: '나'.repeat(201) } })
     expect(submitButton).toBeDisabled()
-    fireEvent.change(addressField, { target: { value: '나'.repeat(255) } })
+    fireEvent.change(addressField, { target: { value: '나'.repeat(200) } })
     fireEvent.click(submitButton)
     expect(mockNavigate).toHaveBeenCalledWith(ROUTES.reservationRequest, {
       state: expect.objectContaining({
-        restaurantName: '가'.repeat(100),
-        restaurantAddress: '나'.repeat(255),
+        restaurantName: '가'.repeat(200),
+        restaurantAddress: '나'.repeat(200),
       }),
     })
   })

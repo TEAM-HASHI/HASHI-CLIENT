@@ -1,7 +1,4 @@
-import {
-  ANYWHERE_RESTAURANT_NAME_MAX_LENGTH,
-  ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH,
-} from '@/features/reservation/constants/anywhereReservation'
+import { ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH } from '@/features/reservation/constants/anywhereReservation'
 
 import { useLocation } from 'react-router-dom'
 import { useCallback, useState } from 'react'
@@ -67,10 +64,10 @@ export const useAnywhereReservationForm = () => {
   } = formControls
   const isRestaurantNameValid =
     restaurantName.trim().length > 0 &&
-    restaurantName.trim().length <= ANYWHERE_RESTAURANT_NAME_MAX_LENGTH
+    restaurantName.trim().length <= ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH
   const isRestaurantAddressValid =
     restaurantAddress.trim().length > 0 &&
-    restaurantAddress.trim().length <= ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH
+    restaurantAddress.trim().length <= ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH
   const canSubmit =
     isRestaurantNameValid &&
     isRestaurantAddressValid &&
