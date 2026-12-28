@@ -1,7 +1,4 @@
-import {
-  ANYWHERE_RESTAURANT_NAME_MAX_LENGTH,
-  ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH,
-} from '@/features/reservation/constants/anywhereReservation'
+import { ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH } from '@/features/reservation/constants/anywhereReservation'
 
 type GuestType = 'adult' | 'teen' | 'child'
 
@@ -16,16 +13,12 @@ interface ReservationRequestDraftBase {
   requestNote?: string
 }
 
-// 실패한 예약을 같은 식당에 다시 요청할 때 폼과 요청 화면을 따라다니는 값.
 export interface ReservationRebookContext {
   reservationId: string
-  // 서버가 준 값 그대로다. 예: '2030-08-01T18:00:00'
   rejectedTimes: string[]
   rebookToken?: string
 }
 
-// 예약 실패 대안 화면이 예약하기 화면에 미리 채워 넘기는 값.
-// location.state의 reservationPrefill 키에 담는다.
 export interface ReservationFormPrefill {
   restaurantId: string
   guests: ReservationGuestCounts
@@ -196,11 +189,11 @@ const checkIsAnywhereReservationRequestDraft = (
     value.restaurantImageUrl === null &&
     checkIsTextWithinLimit(
       value.restaurantName,
-      ANYWHERE_RESTAURANT_NAME_MAX_LENGTH,
+      ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH,
     ) &&
     checkIsTextWithinLimit(
       value.restaurantAddress,
-      ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH,
+      ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH,
     ) &&
     checkHasReservationRequestBaseFields(value)
   )
