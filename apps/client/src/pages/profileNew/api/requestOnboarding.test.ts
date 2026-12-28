@@ -62,6 +62,7 @@ describe('requestOnboarding', () => {
       method: 'post',
       credentials: 'include',
       json: body,
+      signal: expect.any(AbortSignal),
     })
   })
 

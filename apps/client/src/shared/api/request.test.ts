@@ -151,7 +151,42 @@ describe('request', () => {
     )
 
     await expect(request<{ id: number }>('users')).resolves.toEqual({ id: 1 })
-    expect(mockedApiClient).toHaveBeenCalledWith('users', undefined)
+    expect(mockedApiClient).toHaveBeenCalledWith('users', {
+      signal: expect.any(AbortSignal),
+    })
+  })
+
+  it('keeps caller cancellation while reading the body without replaying a write', async () => {
+    const controller = new AbortController()
+    const aborted = new DOMException('Cancelled by caller', 'AbortError')
+    const bodyStarted = createDeferred<void>()
+    mockedApiClient.mockImplementationOnce(
+      (_path, options) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise((_, reject) => {
+              options?.signal?.addEventListener(
+                'abort',
+                () => reject(options.signal?.reason),
+                { once: true },
+              )
+              bodyStarted.resolve()
+            }),
+        }) as ReturnType<typeof apiClient>,
+    )
+
+    const result = request('reservations', {
+      method: 'post',
+      signal: controller.signal,
+    })
+    const rejected = expect(result).rejects.toBe(aborted)
+    await bodyStarted.promise
+    controller.abort(aborted)
+    await rejected
+    expect(mockedApiClient).toHaveBeenCalledTimes(1)
+    expect(mockedRequestTokenReissue).not.toHaveBeenCalled()
   })
 
   it('returns the success response envelope when requested', async () => {
@@ -323,7 +358,9 @@ describe('request', () => {
 
     await request('/users')
 
-    expect(mockedApiClient).toHaveBeenCalledWith('users', undefined)
+    expect(mockedApiClient).toHaveBeenCalledWith('users', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('injects stored access token as bearer Authorization header', async () => {
@@ -648,6 +685,7 @@ describe('request', () => {
     await request('api/v1/auth/me', { credentials: 'include' })
     expect(mockedApiClient).toHaveBeenCalledWith('api/v1/auth/me', {
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     })
   })
 

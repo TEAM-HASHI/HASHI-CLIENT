@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/shared/api/apiClient'
+import {
+  getErrorPresentation,
+  TIMEOUT_ERROR_MESSAGE,
+} from '@/shared/api/errorPresentation'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
 import { clearAuthSession } from '@/shared/auth/authSession'
 
@@ -36,6 +40,7 @@ describe('requestTokenReissue', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('posts without body and extracts bearer access token from Authorization header', async () => {
@@ -57,6 +62,48 @@ describe('requestTokenReissue', () => {
     expect(mockedApiClient).toHaveBeenCalledWith('api/v1/auth/reissue', {
       method: 'post',
       credentials: 'include',
+      signal: expect.any(AbortSignal),
+    })
+  })
+
+  it('times out an unfinished response body and allows a new reissue request', async () => {
+    vi.useFakeTimers()
+    mockedApiClient.mockImplementationOnce((_path, options) => {
+      const signal = options?.signal
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"success":'))
+          signal?.addEventListener(
+            'abort',
+            () => controller.error(signal.reason),
+            {
+              once: true,
+            },
+          )
+        },
+      })
+      return Promise.resolve(new Response(stream)) as ReturnType<
+        typeof apiClient
+      >
+    })
+    mockedApiClient.mockResolvedValueOnce(
+      createHttpResponse({
+        authorization: 'Bearer retry-token',
+        body: { success: true, code: 'AUTH-202', message: 'ok', data: null },
+      }) as never,
+    )
+
+    const failed = requestTokenReissue()
+    expect(requestTokenReissue()).toBe(failed)
+    const presentation = failed.catch(getErrorPresentation)
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    await expect(presentation).resolves.toEqual({
+      message: TIMEOUT_ERROR_MESSAGE,
+    })
+    expect(mockedApiClient).toHaveBeenCalledTimes(1)
+    await expect(requestTokenReissue()).resolves.toEqual({
+      accessToken: 'retry-token',
     })
   })
 
