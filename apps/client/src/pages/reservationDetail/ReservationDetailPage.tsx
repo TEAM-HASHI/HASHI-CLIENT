@@ -8,12 +8,14 @@ import { ReservationNoticeSection } from '@/pages/reservationDetail/components/R
 import { ReservationProgressSection } from '@/pages/reservationDetail/components/ReservationProgressSection'
 import { ReservationReceiptInfoCard } from '@/pages/reservationDetail/components/ReservationReceiptInfoCard'
 import { ReservationDetailSkeleton } from '@/pages/reservationDetail/components/ReservationDetailSkeleton'
+import { ReservationFailureResult } from '@/pages/reservationDetail/components/ReservationFailureResult'
 import { useReservationDetailPage } from '@/pages/reservationDetail/hooks/useReservationDetailPage'
 import { NotFoundPage } from '@/pages/notFound'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 export const ReservationDetailPage = () => {
   const {
+    failedReservation,
     viewModel,
     error,
     isInvalidReservationId,
@@ -27,6 +29,7 @@ export const ReservationDetailPage = () => {
     handleCancelReservation,
     handleConfirmCancelPress,
     handleContact,
+    handleFindAnotherRestaurant,
   } = useReservationDetailPage()
 
   if (isInvalidReservationId || isNotFound) {
@@ -38,7 +41,7 @@ export const ReservationDetailPage = () => {
   }
 
   return (
-    <section className="app-mobile-bottom-action-content min-h-dvh pt-18.75">
+    <section className="app-mobile-bottom-action-content app-mobile-fixed-header-content min-h-dvh">
       <PageFixedArea>
         <Header
           leftAction={
@@ -54,7 +57,13 @@ export const ReservationDetailPage = () => {
           className="app-mobile-fixed-top z-fixed fixed"
         />
       </PageFixedArea>
-      {isLoading || !viewModel ? (
+      {failedReservation ? (
+        <ReservationFailureResult
+          reservation={failedReservation}
+          onContact={handleContact}
+          onFindAnotherRestaurant={handleFindAnotherRestaurant}
+        />
+      ) : isLoading || !viewModel ? (
         <ReservationDetailSkeleton />
       ) : (
         <>

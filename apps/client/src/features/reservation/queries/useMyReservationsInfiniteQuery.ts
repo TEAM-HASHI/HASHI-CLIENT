@@ -16,6 +16,7 @@ const MY_RESERVATIONS_PAGE_SIZE = 10
 type UseMyReservationsInfiniteQueryParams = {
   status: MyReservationsApiStatus | null
   initialData?: InfiniteData<ReservationListResponse, number | null>
+  initialDataUpdatedAt?: number
 }
 
 export const myReservationsInfiniteQueryOptions = (
@@ -39,6 +40,7 @@ export const myReservationsInfiniteQueryOptions = (
 export const useMyReservationsInfiniteQuery = ({
   status,
   initialData,
+  initialDataUpdatedAt,
 }: UseMyReservationsInfiniteQueryParams) => {
   return useInfiniteQuery<
     ReservationListResponse,
@@ -65,6 +67,7 @@ export const useMyReservationsInfiniteQuery = ({
     },
     enabled: status !== null,
     initialData,
+    initialDataUpdatedAt,
     initialPageParam: null as number | null,
     getNextPageParam: (lastPage) =>
       lastPage.hasNext ? (lastPage.nextCursor ?? undefined) : undefined,

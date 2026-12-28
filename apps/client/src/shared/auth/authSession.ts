@@ -1,3 +1,5 @@
+import type { AppleOnboardingResume } from '@hashi/mobile-webview-protocol/auth'
+
 export type AuthSessionStatus =
   | 'authenticated'
   | 'onboarding'
@@ -8,6 +10,8 @@ let currentSubjectId: number | undefined
 let authSessionVersion = 0
 let expiredSessionVersion: number | undefined
 let currentAuthSessionStatus: AuthSessionStatus = 'unauthenticated'
+let appleOnboarding = false
+let appleOnboardingResume: AppleOnboardingResume | undefined
 const authSessionListeners = new Set<() => void>()
 
 const notifyAuthSessionListeners = () => {
@@ -23,6 +27,8 @@ export const setAccessToken = (
   currentAccessToken = accessToken
   currentSubjectId = subjectId
   currentAuthSessionStatus = 'authenticated'
+  appleOnboarding = false
+  appleOnboardingResume = undefined
   notifyAuthSessionListeners()
 }
 
@@ -35,11 +41,16 @@ export const startAuthenticatedSession = (
   setAccessToken(accessToken)
 }
 
-export const setOnboardingSession = () => {
+export const setOnboardingSession = (
+  provider?: 'apple',
+  resume?: AppleOnboardingResume,
+) => {
   authSessionVersion += 1
   currentAccessToken = undefined
   currentSubjectId = undefined
   currentAuthSessionStatus = 'onboarding'
+  appleOnboarding = provider === 'apple'
+  appleOnboardingResume = appleOnboarding ? resume : undefined
   notifyAuthSessionListeners()
 }
 
@@ -51,6 +62,9 @@ export const getAuthSessionStatus = () => {
   return currentAuthSessionStatus
 }
 
+export const hasAppleOnboardingSession = () => appleOnboarding
+export const getAppleOnboardingResume = () => appleOnboardingResume
+
 export const getAuthSubjectId = () => currentSubjectId
 
 export const clearAuthSession = (reason?: 'expired') => {
@@ -59,6 +73,8 @@ export const clearAuthSession = (reason?: 'expired') => {
   currentAccessToken = undefined
   currentSubjectId = undefined
   currentAuthSessionStatus = 'unauthenticated'
+  appleOnboarding = false
+  appleOnboardingResume = undefined
   notifyAuthSessionListeners()
 }
 

@@ -21,7 +21,12 @@ export const CanceledReservationCard = ({
           <h2 className="typo-body-3 text-warm-gray-300 line-clamp-2 line-through">
             {reservation.restaurantName}
           </h2>
-          <p className="typo-body-7 text-warm-gray-300 mt-2">
+          <p className="typo-body-7 text-cool-gray-600 mt-2">
+            {reservation.reservationStatus === 'FAILED'
+              ? '예약 실패'
+              : '예약 취소'}
+          </p>
+          <p className="typo-body-7 text-warm-gray-300 mt-0.5">
             {reservation.visitDateTime}
           </p>
           <p className="typo-body-7 text-warm-gray-300 mt-0.5">

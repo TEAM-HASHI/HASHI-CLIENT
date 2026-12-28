@@ -13,5 +13,7 @@ export const adminQueryKeys = {
     users: () => [...reservations, 'user'] as const,
     user: (reservationId: number) =>
       [...reservations, 'user', reservationId] as const,
+    alternatives: (reservationId: number) =>
+      [...reservations, 'alternatives', reservationId] as const,
   },
 }

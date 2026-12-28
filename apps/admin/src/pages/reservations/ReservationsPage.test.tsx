@@ -3,12 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReservationsPage } from '@/pages/reservations/ReservationsPage'
 import {
+  useCompleteReservationRefundMutation,
+  useReservationAlternativesQuery,
   useReservationUserQuery,
   useReservationsQuery,
+  useSaveReservationAlternativesMutation,
   useUpdateReservationStatusMutation,
 } from '@/shared/api/adminHooks'
 
 vi.mock('@/shared/api/adminHooks', () => ({
+  useCompleteReservationRefundMutation: vi.fn(),
+  useReservationAlternativesQuery: vi.fn(),
+  useSaveReservationAlternativesMutation: vi.fn(),
   useReservationUserQuery: vi.fn(),
   useReservationsQuery: vi.fn(),
   useUpdateReservationStatusMutation: vi.fn(),
@@ -20,6 +26,8 @@ const useUpdateReservationStatusMutationMock = vi.mocked(
   useUpdateReservationStatusMutation,
 )
 const mutateMock = vi.fn()
+const saveAlternatives = vi.fn()
+const completeRefund = vi.fn()
 
 const reservation = {
   adultCount: 2,
@@ -28,6 +36,10 @@ const reservation = {
   confirmDDay: 3,
   id: 91,
   paymentStatus: 'PAID' as const,
+  paymentWaitStartedAt: null,
+  paymentDeadline: null,
+  refundedAmount: null,
+  refundedAt: null,
   requestNote: '창가 자리 부탁드립니다.',
   reservationStatus: 'REQUESTED' as const,
   reservationType: 'STANDARD' as const,
@@ -62,6 +74,8 @@ const createReservationsQueryResult = ({
 describe('ReservationsPage', () => {
   beforeEach(() => {
     mutateMock.mockReset()
+    saveAlternatives.mockReset()
+    completeRefund.mockReset()
     useReservationsQueryMock.mockReset()
     useReservationUserQueryMock.mockReset()
     useUpdateReservationStatusMutationMock.mockReset()
@@ -86,6 +100,18 @@ describe('ReservationsPage', () => {
       mutate: mutateMock,
       reset: vi.fn(),
     } as unknown as ReturnType<typeof useUpdateReservationStatusMutation>)
+    vi.mocked(useReservationAlternativesQuery).mockReturnValue({
+      data: { restaurants: [], rebookedReservationId: null },
+      isFetching: false,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useReservationAlternativesQuery>)
+    vi.mocked(useSaveReservationAlternativesMutation).mockReturnValue({
+      mutate: saveAlternatives,
+    } as unknown as ReturnType<typeof useSaveReservationAlternativesMutation>)
+    vi.mocked(useCompleteReservationRefundMutation).mockReturnValue({
+      mutate: completeRefund,
+    } as unknown as ReturnType<typeof useCompleteReservationRefundMutation>)
   })
 
   it('preserves the original request note including whitespace and newlines', () => {
@@ -224,6 +250,98 @@ describe('ReservationsPage', () => {
         { reservationId: 91, status: 'CONFIRMED' },
         expect.any(Object),
       ),
+    )
+  })
+
+  it('offers awaiting payment instead of direct confirmation for a paid-fee pending reservation', async () => {
+    const user = userEvent.setup()
+    const result = createReservationsQueryResult()
+    result.data!.reservations = [
+      {
+        ...reservation,
+        paymentStatus: 'PENDING',
+        reservationStatus: 'CONTACTING',
+      },
+    ]
+    useReservationsQueryMock.mockReturnValue(result)
+    render(<ReservationsPage />)
+
+    await user.click(screen.getByRole('button', { name: '예약 상태 전체' }))
+    await user.click(screen.getByRole('option', { name: '입금 대기' }))
+    expect(useReservationsQueryMock).toHaveBeenLastCalledWith({
+      page: 0,
+      size: 20,
+      status: 'AWAITING_PAYMENT',
+    })
+    await user.click(screen.getByRole('button', { name: '예약 상태 변경' }))
+    await user.click(
+      screen.getByRole('button', { name: /변경할 상태 연락 중/ }),
+    )
+    expect(
+      screen.queryByRole('option', { name: '예약 확정' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: '입금 대기' }))
+    expect(screen.getByText(/입금 안내가 시작/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '상태 변경' }))
+    expect(mutateMock).toHaveBeenCalledWith(
+      { reservationId: 91, status: 'AWAITING_PAYMENT' },
+      expect.any(Object),
+    )
+  })
+
+  it('saves ordered alternatives atomically without sending a separate status change', async () => {
+    const user = userEvent.setup()
+    const result = createReservationsQueryResult()
+    result.data!.reservations = [{ ...reservation, paymentStatus: 'PENDING' }]
+    useReservationsQueryMock.mockReturnValue(result)
+    render(<ReservationsPage />)
+
+    await user.click(screen.getByRole('button', { name: '실패·대안' }))
+    const first = screen.getByRole('textbox', { name: '대안 식당 ID 1' })
+    await user.type(first, String(reservation.restaurantId))
+    expect(screen.getByRole('button', { name: '실패 처리' })).toBeDisabled()
+    await user.clear(first)
+    await user.type(first, '12')
+    await user.type(
+      screen.getByRole('textbox', { name: '대안 식당 ID 2' }),
+      '9',
+    )
+    await user.click(screen.getByRole('button', { name: '실패 처리' }))
+    expect(useReservationAlternativesQuery).toHaveBeenCalledWith(91)
+    expect(saveAlternatives).toHaveBeenCalledExactlyOnceWith(
+      [12, 9],
+      expect.any(Object),
+    )
+    expect(mutateMock).not.toHaveBeenCalled()
+  })
+
+  it('records only an explicit valid refund on an eligible reservation', async () => {
+    const user = userEvent.setup()
+    const result = createReservationsQueryResult()
+    result.data!.reservations = [
+      {
+        ...reservation,
+        reservationStatus: 'CANCELED',
+        paymentWaitStartedAt: '2026-12-16T09:00:00Z',
+        paymentDeadline: '2026-12-17T09:00:00Z',
+      },
+    ]
+    useReservationsQueryMock.mockReturnValue(result)
+    render(<ReservationsPage />)
+
+    expect(screen.getByText(/입금 기한/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '환불 기록' }))
+    const amount = screen.getByRole('textbox', { name: '실제 환불 금액 (원)' })
+    const confirm = screen.getByRole('button', { name: '환불 완료 기록' })
+    expect(confirm).toBeDisabled()
+    await user.type(amount, '30001')
+    expect(confirm).toBeDisabled()
+    await user.clear(amount)
+    await user.type(amount, '4000')
+    await user.click(confirm)
+    expect(completeRefund).toHaveBeenCalledExactlyOnceWith(
+      4000,
+      expect.any(Object),
     )
   })
 })

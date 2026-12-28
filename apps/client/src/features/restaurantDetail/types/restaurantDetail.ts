@@ -2,24 +2,30 @@ export type RestaurantDetailTab = 'info' | 'menu' | 'photo' | 'review'
 
 export type RestaurantDetailVariant = 'today' | 'detail'
 
+export type RestaurantMenuCurrency = 'JPY' | 'KRW'
+
 export interface RestaurantMenu {
   id: string
   name: string
   description: string
   priceCurrency: string
   price: string
+  wonPrice?: string
   isRepresentative?: boolean
   imageUrl?: string
 }
 
 export interface RestaurantReview {
   id: string
+  mine?: boolean
+  reported?: boolean
   reviewerName: string
   reviewerProfileImageUrl?: string
   rating: number
   date: string
   content: string
   images: string[]
+  previewImageIds?: (number | undefined)[]
   keywords: string[]
 }
 

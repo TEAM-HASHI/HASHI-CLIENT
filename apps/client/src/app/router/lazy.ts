@@ -46,12 +46,21 @@ const ReviewNewPage = lazyRoute(() => import('@/pages/reviewNew'))
 const MyReviewsPage = lazyRoute(() => import('@/pages/myReviews'))
 const ReviewDetailPage = lazyRoute(() => import('@/pages/reviewDetail'))
 const ReviewEditPage = lazyRoute(() => import('@/pages/reviewEdit'))
+const ReviewReportPage = lazyRoute(() => import('@/pages/reviewReport'))
 const MypagePage = lazyRoute(() => import('@/pages/mypage'))
+const RecentRestaurantsPage = lazyRoute(
+  () => import('@/pages/recentRestaurants'),
+)
 const ProfileNewPage = lazyRoute(() => import('@/pages/profileNew'))
 const ProfileEditPage = lazyRoute(() => import('@/pages/profileEdit'))
 const WithdrawalPage = lazyRoute(() => import('@/pages/withdrawal'))
+const FriendInvitePage = lazyRoute(() => import('@/pages/friendInvite'))
 const NoticesPage = lazyRoute(() => import('@/pages/notices'))
+const NotificationsPage = lazyRoute(() => import('@/pages/notifications'))
 const NoticeDetailPage = lazyRoute(() => import('@/pages/noticeDetail'))
+const NotificationSettingsPage = lazyRoute(
+  () => import('@/pages/notificationSettings'),
+)
 const TermsPage = lazyRoute(() => import('@/pages/terms'))
 const TermsDetailPage = lazyRoute(() => import('@/pages/termsDetail'))
 const RestaurantReservationNewPage = lazyRoute(
@@ -69,6 +78,12 @@ const ReservationDetailPage = lazyRoute(
 )
 const ReservationCompletePage = lazyRoute(
   () => import('@/pages/reservationComplete'),
+)
+const ReservationPaymentInfoPage = lazyRoute(
+  () => import('@/pages/reservationPaymentInfo'),
+)
+const ReservationAlternativesPage = lazyRoute(
+  () => import('@/pages/reservationAlternatives'),
 )
 const LoginRequiredPage = lazyRoute(() => import('@/pages/loginRequired'))
 const KakaoOAuthCallbackPage = lazyRoute(
@@ -99,12 +114,17 @@ export const lazyPages = {
   myReviews: () => lazyPage(MyReviewsPage),
   reviewDetail: () => lazyPage(ReviewDetailPage),
   reviewEdit: () => lazyPage(ReviewEditPage),
+  reviewReport: () => lazyPage(ReviewReportPage),
   mypage: () => lazyPage(MypagePage),
+  recentRestaurants: () => lazyPage(RecentRestaurantsPage),
   profileNew: () => lazyPage(ProfileNewPage),
   profileEdit: () => lazyPage(ProfileEditPage),
   withdrawal: () => lazyPage(WithdrawalPage),
+  friendInvite: () => lazyPage(FriendInvitePage),
   notices: () => lazyPage(NoticesPage),
+  notifications: () => lazyPage(NotificationsPage),
   noticeDetail: () => lazyPage(NoticeDetailPage),
+  notificationSettings: () => lazyPage(NotificationSettingsPage),
   terms: () => lazyPage(TermsPage),
   termsDetail: () => lazyPage(TermsDetailPage),
   restaurantReservationNew: () => lazyPage(RestaurantReservationNewPage),
@@ -112,7 +132,9 @@ export const lazyPages = {
   reservationRequest: () => lazyPage(ReservationRequestPage),
   myReservations: () => lazyPage(MyReservationsPage),
   reservationDetail: () => lazyPage(ReservationDetailPage),
+  reservationPaymentInfo: () => lazyPage(ReservationPaymentInfoPage),
   reservationComplete: () => lazyPage(ReservationCompletePage),
+  reservationAlternatives: () => lazyPage(ReservationAlternativesPage),
   loginRequired: () => lazyPage(LoginRequiredPage),
   kakaoOAuthCallback: () => lazyPage(KakaoOAuthCallbackPage),
   notFound: () => lazyPage(NotFoundPage),

@@ -69,6 +69,50 @@ describe('TimeSlotPicker', () => {
     expect(onTimeSelect).not.toHaveBeenCalled()
   })
 
+  it('keeps aria-pressed on the selected time when the whole picker is disabled', () => {
+    render(
+      <TimeSlotPicker
+        disabled
+        timeSlots={['11:00', '11:30']}
+        selectedTime="11:00"
+      />,
+    )
+
+    expect(
+      screen
+        .getByRole('button', { name: '11:00' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(
+      screen
+        .getByRole('button', { name: '11:30' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false')
+  })
+
+  it('disables only the listed slots and never shows them as pressed', () => {
+    const onTimeSelect = vi.fn()
+    render(
+      <TimeSlotPicker
+        timeSlots={['11:00', '11:30', '12:00']}
+        selectedTime="11:30"
+        disabledTimeSlots={['11:30']}
+        onTimeSelect={onTimeSelect}
+      />,
+    )
+
+    const disabledButton = screen.getByRole('button', {
+      name: '11:30',
+    }) as HTMLButtonElement
+    expect(disabledButton.disabled).toBe(true)
+    expect(disabledButton.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(disabledButton)
+    expect(onTimeSelect).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '12:00' }))
+    expect(onTimeSelect).toHaveBeenCalledExactlyOnceWith('12:00')
+  })
+
   it('does not submit a containing form when choosing a time', () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) =>
       event.preventDefault(),

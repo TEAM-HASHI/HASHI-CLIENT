@@ -12,9 +12,10 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { MagazineDetailPage } from '@/pages/magazineDetail/MagazineDetailPage'
-import { request } from '@/shared/api/request'
+import { refreshExpiringAccessToken, request } from '@/shared/api/request'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { clearAuthSession, setAccessToken } from '@/shared/auth/authSession'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
 const params = vi.hoisted(() => ({ magazineId: '1' }))
 vi.mock('react-router-dom', async () => ({
@@ -23,7 +24,10 @@ vi.mock('react-router-dom', async () => ({
   )),
   useParams: () => params,
 }))
-vi.mock('@/shared/api/request', () => ({ request: vi.fn() }))
+vi.mock('@/shared/api/request', () => ({
+  refreshExpiringAccessToken: vi.fn(),
+  request: vi.fn(),
+}))
 vi.mock('@/features/auth/hooks/useKakaoOAuthStart', () => ({
   useKakaoOAuthStart: () => ({ startKakaoOAuth: vi.fn() }),
 }))
@@ -66,6 +70,82 @@ afterEach(() => {
   clearAuthSession()
   vi.resetAllMocks()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('keeps the article visible and restores the viewer like state on retry', async () => {
+  vi.mocked(refreshExpiringAccessToken).mockRejectedValueOnce(
+    new HttpStatusError(503),
+  )
+  vi.mocked(request)
+    .mockResolvedValueOnce(detail)
+    .mockResolvedValue({ ...detail, liked: true })
+  renderPage()
+
+  expect(await screen.findByText('서버 본문')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /매거진 좋아요/ })).toBeNull()
+  fireEvent.click(
+    screen.getByRole('button', { name: '좋아요 상태 다시 불러오기' }),
+  )
+  expect(
+    await screen.findByRole('button', { name: /좋아요 취소/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('서버 본문')).toBeVisible()
+})
+
+it.each(['header', 'app'])(
+  'uses the magazine list fallback for %s back without previous history',
+  async (source) => {
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 })
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/magazines/1', key: 'replaced-entry' }]}
+        >
+          <Routes>
+            <Route path="/magazines/1" element={<MagazineDetailPage />} />
+            <Route path="/magazines" element={<p>Magazine list</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('서버 매거진')
+    if (source === 'header') {
+      fireEvent.click(
+        screen.getByRole('button', { name: '매거진 목록으로 돌아가기' }),
+      )
+    } else {
+      fireEvent(
+        window,
+        new CustomEvent(NATIVE_BACK_EVENT, { cancelable: true }),
+      )
+    }
+    expect(screen.getByText('Magazine list')).toBeInTheDocument()
+  },
+)
+
+it('returns to the real previous entry rather than the magazine list', async () => {
+  vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/', '/magazines/1']}>
+        <Routes>
+          <Route path="/" element={<p>Previous home</p>} />
+          <Route path="/magazines/1" element={<MagazineDetailPage />} />
+          <Route path="/magazines" element={<p>Magazine list</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(
+    await screen.findByRole('button', { name: '매거진 목록으로 돌아가기' }),
+  )
+  expect(screen.getByText('Previous home')).toBeInTheDocument()
 })
 
 it('restores the magazine scroll after opening a linked restaurant and going back', async () => {

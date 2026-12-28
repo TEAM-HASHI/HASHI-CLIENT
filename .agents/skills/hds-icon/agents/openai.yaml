@@ -1,0 +1,4 @@
+interface:
+  display_name: 'HDS Icon'
+  short_description: 'Reuse and migrate HDS SVG icons'
+  default_prompt: 'Use $hds-icon to add or migrate an HDS icon without changing its appearance.'

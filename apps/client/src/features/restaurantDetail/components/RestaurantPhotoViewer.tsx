@@ -84,21 +84,23 @@ export const RestaurantPhotoViewer = ({
             사진을 불러오는 중입니다.
           </span>
         )}
-        <div
-          aria-label={`${index + 1} / ${total}`}
-          className="absolute inset-x-0 bottom-10 flex justify-center gap-1.75"
-        >
-          {Array.from({ length: dotCount }, (_, dotIndex) => (
-            <span
-              aria-hidden="true"
-              key={dotIndex}
-              className={cn(
-                'bg-warm-gray-300 h-1 rounded-full',
-                dotIndex === currentDot ? 'w-3' : 'w-1',
-              )}
-            />
-          ))}
-        </div>
+        {total > 1 && (
+          <div
+            aria-label={`${index + 1} / ${total}`}
+            className="absolute inset-x-0 bottom-10 flex justify-center gap-1.75"
+          >
+            {Array.from({ length: dotCount }, (_, dotIndex) => (
+              <span
+                aria-hidden="true"
+                key={dotIndex}
+                className={cn(
+                  'bg-warm-gray-300 h-1 rounded-full',
+                  dotIndex === currentDot ? 'w-3' : 'w-1',
+                )}
+              />
+            ))}
+          </div>
+        )}
       </Dialog.Content>
     </Dialog.Root>
   )

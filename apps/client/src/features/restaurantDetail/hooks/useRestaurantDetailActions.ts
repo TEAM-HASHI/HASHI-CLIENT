@@ -8,15 +8,21 @@ import {
   getRestaurantMenuDetailPath,
   getRestaurantReservationNewPath,
 } from '@/app/router/routePaths'
-import type { RestaurantMenuDetailSource } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import {
+  saveRestaurantMenuReturn,
+  type RestaurantMenuDetailSource,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useAuthStatus } from '@/shared/hooks'
+import { getReservationFormPrefill } from '@/features/reservation/reservationDraft'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
+import { getPageScrollY } from '@/shared/utils/pageScroll'
 
 interface UseRestaurantDetailActionsParams {
   menuDetailSource: RestaurantMenuDetailSource
   restaurantId: string
   activeTab: RestaurantDetailTab
+  menuPageCount?: number
   onReviewUnavailable: () => void
   onAuthRequired?: () => void
   onSave?: () => void
@@ -26,6 +32,7 @@ export const useRestaurantDetailActions = ({
   menuDetailSource,
   restaurantId,
   activeTab,
+  menuPageCount,
   onReviewUnavailable,
   onAuthRequired,
   onSave,
@@ -35,6 +42,9 @@ export const useRestaurantDetailActions = ({
   const { isAuthenticated } = useAuthStatus()
   const { startKakaoOAuth } = useKakaoOAuthStart()
   const [isAuthGateOpen, setIsAuthGateOpen] = useState(false)
+  const locationPrefill = getReservationFormPrefill(location.state)
+  const reservationPrefill =
+    locationPrefill?.restaurantId === restaurantId ? locationPrefill : undefined
   const requireAuth = onAuthRequired ?? (() => setIsAuthGateOpen(true))
   const preserveMapDetail = () => {
     if (menuDetailSource === 'map')
@@ -81,18 +91,38 @@ export const useRestaurantDetailActions = ({
     }
 
     preserveMapDetail()
+
+    if (reservationPrefill) {
+      navigate(getRestaurantReservationNewPath(restaurantId), {
+        state: { reservationPrefill },
+      })
+      return
+    }
+
     navigate(getRestaurantReservationNewPath(restaurantId))
   }
 
   const handlePressMenuItem = (menuId: string) => {
-    if (menuDetailSource === 'today') {
+    if (menuDetailSource !== 'map' && activeTab === 'menu') {
       navigate(getPathFromLocation(location), {
         replace: true,
-        state: { ...location.state, restaurantId: Number(restaurantId) },
+        state: {
+          ...location.state,
+          ...(menuDetailSource === 'today' && {
+            restaurantId: Number(restaurantId),
+          }),
+          menuReturnKey: saveRestaurantMenuReturn({
+            menuReturnScrollTop: Math.max(0, getPageScrollY()),
+            menuReturnPageCount: menuPageCount,
+          }),
+        },
       })
     }
     navigate(getRestaurantMenuDetailPath(restaurantId, menuId), {
-      state: { source: menuDetailSource },
+      state: {
+        source: menuDetailSource,
+        ...(reservationPrefill ? { reservationPrefill } : {}),
+      },
     })
   }
 

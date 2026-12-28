@@ -43,6 +43,9 @@ const toPhoto = (photo: PhotoResponse): RestaurantPhoto => {
     id: photo.photoId,
     thumbnailUrl: imageUrl,
     imageUrl,
+    ...(photo.type === 'REVIEW' && {
+      review: { reviewId: photo.reviewId, reviewImageId: photo.reviewImageId },
+    }),
     width: positiveDimension(source?.width),
     height: positiveDimension(source?.height),
   }
@@ -60,6 +63,7 @@ export const getRestaurantPhotos = async ({
     {
       searchParams: { filter: apiFilter, ...(cursor ? { cursor } : {}) },
       signal,
+      refreshExpiringToken: true,
       cache: 'no-store',
     },
   )

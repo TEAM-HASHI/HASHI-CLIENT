@@ -52,12 +52,13 @@ export const useAdminImageUpload = ({
   onUploaded,
 }: UseAdminImageUploadOptions) => {
   const [items, setItems] = useState<AdminImageUploadItem[]>([])
-  const activeUploadsRef = useRef(new Set<string>())
+  const activeUploadsRef = useRef(new Map<string, AbortController>())
   const itemsRef = useRef(items)
   itemsRef.current = items
 
   useEffect(
     () => () => {
+      activeUploadsRef.current.forEach((controller) => controller.abort())
       activeUploadsRef.current.clear()
       itemsRef.current.forEach(({ previewUrl }) => revokePreviewUrl(previewUrl))
     },
@@ -66,9 +67,14 @@ export const useAdminImageUpload = ({
 
   const uploadItem = useCallback(
     async (item: AdminImageUploadItem) => {
-      if (!activeUploadsRef.current.has(item.id)) return
+      const controller = activeUploadsRef.current.get(item.id)
+      if (!controller) return
       try {
-        const uploaded = await uploadApi.uploadImage(item.file, usage)
+        const uploaded = await uploadApi.uploadImage(
+          item.file,
+          usage,
+          controller.signal,
+        )
         if (!activeUploadsRef.current.delete(item.id)) return
         revokePreviewUrl(item.previewUrl)
         setItems((current) => current.filter(({ id }) => id !== item.id))
@@ -111,7 +117,9 @@ export const useAdminImageUpload = ({
       setItems((current) => [...current, ...nextItems])
 
       const validItems = nextItems.filter(({ error }) => !error)
-      validItems.forEach(({ id }) => activeUploadsRef.current.add(id))
+      validItems.forEach(({ id }) =>
+        activeUploadsRef.current.set(id, new AbortController()),
+      )
       for (let index = 0; index < validItems.length; index += 3) {
         await Promise.all(validItems.slice(index, index + 3).map(uploadItem))
       }
@@ -122,20 +130,22 @@ export const useAdminImageUpload = ({
   const retry = useCallback(
     async (id: string) => {
       const item = itemsRef.current.find((candidate) => candidate.id === id)
-      if (!item || validateFile(item.file)) return
+      if (!item || activeUploadsRef.current.has(id) || validateFile(item.file))
+        return
       const pendingItem = { ...item, status: 'pending' as const, error: null }
       setItems((current) =>
         current.map((candidate) =>
           candidate.id === id ? pendingItem : candidate,
         ),
       )
-      activeUploadsRef.current.add(id)
+      activeUploadsRef.current.set(id, new AbortController())
       await uploadItem(pendingItem)
     },
     [uploadItem],
   )
 
   const remove = useCallback((id: string) => {
+    activeUploadsRef.current.get(id)?.abort()
     activeUploadsRef.current.delete(id)
     setItems((current) => {
       const removed = current.find((item) => item.id === id)

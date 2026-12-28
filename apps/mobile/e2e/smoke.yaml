@@ -1,0 +1,63 @@
+appId: kr.hashi.app
+name: HASHI guest navigation smoke
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '^(로그인 안내|식당 또는 메뉴 검색하기)$'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: '^로그인 안내$'
+    commands:
+      - tapOn:
+          point: '50%, 18%'
+      - assertNotVisible: '^로그인 안내$'
+- extendedWaitUntil:
+    visible: '^식당 또는 메뉴 검색하기$'
+    timeout: 15000
+- tapOn: '^내 예약$'
+- extendedWaitUntil:
+    visible: '.*Hashi와 함께 예약을 시작해보세요!.*'
+    timeout: 20000
+- tapOn: '^홈$'
+- extendedWaitUntil:
+    visible: '^식당 또는 메뉴 검색하기$'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: '^인기 맛집$'
+    direction: DOWN
+    timeout: 15000
+- tapOn: '^인기 맛집$'
+- extendedWaitUntil:
+    visible: '^인기 맛집$'
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: '^${RESTAURANT_NAME}( .*)?$'
+    direction: DOWN
+    visibilityPercentage: 40
+    timeout: 30000
+- tapOn: '^${RESTAURANT_NAME}( .*)?$'
+- extendedWaitUntil:
+    visible: '식당 상세 정보'
+    timeout: 20000
+- assertVisible: '^${RESTAURANT_NAME}$'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: '2%, 48%'
+          end: '78%, 48%'
+          duration: 350
+- extendedWaitUntil:
+    visible: '^인기 맛집$'
+    timeout: 15000
+- assertNotVisible: '식당 상세 정보'
+- assertVisible: '^${RESTAURANT_NAME}( .*)?$'

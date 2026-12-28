@@ -7,11 +7,13 @@ export const ROUTES = {
   restaurantLocations: '/admin/restaurants/locations',
   mapRegions: '/admin/restaurants/map-regions',
   reservations: '/admin/reservations',
+  eventBanners: '/admin/event-banners',
   magazines: '/admin/magazines',
   notices: '/admin/notices',
   noticeNew: '/admin/notices/new',
   noticeDetail: '/admin/notices/:noticeId',
   terms: '/admin/terms',
+  exchangeRates: '/admin/exchange-rates',
   termsNew: '/admin/terms/new',
   termsDetail: '/admin/terms/:termsId',
 } as const

@@ -20,6 +20,8 @@ env:
 
 jobs:
   quality:
+    env:
+      VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
     name: Quality & Build
     runs-on: ubuntu-latest
 
@@ -61,11 +63,15 @@ jobs:
       - name: Type Check
         run: pnpm turbo typecheck ${{ steps.ci-scope.outputs.turbo_args }}
 
+      - name: Admin Tests
+        if: steps.ci-scope.outputs.run_admin_tests == 'true'
+        run: pnpm --filter @hashi/admin test
+
       - name: Build
         run: pnpm turbo build ${{ steps.ci-scope.outputs.turbo_args }}
 
   test:
-    name: Client & HDS Tests
+    name: Client, HDS & Mobile Tests
     runs-on: ubuntu-latest
 
     steps:

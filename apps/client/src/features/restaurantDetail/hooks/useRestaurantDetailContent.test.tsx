@@ -1,3 +1,4 @@
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -116,7 +117,7 @@ it('applies a successful sort and retains it when a later sort request fails', a
     await result.current.onSelectReviewSort('rating-low')
   })
   expect(getRestaurantReviews).toHaveBeenCalledWith(
-    expect.objectContaining({ sort: 'rating-low', cursor: undefined }),
+    expect.objectContaining({ sort: 'rating-low', cursor: undefined, size: 5 }),
   )
   expect(result.current.selectedReviewSort).toBe('rating-high')
   expect(result.current.restaurant?.reviews[0].id).toBe('2')
@@ -128,7 +129,12 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
     defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
   })
   client.setQueryData(
-    restaurantDetailQueryKeys.reviews(10, REVIEW_PAGE_SIZE, 'latest'),
+    restaurantDetailQueryKeys.reviews(
+      10,
+      REVIEW_PAGE_SIZE,
+      'latest',
+      getAuthSessionVersion(),
+    ),
     {
       pages: [
         reviewPage,
@@ -147,7 +153,7 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
   const { result } = setup({ client, initialTab: 'review' })
   await waitFor(() => expect(getRestaurantReviews).toHaveBeenCalledTimes(1))
   expect(getRestaurantReviews).toHaveBeenCalledWith(
-    expect.objectContaining({ sort: 'latest', cursor: undefined }),
+    expect.objectContaining({ sort: 'latest', cursor: undefined, size: 5 }),
   )
   await waitFor(() =>
     expect(
@@ -156,7 +162,12 @@ it('reloads only the first latest page when re-entering reviews with fresh cache
   )
   expect(
     client.getQueryData(
-      restaurantDetailQueryKeys.reviews(10, REVIEW_PAGE_SIZE, 'latest'),
+      restaurantDetailQueryKeys.reviews(
+        10,
+        REVIEW_PAGE_SIZE,
+        'latest',
+        getAuthSessionVersion(),
+      ),
     ),
   ).toMatchObject({ pageParams: [undefined] })
 })

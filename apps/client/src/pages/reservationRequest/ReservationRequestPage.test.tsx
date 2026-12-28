@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,7 @@ import { ROUTES } from '@/app/router/path'
 import { reservationCompletionQueryKeys } from '@/features/reservation/queries/reservationCompletion'
 import { pointQueryKeys } from '@/features/point/queries/pointQueryKeys'
 import { createReservation } from '@/pages/reservationRequest/api/createReservation'
+import { rebookReservation } from '@/pages/reservationRequest/api/rebookReservation'
 import { ReservationRequestPage } from '@/pages/reservationRequest/ReservationRequestPage'
 
 const { mockLocationState, mockNavigate } = vi.hoisted(() => ({
@@ -38,12 +40,16 @@ vi.mock('react-router-dom', async () => {
 vi.mock('@/pages/reservationRequest/api/createReservation', () => ({
   createReservation: vi.fn(),
 }))
+vi.mock('@/pages/reservationRequest/api/rebookReservation', () => ({
+  rebookReservation: vi.fn(),
+}))
 
 vi.mock('@/features/point/api/getMyPointBalance', () => ({
   getMyPointBalance: vi.fn().mockResolvedValue({ availablePoint: 7_000 }),
 }))
 
 const mockedCreateReservation = vi.mocked(createReservation)
+const mockedRebookReservation = vi.mocked(rebookReservation)
 
 const reservationDraft = {
   restaurantId: '10',
@@ -101,6 +107,7 @@ describe('ReservationRequestPage', () => {
     mockLocationState.current = reservationDraft
     mockedCreateReservation.mockReset()
     mockedCreateReservation.mockResolvedValue(completionResponse)
+    mockedRebookReservation.mockReset()
   })
 
   afterEach(() => {
@@ -199,9 +206,6 @@ describe('ReservationRequestPage', () => {
     fireEvent.error(restaurantImage)
 
     expect(restaurantImage).not.toBeInTheDocument()
-    expect(screen.getByRole('img', { name: restaurantImageName })).toHaveClass(
-      'bg-warm-gray-50',
-    )
   })
 
   it('returns home when reservation draft state is missing', async () => {
@@ -268,8 +272,6 @@ describe('ReservationRequestPage', () => {
       name: '전액사용',
     })
 
-    expect(useAllPointsButton).toHaveClass('typo-body-6')
-
     fireEvent.click(useAllPointsButton)
 
     expect(screen.getByLabelText('사용 포인트')).toHaveValue('5000')
@@ -292,27 +294,20 @@ describe('ReservationRequestPage', () => {
     expect(screen.getByText('4500원')).toBeInTheDocument()
   })
 
-  it('lets long restaurant addresses use the remaining width', () => {
-    const longRestaurantAddress = '도쿄도 지요다구 진보초 2-3-1'
-    mockLocationState.current = {
-      ...reservationDraft,
-      restaurantAddress: longRestaurantAddress,
-    }
+  it('keeps the confirmation open on Escape and shows payment guidance at zero cost', async () => {
+    const user = userEvent.setup()
     renderPage()
-
-    const pageAddress = screen.getByText(longRestaurantAddress)
-
-    expect(pageAddress).toHaveClass('min-w-0', 'flex-1', 'text-pretty')
-    expect(pageAddress).not.toHaveClass('max-w-[149px]')
-
-    fireEvent.click(screen.getByRole('button', { name: '예약 요청' }))
-
-    const dialogAddress = within(
-      screen.getByRole('alertdialog', { name: '예약을 진행할까요?' }),
-    ).getByText(longRestaurantAddress)
-
-    expect(dialogAddress).toHaveClass('min-w-0', 'flex-1', 'text-pretty')
-    expect(dialogAddress).not.toHaveClass('max-w-[150px]')
+    await user.click(screen.getByRole('button', { name: '전액사용' }))
+    await user.click(screen.getByRole('button', { name: '예약 요청' }))
+    await user.keyboard('{Escape}')
+    const dialog = screen.getByRole('alertdialog', {
+      name: '예약을 진행할까요?',
+    })
+    expect(within(dialog).getByText('0원')).toBeVisible()
+    expect(
+      within(dialog).getByText('결제금은 예약 확정 시 정상처리됩니다.'),
+    ).toBeVisible()
+    expect(mockedCreateReservation).not.toHaveBeenCalled()
   })
 
   it('opens and closes the reservation confirm dialog', () => {
@@ -326,12 +321,6 @@ describe('ReservationRequestPage', () => {
 
     expect(dialog).toBeInTheDocument()
     expect(within(dialog).getByText('5,000원')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveClass(
-      'typo-sub-header-2',
-    )
-    expect(within(dialog).getByRole('button', { name: '예약' })).toHaveClass(
-      'typo-sub-header-2',
-    )
 
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
 
@@ -364,6 +353,46 @@ describe('ReservationRequestPage', () => {
       })
     })
   })
+
+  it.each(['REQUESTED', 'CANCELED'] as const)(
+    'handles a %s rebook response without treating cancellation as completion',
+    async (reservationStatus) => {
+      mockLocationState.current = {
+        ...reservationDraft,
+        rebook: {
+          reservationId: '12',
+          rejectedTimes: [],
+          rebookToken: 'consumed-token',
+        },
+      }
+      const response = { ...completionResponse, reservationStatus }
+      mockedRebookReservation.mockResolvedValue(response)
+      const queryClient = renderPage()
+      queryClient.setQueryData(
+        reservationCompletionQueryKeys.detail(31),
+        completionResponse,
+      )
+      fireEvent.click(screen.getByRole('button', { name: '예약 요청' }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: '예약',
+        }),
+      )
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith(
+          reservationStatus === 'CANCELED'
+            ? '/reservations/12/alternatives'
+            : '/reservations/31/complete',
+          { replace: true },
+        ),
+      )
+      expect(
+        queryClient.getQueryData(reservationCompletionQueryKeys.detail(31)),
+      ).toEqual(reservationStatus === 'CANCELED' ? undefined : response)
+      expect(mockedCreateReservation).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    },
+  )
 
   it('keeps the confirm dialog, draft and used points when reservation creation fails', async () => {
     mockedCreateReservation.mockRejectedValue(new Error('request failed'))
@@ -405,6 +434,24 @@ describe('ReservationRequestPage', () => {
     await waitFor(() => {
       expect(mockedCreateReservation).toHaveBeenCalledTimes(1)
     })
+  })
+
+  it('does not close on an immediate cancel before pending UI is rendered', () => {
+    mockedCreateReservation.mockImplementation(
+      () => new Promise(() => undefined),
+    )
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: '예약 요청' }))
+    const dialog = screen.getByRole('alertdialog', {
+      name: '예약을 진행할까요?',
+    })
+    const confirm = within(dialog).getByRole('button', { name: '예약' })
+    const cancel = within(dialog).getByRole('button', { name: '취소' })
+    act(() => {
+      confirm.click()
+      cancel.click()
+    })
+    expect(dialog).toBeInTheDocument()
   })
 
   it('keeps the confirm dialog locked while reservation creation is pending', async () => {

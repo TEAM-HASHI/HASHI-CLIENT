@@ -1,6 +1,6 @@
 import { MapViewIcon } from '@hashi/hds-icons'
 import { Button } from '@hashi/hds-ui'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   Navigate,
   useLocation,
@@ -13,10 +13,10 @@ import { ROUTES } from '@/app/router/path'
 import {
   getCollectionDetailPath,
   getRestaurantDetailPath,
-  isMypageSavedPath,
 } from '@/app/router/routePaths'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import { CollectionDropdown } from '@/pages/saved/components/CollectionDropdown'
+import { CollectionFilterEmptyState } from '@/pages/saved/components/CollectionFilterEmptyState'
 import { CollectionPanelHeader } from '@/pages/saved/components/CollectionPanelHeader'
 import { CollectionListRow } from '@/pages/saved/components/CollectionListRow'
 import { CollectionListSkeleton } from '@/pages/saved/components/CollectionListSkeleton'
@@ -37,7 +37,7 @@ import type {
   SavedRestaurantReadModelTypes,
 } from '@/features/collection/types/collectionReadModels'
 import { isCollectionMapState } from '@/features/collection/utils/collectionMapState'
-import { getMypageSavedBackSteps } from '@/features/collection/utils/collectionNavigation'
+import { consumeCollectionMapFilters } from '@/features/collection/utils/collectionNavigation'
 import {
   mapCollectionDetail,
   mapCollectionSummary,
@@ -47,17 +47,25 @@ import { checkIsNotFoundError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import {
   createListReturnStore,
+  getSessionListReturnKey,
   useAuthStatus,
   useInfiniteScrollTrigger,
   useListReturnRestoration,
 } from '@/shared/hooks'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { hasInAppBackEntry } from '@/shared/navigation/nativeNavigation'
 
-const restaurantDetailReturnStore = createListReturnStore<null>()
+const collectionListReturnStore =
+  createListReturnStore<
+    NonNullable<ReturnType<typeof useCollectionsInfiniteQuery>['data']>
+  >()
+const restaurantDetailReturnStore =
+  createListReturnStore<
+    NonNullable<ReturnType<typeof useSavedRestaurantsInfiniteQuery>['data']>
+  >()
 
 type SavedQueryPageProps = {
   embedded?: boolean
-  onRestaurantSelect?: (id: string) => void
   onCreate?: () => void
   renderCollectionActions?: (
     collection: CollectionSummaryReadModelTypes,
@@ -74,7 +82,6 @@ type SavedQueryPageProps = {
 /** 제품 컬렉션 조회 화면. 목 데이터에는 접근하지 않는다. */
 export const SavedQueryPage = ({
   embedded = false,
-  onRestaurantSelect,
   onCreate,
   renderCollectionActions,
   renderDetailActions,
@@ -82,9 +89,8 @@ export const SavedQueryPage = ({
 }: SavedQueryPageProps) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const fromMypage = isMypageSavedPath(location.pathname)
-  const backSteps = fromMypage ? getMypageSavedBackSteps(location.state) : null
-  const listPath = fromMypage ? ROUTES.mypageSaved : ROUTES.saved
+  const locationKey = getSessionListReturnKey(location.key)
+  const listPath = ROUTES.saved
   const { collectionId: paramId } = useParams<{ collectionId: string }>()
   const mapState =
     location.pathname === ROUTES.map && isCollectionMapState(location.state)
@@ -111,15 +117,25 @@ export const SavedQueryPage = ({
       (item) => item.value === searchParams.get('category'),
     )?.value ?? restored.category
   const [menu, setMenu] = useState<'sort' | 'category' | null>(null)
+  useEffect(() => {
+    if (!detail || embedded) return
+    const filters = consumeCollectionMapFilters(location.key)
+    if (filters)
+      setSearchParams(filters, { replace: true, state: location.state })
+  }, [detail, embedded, location.key, location.state, setSearchParams])
 
   const collectionsQuery = useCollectionsInfiniteQuery(
     isAuthenticated && !detail ? { size: 20 } : null,
+    isAuthenticated && !detail
+      ? collectionListReturnStore.querySeed(locationKey)
+      : undefined,
   )
   const detailQuery = useCollectionQuery(enabledId, publicView)
   const restaurantsQuery = useSavedRestaurantsInfiniteQuery(
     enabledId,
     { sort, category, size: 20 },
     publicView,
+    detail ? restaurantDetailReturnStore.querySeed(locationKey) : undefined,
   )
   const listQuery = detail ? restaurantsQuery : collectionsQuery
   const accessLost =
@@ -146,11 +162,33 @@ export const SavedQueryPage = ({
     ? restaurantsQuery.data?.pages[0]?.totalCount
     : collectionsQuery.data?.pages[0]?.totalCount
 
-  const { scrollRef, capture } = useListReturnRestoration({
-    locationKey: location.key,
-    ready: hasContent,
-    store: restaurantDetailReturnStore,
+  const collectionReturn = useListReturnRestoration({
+    locationKey,
+    ready: !detail && hasContent,
+    store: collectionListReturnStore,
+    query: collectionsQuery,
   })
+  const restaurantReturn = useListReturnRestoration({
+    locationKey,
+    ready: detail && hasContent,
+    store: restaurantDetailReturnStore,
+    query: restaurantsQuery,
+  })
+  const { scrollRef, isRestoringPages } = detail
+    ? restaurantReturn
+    : collectionReturn
+  const emptyCategory =
+    detail &&
+    category !== 'all' &&
+    hasContent &&
+    !error &&
+    !listQuery.isFetching &&
+    !listQuery.hasNextPage &&
+    !isRestoringPages &&
+    restaurants.length === 0 &&
+    (count === undefined || count === 0)
+      ? category
+      : null
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const setScrollRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -161,6 +199,7 @@ export const SavedQueryPage = ({
   )
   const loadMoreRef = useInfiniteScrollTrigger<HTMLDivElement>({
     enabled:
+      !isRestoringPages &&
       (detail || isAuthenticated) &&
       hasContent &&
       listQuery.hasNextPage &&
@@ -168,7 +207,13 @@ export const SavedQueryPage = ({
     isLoading: listQuery.isFetching,
     root: scrollRoot,
     onIntersect: () => {
-      if (!listQuery.hasNextPage || listQuery.isFetching || error) return
+      if (
+        isRestoringPages ||
+        !listQuery.hasNextPage ||
+        listQuery.isFetching ||
+        error
+      )
+        return
       return listQuery.fetchNextPage()
     },
   })
@@ -181,9 +226,8 @@ export const SavedQueryPage = ({
     void listQuery.refetch()
   }
   const selectRestaurant = (id: string) => {
-    capture(null)
-    if (onRestaurantSelect) onRestaurantSelect(id)
-    else navigate(getRestaurantDetailPath(id))
+    restaurantReturn.capture()
+    navigate(getRestaurantDetailPath(id))
   }
 
   const errorNotice = error && (
@@ -220,7 +264,6 @@ export const SavedQueryPage = ({
               description: collection?.description,
             }}
             restaurantCount={hasContent ? count : undefined}
-            isFullscreen={false}
             view={{ ...mapState, sort, category }}
             onViewChange={(view) =>
               setSearchParams(
@@ -238,11 +281,13 @@ export const SavedQueryPage = ({
           />
         )
       }
-      backLabel={fromMypage && !detail ? '마이로 돌아가기' : undefined}
       onBack={() => {
-        if (backSteps) navigate(-backSteps)
-        else if (fromMypage)
-          navigate(detail ? listPath : ROUTES.mypage, { replace: true })
+        if (
+          detail &&
+          location.state?.fromCollectionList === true &&
+          hasInAppBackEntry()
+        )
+          navigate(-1)
         else navigate(listPath)
         setMenu(null)
       }}
@@ -286,7 +331,15 @@ export const SavedQueryPage = ({
       }
       scrollRef={setScrollRef}
       scrollKey={`${routeId ?? 'list'}:${sort}:${category}`}
+      emptyState={
+        emptyCategory ? (
+          <CollectionFilterEmptyState category={emptyCategory} />
+        ) : undefined
+      }
     >
+      {((isPending && !hasContent) || isRestoringPages) && (
+        <span hidden data-back-preview-loading="" />
+      )}
       {isPending && !hasContent && (
         <CollectionListSkeleton detail={detail} compact={embedded} />
       )}
@@ -294,21 +347,23 @@ export const SavedQueryPage = ({
       {hasContent && (
         <>
           {detail ? (
-            <ul aria-label="저장 식당" className="px-5 pb-20">
-              {restaurants.map((restaurant) => (
-                <SavedRestaurantRow
-                  key={restaurant.id}
-                  restaurant={restaurant}
-                  onSelect={selectRestaurant}
-                  moreAction={
-                    isAuthenticated && collection?.owner === true
-                      ? (renderRestaurantActions?.(restaurant, collection) ??
-                        false)
-                      : false
-                  }
-                />
-              ))}
-            </ul>
+            !emptyCategory && (
+              <ul aria-label="저장 식당" className="px-5 pb-20">
+                {restaurants.map((restaurant) => (
+                  <SavedRestaurantRow
+                    key={restaurant.id}
+                    restaurant={restaurant}
+                    onSelect={selectRestaurant}
+                    moreAction={
+                      isAuthenticated && collection?.owner === true
+                        ? (renderRestaurantActions?.(restaurant, collection) ??
+                          false)
+                        : false
+                    }
+                  />
+                ))}
+              </ul>
+            )
           ) : (
             <div className="px-5">
               <ul
@@ -324,6 +379,7 @@ export const SavedQueryPage = ({
                     collection={item}
                     restaurantCount={item.savedCount}
                     onSelect={() => {
+                      collectionReturn.capture()
                       if (embedded && location.pathname === ROUTES.map) {
                         const state: CollectionMapState = {
                           ...location.state,
@@ -333,12 +389,11 @@ export const SavedQueryPage = ({
                           origin: 'map',
                         }
                         navigate(ROUTES.map, { state })
-                      } else
-                        navigate(getCollectionDetailPath(item.id, fromMypage), {
-                          state: fromMypage
-                            ? { mypageSavedBackSteps: 1 }
-                            : undefined,
+                      } else {
+                        navigate(getCollectionDetailPath(item.id), {
+                          state: { fromCollectionList: true },
                         })
+                      }
                     }}
                     moreAction={renderCollectionActions?.(item) ?? false}
                   />
@@ -365,12 +420,12 @@ export const SavedQueryPage = ({
                     <MapViewIcon className="fill-secondary-200 stroke-primary-100 size-6" />
                   }
                   onClick={() => {
+                    restaurantReturn.capture()
                     const state: CollectionMapState = {
                       collectionId: collection.id,
                       sort,
                       category,
-                      ...(fromMypage && { origin: 'mypage' }),
-                      ...(backSteps && { mypageSavedBackSteps: backSteps }),
+                      collectionDetailReturnKey: location.key,
                     }
                     navigate(ROUTES.map, { state })
                   }}

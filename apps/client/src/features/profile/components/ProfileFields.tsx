@@ -1,6 +1,8 @@
-import { InputField } from '@hashi/hds-ui'
+import { Button, InputField } from '@hashi/hds-ui'
 
 import { FieldError } from '@/features/profile/components/FieldError'
+import { INVITE_CODE_MAX_LENGTH } from '@/features/profile/hooks/useInviteCodeValidation'
+import { cn } from '@/shared/utils'
 
 const PROFILE_ENGLISH_NAME_MAX_LENGTH = 20
 const PROFILE_INPUT_CLASS_NAME =
@@ -19,9 +21,21 @@ interface ProfileFieldsProps {
   fields: {
     nickname: ProfileFieldState
     birthDate: ProfileFieldState
-    phoneNumber: ProfileFieldState
+    phoneNumber: ProfileFieldState & {
+      verification?: {
+        label: string
+        message: string
+        isError: boolean
+        verified: boolean
+        disabled: boolean
+        isPending: boolean
+        onPress: () => void
+      }
+    }
     englishName: Omit<ProfileFieldState, 'onBlur'>
     email: ProfileFieldState
+    // 온보딩(프로필 생성)에서만 전달한다.
+    inviteCode?: ProfileFieldState & { successMessage?: string }
   }
 }
 
@@ -29,6 +43,10 @@ export const ProfileFields = ({
   disabled = false,
   fields,
 }: ProfileFieldsProps) => {
+  const { verification, errorMessage: phoneError } = fields.phoneNumber
+  const phoneMessage = phoneError || verification?.message
+  const phoneMessageIsError = Boolean(phoneError || verification?.isError)
+
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -81,28 +99,55 @@ export const ProfileFields = ({
       </div>
 
       <div>
-        <InputField
-          aria-describedby={
-            fields.phoneNumber.errorMessage ? 'profile-phone-error' : undefined
-          }
-          autoComplete="tel"
-          className={PROFILE_INPUT_CLASS_NAME}
-          disabled={disabled}
-          inputMode="tel"
-          aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
-          label="연락처"
-          maxLength={13}
-          onBlur={fields.phoneNumber.onBlur}
-          onChange={(event) => {
-            fields.phoneNumber.onValueChange(event.target.value)
-          }}
-          placeholder="010-0000-0000"
-          value={fields.phoneNumber.value}
-        />
-        <FieldError
-          id="profile-phone-error"
-          message={fields.phoneNumber.errorMessage}
-        />
+        <div className="grid grid-cols-[minmax(0,1fr)_89px] items-end gap-1.75">
+          <InputField
+            aria-describedby={
+              phoneMessage ? 'profile-phone-message' : undefined
+            }
+            autoComplete="tel"
+            className={PROFILE_INPUT_CLASS_NAME}
+            disabled={disabled}
+            inputMode="tel"
+            aria-invalid={Boolean(fields.phoneNumber.errorMessage)}
+            label="휴대폰 번호"
+            maxLength={13}
+            onBlur={fields.phoneNumber.onBlur}
+            onChange={(event) => {
+              fields.phoneNumber.onValueChange(event.target.value)
+            }}
+            placeholder="010-0000-0000"
+            value={fields.phoneNumber.value}
+          />
+          <Button
+            className={cn(
+              'bg-primary-200 text-warm-gray-50 h-11.25 rounded-[10px] px-2.75',
+              verification?.verified
+                ? 'disabled:bg-primary-100 disabled:text-success'
+                : 'disabled:bg-warm-gray-300 disabled:text-warm-gray-50',
+            )}
+            disabled={disabled || !verification || verification.disabled}
+            loading={verification?.isPending}
+            onClick={verification?.onPress}
+            size="lg"
+            type="button"
+            width="full"
+          >
+            {verification?.label ?? '인증하기'}
+          </Button>
+        </div>
+        {phoneMessage ? (
+          <p
+            className={cn(
+              'typo-body-7 mt-2',
+              verification?.verified ? 'text-success' : 'text-primary-200',
+              phoneMessageIsError && 'text-primary-400',
+            )}
+            id="profile-phone-message"
+            role={phoneMessageIsError ? 'alert' : 'status'}
+          >
+            {phoneMessage}
+          </p>
+        ) : null}
       </div>
 
       <div>
@@ -156,6 +201,35 @@ export const ProfileFields = ({
           message={fields.birthDate.errorMessage}
         />
       </div>
+
+      {fields.inviteCode ? (
+        <div>
+          <InputField
+            aria-describedby="profile-invite-code-message"
+            aria-invalid={Boolean(fields.inviteCode.errorMessage)}
+            autoCapitalize="none"
+            autoComplete="off"
+            className={PROFILE_INPUT_CLASS_NAME}
+            disabled={disabled || fields.inviteCode.disabled}
+            label="초대자 코드 (선택)"
+            maxLength={INVITE_CODE_MAX_LENGTH}
+            onBlur={fields.inviteCode.onBlur}
+            onChange={(event) => {
+              fields.inviteCode?.onValueChange(event.target.value)
+            }}
+            placeholder="초대자 코드를 입력해주세요."
+            value={fields.inviteCode.value}
+          />
+          <p
+            aria-live="polite"
+            className={`typo-body-7 mt-2 empty:mt-0 ${fields.inviteCode.errorMessage ? 'text-error' : 'text-success'}`}
+            id="profile-invite-code-message"
+            role="status"
+          >
+            {fields.inviteCode.errorMessage || fields.inviteCode.successMessage}
+          </p>
+        </div>
+      ) : null}
     </div>
   )
 }

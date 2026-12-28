@@ -13,7 +13,7 @@
 
 네 props를 `TimeSlotPicker`에 전달합니다. 시간 목록 생성, 날짜 변경 시 선택 초기화, 예약 가능 여부, submit 정책은 기존 page/hook에서 유지합니다.
 
-표시·선택·disabled·키보드 동작과 반응형 배치는 HDS가 담당합니다. 비활성 색상은 Figma 기준인 Warm_Gray_100 배경·White 글자로 변경됩니다.
+표시·선택·disabled·키보드 동작과 반응형 배치는 HDS가 담당합니다.
 
 ## Verification
 

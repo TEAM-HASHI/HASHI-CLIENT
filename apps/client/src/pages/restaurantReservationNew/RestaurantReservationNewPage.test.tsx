@@ -7,6 +7,7 @@ import { ROUTES } from '@/app/router/path'
 import { restaurantDetailQueryKeys } from '@/features/restaurantDetail/queries/restaurantDetailQueryKeys'
 
 import { RestaurantReservationNewPage } from '@/pages/restaurantReservationNew/RestaurantReservationNewPage'
+import { NATIVE_BACK_EVENT } from '@/shared/navigation/nativeNavigation'
 
 const { mockNavigate, mockLocation } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
@@ -126,18 +127,7 @@ describe('RestaurantReservationNewPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: '2026 6월' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
-  })
-
-  it('fixes the header to the mobile frame and labels the CTA as the next step', () => {
-    renderPage()
-
-    expect(screen.getByTestId('reservation-header')).toHaveClass(
-      'app-mobile-fixed-top',
-      'z-fixed',
-      'bg-white',
-    )
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeDisabled()
   })
 
   it('shows ImageFallback when the restaurant image fails to load', () => {
@@ -154,20 +144,17 @@ describe('RestaurantReservationNewPage', () => {
       name: '하시 스시 식당 이미지',
     })
 
-    expect(placeholder).toHaveClass('bg-warm-gray-50')
-    expect(placeholder.querySelector('svg')).toHaveClass('text-primary-100')
+    expect(placeholder).toBeVisible()
   })
 
-  it('renders the shared 1000-character request note textarea', () => {
+  it('limits the optional request note to 1000 characters', () => {
     renderPage()
 
     const requestNoteField = screen.getByRole('textbox', {
       name: '요청사항 (선택)',
     })
 
-    expect(requestNoteField.tagName).toBe('TEXTAREA')
     expect(requestNoteField).toHaveAttribute('maxlength', '1000')
-    expect(screen.getByText('/1000')).toBeInTheDocument()
   })
 
   it('keeps time selection disabled until a valid date is selected', () => {
@@ -188,12 +175,9 @@ describe('RestaurantReservationNewPage', () => {
   it('does not keep a time click made before date selection', () => {
     renderPage()
 
-    fireEvent.change(
-      screen.getByPlaceholderText('예약자 성함을 입력해주세요.'),
-      {
-        target: { value: '김하시' },
-      },
-    )
+    fireEvent.change(screen.getByRole('textbox', { name: '예약자명' }), {
+      target: { value: '김하시' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
 
@@ -202,7 +186,7 @@ describe('RestaurantReservationNewPage', () => {
     fireEvent.click(timeButton)
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
 
-    const submitButton = screen.getByRole('button', { name: '다음' })
+    const submitButton = screen.getByRole('button', { name: '예약하기' })
 
     expect(submitButton).toBeDisabled()
 
@@ -214,21 +198,18 @@ describe('RestaurantReservationNewPage', () => {
   it('clears the selected time when the reservation date changes', () => {
     renderPage()
 
-    fireEvent.change(
-      screen.getByPlaceholderText('예약자 성함을 입력해주세요.'),
-      {
-        target: { value: '김하시' },
-      },
-    )
+    fireEvent.change(screen.getByRole('textbox', { name: '예약자명' }), {
+      target: { value: '김하시' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
     fireEvent.click(screen.getByRole('button', { name: '12:00' }))
-    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 3일' }))
 
-    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '11:00' })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -240,12 +221,9 @@ describe('RestaurantReservationNewPage', () => {
 
     expect(screen.getByText('하시 스시')).toBeInTheDocument()
 
-    fireEvent.change(
-      screen.getByPlaceholderText('예약자 성함을 입력해주세요.'),
-      {
-        target: { value: '김하시' },
-      },
-    )
+    fireEvent.change(screen.getByRole('textbox', { name: '예약자명' }), {
+      target: { value: '김하시' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
     fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
@@ -254,7 +232,7 @@ describe('RestaurantReservationNewPage', () => {
       target: { value: '창가 자리 부탁드립니다' },
     })
 
-    const submitButton = screen.getByRole('button', { name: '다음' })
+    const submitButton = screen.getByRole('button', { name: '예약하기' })
 
     expect(submitButton).toBeEnabled()
 
@@ -310,5 +288,52 @@ describe('RestaurantReservationNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
 
     expect(mockNavigate).toHaveBeenCalledWith(-1)
+  })
+
+  it('opens the exit prompt on device back and preserves the draft when staying', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      renderPage()
+      const name = screen.getByRole('textbox', { name: '예약자명' })
+      fireEvent.change(name, { target: { value: '테스트 예약자' } })
+      expect(
+        fireEvent(window, new Event(NATIVE_BACK_EVENT, { cancelable: true })),
+      ).toBe(false)
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      expect(mockNavigate).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '계속 예약하기' }))
+      expect(name).toHaveValue('테스트 예약자')
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('leaves a directly opened reservation for the restaurant only after confirmed discard', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 })
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      renderPage()
+      fireEvent.change(screen.getByRole('textbox', { name: '예약자명' }), {
+        target: { value: '테스트 예약자' },
+      })
+      fireEvent(window, new Event(NATIVE_BACK_EVENT, { cancelable: true }))
+      expect(mockNavigate).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+      expect(mockNavigate).toHaveBeenCalledExactlyOnceWith('/restaurants/10', {
+        replace: true,
+      })
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
   })
 })

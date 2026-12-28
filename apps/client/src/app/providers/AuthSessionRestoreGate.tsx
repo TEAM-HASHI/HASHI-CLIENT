@@ -1,13 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { showToast } from '@hashi/hds-ui'
+import { APP_SESSION_HANDOFF_ENDED } from '@hashi/mobile-webview-protocol/auth'
 
+import { ROUTES } from '@/app/router/path'
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
+import { notifyAppleOnboardingExpired } from '@/features/auth/api/appleOnboarding'
+import { requestAppWebViewSession } from '@/features/auth/api/appWebViewSession'
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
 import { checkIsAuthRequiredError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { captureError } from '@/shared/lib/sentry'
 import { queryClient } from '@/shared/lib/queryClient'
+import {
+  isHashiApp,
+  supportsAppAppleOnboarding,
+} from '@/shared/auth/appAuthChannel'
+import { LoadingScreen } from '@/shared/components/loadingScreen'
 import {
   clearAuthSession,
   getAccessToken,
@@ -45,6 +54,52 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
     getAuthSessionVersion() === sessionVersion &&
     getAccessToken() === previousToken &&
     getAuthSessionStatus() === previousStatus
+
+  if (isHashiApp()) {
+    if (previousToken) return
+    const hasEndedSessionHandoff = () =>
+      (window as Window & { [APP_SESSION_HANDOFF_ENDED]?: boolean })[
+        APP_SESSION_HANDOFF_ENDED
+      ] === true
+    const canResumeAppleOnboarding = () =>
+      supportsAppAppleOnboarding() && getCurrentPathname() === ROUTES.profileNew
+    const resumeAppleOnboarding = canResumeAppleOnboarding()
+    if (resumeAppleOnboarding && previousStatus === 'onboarding') return
+    try {
+      const session = await (resumeAppleOnboarding
+        ? requestAppWebViewSession('restore', { resumeAppleOnboarding: true })
+        : requestAppWebViewSession('restore'))
+      if (!canRestore()) return
+      if (session.status === 'authenticated') {
+        startAuthenticatedSession(
+          session.accessToken,
+          session.subjectId ?? undefined,
+        )
+      } else if (
+        session.status === 'apple-onboarding' &&
+        canResumeAppleOnboarding()
+      ) {
+        setOnboardingSession('apple', session.onboarding)
+      } else if (
+        session.status === 'apple-onboarding-expired' &&
+        canResumeAppleOnboarding()
+      ) {
+        notifyAppleOnboardingExpired()
+      }
+    } catch (error) {
+      if (
+        canRestore() &&
+        (!hasEndedSessionHandoff() ||
+          (resumeAppleOnboarding && canResumeAppleOnboarding()))
+      )
+        throw error
+      // Do not invalidate a queued login if there was no web session to clear.
+      if (canRestore() && previousStatus !== 'unauthenticated') {
+        clearAuthSession()
+      }
+    }
+    return
+  }
 
   let accessToken: string | undefined
 
@@ -152,7 +207,7 @@ export const AuthSessionRestoreGate = ({
   if (restoreError) throw restoreError
 
   if (!shouldRenderChildren) {
-    return null
+    return <LoadingScreen message="로그인 상태를 확인하고 있어요" />
   }
 
   return children

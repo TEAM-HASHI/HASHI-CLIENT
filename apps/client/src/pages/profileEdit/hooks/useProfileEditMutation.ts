@@ -34,10 +34,12 @@ import {
   wasAuthSessionExpired,
 } from '@/shared/auth/authSession'
 import { captureError } from '@/shared/lib/sentry'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 export const useProfileEditMutation = (
   initial: MyInfo,
   handlers: ProfileApiErrorHandlers,
+  invalidatePhoneVerification: () => void,
 ) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -160,6 +162,11 @@ export const useProfileEditMutation = (
         navigate(ROUTES.loginRequired, { replace: true })
         return
       }
+      if (isApiError(error) && error.code === 'USER-020') {
+        invalidatePhoneVerification()
+        handlers.setFormError('')
+        return
+      }
       captureError(error)
       if (
         isApiError(error) &&
@@ -184,9 +191,18 @@ export const useProfileEditMutation = (
   useEffect(() => {
     if (blocker.state === 'blocked') blocker.reset()
   }, [blocker])
+  const isPending = mutation.isPending && ownerVersion === currentVersion
+  useNativeBack(
+    () => {
+      if (!shouldBlock()) return goBackOr(navigate, ROUTES.home)
+    },
+    true,
+    'page',
+    isPending,
+  )
 
   return {
-    isPending: mutation.isPending && ownerVersion === currentVersion,
+    isPending,
     isCurrentSession: ownerVersion === currentVersion,
     handleBack: () => {
       if (!shouldBlock()) navigate(ROUTES.mypage)

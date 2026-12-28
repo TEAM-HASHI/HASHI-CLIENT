@@ -31,7 +31,10 @@ const RouteLoadingFallback = () => {
   }, [])
 
   if (!isVisible) {
-    return null
+    return createElement('span', {
+      hidden: true,
+      'data-back-preview-loading': '',
+    })
   }
 
   return createElement(LoadingScreen)
@@ -56,5 +59,14 @@ export const SilentRouteLoadingBoundary = ({
 }: {
   children: ReactNode
 }) => {
-  return createElement(Suspense, { fallback: null }, children)
+  return createElement(
+    Suspense,
+    {
+      fallback: createElement('span', {
+        hidden: true,
+        'data-back-preview-loading': '',
+      }),
+    },
+    children,
+  )
 }

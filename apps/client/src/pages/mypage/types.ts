@@ -3,7 +3,6 @@ export type MypageSummary = {
   profileImageUrl?: string | null
   availablePoint: number
   myReviewCount: number
-  savedRestaurantCount: number
 }
 
 export type MypageMenuAction =
@@ -11,7 +10,7 @@ export type MypageMenuAction =
       type: 'logout'
     }
   | {
-      type: 'comingSoon'
+      type: 'notification-settings'
     }
   | {
       type: 'navigate'

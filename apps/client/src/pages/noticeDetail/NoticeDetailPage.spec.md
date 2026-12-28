@@ -22,7 +22,7 @@ Jira: HASHI-208
 - path constant:
   - `ROUTES.noticeDetail`
 - route owner: `apps/client/src/app/router/routes.ts`
-- layout: `RootLayout` > `BottomNavigationLayout`
+- layout: `RootLayout`
 - access type:
   - `public`
 - guard:
@@ -30,7 +30,7 @@ Jira: HASHI-208
 - lazy loading:
   - `lazyPages.noticeDetail`
 - bottom navigation:
-  - yes (`마이` 탭 활성)
+  - no
 - redirect: none
 
 ## Location
@@ -39,11 +39,11 @@ Jira: HASHI-208
   - `apps/client/src/pages/noticeDetail/NoticeDetailPage.tsx`
 - spec path:
   - `apps/client/src/pages/noticeDetail/NoticeDetailPage.spec.md`
-- page-local components:
-  - `components/NoticeContent.tsx`
-  - `components/NoticeAttachmentImage.tsx`
-  - `components/NoticeImageViewer.tsx`
-  - `components/NoticeZoomImage.tsx`
+- shared feature components (HASHI-261에서 서비스 공지 화면과 재사용):
+  - `apps/client/src/features/notice/components/NoticeContent.tsx`
+  - `apps/client/src/features/notice/components/NoticeAttachmentImage.tsx`
+  - `apps/client/src/features/notice/components/NoticeImageViewer.tsx`
+  - `apps/client/src/features/notice/components/NoticeZoomImage.tsx`
 
 ## Requirements
 
@@ -66,7 +66,7 @@ Jira: HASHI-208
 - query:
   - `GET /api/v1/notices/{noticeId}`
 - query key:
-  - `noticeQueryKeys.detail(noticeId)`
+  - `noticeQueryKeys.detail(noticeId, sessionVersion)`
 - enabled condition:
   - `noticeId`가 양의 정수일 때
 - loading state:
@@ -121,7 +121,7 @@ NoticeDetailPage
 - 제목·날짜는 헤더 아래 최소 100px 영역에서 세로 가운데 정렬하고, 서로 8px 간격을 둔다. 긴 제목은 영역 높이가 늘어나며 본문을 아래로 밀어낸다.
 - 제목 `typo-sub-header-2 text-black leading-[1.27]`, 날짜 `typo-body-6 text-primary-200 leading-[1.38]` (14px Medium, Figma 날짜 레이어 `8317-34300`)
 - 한 줄 제목 기준 본문은 헤더 하단에서 100px 아래에 시작한다.
-- 페이지 최소 높이는 `app-mobile-bottom-nav-content`로 하단 내비게이션 높이를 제외한다.
+- 페이지 최소 높이는 `min-h-dvh`를 사용한다.
 - 제목과 날짜 자간은 공통 타이포 기준 0을 유지합니다.
 - 본문 `typo-caption-2` + 행간 150% + `text-black`, 목록 들여쓰기 18px
 - 첨부 이미지: 본문과 20px 간격, 이미지 사이 8px
@@ -153,3 +153,12 @@ NoticeDetailPage
 
 - 공지 목록·상세 테스트 22개 및 client lint·typecheck·build 통과.
 - 393px 브라우저에서 수정된 스타일 확인. 로컬 API 테스트 응답을 사용했으며 실제 게시 데이터 검증과 배포는 별도다.
+
+- 공통 `NoticeImageViewer`는 HDS Dialog의 최상위 overlay, 내부 포커스 유지, Escape 닫기 및 첨부 버튼 포커스 복원을 사용한다.
+
+## HASHI-289 공지 읽음 동기화
+
+- 공지 API의 유형과 회원 읽음 필드를 포함한 최신 user 타입을 사용한다. 기존 화면 배치는 유지한다.
+- `features/notice`의 세션별 query hook을 재사용해 다른 계정·비회원의 캐시와 늦은 응답을 분리한다.
+- 상세 GET은 회원 읽음 저장을 수행하므로 선택 전 선조회하지 않고, 캐시가 있어도 진입 시 서버에 재조회한다. 새 상세 조회 성공 후 같은 세션의 목록 읽음을 갱신하고 목록을 stale 처리한다. 비회원 조회는 읽음을 저장하지 않는다.
+- 계약과 검증 범위는 `pages/notifications/Notifications.spec.md`를 따른다.

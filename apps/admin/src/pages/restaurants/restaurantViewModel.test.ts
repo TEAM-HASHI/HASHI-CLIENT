@@ -20,6 +20,10 @@ describe('toRestaurantPrefillView', () => {
         foodCategory: '철판/구이류',
         address: '東京都渋谷区1-1-1',
         imageUrls: ['https://cdn.example/a.webp'],
+        heroImages: [
+          { restaurantImageId: 27, legacyUrl: 'https://cdn.example/a.webp' },
+          { restaurantImageId: 31 },
+        ],
       },
       storeInformation: {
         description: '제철 생선을 사용합니다.',
@@ -32,6 +36,7 @@ describe('toRestaurantPrefillView', () => {
           name: '오마카세',
           description: '제철 구성',
           imageUrl: 'https://cdn.example/menu.webp',
+          listImage: { assetId: 'existing-menu-asset' },
           currency: 'JPY',
           price: 8000,
           main: true,
@@ -40,11 +45,12 @@ describe('toRestaurantPrefillView', () => {
     })
 
     expect(view.images).toEqual([
-      { sourceUrl: 'https://cdn.example/a.webp', uploaded: null },
+      { sourceUrl: 'https://cdn.example/a.webp', restaurantImageId: 27 },
+      { sourceUrl: null, restaurantImageId: 31 },
     ])
     expect(view.menus[0]?.image).toEqual({
       sourceUrl: 'https://cdn.example/menu.webp',
-      uploaded: null,
+      assetId: 'existing-menu-asset',
     })
     expect(view.curationTypes).toEqual([])
     expect(view.genre).toBe('grill')

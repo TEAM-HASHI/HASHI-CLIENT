@@ -1,3 +1,4 @@
+import { useConsistentMenuEstimates } from '@/features/restaurantDetail/hooks/useConsistentMenuEstimates'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -24,13 +25,16 @@ import {
   createRestaurantMenusViewModel,
   createRestaurantMenuViewModel,
 } from '@/features/restaurantDetail/utils/createRestaurantDetailViewModel'
-import {
-  getRestaurantMenuDetailSourceState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { getRestaurantMenuDetailSourceState } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { checkIsNotFoundError } from '@/shared/api'
+import { getReservationFormPrefill } from '@/features/reservation/reservationDraft'
 import { getCollectionSaveState } from '@/features/collection/utils/collectionNavigation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
+import {
+  goBackOr,
+  hasInAppBackEntry,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 
 const MENU_DETAIL_OTHER_MENU_PAGE_SIZE = 10
 
@@ -62,12 +66,19 @@ export const useRestaurantMenuDetailPage = () => {
   const currentRestaurantId = String(parsedRestaurantId ?? '')
   const currentMenuId = String(parsedMenuId ?? '')
   const sourceState = getRestaurantMenuDetailSourceState(location.state)
+  const locationPrefill = getReservationFormPrefill(location.state)
+  const reservationPrefill =
+    locationPrefill?.restaurantId === currentRestaurantId
+      ? locationPrefill
+      : undefined
+  const prefillState = reservationPrefill ? { reservationPrefill } : {}
   const summaryQuery = useQuery({
     ...restaurantSummaryQueryOptions(parsedRestaurantId ?? 0),
     enabled: hasValidParams,
   })
   const menuQuery = useQuery({
     ...restaurantMenuQueryOptions(parsedRestaurantId ?? 0, parsedMenuId ?? 0),
+    throwOnError: false,
     enabled: hasValidParams,
   })
   const menusQuery = useInfiniteQuery({
@@ -91,13 +102,18 @@ export const useRestaurantMenuDetailPage = () => {
     isLoading: menusQuery.isFetchingNextPage,
     onIntersect: handleIntersectOtherMenu,
   })
-  const selectedMenu = createRestaurantMenuViewModel(menuQuery.data ?? null)
+  const consistentEstimates = useConsistentMenuEstimates(
+    parsedRestaurantId ?? 0,
+  )
+  const selectedMenu = createRestaurantMenuViewModel(
+    menuQuery.data ? consistentEstimates([menuQuery.data])[0] : null,
+  )
   const menus = useMemo(
     () =>
       menusQuery.data?.pages.flatMap((page: RestaurantMenuListData) =>
-        createRestaurantMenusViewModel(page.menus),
+        createRestaurantMenusViewModel(consistentEstimates(page.menus)),
       ) ?? [],
-    [menusQuery.data?.pages],
+    [menusQuery.data?.pages, consistentEstimates],
   )
 
   const otherMenuTotalCount = menuQuery.data?.otherMenuCount ?? menus.length
@@ -105,12 +121,12 @@ export const useRestaurantMenuDetailPage = () => {
     currentRestaurantId,
     currentMenuId,
   )
-  const requestError = summaryQuery.error ?? menuQuery.error
-  const isNotFound =
-    !hasValidParams ||
-    checkIsNotFoundError(requestError) ||
-    (!menuQuery.isPending && selectedMenu === null)
-  const isLoading = summaryQuery.isPending || menuQuery.isPending
+  const requestError = summaryQuery.error
+  const isNotFound = !hasValidParams || checkIsNotFoundError(requestError)
+  const isLoading = summaryQuery.isPending
+  const isMenuNotFound =
+    checkIsNotFoundError(menuQuery.error) ||
+    (!menuQuery.isPending && !menuQuery.isError && selectedMenu === null)
   const restaurant = summaryQuery.data
     ? {
         name: summaryQuery.data.name,
@@ -134,10 +150,23 @@ export const useRestaurantMenuDetailPage = () => {
         replace: true,
         state: { mapRestaurantId: currentRestaurantId, activeTab: 'menu' },
       })
-      return
+      return 'navigating' as const
     }
-    navigateBackOrReplace(navigate, getReturnPath())
+    if (sourceState.source) {
+      return goBackOr(navigate, getReturnPath())
+    }
+    navigate(getReturnPath(), {
+      replace: true,
+      state: { activeTab: 'menu' },
+    })
+    return 'navigating' as const
   }
+  useNativeBack(
+    handlePressBack,
+    sourceState.source === 'map' || !hasInAppBackEntry(),
+    'page',
+    true,
+  )
 
   const handlePressLike = () => {
     if (!isAuthenticated) {
@@ -160,7 +189,14 @@ export const useRestaurantMenuDetailPage = () => {
       return
     }
 
-    navigate(getRestaurantReservationNewPath(currentRestaurantId))
+    const reservationPath = getRestaurantReservationNewPath(currentRestaurantId)
+
+    if (reservationPrefill) {
+      navigate(reservationPath, { state: { reservationPrefill } })
+      return
+    }
+
+    navigate(reservationPath)
   }
 
   const handlePressMenuItem = (nextMenuId: string) => {
@@ -170,13 +206,13 @@ export const useRestaurantMenuDetailPage = () => {
     )
 
     if (!sourceState.source) {
-      navigate(nextPath)
+      navigate(nextPath, { replace: true })
       return
     }
 
     navigate(nextPath, {
-      ...(sourceState.source === 'map' ? { replace: true } : {}),
-      state: { source: sourceState.source },
+      replace: true,
+      state: { source: sourceState.source, ...prefillState },
     })
   }
 
@@ -196,15 +232,26 @@ export const useRestaurantMenuDetailPage = () => {
     navigate(getReturnPath(), {
       state: {
         activeTab: tab,
+        ...(sourceState.source === 'today' && {
+          restaurantId: parsedRestaurantId,
+        }),
+        ...prefillState,
       },
     })
   }
 
   return {
+    currentRestaurantId,
+    currentMenuId,
     error: requestError,
     isAuthGateOpen,
     isLoading,
     isNotFound,
+    isMenuNotFound,
+    isMenuLoading: menuQuery.isPending,
+    isMenuError: menuQuery.isError,
+    isMenuRetrying: menuQuery.isFetching,
+    onRetryMenu: () => menuQuery.refetch(),
     hasMoreOtherMenus: menusQuery.hasNextPage,
     isOtherMenusError: menusQuery.isError && !menusQuery.data,
     isOtherMenusLoading: menusQuery.isPending,

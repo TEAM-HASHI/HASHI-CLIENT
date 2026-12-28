@@ -45,7 +45,14 @@ export const useSaveNoticeMutation = () => {
 export const usePublishNoticeMutation = () => {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: noticeApi.publish,
+    mutationFn: async (id: number) => {
+      const notice = await noticeApi.publish(id)
+      if (notice.noticeId !== id || notice.status !== 'PUBLISHED')
+        throw new Error(
+          '게시 결과를 확인할 수 없습니다. 공지 상태를 다시 확인해주세요.',
+        )
+      return notice
+    },
     onSuccess: (notice) => {
       if (notice.noticeId != null)
         client.setQueryData(noticeKeys.detail(notice.noticeId), notice)
@@ -64,3 +71,16 @@ export const useDeleteNoticeMutation = () => {
     },
   })
 }
+
+export const useSendNoticePushMutation = () =>
+  useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: number
+      body: Parameters<typeof noticeApi.sendPush>[1]
+    }) => noticeApi.sendPush(id, body),
+    retry: false,
+    // 202/null은 요청 접수이며 공지 내용·목록·읽음 상태를 바꾸지 않는다.
+  })

@@ -1,20 +1,20 @@
 import { BackIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { getNoticeDetail } from '@/features/notice/api/getNoticeDetail'
-import { noticeQueryKeys } from '@/features/notice/noticeQueryKeys'
+import { useNoticeDetailQuery } from '@/features/notice/hooks/useNoticeDetailQuery'
 import { formatNoticeLastUpdatedDate } from '@/features/notice/utils/formatNoticeDate'
 import { NotFoundPage } from '@/pages/notFound'
-import { NoticeAttachmentImage } from '@/pages/noticeDetail/components/NoticeAttachmentImage'
-import { NoticeContent } from '@/pages/noticeDetail/components/NoticeContent'
-import { NoticeImageViewer } from '@/pages/noticeDetail/components/NoticeImageViewer'
+import { NoticeAttachmentImage } from '@/features/notice/components/NoticeAttachmentImage'
+import { NoticeContent } from '@/features/notice/components/NoticeContent'
+import { NoticeDetailHeading } from '@/features/notice/components/NoticeDetailHeading'
+import { NoticeImageViewer } from '@/features/notice/components/NoticeImageViewer'
 import { checkIsNotFoundError } from '@/shared/api/apiError'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const parseNoticeId = (value: string | undefined) => {
   const noticeId = Number(value)
@@ -31,13 +31,16 @@ export const NoticeDetailPage = () => {
   const params = useParams<{ noticeId: string }>()
   const noticeId = parseNoticeId(params.noticeId)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const noticeQuery = useQuery({
-    queryKey: noticeQueryKeys.detail(noticeId),
-    queryFn: () => getNoticeDetail(noticeId as number),
-    enabled: noticeId !== null,
-  })
+  const noticeQuery = useNoticeDetailQuery(noticeId)
+  const returnToNotices = () => {
+    void navigate(ROUTES.notices, { replace: true })
+    return 'navigating' as const
+  }
+  const isNotFound =
+    noticeId === null || checkIsNotFoundError(noticeQuery.error)
+  useNativeBack(returnToNotices, !fromNoticeList && !isNotFound, 'page', true)
 
-  if (noticeId === null || checkIsNotFoundError(noticeQuery.error)) {
+  if (isNotFound) {
     return <NotFoundPage />
   }
 
@@ -57,7 +60,7 @@ export const NoticeDetailPage = () => {
     }) ?? []
 
   return (
-    <div className="app-mobile-bottom-nav-content bg-white pt-18.75">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
@@ -65,9 +68,7 @@ export const NoticeDetailPage = () => {
             <IconButton
               aria-label="뒤로가기"
               onClick={() =>
-                fromNoticeList
-                  ? navigate(-1)
-                  : navigate(ROUTES.notices, { replace: true })
+                fromNoticeList ? navigate(-1) : returnToNotices()
               }
               size="xs"
             >
@@ -79,14 +80,10 @@ export const NoticeDetailPage = () => {
       </PageFixedArea>
       {notice ? (
         <article className="px-5 pb-10">
-          <div className="flex min-h-25 flex-col justify-center gap-2 py-6">
-            <h1 className="typo-sub-header-2 leading-[1.27] break-keep text-black">
-              {notice.title}
-            </h1>
-            <p className="typo-body-6 text-primary-200 leading-[1.38]">
-              {formatNoticeLastUpdatedDate(notice)}
-            </p>
-          </div>
+          <NoticeDetailHeading
+            displayDate={formatNoticeLastUpdatedDate(notice)}
+            title={notice.title}
+          />
           <NoticeContent body={notice.body} />
           {images.length > 0 ? (
             <ul className="mt-5 flex flex-col gap-2">

@@ -3,6 +3,7 @@ import type { AdminReservationView } from '@/shared/api/reservationViewModel'
 const getConflictKey = (reservation: AdminReservationView) => {
   if (
     reservation.reservationStatus === 'CANCELED' ||
+    reservation.reservationStatus === 'FAILED' ||
     reservation.restaurantId <= 0 ||
     reservation.reservedAt.length < 16
   ) {

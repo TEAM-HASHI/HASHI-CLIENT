@@ -12,7 +12,6 @@ import {
   getCollectionDetailPath,
   getCollectionEditPath,
   getCollectionRestaurantEditPath,
-  isMypageSavedPath,
 } from '@/app/router/routePaths'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
@@ -193,6 +192,7 @@ const SavedApiScreen = ({
         ),
       },
     )
+    return 'navigating' as const
   }
   return (
     <>
@@ -221,7 +221,6 @@ const SavedApiScreen = ({
         )}
         renderDetailActions={(collection) => (
           <CollectionActionMenu
-            shareInMenu={!embedded}
             label="컬렉션 더보기"
             onShare={() => share(collection)}
             onManage={() =>
@@ -316,17 +315,8 @@ const SavedApiScreen = ({
             onClose={close}
             onDeleted={() => {
               if (location.pathname !== ROUTES.map) {
-                navigate(
-                  isMypageSavedPath(location.pathname)
-                    ? ROUTES.mypageSaved
-                    : ROUTES.saved,
-                  { replace: true },
-                )
+                navigate(ROUTES.saved, { replace: true })
               } else if (isCollectionMapState(location.state)) {
-                if (location.state.origin === 'mypage') {
-                  navigate(ROUTES.mypageSaved, { replace: true })
-                  return
-                }
                 navigate(ROUTES.map, {
                   replace: true,
                   state: {

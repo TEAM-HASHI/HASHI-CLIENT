@@ -61,10 +61,10 @@ describe('anywhere reservation history', () => {
       )
 
       fireEvent.change(screen.getByLabelText('식당명'), {
-        target: { value: '가'.repeat(100) },
+        target: { value: '가'.repeat(200) },
       })
       fireEvent.change(screen.getByLabelText('식당 주소'), {
-        target: { value: '나'.repeat(255) },
+        target: { value: '나'.repeat(200) },
       })
       fireEvent.change(screen.getByLabelText('예약자명'), {
         target: { value: '김하시' },
@@ -75,7 +75,7 @@ describe('anywhere reservation history', () => {
       fireEvent.click(screen.getByRole('button', { name: '어른 인원 늘리기' }))
       fireEvent.click(screen.getByRole('button', { name: '2026년 6월 2일' }))
       fireEvent.click(screen.getByRole('button', { name: '23:30' }))
-      fireEvent.click(screen.getByRole('button', { name: '다음' }))
+      fireEvent.click(screen.getByRole('button', { name: '예약하기' }))
       expect(
         await screen.findByRole('button', { name: '예약 요청' }),
       ).toBeInTheDocument()
@@ -92,15 +92,17 @@ describe('anywhere reservation history', () => {
         fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
       }
       expect(await screen.findByLabelText('식당명')).toHaveValue(
-        '가'.repeat(100),
+        '가'.repeat(200),
       )
-      expect(screen.getByLabelText('식당 주소')).toHaveValue('나'.repeat(255))
+      expect(screen.getByLabelText('식당 주소')).toHaveValue('나'.repeat(200))
       expect(screen.getByLabelText('예약자명')).toHaveValue('김하시')
       expect(screen.getByLabelText('요청사항 (선택)')).toHaveValue(
         '창가 부탁드립니다',
       )
       expect(
-        screen.getByRole('button', { name: '다음' }).hasAttribute('disabled'),
+        screen
+          .getByRole('button', { name: '예약하기' })
+          .hasAttribute('disabled'),
       ).toBe(expired)
 
       fireEvent.click(screen.getByRole('button', { name: '뒤로가기' }))
@@ -108,7 +110,7 @@ describe('anywhere reservation history', () => {
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
       await act(() => router.navigate(1))
       expect(await screen.findByLabelText('식당명')).toHaveValue('')
-      expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '예약하기' })).toBeDisabled()
     },
   )
 })

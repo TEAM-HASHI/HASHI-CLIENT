@@ -15,6 +15,7 @@ export const MyReservationsPage = () => {
     hasNextPage,
     isFetchNextPageError,
     isFetchingNextPage,
+    isRestoringPages,
     isCancelingReservation,
     loadMoreRef,
     listScrollRef,
@@ -35,7 +36,7 @@ export const MyReservationsPage = () => {
 
   return (
     <section className="app-mobile-bottom-nav-content flex h-[calc(100dvh-var(--app-mobile-bottom-nav-height))] min-h-0 flex-col overflow-hidden">
-      <div className="z-fixed shrink-0 bg-white px-5 pt-[calc(32px+var(--safe-area-top,0px))]">
+      <div className="z-fixed shrink-0 bg-white px-5 pt-[calc(32px-var(--app-mobile-fixed-header-trim)+var(--safe-area-top,0px))]">
         <MyReservationsHeader userName={userName} />
         <ReservationStatusFilter
           selectedStatus={selectedStatus}
@@ -46,6 +47,7 @@ export const MyReservationsPage = () => {
         ref={listScrollRef}
         aria-label="예약 목록"
         role="region"
+        data-back-preview-loading={isRestoringPages ? '' : undefined}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5"
       >
         <ReservationListSection

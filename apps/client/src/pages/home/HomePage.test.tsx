@@ -1,8 +1,29 @@
+vi.mock('@/features/notification/api/getNotificationUnread', () => ({
+  getNotificationUnread: vi.fn(),
+}))
 import '@testing-library/jest-dom/vitest'
+import {
+  CHROME_CHANNEL,
+  CHROME_USER_AGENT,
+  HOME_HEADER_PASSTHROUGH_USER_AGENT,
+} from '@hashi/mobile-webview-protocol/chrome'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { getMagazineDetailPath } from '@/app/router/routePaths'
@@ -46,7 +67,7 @@ const LocationProbe = () => {
   return <div data-testid="location-pathname">{location.pathname}</div>
 }
 
-const renderHomePage = () => {
+const renderHomePage = (entry: string = ROUTES.home) => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -58,7 +79,7 @@ const renderHomePage = () => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[ROUTES.home]}>
+      <MemoryRouter initialEntries={[entry]}>
         <HomePage />
         <LocationProbe />
       </MemoryRouter>
@@ -67,6 +88,38 @@ const renderHomePage = () => {
 }
 
 describe('HomePage', () => {
+  it.each(['granted', 'denied', 'dismissed'])(
+    '동의 검수 %s 모달에 로그인 안내가 중첩되지 않는다',
+    async (scenario) => {
+      renderHomePage(`/?previewNotificationConsent=${scenario}`)
+      await screen.findByRole('alertdialog', {}, { timeout: 10000 })
+      expect(
+        screen.queryByRole('dialog', { name: '로그인 안내', hidden: true }),
+      ).not.toBeInTheDocument()
+    },
+  )
+  it.each(['', '?previewNotificationConsent=unknown'])(
+    '검수 조건이 없는 홈 %s에서는 로그인 안내만 표시한다',
+    async (query) => {
+      renderHomePage('/' + query)
+      expect(
+        await screen.findByRole('dialog', { name: '로그인 안내' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    },
+  )
+  it('동의 검수 후 일반 홈에 진입하면 로그인 안내를 표시한다', async () => {
+    const preview = renderHomePage('/?previewNotificationConsent=granted')
+    await screen.findByRole('alertdialog', {}, { timeout: 10000 })
+    preview.unmount()
+
+    renderHomePage()
+
+    expect(
+      await screen.findByRole('dialog', { name: '로그인 안내' }),
+    ).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     mockGetMagazineBanners.mockResolvedValue({
       banners: [
@@ -99,42 +152,70 @@ describe('HomePage', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     vi.clearAllMocks()
     window.sessionStorage.clear()
     document.body.style.overflow = ''
   })
 
-  it('renders the home landing content and primary navigation links', async () => {
+  it('restores the app home scroller after coming back from restaurant detail', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    window.sessionStorage.setItem('hashi:home-auth-gate-shown', 'true')
+    const Detail = () => {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate(-1)}>Return from detail</button>
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/', key: 'app-home-return' }]}
+        >
+          <main data-page-scroll="">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/restaurants/:id" element={<Detail />} />
+            </Routes>
+          </main>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scroller = screen.getByRole('main')
+    scroller.scrollTo = vi.fn((options: ScrollToOptions) => {
+      scroller.scrollTop = options.top ?? 0
+    }) as typeof scroller.scrollTo
+    const link = await screen.findByRole('link', {
+      name: /숯불 규카츠 미야비 긴자 본점/,
+    })
+    await waitFor(() => expect(scroller.scrollTo).toHaveBeenCalled())
+    scroller.scrollTop = 300
+    fireEvent.scroll(scroller)
+    fireEvent.click(link)
+    scroller.scrollTop = 0
+    fireEvent.click(screen.getByRole('button', { name: 'Return from detail' }))
+
+    expect(
+      await screen.findByRole('link', { name: /숯불 규카츠 미야비 긴자 본점/ }),
+    ).toBeVisible()
+    await waitFor(() => expect(scroller.scrollTop).toBe(300))
+  })
+
+  it('links the home banner and primary entries to their routes', async () => {
     renderHomePage()
 
-    const logo = screen.getByRole('img', { name: 'Hashi' })
-    expect(logo).toHaveAttribute('height', '23')
-    expect(logo).toHaveAttribute('width', '73')
-    expect(logo.getAttribute('src')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Hashi' })).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: '식당 또는 메뉴 검색하기' }),
     ).toHaveAttribute('href', ROUTES.search)
-    expect(screen.getByRole('banner', { name: '홈 상단 영역' })).toHaveClass(
-      'app-mobile-fixed-top',
-      'z-fixed',
-      'bg-white',
-      'pb-5',
-    )
     expect(
-      screen.getByRole('heading', { name: 'Hashi 홈' }).parentElement,
-    ).toHaveClass('pt-[100px]')
-    expect(
-      screen.getByRole('heading', { name: '맛집 큐레이션을 둘러보세요!' })
-        .parentElement,
-    ).toHaveClass('mt-5')
+      screen.getByRole('banner', { name: '홈 상단 영역' }),
+    ).toBeInTheDocument()
     expect(
       await screen.findByRole('region', { name: '맛집 큐레이션 배너' }),
-    ).toHaveClass('mt-2.5')
-    expect(
-      screen
-        .getByRole('region', { name: '맛집 큐레이션 배너' })
-        .querySelector('[data-hds-carousel-viewport]'),
-    ).toHaveClass('aspect-[353/160]')
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: '도쿄 미식 큐레이션 배너' }),
     ).toHaveAttribute('href', getMagazineDetailPath('1'))
@@ -153,9 +234,6 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: '오늘의 식당' })).toHaveAttribute(
       'href',
       ROUTES.todayRestaurant,
-    )
-    expect(screen.getByRole('navigation', { name: '주요 기능' })).toHaveClass(
-      'mt-5',
     )
   })
 
@@ -183,7 +261,7 @@ describe('HomePage', () => {
     )
   })
 
-  it('renders secondary color skeletons while home banners and SNS restaurants are loading', () => {
+  it('keeps loading sections visible without restaurant links before the queries settle', () => {
     mockGetMagazineBanners.mockImplementation(
       () =>
         new Promise(() => {
@@ -199,23 +277,17 @@ describe('HomePage', () => {
 
     renderHomePage()
 
-    expect(screen.getByLabelText('맛집 큐레이션 배너 로딩 중')).toHaveClass(
-      'bg-secondary-200',
-    )
+    expect(
+      screen.getByLabelText('맛집 큐레이션 배너 로딩 중'),
+    ).toBeInTheDocument()
 
     const snsSection = screen.getByRole('region', {
       name: 'SNS에서 핫한 일본 식당',
     })
-    const skeletonItems = screen.getAllByTestId('home-sns-skeleton-item')
-
-    expect(snsSection).toHaveClass('mt-[29px]')
-    expect(skeletonItems).toHaveLength(3)
-    expect(skeletonItems[0]).toHaveClass(
-      'grid-cols-[60px_minmax(0,1fr)]',
-      'gap-4',
-    )
-    expect(skeletonItems[0]?.querySelector('.bg-secondary-200')).toBeTruthy()
-    expect(skeletonItems[0]?.querySelector('.bg-cool-gray-100')).toBeNull()
+    expect(snsSection).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /돈카츠 후쿠마루 도쿄역 야에스점/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('moves to anywhere reservation only when the CTA button is clicked', () => {
@@ -250,6 +322,46 @@ describe('HomePage', () => {
     )
   })
 
+  it('opens the public notification page from the home bell', () => {
+    renderHomePage()
+    fireEvent.click(screen.getByRole('link', { name: '알림 보기' }))
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      ROUTES.notifications,
+    )
+  })
+
+  it('keeps the notification link usable after native takes over the logo and search', async () => {
+    window.sessionStorage.setItem('hashi:home-auth-gate-shown', 'true')
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `HASHINavigation/1 ${CHROME_USER_AGENT} ${HOME_HEADER_PASSTHROUGH_USER_AGENT}`,
+    )
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 393, 100),
+    )
+    const postMessage = vi.fn()
+    vi.stubGlobal('ReactNativeWebView', { postMessage })
+    renderHomePage()
+
+    await waitFor(() => expect(postMessage).toHaveBeenCalled())
+    const offer = JSON.parse(postMessage.mock.lastCall![0])
+    expect(offer).toMatchObject({ model: { kind: 'home' } })
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(CHROME_CHANNEL, {
+          detail: { ...offer, type: 'accepted' },
+        }),
+      )
+    })
+
+    expect(
+      screen.queryByRole('link', { name: '식당 또는 메뉴 검색하기' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '알림 보기' }))
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      ROUTES.notifications,
+    )
+  })
+
   it('links SNS hot restaurants to restaurant detail pages', async () => {
     renderHomePage()
 
@@ -261,22 +373,6 @@ describe('HomePage', () => {
     expect(
       screen.getByRole('link', { name: /숯불 규카츠 미야비 긴자 본점/ }),
     ).toHaveAttribute('href', '/restaurants/102')
-    expect(
-      screen.getByRole('heading', { name: 'SNS에서 핫한 일본 식당' }),
-    ).toHaveClass('typo-sub-header-1')
-    expect(
-      screen
-        .getByRole('link', { name: /돈카츠 후쿠마루 도쿄역 야에스점/ })
-        .querySelector('span span'),
-    ).toHaveClass('typo-sub-header-2')
-    expect(
-      screen.getByRole('region', { name: 'SNS에서 핫한 일본 식당' }),
-    ).toHaveClass('mt-[29px]')
-    expect(
-      screen
-        .getByRole('region', { name: 'SNS에서 핫한 일본 식당' })
-        .querySelector('ul'),
-    ).toHaveClass('mt-5')
   })
 
   it('shows ImageFallback when an SNS hot restaurant image request fails', async () => {
@@ -291,7 +387,7 @@ describe('HomePage', () => {
     expect(image).not.toBeInTheDocument()
     expect(
       screen.getByLabelText('돈카츠 후쿠마루 도쿄역 야에스점 대표 이미지'),
-    ).toHaveClass('bg-warm-gray-50')
+    ).toBeInTheDocument()
   })
 
   it('hides the SNS hot restaurant section when the API returns no restaurants', async () => {

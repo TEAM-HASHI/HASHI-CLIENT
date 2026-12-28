@@ -5,6 +5,16 @@ import { vi } from 'vitest'
 
 vi.stubEnv('VITE_API_BASE_URL', 'https://api.hashi.test')
 
+// jsdom cannot initialize Lottie's browser renderer.
+vi.mock('lottie-web/build/player/lottie_light', () => ({
+  default: {
+    loadAnimation: vi.fn(() => ({
+      addEventListener: vi.fn(),
+      destroy: vi.fn(),
+    })),
+  },
+}))
+
 const installLocalStorageMock = () => {
   if (typeof window === 'undefined') {
     return
@@ -87,25 +97,29 @@ const installLocalStorageMock = () => {
 
 installLocalStorageMock()
 
-Object.defineProperty(window, 'scrollTo', {
-  configurable: true,
-  value: vi.fn(),
-})
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'scrollTo', {
+    configurable: true,
+    value: vi.fn(),
+  })
+}
 
-Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
-  configurable: true,
-  writable: true,
-  value(options: ScrollToOptions | number, y?: number) {
-    if (typeof options === 'number') {
-      this.scrollLeft = options
-      this.scrollTop = y ?? 0
-    } else {
-      if (options.left !== undefined) this.scrollLeft = options.left
-      if (options.top !== undefined) this.scrollTop = options.top
-    }
-    this.dispatchEvent(new Event('scroll'))
-  },
-})
+if (typeof HTMLElement !== 'undefined') {
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+    configurable: true,
+    writable: true,
+    value(options: ScrollToOptions | number, y?: number) {
+      if (typeof options === 'number') {
+        this.scrollLeft = options
+        this.scrollTop = y ?? 0
+      } else {
+        if (options.left !== undefined) this.scrollLeft = options.left
+        if (options.top !== undefined) this.scrollTop = options.top
+      }
+      this.dispatchEvent(new Event('scroll'))
+    },
+  })
+}
 
 type TestGlobal = typeof globalThis & {
   IntersectionObserver?: unknown

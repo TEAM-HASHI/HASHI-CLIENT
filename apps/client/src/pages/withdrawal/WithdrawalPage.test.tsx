@@ -10,6 +10,10 @@ import {
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { showToast } from '@hashi/hds-ui'
+import {
+  ACCOUNT_WITHDRAWAL_USER_AGENT,
+  ACCOUNT_WITHDRAWN_ACTION,
+} from '@hashi/mobile-webview-protocol/auth'
 
 import { WithdrawalPage } from '@/pages/withdrawal/WithdrawalPage'
 import { apiClient } from '@/shared/api/apiClient'
@@ -70,10 +74,42 @@ const setup = () => {
 afterEach(() => {
   cleanup()
   clearAuthSession()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
 })
 
 describe('회원탈퇴 요청 흐름', () => {
+  it('waits for iOS app cleanup only after the server confirms withdrawal', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      `iPhone HASHIApp/1 ${ACCOUNT_WITHDRAWAL_USER_AGENT}`,
+    )
+    const postMessage = vi.fn<(message: string) => void>()
+    vi.stubGlobal('ReactNativeWebView', { postMessage })
+    const { router } = setup()
+    const submit = screen.getByRole('button', { name: '탈퇴하기' })
+    fireEvent.click(screen.getByRole('checkbox'))
+    vi.mocked(apiClient).mockResolvedValueOnce(response(409, 'RESERVATION-008'))
+    fireEvent.click(submit)
+    await waitFor(() => expect(submit).toBeEnabled())
+    expect(postMessage).not.toHaveBeenCalled()
+
+    vi.mocked(apiClient).mockResolvedValueOnce(response())
+    fireEvent.click(submit)
+    await waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+    expect(router.state.location.pathname).toBe('/withdrawal')
+    const { id, action } = JSON.parse(postMessage.mock.calls[0][0])
+    expect(action).toBe(ACCOUNT_WITHDRAWN_ACTION)
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('hashi-app-auth-v1', {
+          detail: { id, status: 'signed-out' },
+        }),
+      )
+    })
+    expect(router.state.location.pathname).toBe('/login-required')
+    expect(getAccessToken()).toBeUndefined()
+  })
   it('blocks duplicate requests and navigation, preserves consent after rejection, and clears the session on retry success', async () => {
     let resolve!: (value: Response) => void
     vi.mocked(apiClient).mockImplementationOnce(

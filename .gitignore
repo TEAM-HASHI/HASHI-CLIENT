@@ -19,6 +19,9 @@ storybook-static
 .DS_Store
 *.local
 .env
+# Native Firebase client configuration is supplied through EAS file variables.
+google-services.json
+GoogleService-Info.plist
 .env.*
 !.env.example
 .serena/
@@ -44,6 +47,29 @@ storybook-static
 # Vercel
 .vercel
 
+# Expo generated files
+**/.expo/
+apps/mobile/ios/
+apps/mobile/android/
+
+# Mobile build artifacts and device profiles
+*.apk
+*.ipa
+*.mobileconfig
+*.mobileprovision
+
+# Signing credentials and certificates
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+
 # Playwright
 playwright-report/
 test-results/
@@ -55,3 +81,7 @@ playwright/.cache/
 # Lighthouse
 .lighthouseci/
 lighthouse-reports/
+
+# Local PDF exports and processing files
+/output/pdf/
+/tmp/pdfs/

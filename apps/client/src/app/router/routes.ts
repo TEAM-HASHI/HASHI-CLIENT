@@ -37,14 +37,6 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.map(),
           },
           {
-            path: ROUTES.notices,
-            element: lazyPages.notices(),
-          },
-          {
-            path: ROUTES.noticeDetail,
-            element: lazyPages.noticeDetail(),
-          },
-          {
             path: ROUTES.collectionDetail,
             element: lazyPages.saved(),
           },
@@ -57,6 +49,22 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.termsDetail(),
           },
         ],
+      },
+      {
+        path: ROUTES.notifications,
+        element: withLazyFallback(lazyPages.notifications()),
+      },
+      {
+        path: ROUTES.notices,
+        element: withLazyFallback(lazyPages.notices()),
+      },
+      {
+        path: ROUTES.noticeDetail,
+        element: withLazyFallback(lazyPages.noticeDetail()),
+      },
+      {
+        path: ROUTES.notificationSettings,
+        element: withLazyFallback(lazyPages.notificationSettings()),
       },
       {
         path: ROUTES.comingSoon,
@@ -110,6 +118,10 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.reviewNew(),
           },
           {
+            path: ROUTES.recentRestaurants,
+            element: lazyPages.recentRestaurants(),
+          },
+          {
             path: ROUTES.myReviews,
             element: lazyPages.myReviews(),
           },
@@ -120,6 +132,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: ROUTES.reviewEdit,
             element: lazyPages.reviewEdit(),
+          },
+          {
+            path: ROUTES.reviewReport,
+            element: lazyPages.reviewReport(),
           },
           { path: ROUTES.collectionNew, element: lazyPages.collectionForm() },
           {
@@ -144,11 +160,6 @@ export const appRoutes: RouteObject[] = [
               {
                 index: true,
                 element: lazyPages.mypage(),
-              },
-              { path: ROUTES.mypageSaved, element: lazyPages.saved() },
-              {
-                path: ROUTES.mypageCollectionDetail,
-                element: lazyPages.saved(),
               },
             ],
           },
@@ -175,6 +186,10 @@ export const appRoutes: RouteObject[] = [
             element: lazyPages.withdrawal(),
           },
           {
+            path: ROUTES.friendInvite,
+            element: lazyPages.friendInvite(),
+          },
+          {
             path: ROUTES.restaurantReservationNew,
             element: lazyPages.restaurantReservationNew(),
           },
@@ -191,8 +206,20 @@ export const appRoutes: RouteObject[] = [
             element: withSilentLazyFallback(lazyPages.reservationDetail()),
           },
           {
+            path: ROUTES.reservationFailure,
+            element: withSilentLazyFallback(lazyPages.reservationDetail()),
+          },
+          {
+            path: ROUTES.reservationPaymentInfo,
+            element: lazyPages.reservationPaymentInfo(),
+          },
+          {
             path: ROUTES.reservationComplete,
             element: lazyPages.reservationComplete(),
+          },
+          {
+            path: ROUTES.reservationAlternatives,
+            element: lazyPages.reservationAlternatives(),
           },
         ],
       },

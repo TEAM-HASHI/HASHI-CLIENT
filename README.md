@@ -180,6 +180,7 @@
 | --------------------- | ------------------- | ----------------------- |
 | `apps/client`         | `@hashi/client`     | 사용자 서비스 앱        |
 | `apps/admin`          | `@hashi/admin`      | 관리자 앱               |
+| `apps/mobile`         | `@hashi/mobile`     | Expo WebView 앱 셸      |
 | `packages/hds-ui`     | `@hashi/hds-ui`     | 공통 UI 컴포넌트 패키지 |
 | `packages/hds-icons`  | `@hashi/hds-icons`  | 공통 아이콘 패키지      |
 | `packages/hds-tokens` | `@hashi/hds-tokens` | 디자인 토큰 패키지      |
@@ -190,9 +191,14 @@
 | ------ | ----------------- | ------------------- | --------------------- |
 | Client | `pnpm dev:client` | `pnpm build:client` | `pnpm preview:client` |
 | Admin  | `pnpm dev:admin`  | `pnpm build:admin`  | `pnpm preview:admin`  |
+| Mobile | `pnpm dev:mobile` | `pnpm build:mobile` | 실제 기기·에뮬레이터  |
 | All    | -                 | `pnpm build`        | -                     |
 
 기본 `vercel.json`은 client 배포용입니다. Admin은 별도 Vercel project에서 `vercel.admin.json`을 사용합니다.
+
+Mobile 환경변수와 실행 방법은 [Mobile WebView](./docs/architecture/mobile-webview.md)를 따릅니다. `build:mobile`은 스토어용 앱 바이너리가 아닌 JS 번들 생성입니다.
+
+Mobile의 푸시 기반 코드는 설치 ID·FCM 토큰·OS 권한과 기기 등록을 관리합니다. 실제 푸시 활성화에는 Firebase 앱 설정 파일, iOS APNs 연결과 네이티브 재빌드가 필요합니다. 설정 방법과 검증 범위는 [푸시 설정](./docs/architecture/mobile-webview.md#push-configuration--hashi-302)을 참고합니다.
 
 GitHub Actions는 client와 admin 배포 workflow를 분리합니다. Admin workflow는
 `VERCEL_ADMIN_PROJECT_ID` repository secret으로 Admin Vercel project를 선택하고,
@@ -380,6 +386,7 @@ docs(docs): HASHI-30 컨벤션 문서 추가
 - [Monorepo](./docs/architecture/monorepo.md)
 - [App Structure](./docs/architecture/app-structure.md)
 - [Data Layer](./docs/architecture/data-layer.md)
+- [SEO Architecture](./docs/architecture/seo.md)
 - [Design System](./docs/architecture/design-system.md)
 - [Design System Components](./docs/architecture/design-system-components.md)
 - [Design System Component Plan](./docs/architecture/design-system-component-plan.md)

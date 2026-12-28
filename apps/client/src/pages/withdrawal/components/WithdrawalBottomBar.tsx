@@ -17,7 +17,6 @@ export const WithdrawalBottomBar = ({
   return (
     <BottomActionBar
       aria-label="회원 탈퇴 액션"
-      layout="padded"
       startAction={
         <Button
           disabled={isPending}

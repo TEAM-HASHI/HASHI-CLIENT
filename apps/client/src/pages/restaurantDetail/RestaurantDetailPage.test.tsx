@@ -1,13 +1,22 @@
+import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
+import { recentRestaurantQueryKeys } from '@/features/recentRestaurants/queries/recentRestaurantQueries'
+import {
+  startAuthenticatedSession,
+  clearAuthSession,
+} from '@/shared/auth/authSession'
 import '@testing-library/jest-dom/vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import type { RestaurantPhotoRequest } from '@/features/restaurantDetail/types/restaurantPhoto'
 
 const { mockPhotoDataSource } = vi.hoisted(() => ({
@@ -17,10 +26,17 @@ vi.mock('@/features/restaurantDetail/api/restaurantPhotoSource', () => ({
   getRestaurantPhotoDataSource: mockPhotoDataSource,
 }))
 
+import { restaurantMenusInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
+import { getReviewPhotos } from '@/features/restaurantDetail/api/getReviewPhotos'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
+import {
+  getRestaurantMenuReturn,
+  saveRestaurantMenuReturn,
+} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { HttpStatusError } from '@/shared/api/apiError'
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { RestaurantDetailPage } from '@/pages/restaurantDetail/RestaurantDetailPage'
 import { mockIntersectionObserver } from '@/test/mockIntersectionObserver'
@@ -33,7 +49,12 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { activeTab?: string } | undefined,
+    state: undefined as
+      | {
+          activeTab?: string
+          menuReturnKey?: string
+        }
+      | undefined,
   },
 }))
 const { mockParams } = vi.hoisted(() => ({
@@ -67,6 +88,7 @@ vi.mock('react-router-dom', async () => {
   return {
     ...actual,
     useLocation: () => ({
+      key: 'restaurant-detail-test',
       hash: '',
       pathname: '/restaurants/default',
       search: '',
@@ -125,6 +147,9 @@ vi.mock(
 )
 vi.mock('@/features/restaurantDetail/api/getRestaurantMenus', () => ({
   getRestaurantMenus: vi.fn(),
+}))
+vi.mock('@/features/restaurantDetail/api/getReviewPhotos', () => ({
+  getReviewPhotos: vi.fn(),
 }))
 vi.mock('@/features/restaurantDetail/api/getRestaurantReviews', () => ({
   getRestaurantReviews: vi.fn(),
@@ -209,7 +234,9 @@ const restaurantReviews = {
       rating: 5,
       content: '정말 맛있습니다.',
       keywords: ['친절해요'],
-      previewImageUrls: ['https://example.com/review.webp'],
+      previewImages: [
+        { reviewImageId: 21, legacyUrl: 'https://example.com/review.webp' },
+      ],
       imageCount: 1,
       createdAt: '2026-07-01T12:00:00',
     },
@@ -218,21 +245,64 @@ const restaurantReviews = {
   hasNext: false,
 }
 
-const renderPage = () => {
-  const queryClient = new QueryClient({
+const reviewPhotoDetail = {
+  restaurantId: 10,
+  reviewId: 200,
+  reviewerNickname: '하시유저',
+  content: '상세 리뷰 본문입니다.',
+  selectedIndex: 1,
+  photos: [
+    { reviewImageId: 20, imageUrl: 'https://example.com/first.webp' },
+    { reviewImageId: 21, imageUrl: 'https://example.com/full.webp' },
+  ],
+}
+
+const renderPage = (
+  queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
     },
-  })
-
+  }),
+) => {
   return render(
     <QueryClientProvider client={queryClient}>
-      <RestaurantDetailPage />
+      <MemoryRouter>
+        <RestaurantDetailPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
 describe('RestaurantDetailPage', () => {
+  it('invalidates account history only after the summary request has recorded the visit', async () => {
+    startAuthenticatedSession('test-session', 777)
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const key = recentRestaurantQueryKeys.list()
+    client.setQueryData(key, {
+      pages: [{ content: [], hasNext: false }],
+      pageParams: [null],
+    })
+    let complete!: (value: typeof restaurantSummary) => void
+    mockedGetRestaurantSummary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+    )
+    try {
+      const pending = client.fetchQuery(restaurantSummaryQueryOptions(10))
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+      complete(restaurantSummary)
+      await pending
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    } finally {
+      clearAuthSession()
+      client.clear()
+    }
+  })
+
   beforeEach(() => {
     mockPhotoDataSource.mockReturnValue({
       key: 'test',
@@ -271,6 +341,7 @@ describe('RestaurantDetailPage', () => {
     mockedGetRestaurantStoreInformation.mockReset()
     mockedGetRestaurantMenus.mockReset()
     mockedGetRestaurantReviews.mockReset()
+    vi.mocked(getReviewPhotos).mockReset()
     mockedGetVisitedReservations.mockReset()
     mockNavigate.mockClear()
     mockClipboardWriteText.mockClear()
@@ -283,6 +354,42 @@ describe('RestaurantDetailPage', () => {
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
   })
+
+  it.each(['pending', 'failed', 'different-success'] as const)(
+    'keeps summary aggregateRating when reviews are %s',
+    async (state) => {
+      if (state === 'pending') {
+        mockedGetRestaurantReviews.mockReturnValue(new Promise(() => {}))
+      } else if (state === 'failed') {
+        mockedGetRestaurantReviews.mockRejectedValue(
+          new Error('reviews unavailable'),
+        )
+      }
+      const readRating = () => {
+        const schemas = Array.from(
+          document.head.querySelectorAll('script[type="application/ld+json"]'),
+        ).map((node) => JSON.parse(node.textContent ?? '{}'))
+        return schemas.find((schema) => schema['@type'] === 'Restaurant')
+          ?.aggregateRating
+      }
+      renderPage()
+      await screen.findByRole('main')
+      await waitFor(() =>
+        expect(readRating()).toMatchObject({
+          ratingValue: 4.7,
+          reviewCount: 2,
+        }),
+      )
+      fireEvent.click(screen.getByRole('tab', { name: /리뷰/ }))
+      if (state === 'pending')
+        await screen.findByRole('status', { name: '리뷰 목록 로딩 중' })
+      if (state === 'failed')
+        await screen.findByRole('button', { name: '리뷰 다시 불러오기' })
+      if (state === 'different-success')
+        await screen.findByText('정말 맛있습니다.')
+      expect(readRating()).toMatchObject({ ratingValue: 4.7, reviewCount: 2 })
+    },
+  )
 
   it('renders restaurant detail from API responses without recommend again action', async () => {
     renderPage()
@@ -307,6 +414,11 @@ describe('RestaurantDetailPage', () => {
       screen.queryByRole('button', { name: '다시 추천 받기' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
+    expect(document.title).toBe('하시 스시 | 일본 맛집 정보·메뉴·예약 | HASHI')
+    expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://www.hashi.kr/restaurants/10',
+    )
   })
 
   it('renders ImageFallback when restaurant hero image fails to load', async () => {
@@ -386,7 +498,8 @@ describe('RestaurantDetailPage', () => {
     ).toBeTruthy()
   })
 
-  it('renders review content and opens review image viewer', async () => {
+  it('loads the complete review photos from a review card', async () => {
+    vi.mocked(getReviewPhotos).mockResolvedValue(reviewPhotoDetail)
     renderPage()
 
     fireEvent.click(await screen.findByRole('tab', { name: /리뷰/ }))
@@ -402,9 +515,23 @@ describe('RestaurantDetailPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /리뷰 이미지/ }))
 
+    const viewer = await screen.findByRole('dialog', {
+      name: '리뷰 이미지 상세보기',
+    })
+    expect(getReviewPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurantId: 10,
+        reviewId: 200,
+        reviewImageId: 21,
+      }),
+    )
     expect(
-      screen.getByRole('dialog', { name: '리뷰 이미지 상세보기' }),
-    ).toBeTruthy()
+      within(viewer).getByRole('status', { name: '2 / 2' }),
+    ).toBeInTheDocument()
+    expect(within(viewer).getByText('하시유저')).toBeInTheDocument()
+    expect(
+      within(viewer).getByText('상세 리뷰 본문입니다.'),
+    ).toBeInTheDocument()
     expect(
       screen
         .getAllByTestId('review-image-viewer-image')[0]
@@ -420,7 +547,34 @@ describe('RestaurantDetailPage', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows a legacy review thumbnail without offering to open it', async () => {
+    mockedGetRestaurantReviews.mockResolvedValue({
+      ...restaurantReviews,
+      reviews: [
+        {
+          ...restaurantReviews.reviews[0],
+          previewImages: undefined,
+          previewImageUrls: ['https://example.com/legacy.webp'],
+        },
+      ],
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('tab', { name: /리뷰/ }))
+    const panel = screen.getByRole('tabpanel', { name: '리뷰' })
+    await within(panel).findByText('하시유저')
+
+    expect(
+      panel.querySelector('img[src="https://example.com/legacy.webp"]'),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('button', { name: /리뷰 이미지/ }),
+    ).not.toBeInTheDocument()
+    expect(getReviewPhotos).not.toHaveBeenCalled()
+  })
+
   it('renders photo counts and filters through the configured data source', async () => {
+    vi.mocked(getReviewPhotos).mockResolvedValue(reviewPhotoDetail)
     const getPage = vi.fn(async ({ filter }: RestaurantPhotoRequest) => ({
       photos:
         filter === 'menu'
@@ -432,9 +586,12 @@ describe('RestaurantDetailPage', () => {
                 imageUrl: '/photo.jpg',
                 width: 800,
                 height: 600,
+                ...(filter === 'review' && {
+                  review: { reviewId: 200, reviewImageId: 21 },
+                }),
               },
             ],
-      counts: { all: 1, representative: 1, menu: 0, review: 0 },
+      counts: { all: 1, representative: 1, menu: 0, review: 1 },
     }))
     mockPhotoDataSource.mockReturnValue({ key: 'test', source: { getPage } })
     renderPage()
@@ -446,9 +603,176 @@ describe('RestaurantDetailPage', () => {
       'aria-selected',
       'true',
     )
+    fireEvent.click(screen.getByRole('button', { name: /리뷰사진/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '1번째 사진 보기' }),
+    )
+    const viewer = await screen.findByRole('dialog', {
+      name: '리뷰 이미지 상세보기',
+    })
+    expect(getReviewPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurantId: 10,
+        reviewId: 200,
+        reviewImageId: 21,
+      }),
+    )
+    fireEvent.click(
+      within(viewer).getByRole('button', { name: '리뷰 이미지 상세보기 닫기' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: /메뉴사진/ }))
     expect(await screen.findByText('등록된 사진이 없어요.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /사진\s*1/ })).toBeInTheDocument()
+  })
+
+  it('keeps the last selected representative photo when a review response arrives late', async () => {
+    let resolvePhotos!: (value: typeof reviewPhotoDetail) => void
+    vi.mocked(getReviewPhotos).mockReturnValue(
+      new Promise((resolve) => {
+        resolvePhotos = resolve
+      }),
+    )
+    mockPhotoDataSource.mockReturnValue({
+      key: 'test',
+      source: {
+        getPage: vi.fn().mockResolvedValue({
+          photos: [
+            {
+              id: 'review',
+              thumbnailUrl: '/review.jpg',
+              imageUrl: '/review.jpg',
+              review: { reviewId: 200, reviewImageId: 21 },
+            },
+            {
+              id: 'representative',
+              thumbnailUrl: '/representative.jpg',
+              imageUrl: '/representative.jpg',
+            },
+          ],
+          counts: { all: 2, representative: 1, menu: 0, review: 1 },
+        }),
+      },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: /사진/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: '1번째 사진 보기' }),
+    )
+    await waitFor(() => expect(getReviewPhotos).toHaveBeenCalledOnce())
+    const signal = vi.mocked(getReviewPhotos).mock.calls[0][0].signal
+    fireEvent.click(screen.getByRole('button', { name: '2번째 사진 보기' }))
+    await screen.findByRole('dialog', { name: '식당 사진 상세보기' })
+    await act(async () => {
+      resolvePhotos(reviewPhotoDetail)
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByText('리뷰 사진을 불러오고 있어요.'),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: '리뷰 이미지 상세보기' }),
+    ).not.toBeInTheDocument()
+    expect(signal?.aborted).toBe(true)
+    expect(mockShowToast).not.toHaveBeenCalled()
+  })
+
+  it('announces unavailable photos and refreshes thumbnails without resetting scroll', async () => {
+    let unavailable = false
+    const getPage = vi.fn(async () => ({
+      photos: unavailable
+        ? []
+        : [
+            {
+              id: 'review',
+              thumbnailUrl: '/review.jpg',
+              imageUrl: '/review.jpg',
+              review: { reviewId: 200, reviewImageId: 21 },
+            },
+          ],
+      counts: {
+        all: unavailable ? 0 : 1,
+        representative: 0,
+        menu: 0,
+        review: unavailable ? 0 : 1,
+      },
+    }))
+    mockPhotoDataSource.mockReturnValue({ key: 'test', source: { getPage } })
+    vi.mocked(getReviewPhotos).mockRejectedValue(new HttpStatusError(404))
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: /사진/ }))
+    const thumbnail = await screen.findByRole('button', {
+      name: '1번째 사진 보기',
+    })
+    mockScrollTo.mockClear()
+    unavailable = true
+    fireEvent.click(thumbnail)
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith({
+        children: '더 이상 볼 수 없는 사진이에요.',
+      }),
+    )
+    expect(await screen.findByText('등록된 사진이 없어요.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '1번째 사진 보기' }),
+    ).not.toBeInTheDocument()
+    expect(mockScrollTo).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockShowToast).toHaveBeenCalledOnce()
+  })
+
+  it('refreshes review cards and the photo count after visiting photos then receiving a review photo 404', async () => {
+    let unavailable = false
+    mockPhotoDataSource.mockReturnValue({
+      key: 'test',
+      source: {
+        getPage: vi.fn(async () => ({
+          photos: unavailable
+            ? []
+            : [
+                {
+                  id: 'review',
+                  thumbnailUrl: '/review.jpg',
+                  imageUrl: '/review.jpg',
+                  review: { reviewId: 200, reviewImageId: 21 },
+                },
+              ],
+          counts: {
+            all: unavailable ? 0 : 1,
+            representative: 0,
+            menu: 0,
+            review: unavailable ? 0 : 1,
+          },
+        })),
+      },
+    })
+    vi.mocked(getReviewPhotos).mockRejectedValue(new HttpStatusError(404))
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: /사진/ }))
+    await screen.findByRole('button', { name: '1번째 사진 보기' })
+    expect(screen.getByRole('tab', { name: /사진\s*1/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /리뷰/ }))
+    const thumbnail = await screen.findByRole('button', { name: /리뷰 이미지/ })
+    mockedGetRestaurantReviews.mockResolvedValue({
+      ...restaurantReviews,
+      reviews: [],
+    })
+    unavailable = true
+    mockScrollTo.mockClear()
+    fireEvent.click(thumbnail)
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith({
+        children: '더 이상 볼 수 없는 사진이에요.',
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /리뷰 이미지/ }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(mockScrollTo).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await screen.findByRole('tab', { name: /사진\s*0/ })
   })
 
   it('refetches reviews with selected sort option', async () => {
@@ -513,7 +837,9 @@ describe('RestaurantDetailPage', () => {
     expect(
       screen.getByRole('status', { name: '리뷰 목록 로딩 중' }),
     ).toBeTruthy()
-    expect(screen.queryByText('로딩 중이에요')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('맛있는 예약을 준비하고 있어요.'),
+    ).not.toBeInTheDocument()
   })
 
   it('navigates to menu detail when a menu item is pressed', async () => {
@@ -524,6 +850,142 @@ describe('RestaurantDetailPage', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/100', {
       state: { source: 'detail' },
+    })
+  })
+
+  it('records the menu list scroll before opening a menu detail', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: '메뉴' }))
+    const scroll = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(840)
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /시오라멘/ }))
+      expect(mockNavigate).toHaveBeenCalledWith('/restaurants/default', {
+        replace: true,
+        state: { menuReturnKey: expect.any(String) },
+      })
+      const key = mockNavigate.mock.calls.find(
+        ([path]) => path === '/restaurants/default',
+      )?.[1]?.state?.menuReturnKey
+      expect(getRestaurantMenuReturn(key)).toEqual({
+        menuReturnScrollTop: 840,
+        menuReturnPageCount: 1,
+      })
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
+  it('restores the previous menu list scroll after returning from menu detail', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const firstPage = {
+      ...restaurantMenus,
+      menus: [restaurantMenus.menus[0]],
+      hasNext: true,
+      nextCursor: 100,
+    }
+    const secondPage = {
+      ...restaurantMenus,
+      menus: [
+        {
+          ...restaurantMenus.menus[0],
+          menuId: 999,
+          name: '두 번째 페이지 메뉴',
+        },
+      ],
+      hasNext: false,
+    }
+    mockedGetRestaurantMenus.mockImplementation(async ({ cursor }) =>
+      cursor === 100 ? secondPage : firstPage,
+    )
+    await queryClient.fetchInfiniteQuery({
+      ...restaurantMenusInfiniteQueryOptions(10, 10),
+      pages: 2,
+    })
+    mockLocationStore.state = {
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 840,
+        menuReturnPageCount: 2,
+      }),
+    }
+    renderPage(queryClient)
+    await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
+    expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(mockScrollTo).toHaveBeenCalledWith({
+        top: 840,
+        behavior: 'instant',
+      }),
+    )
+  })
+
+  it('reloads missing menu pages before returning to the saved offset', async () => {
+    mockLocationStore.state = {
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 460,
+        menuReturnPageCount: 2,
+      }),
+    }
+    let completeNextPage: ((value: typeof restaurantMenus) => void) | undefined
+    mockedGetRestaurantMenus
+      .mockResolvedValueOnce({
+        ...restaurantMenus,
+        hasNext: true,
+        nextCursor: 100,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            completeNextPage = resolve
+          }),
+      )
+    renderPage()
+
+    await screen.findByRole('button', { name: /시오라멘/ })
+    expect(screen.getByRole('tab', { name: '메뉴' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await waitFor(() =>
+      expect(mockedGetRestaurantMenus).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: 100 }),
+      ),
+    )
+    expect(mockScrollTo).not.toHaveBeenCalledWith({
+      top: 460,
+      behavior: 'instant',
+    })
+    completeNextPage?.({
+      ...restaurantMenus,
+      menus: [{ ...restaurantMenus.menus[0], menuId: 101, name: '미소라멘' }],
+    })
+    await screen.findByRole('button', { name: /미소라멘/ })
+    expect(mockScrollTo).toHaveBeenCalledWith({ top: 460, behavior: 'instant' })
+  })
+
+  it('consumes menu return state without discarding the saved tab or other history state', async () => {
+    mockLocationStore.state = {
+      activeTab: 'review',
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 460,
+        menuReturnPageCount: 1,
+      }),
+    }
+    renderPage()
+
+    expect(
+      await screen.findByRole('button', { name: /시오라멘/ }),
+    ).toBeVisible()
+    cleanup()
+    mockScrollTo.mockClear()
+    renderPage()
+    expect(
+      await screen.findByRole('tab', { name: /리뷰/, selected: true }),
+    ).toBeVisible()
+    expect(mockScrollTo).not.toHaveBeenCalledWith({
+      top: 460,
+      behavior: 'instant',
     })
   })
 
@@ -689,14 +1151,14 @@ describe('RestaurantDetailPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: '실제 방문자만 작성할 수 있어요',
+        name: '예약하고 리뷰를 남겨보세요!',
       }),
     ).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '확인' }))
 
     expect(
-      screen.queryByRole('heading', { name: '실제 방문자만 작성할 수 있어요' }),
+      screen.queryByRole('heading', { name: '예약하고 리뷰를 남겨보세요!' }),
     ).not.toBeInTheDocument()
   })
 
@@ -720,7 +1182,7 @@ describe('RestaurantDetailPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: '실제 방문자만 작성할 수 있어요',
+        name: '예약하고 리뷰를 남겨보세요!',
       }),
     ).toBeTruthy()
     expect(mockNavigate).not.toHaveBeenCalledWith(
@@ -791,5 +1253,19 @@ describe('RestaurantDetailPage', () => {
       await screen.findByRole('heading', { name: '404 페이지' }),
     ).toBeTruthy()
     expect(mockedGetRestaurantSummary).not.toHaveBeenCalled()
+    expect(screen.getByRole('navigation')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '지도' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/map')
+  })
+
+  it('keeps bottom navigation when a restaurant summary returns 404', async () => {
+    mockedGetRestaurantSummary.mockRejectedValue(new HttpStatusError(404))
+    renderPage()
+    expect(
+      await screen.findByRole('heading', { name: '404 페이지' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('navigation')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '홈' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/')
   })
 })

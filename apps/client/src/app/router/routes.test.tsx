@@ -1,15 +1,45 @@
+vi.mock('@/features/recentRestaurants/api/recentRestaurantsApi', () => ({
+  getAccountRecentRestaurants: vi.fn(async () => ({
+    content: [],
+    hasNext: false,
+  })),
+  deleteAccountRecentRestaurants: vi.fn(),
+  mergeAccountRecentRestaurants: vi.fn(),
+}))
 import { showToast } from '@hashi/hds-ui'
 import { copyUrlToClipboard } from '@/shared/utils/clipboard'
 import '@testing-library/jest-dom/vitest'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   RouterProvider,
   createMemoryRouter,
   type Location,
 } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+
+import { getReservationDetail } from '@/features/reservation/api/getReservationDetail'
+import { requestLogout } from '@/features/auth/api/logout'
+import { MY_PROFILE_SUMMARY_QUERY_KEY } from '@/features/user/hooks/useMyProfileSummaryQuery'
+import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
+import { myReviewQueryKeys } from '@/features/review/queries/myReviewQueryKeys'
 
 import { createCollection } from '@/features/collection/api/createCollection'
 import { updateCollection } from '@/features/collection/api/updateCollection'
@@ -29,6 +59,7 @@ import {
 } from '@/shared/auth/authSession'
 import { createQueryClient } from '@/shared/lib/queryClient'
 import { ROUTES } from '@/app/router/path'
+import { dispatchNativeBack } from '@/shared/navigation/nativeNavigation'
 import { clearMapSession } from '@/pages/map/utils/mapSession'
 import { HttpStatusError } from '@/shared/api/apiError'
 import { getAuthMe } from '@/features/auth/api/getAuthMe'
@@ -41,6 +72,11 @@ import {
   mapRegionsFixture,
 } from '@/pages/map/__tests__/mapApiFixtures'
 import type { MapPageRequest } from '@/pages/map/api/mapApiTypes'
+
+vi.mock('@/features/reservation/api/getReservationDetail', () => ({
+  getReservationDetail: vi.fn(),
+}))
+vi.mock('@/features/auth/api/logout', () => ({ requestLogout: vi.fn() }))
 
 vi.mock('@/features/auth/api/getAuthMe', () => ({ getAuthMe: vi.fn() }))
 vi.mock('@/shared/api/requestTokenReissue', () => ({
@@ -185,6 +221,162 @@ const renderRoute = async (
 }
 
 describe('appRoutes', () => {
+  it.each([
+    '/notifications',
+    '/notifications?tab=notice',
+    '/notices',
+    '/notices/42',
+  ])(
+    'opens %s with a back button and without bottom navigation',
+    async (path) => {
+      await renderRoute(path)
+      expect(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('navigation', { name: '하단 내비게이션' }),
+      ).not.toBeInTheDocument()
+    },
+  )
+  it('입금 안내 경로는 회원에게 실제 입금 안내 화면을 표시하고 직접 주소를 유지한다', async () => {
+    setAccessToken('test-session')
+    vi.mocked(getReservationDetail).mockResolvedValueOnce({
+      reservationId: 42,
+      reservationStatus: 'AWAITING_PAYMENT',
+      amount: 4000,
+      paymentDeadline: '2099-12-15T12:00:00+09:00',
+    })
+    const { router } = await renderRoute('/reservations/42/payment')
+    expect(
+      await screen.findByRole('heading', { name: /수수료를 입금하면/ }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/reservations/42/payment')
+  })
+  it('입금 안내 경로는 비회원의 직접 접근을 로그인 안내로 보낸다', async () => {
+    const { router } = await renderRoute('/reservations/42/payment')
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/login-required'),
+    )
+  })
+
+  it.each(['menu', 'direct'] as const)(
+    '최근 본 식당은 %s 진입 후 목록 헤더의 뒤로가기로 마이페이지에 복귀한다',
+    async (entry) => {
+      setAccessToken('test-session')
+      const queryClient = createQueryClient()
+      queryClient.setQueryData(MY_PROFILE_SUMMARY_QUERY_KEY, {
+        nickname: '하시',
+      })
+      queryClient.setQueryData(myPointBalanceQueryOptions.queryKey, {
+        availablePoint: 0,
+      })
+      queryClient.setQueryData(myReviewQueryKeys.count(), { myReviewCount: 0 })
+      const router = createMemoryRouter(appRoutes, {
+        initialEntries: [
+          entry === 'menu' ? '/mypage' : '/mypage/recent-restaurants',
+        ],
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      )
+      const user = userEvent.setup()
+      if (entry === 'menu')
+        await user.click(
+          await screen.findByRole('button', { name: '최근 본 식당' }),
+        )
+      expect(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/mypage/recent-restaurants')
+      expect(screen.getByRole('banner')).toHaveTextContent('최근 본 식당')
+      expect(
+        await screen.findByRole('heading', {
+          name: '아직 둘러본 맛집이 없어요',
+        }),
+      ).toBeVisible()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: '전체 삭제' }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+      expect(
+        await screen.findByRole('button', { name: '최근 본 식당' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/mypage')
+    },
+  )
+
+  it('비회원의 최근 본 식당 직접 접근은 기존 로그인 안내 경로로 보낸다', async () => {
+    const { router } = await renderRoute('/mypage/recent-restaurants')
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/login-required'),
+    )
+    expect(router.state.location.state.from.pathname).toBe(
+      '/mypage/recent-restaurants',
+    )
+  })
+
+  it('closes a restored save dialog via app back without leaving Saved', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'HASHINavigation/1',
+    )
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+    try {
+      setAccessToken('test-session')
+      const { router } = await renderRoute(ROUTES.home, {
+        pathname: ROUTES.saved,
+        state: { collectionSaveRestaurantId: '55' },
+      })
+      expect(
+        await screen.findByRole('dialog', { name: '컬렉션 저장' }),
+      ).toBeVisible()
+
+      await act(async () => {
+        expect(dispatchNativeBack().intercepted).toBe(true)
+      })
+
+      expect(
+        screen.queryByRole('dialog', { name: '컬렉션 저장' }),
+      ).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(ROUTES.saved)
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('마이에서 로그아웃하면 접근 가드의 로그인 이동 없이 홈으로 복귀한다', async () => {
+    setAccessToken('test-session')
+    window.sessionStorage.clear()
+    vi.mocked(requestLogout).mockResolvedValue(undefined)
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(MY_PROFILE_SUMMARY_QUERY_KEY, { nickname: '하시' })
+    queryClient.setQueryData(myPointBalanceQueryOptions.queryKey, {
+      availablePoint: 0,
+    })
+    queryClient.setQueryData(myReviewQueryKeys.count(), { myReviewCount: 0 })
+    const router = createMemoryRouter(appRoutes, {
+      initialEntries: ['/mypage'],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '로그아웃' }))
+    await screen.findByRole('heading', { name: 'Hashi 홈' })
+    expect(router.state.location.pathname).toBe('/')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '카카오로 로그인하기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('지도 북마크는 모달 대신 생성·커버·저장 수·메뉴가 있는 컬렉션 패널을 연다', async () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
@@ -244,6 +436,9 @@ describe('appRoutes', () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 393, 768))
+    const historyState = vi
+      .spyOn(window.history, 'state', 'get')
+      .mockReturnValue({ idx: 1 })
     try {
       setAccessToken('test-session')
       const { router } = await renderRoute('/map')
@@ -251,6 +446,9 @@ describe('appRoutes', () => {
       await user.click(
         await screen.findByRole('button', { name: '저장 목록 보기' }),
       )
+      const listKey = router.state.location.key
+      const list = await screen.findByRole('region', { name: '컬렉션 목록' })
+      list.scrollTop = 210
       await user.click(
         await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
       )
@@ -261,6 +459,12 @@ describe('appRoutes', () => {
       expect(
         await screen.findByRole('heading', { name: 'API 여행', level: 2 }),
       ).toBeVisible()
+      expect(screen.getByRole('button', { name: '컬렉션 공유' })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual(['편집하기', '삭제하기'])
+      await user.keyboard('{Escape}')
       expect(screen.getByText('설명')).toBeVisible()
       expect(screen.queryByText('저장한 장소')).not.toBeInTheDocument()
       expect(
@@ -280,12 +484,23 @@ describe('appRoutes', () => {
       expect(
         router.state.location.pathname + router.state.location.search,
       ).toBe('/map?sort=rating&category=cafe')
+      const handle = screen.getByRole('slider', { name: '컬렉션 패널 높이' })
+      fireEvent.keyDown(handle, { key: 'Home' })
+      expect(handle).toHaveAttribute('aria-valuenow', '30')
+      fireEvent.keyDown(handle, { key: 'ArrowUp' })
+      expect(screen.getByText('별점순')).toBeVisible()
+      expect(screen.getByText('카페')).toBeVisible()
       await user.click(screen.getByRole('button', { name: '컬렉션 지도 닫기' }))
       expect(router.state.location.pathname).toBe('/map')
       expect(
         await screen.findByRole('region', { name: '지도 저장 컬렉션' }),
       ).toBeVisible()
+      expect(router.state.location.key).toBe(listKey)
+      expect(
+        screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop,
+      ).toBe(210)
     } finally {
+      historyState.mockRestore()
       rect.mockRestore()
     }
   })
@@ -349,6 +564,9 @@ describe('appRoutes', () => {
     const rect = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 393, 768))
+    const historyState = vi
+      .spyOn(window.history, 'state', 'get')
+      .mockReturnValue({ idx: 2 })
     try {
       setAccessToken('test-session')
       const description = '가'.repeat(30)
@@ -369,11 +587,16 @@ describe('appRoutes', () => {
           attributions: [],
         },
       ])
-      const { router } = await renderRoute(
-        '/saved/collections/8?sort=rating&category=cafe',
-      )
+      const { router } = await renderRoute('/saved', {
+        pathname: '/saved/collections/8',
+        search: '?sort=rating&category=cafe',
+        state: { fromCollectionList: true },
+      })
+      const detailKey = router.state.location.key
       const user = userEvent.setup()
       expect(await screen.findByText(description)).toBeVisible()
+      const list = await screen.findByRole('region', { name: '저장 식당 목록' })
+      list.scrollTop = 310
       await user.click(
         await screen.findByRole('button', { name: '지도로 보기' }),
       )
@@ -390,6 +613,11 @@ describe('appRoutes', () => {
           name: '다음 페이지 식당 컬렉션 지도 핀',
         }),
       ).toBeVisible()
+      expect(showToast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+        }),
+      )
       expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute(
         'aria-current',
         'page',
@@ -398,23 +626,68 @@ describe('appRoutes', () => {
       expect(
         router.state.location.pathname + router.state.location.search,
       ).toBe('/saved/collections/8?sort=rating&category=cafe')
+      expect(router.state.location.key).toBe(detailKey)
+      expect(
+        (await screen.findByRole('region', { name: '저장 식당 목록' }))
+          .scrollTop,
+      ).toBe(310)
+      await user.click(screen.getByRole('button', { name: '지도로 보기' }))
+      await user.click(await screen.findByRole('button', { name: '정렬 선택' }))
+      await user.click(screen.getByRole('menuitemradio', { name: '최신순' }))
+      await user.click(screen.getByRole('button', { name: '컬렉션 지도 닫기' }))
+      await waitFor(() =>
+        expect(router.state.location.search).toBe('?sort=latest&category=cafe'),
+      )
+      await user.click(
+        await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
+      )
+      expect(router.state.location.pathname).toBe('/saved')
     } finally {
+      historyState.mockRestore()
       rect.mockRestore()
     }
   })
 
+  it('저장한 식당에 표시할 좌표가 없으면 목록은 유지하고 토스트를 한 번 표시한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute('/saved/collections/8')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '지도로 보기' }))
+
+    expect(router.state.location.pathname).toBe('/map')
+    const panel = await screen.findByRole('region', {
+      name: '저장 컬렉션 패널',
+    })
+    expect(await within(panel).findByText('서버 식당')).toBeVisible()
+    expect(getCollectionMapMarkers).toHaveBeenCalledWith(
+      8,
+      expect.any(AbortSignal),
+    )
+    expect(screen.queryByRole('button', { name: /컬렉션 지도 핀/ })).toBeNull()
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({
+        children: '지도에 표시할 수 있는 식당 위치가 없어요.',
+      }),
+    )
+  })
+
   it('식당 상세의 컬렉션 저장 진입 상태를 기존 API 선택창에 연결한다', async () => {
     setAccessToken('test-session')
-    const { router } = await renderRoute('/restaurants/55')
+    const { router } = await renderRoute('/restaurants/1')
+    await screen.findByRole('heading', { name: '식당 상세 정보' })
     await act(async () => {
-      await router.navigate('/restaurants/55', {
+      await router.navigate('/restaurants/1', {
         replace: true,
-        state: { collectionSaveRestaurantId: '55' },
+        state: { collectionSaveRestaurantId: '1' },
       })
     })
     expect(
       await screen.findByRole('dialog', { name: '컬렉션 저장' }),
     ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: '식당 상세 정보', hidden: true }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
   beforeEach(() => {
     clearAuthSession()
@@ -499,7 +772,7 @@ describe('appRoutes', () => {
     try {
       await renderRoute(ROUTES.map)
       await user.click(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: '코코네 돈카츠 신도심점 상세 보기',
         }),
       )
@@ -511,6 +784,36 @@ describe('appRoutes', () => {
     } finally {
       rect.mockRestore()
     }
+  })
+
+  it('restores both saved scroll positions when going back from restaurant detail through the collection', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute(ROUTES.saved)
+    const user = userEvent.setup()
+    const collection = await screen.findByRole('button', {
+      name: 'API 여행 컬렉션 열기',
+    })
+    screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop = 480
+    await user.click(collection)
+
+    const restaurant = await screen.findByRole('button', {
+      name: /서버 식당 4\.8/,
+    })
+    screen.getByRole('region', { name: '저장 식당 목록' }).scrollTop = 240
+    await user.click(restaurant)
+    expect(router.state.location.pathname).toBe('/restaurants/55')
+
+    await act(async () => router.navigate(-1))
+    await screen.findByRole('button', { name: /서버 식당 4\.8/ })
+    expect(
+      screen.getByRole('region', { name: '저장 식당 목록' }).scrollTop,
+    ).toBe(240)
+
+    await act(async () => router.navigate(-1))
+    await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' })
+    expect(screen.getByRole('region', { name: '컬렉션 목록' }).scrollTop).toBe(
+      480,
+    )
   })
 
   it('컬렉션의 실제 서버 식당 ID로 상세 경로에 연결한다', async () => {
@@ -558,6 +861,66 @@ describe('appRoutes', () => {
     )
   })
 
+  it('목록에서 공유를 터치할 때 메뉴 포커스가 사라져도 선택한 동작을 수행한다', async () => {
+    setAccessToken('test-session')
+    await renderRoute('/saved')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'API 여행 더보기' }),
+    )
+    const share = screen.getByRole('menuitem', { name: '공유하기' })
+    fireEvent.pointerDown(share, { pointerType: 'touch' })
+    fireEvent.blur(screen.getByRole('menuitem', { name: '수정하기' }), {
+      relatedTarget: null,
+    })
+    fireEvent.pointerUp(share, { pointerType: 'touch' })
+    fireEvent.click(share)
+
+    expect(
+      await screen.findByRole('button', { name: '공개 후 공유' }),
+    ).toBeVisible()
+    expect(updateCollection).not.toHaveBeenCalled()
+  })
+
+  it('목록 메뉴에서 Tab으로 이동하고 포커스가 메뉴 밖으로 나가면 닫는다', async () => {
+    setAccessToken('test-session')
+    await renderRoute('/saved')
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', {
+      name: 'API 여행 더보기',
+    })
+    await user.click(trigger)
+    await user.tab()
+    expect(screen.getByRole('menuitem', { name: '공유하기' })).toHaveFocus()
+    await user.tab()
+    const lastItem = screen.getByRole('menuitem', { name: '삭제하기' })
+    expect(lastItem).toHaveFocus()
+
+    expect(fireEvent.keyDown(lastItem, { key: 'Tab' })).toBe(true)
+    fireEvent.blur(lastItem, { relatedTarget: null })
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('저장 목록에서 연 독립 상세 페이지를 브라우저 이동으로 복원한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute('/saved')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
+    )
+    expect(router.state.location.pathname).toBe('/saved/collections/8')
+    await act(async () => router.navigate(-1))
+    expect(
+      await screen.findByRole('heading', { name: '저장 컬렉션' }),
+    ).toBeVisible()
+    await act(async () => router.navigate(1))
+    expect(
+      await screen.findByRole('heading', { name: 'API 여행' }),
+    ).toBeVisible()
+  })
+
   it('공개 컬렉션은 상세 주소만 복사하고 공개 전환 요청 없이 성공을 안내한다', async () => {
     setAccessToken('test-session')
     vi.mocked(getCollection).mockResolvedValue({
@@ -576,8 +939,9 @@ describe('appRoutes', () => {
     )
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['편집하기', '공유하기', '삭제하기'])
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+    ).toEqual(['편집하기', '삭제하기'])
+    await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
+    await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
     await waitFor(() =>
       expect(copyUrlToClipboard).toHaveBeenCalledWith('/saved/collections/8'),
     )
@@ -586,6 +950,18 @@ describe('appRoutes', () => {
       expect.objectContaining({ children: '컬렉션 링크가 복사되었어요.' }),
     )
     expect(router.state.location.search).toBe('?sort=rating&category=cafe')
+    await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
+    await user.click(screen.getByRole('menuitem', { name: '편집하기' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: '컬렉션 공유' }),
+      ).toBeDisabled(),
+    )
+    expect(screen.getByRole('button', { name: '컬렉션 더보기' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '편집 종료' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '컬렉션 공유' })).toBeEnabled(),
+    )
   })
 
   it.each([
@@ -611,8 +987,7 @@ describe('appRoutes', () => {
         visibility: latest,
         owner: true,
       })
-      await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
-      await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+      await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
       if (latest === 'private') {
         expect(
           await screen.findByRole('button', { name: '공개 후 공유' }),
@@ -674,12 +1049,8 @@ describe('appRoutes', () => {
     )
     const { router } = await renderRoute('/saved/collections/8')
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: '컬렉션 더보기' }),
-    )
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
-    await user.click(screen.getByRole('button', { name: '컬렉션 더보기' }))
-    await user.click(screen.getByRole('menuitem', { name: '공유하기' }))
+    await user.click(await screen.findByRole('button', { name: '컬렉션 공유' }))
+    await user.click(screen.getByRole('button', { name: '컬렉션 공유' }))
     expect(copyUrlToClipboard).toHaveBeenCalledTimes(1)
     await act(async () => {
       await router.navigate('/saved')
@@ -787,6 +1158,199 @@ describe('appRoutes', () => {
     expect(router.state.location.pathname).toBe('/saved')
   })
 
+  it('API 수정 폼에서 헤더 뒤로가기는 입력을 보호하고 폐기하면 원래 목록으로 복귀한다', async () => {
+    setAccessToken('test-session')
+    vi.mocked(updateCollection).mockClear()
+    const { router } = await renderRoute('/saved')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'API 여행 더보기' }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: '수정하기' }))
+    const input = await screen.findByLabelText('컬렉션명')
+    await user.clear(input)
+    await user.type(input, '보존할 이름')
+    const choose = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: '뒤로가기' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await user.click(within(dialog).getByRole('button', { name }))
+    }
+    await choose('계속하기')
+    expect(input).toHaveValue('보존할 이름')
+    await choose('뒤로가기')
+    expect(
+      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/saved')
+    expect(updateCollection).not.toHaveBeenCalled()
+  })
+
+  it.each(['detail', 'map'] as const)(
+    '카페로 필터된 %s에서 편집하면 전체 식당을 보고 종료 시 필터와 정렬을 유지한다',
+    async (entry) => {
+      if (entry === 'map') {
+        const rect = vi
+          .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue(new DOMRect(0, 0, 393, 768))
+        onTestFinished(() => {
+          rect.mockRestore()
+        })
+      }
+      setAccessToken('test-session')
+      const filteredList = vi.mocked(getSavedRestaurants)
+      filteredList.mockImplementation(async (_id, params) => ({
+        content:
+          params?.placeType === 'cafe'
+            ? []
+            : [
+                { restaurantId: 55, name: '도쿄 식당' },
+                { restaurantId: 56, name: '도쿄 주점' },
+              ],
+        hasNext: false,
+      }))
+      vi.mocked(getCollectionMapMarkers).mockResolvedValue([
+        {
+          id: '55',
+          name: '도쿄 식당',
+          category: 'restaurant',
+          position: { lat: 35.6, lng: 139.7 },
+          validUntil: '2099-01-01T00:00:00Z',
+          attributions: [],
+        },
+      ])
+      const { router } = await renderRoute(
+        '/saved/collections/8?sort=rating&category=cafe',
+      )
+      const user = userEvent.setup()
+      if (entry === 'map') {
+        await user.click(
+          await screen.findByRole('button', { name: '지도로 보기' }),
+        )
+        await screen.findByRole('region', { name: '저장 컬렉션 패널' })
+        expect(
+          await screen.findByRole('button', {
+            name: '도쿄 식당 컬렉션 지도 핀',
+          }),
+        ).toBeVisible()
+      }
+      expect(
+        await screen.findByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).toBeVisible()
+      expect(screen.queryByText('도쿄 식당')).not.toBeInTheDocument()
+      const { key, pathname, search, state } = router.state.location
+      filteredList.mockClear()
+
+      await user.click(
+        await screen.findByRole('button', { name: '컬렉션 더보기' }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: '편집하기' }))
+      expect(
+        await screen.findByRole('checkbox', { name: '도쿄 식당 선택' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('checkbox', { name: '도쿄 주점 선택' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByText('아직 이 컬렉션에 저장된 카페가 없어요'),
+      ).not.toBeInTheDocument()
+      expect(filteredList).toHaveBeenCalledWith(
+        8,
+        { sort: 'rating', size: 20 },
+        expect.any(AbortSignal),
+      )
+
+      await user.click(screen.getByRole('button', { name: '편집 종료' }))
+      expect(router.state.location).toMatchObject({
+        key,
+        pathname,
+        search,
+        state,
+      })
+      await screen.findByText('카페')
+      expect(screen.getByText('별점순')).toBeVisible()
+      expect(screen.getByText('카페')).toBeVisible()
+      expect(screen.queryByText('도쿄 식당')).not.toBeInTheDocument()
+    },
+  )
+
+  it('API 식당 편집에서 이동을 취소하고 종료하면 원래 상세로 복귀하고 앞으로가기에서 선택을 초기화한다', async () => {
+    setAccessToken('test-session')
+    const path = '/saved/collections/8?sort=rating&category=all'
+    const { router } = await renderRoute('/saved', path)
+    const detailKey = router.state.location.key
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: '컬렉션 더보기' }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: '편집하기' }))
+    expect(router.state.location.pathname).toBe(
+      '/saved/collections/8/restaurants/edit',
+    )
+    const restaurant = () =>
+      screen.findByRole('checkbox', { name: '서버 식당 선택' })
+    await user.click(await restaurant())
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '이동 1' }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: '컬렉션 이동' }),
+      ).getByRole('button', { name: '취소' }),
+    )
+    expect(await restaurant()).toBeChecked()
+    await user.click(screen.getByRole('button', { name: '편집 종료' }))
+    expect(router.state.location.key).toBe(detailKey)
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      path,
+    )
+    await act(async () => {
+      await router.navigate(1)
+    })
+    expect(await restaurant()).not.toBeChecked()
+    expect(screen.getByRole('button', { name: '이동' })).toBeDisabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('직접 들어간 API 편집 화면은 관계없는 이전 이력 대신 컬렉션 상세로 복귀한다', async () => {
+    setAccessToken('test-session')
+    const { router } = await renderRoute(
+      '/map',
+      '/saved/collections/8/restaurants/edit?sort=rating&category=cafe',
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: '편집 종료' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      '/saved/collections/8?sort=rating&category=cafe',
+    )
+  })
+
+  it.each([
+    ['복귀 정보 없음', undefined],
+    [
+      '외부 주소',
+      { collectionReturn: { pathname: '//example.com', search: '' } },
+    ],
+  ] as const)(
+    '직접 들어간 API 생성 화면은 저장 목록으로 돌아간다: %s',
+    async (_entry, state) => {
+      setAccessToken('test-session')
+      const { router } = await renderRoute({
+        pathname: ROUTES.collectionNew,
+        state,
+      })
+      await userEvent.click(
+        await screen.findByRole('button', { name: '뒤로가기' }),
+      )
+      expect(
+        await screen.findByRole('button', { name: '새 컬렉션 만들기' }),
+      ).toBeVisible()
+      expect(router.state.location.pathname).toBe('/saved')
+    },
+  )
+
   it('제품 목록에서 생성·수정·삭제 API를 호출하고 성공 후 갱신된 목록으로 복귀한다', async () => {
     setAccessToken('test-session')
     let detail = {
@@ -855,57 +1419,15 @@ describe('appRoutes', () => {
     expect(deleteCollection).toHaveBeenLastCalledWith(42)
   })
 
-  it('keeps collections opened from My Page outside the active tabs and returns to My Page', async () => {
+  it('does not register the retired My Page saved route', async () => {
     setAccessToken('test-session')
-    const { router } = await renderRoute('/mypage/saved')
-    const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
-    )
-    const backToCollections = await screen.findByRole('button', {
-      name: '컬렉션 목록으로 돌아가기',
-    })
-    expect(
-      screen.queryByRole('button', { current: 'page' }),
-    ).not.toBeInTheDocument()
-    await user.click(backToCollections)
-    const backToMypage = await screen.findByRole('button', {
-      name: '마이로 돌아가기',
-    })
-    expect(
-      screen.queryByRole('button', { current: 'page' }),
-    ).not.toBeInTheDocument()
-    await user.click(backToMypage)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/mypage'))
-    await user.click(screen.getByRole('button', { name: '저장' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/saved'))
-    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await renderRoute('/mypage/saved')
     expect(
       screen.queryByRole('button', { name: '마이로 돌아가기' }),
     ).not.toBeInTheDocument()
-  })
-
-  it('does not reopen a closed My Page collection when navigating back', async () => {
-    setAccessToken('test-session')
-    const { router } = await renderRoute('/', '/mypage', {
-      pathname: '/mypage/saved',
-      state: { mypageSavedBackSteps: 1 },
-    })
-    const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: 'API 여행 컬렉션 열기' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '컬렉션 목록으로 돌아가기' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: '마이로 돌아가기' }),
-    )
-    await act(async () => router.navigate(-1))
-    expect(router.state.location.pathname).toBe('/')
+    expect(
+      screen.queryByRole('button', { name: 'API 여행 컬렉션 열기' }),
+    ).not.toBeInTheDocument()
   })
 
   it.each([

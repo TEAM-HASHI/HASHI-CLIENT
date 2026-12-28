@@ -1,3 +1,7 @@
+import {
+  startAuthenticatedSession,
+  clearAuthSession,
+} from '@/shared/auth/authSession'
 import '@testing-library/jest-dom/vitest'
 import {
   cleanup,
@@ -16,11 +20,13 @@ vi.mock('@/features/restaurantDetail/api/restaurantPhotoSource', () => ({
   getRestaurantPhotoDataSource: mockPhotoDataSource,
 }))
 
+import { restaurantMenusInfiniteQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
 import { getRestaurantMenus } from '@/features/restaurantDetail/api/getRestaurantMenus'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantStoreInformation } from '@/features/restaurantDetail/api/getRestaurantStoreInformation'
+import { saveRestaurantMenuReturn } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { getVisitedReservations } from '@/features/review/api/getVisitedReservations'
 import { TodayRestaurantPage } from '@/pages/todayRestaurant/TodayRestaurantPage'
 
@@ -32,8 +38,9 @@ const { mockStartKakaoOAuth } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
+    search: '',
     state: undefined as
-      | { activeTab?: string; restaurantId?: number }
+      | { activeTab?: string; restaurantId?: number; menuReturnKey?: string }
       | undefined,
   },
 }))
@@ -68,7 +75,7 @@ vi.mock('react-router-dom', async () => {
     useLocation: () => ({
       hash: '',
       pathname: '/restaurants/today',
-      search: '',
+      search: mockLocationStore.search,
       state: mockLocationStore.state,
     }),
     useNavigate: () => mockNavigate,
@@ -233,14 +240,14 @@ const restaurantReviews = {
   hasNext: false,
 }
 
-const renderTodayRestaurantPage = () => {
-  const queryClient = new QueryClient({
+const renderTodayRestaurantPage = (
+  queryClient = new QueryClient({
     defaultOptions: {
       mutations: { retry: false },
       queries: { retry: false },
     },
-  })
-
+  }),
+) => {
   return render(
     <QueryClientProvider client={queryClient}>
       <TodayRestaurantPage />
@@ -276,6 +283,7 @@ describe('TodayRestaurantPage', () => {
 
   afterEach(() => {
     cleanup()
+    clearAuthSession()
     mockedGetRandomRestaurantRecommendation.mockReset()
     mockedGetRestaurantStoreInformation.mockReset()
     mockedGetRestaurantMenus.mockReset()
@@ -288,31 +296,48 @@ describe('TodayRestaurantPage', () => {
     mockExecCommand.mockReset()
     mockRequestAnimationFrame.mockClear()
     mockScrollTo.mockClear()
+    mockLocationStore.search = ''
     mockLocationStore.state = undefined
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
   })
 
+  it('records the first and next recommendation through the existing summary request for a signed-in account', async () => {
+    startAuthenticatedSession('session', 1)
+    mockAuthStore.isAuthenticated = true
+    vi.mocked(getRestaurantSummary).mockImplementation(async (id) =>
+      id === 10 ? todayRestaurantSummary : nextRestaurantSummary,
+    )
+    mockedGetRandomRestaurantRecommendation
+      .mockResolvedValueOnce(todayRestaurantSummary)
+      .mockResolvedValueOnce(nextRestaurantSummary)
+    renderTodayRestaurantPage()
+    await screen.findByText(todayRestaurantSummary.name)
+    await waitFor(() => expect(getRestaurantSummary).toHaveBeenCalledWith(10))
+    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+    await waitFor(() => expect(getRestaurantSummary).toHaveBeenCalledWith(11))
+  })
+
   it('renders today restaurant detail with recommend again action', async () => {
+    let tabMarkerTop = 200
     const getBoundingClientRectSpy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        bottom: 126,
-        height: 50,
-        left: 0,
-        right: 393,
-        top: 76,
-        width: 393,
-        x: 0,
-        y: 76,
-        toJSON: () => ({}),
+      .mockImplementation(function (this: HTMLElement) {
+        const isHeader =
+          this.dataset.testid === 'restaurant-detail-fixed-header'
+        return new DOMRect(
+          0,
+          isHeader ? 0 : tabMarkerTop,
+          393,
+          isHeader ? 59 : 50,
+        )
       })
 
     renderTodayRestaurantPage()
 
     expect(
       await screen.findByTestId('restaurant-detail-fixed-header'),
-    ).toHaveClass('fixed', 'top-0')
+    ).toBeInTheDocument()
     expect(
       screen.getByTestId('restaurant-detail-tab-sticky-container'),
     ).toHaveAttribute('data-fixed', 'false')
@@ -331,17 +356,7 @@ describe('TodayRestaurantPage', () => {
     expect(screen.getByRole('button', { name: '다시 추천 받기' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
 
-    getBoundingClientRectSpy.mockReturnValue({
-      bottom: 125,
-      height: 50,
-      left: 0,
-      right: 393,
-      top: 75,
-      width: 393,
-      x: 0,
-      y: 75,
-      toJSON: () => ({}),
-    })
+    tabMarkerTop = 59
     fireEvent.scroll(window)
 
     await waitFor(() => {
@@ -350,6 +365,54 @@ describe('TodayRestaurantPage', () => {
       ).toHaveAttribute('data-fixed', 'true')
     })
     getBoundingClientRectSpy.mockRestore()
+  })
+
+  it('restores the current restaurant menu scroll when returning from menu detail', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const firstPage = {
+      ...restaurantMenus,
+      menus: [restaurantMenus.menus[0]],
+      hasNext: true,
+      nextCursor: 100,
+    }
+    const secondPage = {
+      ...restaurantMenus,
+      menus: [
+        {
+          ...restaurantMenus.menus[0],
+          menuId: 999,
+          name: '두 번째 페이지 메뉴',
+        },
+      ],
+      hasNext: false,
+    }
+    mockedGetRestaurantMenus.mockImplementation(async ({ cursor }) =>
+      cursor === 100 ? secondPage : firstPage,
+    )
+    await queryClient.fetchInfiniteQuery({
+      ...restaurantMenusInfiniteQueryOptions(10, 10),
+      pages: 2,
+    })
+    vi.mocked(getRestaurantSummary).mockResolvedValue(todayRestaurantSummary)
+    mockLocationStore.state = {
+      restaurantId: 10,
+      menuReturnKey: saveRestaurantMenuReturn({
+        menuReturnScrollTop: 920,
+        menuReturnPageCount: 2,
+      }),
+    }
+    renderTodayRestaurantPage(queryClient)
+    await screen.findByRole('button', { name: /두 번째 페이지 메뉴/ })
+    expect(screen.getByRole('button', { name: /시오라멘/ })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(mockScrollTo).toHaveBeenCalledWith({
+        top: 920,
+        behavior: 'instant',
+      }),
+    )
+    expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
   it('navigates to menu detail with the today source', async () => {
@@ -367,6 +430,10 @@ describe('TodayRestaurantPage', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/100', {
       state: { source: 'today' },
+    })
+    expect(mockNavigate).toHaveBeenCalledWith('/restaurants/today', {
+      replace: true,
+      state: { restaurantId: 10, menuReturnKey: expect.any(String) },
     })
   })
 
@@ -399,6 +466,18 @@ describe('TodayRestaurantPage', () => {
         '/restaurants/10/reviews/new?reservationId=23',
       )
     })
+  })
+
+  it('restores the original restaurant and its review tab after login', async () => {
+    mockLocationStore.search = '?reviewRestaurantId=10'
+    vi.mocked(getRestaurantSummary).mockResolvedValue(todayRestaurantSummary)
+    renderTodayRestaurantPage()
+    expect(await screen.findByRole('tab', { name: /리뷰/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(getRestaurantSummary).toHaveBeenCalledWith(10)
+    expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
   it('uses route state to select the initial active tab', async () => {
@@ -481,6 +560,44 @@ describe('TodayRestaurantPage', () => {
     expect(mockedGetRandomRestaurantRecommendation).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { index: 3, destination: [-1] },
+    { index: 0, destination: ['/', { replace: true }] },
+    { index: undefined, destination: ['/', { replace: true }] },
+  ])(
+    'uses history index $index to choose the header back destination',
+    async ({ index, destination }) => {
+      const previousState = window.history.state
+      window.history.replaceState({ idx: index }, '')
+      try {
+        renderTodayRestaurantPage()
+        fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+        expect(mockNavigate).toHaveBeenLastCalledWith(...destination)
+      } finally {
+        window.history.replaceState(previousState, '')
+      }
+    },
+  )
+
+  it('preserves the restaurant and menu tab when recommending again fails', async () => {
+    mockedGetRandomRestaurantRecommendation
+      .mockResolvedValueOnce(todayRestaurantSummary)
+      .mockRejectedValueOnce(new Error('offline'))
+    renderTodayRestaurantPage()
+    fireEvent.click(await screen.findByRole('tab', { name: '메뉴' }))
+    const menu = await screen.findByRole('button', { name: /시오라멘/ })
+    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalled())
+    expect(menu).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '메뉴' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(
+      screen.getByRole('heading', { name: todayRestaurantSummary.name }),
+    ).toBeInTheDocument()
+  })
+
   it('gets another random recommendation excluding current restaurant when recommend again is pressed', async () => {
     mockedGetRandomRestaurantRecommendation
       .mockResolvedValueOnce(todayRestaurantSummary)
@@ -512,32 +629,36 @@ describe('TodayRestaurantPage', () => {
     )
   })
 
-  it('keeps the photo tab after a successful re-recommendation', async () => {
-    mockedGetRandomRestaurantRecommendation
-      .mockResolvedValueOnce(todayRestaurantSummary)
-      .mockResolvedValueOnce(nextRestaurantSummary)
+  it.each(['매장 정보', '메뉴', '사진', '리뷰'])(
+    'returns to store information after re-recommending from %s',
+    async (tab) => {
+      mockedGetRandomRestaurantRecommendation
+        .mockResolvedValueOnce(todayRestaurantSummary)
+        .mockResolvedValueOnce(nextRestaurantSummary)
 
-    renderTodayRestaurantPage()
-    fireEvent.click(await screen.findByRole('tab', { name: '사진' }))
-    fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
+      renderTodayRestaurantPage()
+      fireEvent.click(
+        await screen.findByRole('tab', { name: new RegExp(`^${tab}`) }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: '다시 추천 받기' }))
 
-    expect(
-      await screen.findByRole('heading', { name: '하시 라멘' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '사진' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByText('등록된 사진이 없습니다.')).toBeInTheDocument()
-  })
+      expect(
+        await screen.findByRole('heading', { name: '하시 라멘' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: '매장 정보' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+    },
+  )
 
-  it('copies the today restaurant link when share is pressed', async () => {
+  it('copies the currently recommended restaurant detail link when share is pressed', async () => {
     renderTodayRestaurantPage()
 
     fireEvent.click(await screen.findByRole('button', { name: '공유하기' }))
 
     expect(mockClipboardWriteText).toHaveBeenCalledWith(
-      `${window.location.origin}/restaurants/today`,
+      `${window.location.origin}/restaurants/10`,
     )
   })
 

@@ -1,0 +1,112 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index 80c68034b193a47bedb56ca527352de9548e8ac6..022281559ee2c90e96e873972dc875ef5c21cbee 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -1,6 +1,5 @@
+ package com.reactnativecommunity.webview;
+ 
+-import android.annotation.SuppressLint;
+ import android.graphics.Rect;
+ import android.net.Uri;
+ import android.text.TextUtils;
+@@ -9,7 +8,6 @@ import android.view.Menu;
+ import android.view.MenuItem;
+ import android.view.MotionEvent;
+ import android.view.View;
+-import android.webkit.JavascriptInterface;
+ import android.webkit.ValueCallback;
+ import android.webkit.WebChromeClient;
+ import android.webkit.WebView;
+@@ -22,7 +20,6 @@ import androidx.webkit.WebMessageCompat;
+ import androidx.webkit.WebViewCompat;
+ import androidx.webkit.WebViewFeature;
+ 
+-import com.facebook.common.logging.FLog;
+ import com.facebook.react.bridge.Arguments;
+ import com.facebook.react.bridge.CatalystInstance;
+ import com.facebook.react.bridge.JavaScriptModule;
+@@ -55,8 +52,6 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     String injectedJSBeforeContentLoaded;
+     protected static final String JAVASCRIPT_INTERFACE = "ReactNativeWebView";
+     protected @Nullable
+-    RNCWebViewBridge fallbackBridge;
+-    protected @Nullable
+     WebViewCompat.WebMessageListener bridgeListener = null;
+ 
+     /**
+@@ -253,7 +248,9 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+             this.bridgeListener = new WebViewCompat.WebMessageListener() {
+               @Override
+               public void onPostMessage(@NonNull WebView view, @NonNull WebMessageCompat message, @NonNull Uri sourceOrigin, boolean isMainFrame, @NonNull JavaScriptReplyProxy replyProxy) {
+-                RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());
++                if (isMainFrame) {
++                  RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());
++                }
+               }
+             };
+             WebViewCompat.addWebMessageListener(
+@@ -263,12 +260,8 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+               this.bridgeListener
+             );
+           }
+-        } else {
+-          if (fallbackBridge == null) {
+-            fallbackBridge = new RNCWebViewBridge(webView);
+-            addJavascriptInterface(fallbackBridge, JAVASCRIPT_INTERFACE);
+-          }
+         }
++        // Do not expose the legacy interface: it cannot identify the sending frame.
+         injectJavascriptObject();
+     }
+ 
+@@ -282,7 +275,6 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+       }
+     }
+ 
+-    @SuppressLint("AddJavascriptInterface")
+     public void setMessagingEnabled(boolean enabled) {
+         if (messagingEnabled == enabled) {
+             return;
+@@ -430,29 +422,6 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+       return this.getThemedReactContext().getReactApplicationContext();
+   }
+ 
+-  protected class RNCWebViewBridge {
+-        private String TAG = "RNCWebViewBridge";
+-        RNCWebView mWebView;
+-
+-        RNCWebViewBridge(RNCWebView c) {
+-          mWebView = c;
+-        }
+-
+-        /**
+-         * This method is called whenever JavaScript running within the web view calls:
+-         * - window[JAVASCRIPT_INTERFACE].postMessage
+-         */
+-        @JavascriptInterface
+-        public void postMessage(String message) {
+-            if (mWebView.getMessagingEnabled()) {
+-                // Post to main thread because `mWebView.getUrl()` requires to be executed on main.
+-                mWebView.post(() -> mWebView.onMessage(message, mWebView.getUrl()));
+-            } else {
+-                FLog.w(TAG, "ReactNativeWebView.postMessage method was called but messaging is disabled. Pass an onMessage handler to the WebView.");
+-            }
+-        }
+-    }
+-
+ 
+     protected static class ProgressChangedFilter {
+         private boolean waitingForCommandLoadUrl = false;
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+index 38904266dc37b006274104f4680778ffbfece369..7ff7d9b33e1ed26a623575da70d76ec95d362756 100644
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -796,7 +796,7 @@ RCTAutoInsetsProtocol>
+       _onLoadingFinish(event);
+     }
+   } else if ([message.name isEqualToString:MessageHandlerName]) {
+-    if (_onMessage) {
++    if (_onMessage && message.frameInfo.isMainFrame) {
+       NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+       [event addEntriesFromDictionary: @{@"data": message.body}];
+       [event addEntriesFromDictionary: @{@"url": message.frameInfo.request.URL.absoluteString}];

@@ -1,8 +1,15 @@
 import type { components } from '@/shared/api/generated/openapi'
 import { request } from '@/shared/api/request'
 
-export type ReservationDetailResponse =
+type ReservationDetailSchema =
   components['schemas']['ReservationDetailResponse']
+
+export type ReservationDetailResponse = Omit<
+  ReservationDetailSchema,
+  'depositAccount'
+> & {
+  depositAccount?: ReservationDetailSchema['depositAccount'] | null
+}
 
 export const getReservationDetail = async (reservationId: number) => {
   const reservationDetail = await request<ReservationDetailResponse>(

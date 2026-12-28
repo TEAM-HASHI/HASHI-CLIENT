@@ -1,4 +1,4 @@
-import { CheckIcon, ClockIcon } from '@hashi/hds-icons'
+import { CheckIcon, ClockLineIcon } from '@hashi/hds-icons'
 import { Button } from '@hashi/hds-ui'
 import { useEffect, useRef, useState } from 'react'
 import { getAdminSession } from '@/shared/auth/adminSession'
@@ -34,10 +34,15 @@ export function useRegistrationDraft<T>({
   restore,
   close,
 }: Options<T>) {
-  const [key] = useState(() => {
+  const [keys] = useState(() => {
     const id = getAdminSession()?.loginId
-    return create && id ? 'fileKey-v1:' + kind + ':' + id : null
+    if (!create || !id) return null
+    return {
+      production: `fileKey-v1:${kind}:${id}`,
+      previous: `v1:${kind}:${id}`,
+    }
   })
+  const key = keys?.production
   const [loading, setLoading] = useState(!!key)
   const [existing, setExisting] = useState<SavedRegistration<T>>()
   const [confirm, setConfirm] = useState(false)
@@ -52,10 +57,11 @@ export function useRegistrationDraft<T>({
   const blocked = loading || !!existing || busy || pending || confirm
 
   useEffect(() => {
-    if (!key) return
+    if (!keys) return
     let live = true
     registrationStore
-      .read<T>(key)
+      .read<T>(keys.production)
+      .then((data) => data ?? registrationStore.read<T>(keys.previous))
       .then((data) => {
         if (live) setExisting(data)
       })
@@ -68,7 +74,7 @@ export function useRegistrationDraft<T>({
     return () => {
       live = false
     }
-  }, [key])
+  }, [keys])
 
   const save = async () => {
     if (!key) return false
@@ -132,7 +138,7 @@ export function useRegistrationDraft<T>({
   const remove = async () => {
     queued.current = null
     revision.current++
-    if (key) await registrationStore.remove(key)
+    if (keys) await registrationStore.remove(keys.production, keys.previous)
   }
   const success = () => {
     void remove().catch(() =>
@@ -211,7 +217,7 @@ export function useRegistrationDraft<T>({
                 {existing.title || '제목 없음'}
               </p>
               <div className="text-cool-gray-600 mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <ClockIcon aria-hidden="true" className="size-4" />
+                <ClockLineIcon aria-hidden="true" className="size-4" />
                 {new Date(existing.savedAt).toLocaleString('ko-KR', {
                   month: 'long',
                   day: 'numeric',
@@ -307,7 +313,10 @@ export function useRegistrationDraft<T>({
                     className="size-5 shrink-0 rounded-full bg-emerald-100 text-emerald-800"
                   />
                 ) : (
-                  <ClockIcon aria-hidden="true" className="size-5 shrink-0" />
+                  <ClockLineIcon
+                    aria-hidden="true"
+                    className="size-5 shrink-0"
+                  />
                 )}
                 {error
                   ? '임시저장 실패'

@@ -6,7 +6,7 @@ import {
   PeopleIcon,
   ReservationIcon,
   TodayRestaurantIcon,
-  NoteIcon,
+  WarningTriangleDarkIcon,
 } from '@hashi/hds-icons'
 import { Button } from '@hashi/hds-ui'
 import { useQueryClient } from '@tanstack/react-query'
@@ -44,14 +44,24 @@ const navigationItems = [
     icon: <MagazineIcon aria-hidden="true" className="size-5" />,
   },
   {
+    label: '이벤트 배너',
+    to: ROUTES.eventBanners,
+    icon: <HashiPointMarkIcon aria-hidden="true" className="size-5" />,
+  },
+  {
     label: '공지사항 관리',
     to: ROUTES.notices,
-    icon: <NoteIcon aria-hidden="true" className="size-5" />,
+    icon: <WarningTriangleDarkIcon aria-hidden="true" className="size-5" />,
   },
   {
     label: '이용약관 관리',
     to: ROUTES.terms,
-    icon: <NoteIcon aria-hidden="true" className="size-5" />,
+    icon: <WarningTriangleDarkIcon aria-hidden="true" className="size-5" />,
+  },
+  {
+    label: '환율 관리',
+    to: ROUTES.exchangeRates,
+    icon: <HashiPointMarkIcon aria-hidden="true" className="size-5" />,
   },
 ]
 
@@ -162,7 +172,10 @@ const Sidebar = ({
     <div className="flex h-full flex-col px-5 py-6">
       <AdminBrand />
 
-      <nav className="mt-10 flex flex-col gap-2" aria-label="관리자 메뉴">
+      <nav
+        className="mt-10 flex min-h-0 flex-col gap-2 overflow-y-auto"
+        aria-label="관리자 메뉴"
+      >
         {navigationItems.map((item) => (
           <NavLink
             key={item.to}
@@ -170,7 +183,7 @@ const Sidebar = ({
             onClick={onNavClick}
             className={({ isActive }) =>
               cn(
-                'flex h-12 items-center gap-3 rounded-lg px-3 text-sm font-bold transition',
+                'flex h-12 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-bold transition',
                 isActive
                   ? 'bg-primary-100 text-primary-200'
                   : 'text-cool-gray-600 hover:bg-cool-gray-50 hover:text-cool-gray-900',

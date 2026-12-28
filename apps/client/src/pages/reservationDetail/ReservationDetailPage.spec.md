@@ -6,7 +6,15 @@
 - 예약 진행 단계, 예약 접수 정보, 예약 안내 문구, 하단 액션을 한 화면에서 제공합니다.
 - `reservationId` route param을 기반으로 예약 상세 API를 조회해 화면 데이터를 구성합니다.
 
+## HASHI-307 예약 실패 결과
+
+- [handoff (2차) 예약 실패 결과](https://www.figma.com/design/UHaom01PvoRx2wRCYa1kS1/Hashi.kr?node-id=13086-33061&m=dev) 기준. 로그인 전용 경로 `/reservations/:reservationId/failure`에서는 예약 상세 API가 `FAILED`를 응답할 때만 결과를 표시한다. 대안 식당까지 거절됐다는 알림만 이 경로로 이동하며, 기본 상세나 일반 대안 안내의 경로는 변경하지 않는다.
+- 기존 `GET /api/v1/reservations/{reservationId}`와 상세 query를 재사용한다. 식당명·사진·지역·음식 종류·방문 일시·인원에는 응답을 사용하며, 이전 API의 누락된 지역·음식 종류는 숨긴다. 문의하기는 기존 채널, 다른 식당 찾아보기는 홈, 뒤로가기는 소식 알림으로 연결한다.
+- 취소·권한 없음·예약 없음 처리와 일반 대안 알림 흐름은 유지한다. 테스트는 알림 진입 표시, 실제 응답 데이터, 홈 이동·문의·뒤로가기와 기존 취소 차단을 확인한다.
+
 ## Route
+
+- HASHI-266: `location.state.fromNotifications === true`로 진입한 경우 뒤로가기는 `navigate(-1)`로 알림 목록에 복귀한다. 기존 예약 목록/예약 요청 진입 정책과 auth guard는 유지한다.
 
 - path: `/reservations/:reservationId`
 - path constant:
@@ -50,7 +58,7 @@
 - [ ] 예약 신청일과 식당 요약 정보를 표시합니다.
 - [ ] 예약 진행 상태는 `completed`, `current`, `pending` 상태를 구분해서 표시합니다.
 - [ ] 예약 접수 정보 카드는 예약자, 인원, 식당 주소, 식당 방문 일정, 수수료를 표시합니다. 수수료는 예약 상세 응답의 `amount` 값을 사용합니다.
-- [ ] 예약 안내 문구는 고정 정책 문구로 표시합니다.
+- [ ] 예약 안내 문구는 입금 안내, 입금 확인, 예약 확정 순서를 표시합니다. 기한 내 미입금은 입금 내역 확인 후 취소될 수 있음을 안내합니다.
 - [ ] 하단 액션 영역은 스크롤해도 유지됩니다.
 - [ ] 진행 중·방문 예정 예약에는 `예약 취소하기`, `문의하기` 버튼을 표시합니다. 방문 완료 예약에는 `문의하기`만 표시합니다.
 - [ ] `문의하기` 버튼은 Hashi 공식 카카오톡 채널을 새 창으로 엽니다.
@@ -126,6 +134,7 @@
   - 예약 상세 API 응답
 - derived state:
   - 예약 진행 단계별 상태 스타일
+  - `AWAITING_PAYMENT`는 가운데 단계를 `입금 대기 중`으로 표시하고, 기존 예약 취소 동작을 제공합니다. 입금 안내 진입은 소식 알림·푸시의 기존 규칙을 따릅니다.
   - 예약 접수 정보 카드 item 배열
   - `completed` 단계는 검정 ring dot으로 표시합니다.
   - `completed` 단계의 제목과 설명은 current 단계와 같은 색으로 표시하고, 오른쪽 날짜는 `cool-gray-600`으로 표시합니다.
@@ -281,6 +290,7 @@ ReservationDetailPage
 
 ## Verification
 
+- [x] HASHI-319: `e2e/reservation-failure-expiry.spec.ts`에서 Chromium 320·393·430×852px의 실패 화면·실패 식당 정보·문의하기 노출과 `다른 식당 찾아보기` → 실제 홈 route 이동을 확인합니다(API 응답 모킹).
 - [ ] `pnpm --filter @hashi/client typecheck`
 - [ ] `pnpm --filter @hashi/client lint`
 - [ ] `/reservations/:reservationId` route 접근 확인

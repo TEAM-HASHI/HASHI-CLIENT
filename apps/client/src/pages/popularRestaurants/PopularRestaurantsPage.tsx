@@ -1,14 +1,5 @@
-import {
-  POPULAR_RESTAURANTS_SORT_OPTIONS,
-  RestaurantListTemplate,
-} from '@/features/restaurantList'
+import { RestaurantListTemplate } from '@/features/restaurantList'
 
 export const PopularRestaurantsPage = () => {
-  return (
-    <RestaurantListTemplate
-      restaurantType="popular"
-      sortOptions={POPULAR_RESTAURANTS_SORT_OPTIONS}
-      title="인기 맛집"
-    />
-  )
+  return <RestaurantListTemplate restaurantType="popular" title="인기 맛집" />
 }

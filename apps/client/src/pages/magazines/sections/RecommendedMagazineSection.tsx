@@ -109,7 +109,7 @@ export const RecommendedMagazineSection = ({
         </ul>
       ) : null}
       {shouldRenderEmptyState ? (
-        <div className="flex min-h-[calc(100dvh-75px)] items-center justify-center px-5 pb-20">
+        <div className="flex min-h-[calc(100dvh-var(--app-mobile-fixed-header-height))] items-center justify-center px-5 pb-20">
           <ListEmptyState
             className="min-h-0"
             description="매거진 리스트를 준비중이에요."

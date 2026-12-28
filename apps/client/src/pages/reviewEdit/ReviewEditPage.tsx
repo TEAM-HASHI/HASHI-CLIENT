@@ -53,7 +53,7 @@ export const ReviewEditPage = () => {
             <ReviewHeader title="리뷰 수정" onBackClick={handleBackClick} />
           </div>
         </PageFixedArea>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 pt-18.75 text-center">
+        <div className="app-mobile-fixed-header-content flex flex-1 flex-col items-center justify-center gap-4 px-5 text-center">
           <p className="typo-body-4 text-primary-200">{message}</p>
           <Button size="sm" variant="neutral" onClick={onAction}>
             {actionLabel}
@@ -100,7 +100,7 @@ export const ReviewEditPage = () => {
         </PageFixedArea>
         <form
           aria-label="리뷰 수정 폼"
-          className="flex min-h-0 min-w-0 flex-1 flex-col pt-18.75"
+          className="app-mobile-fixed-header-content flex min-h-0 min-w-0 flex-1 flex-col"
           onSubmit={(event) => event.preventDefault()}
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
@@ -140,7 +140,6 @@ export const ReviewEditPage = () => {
             </p>
           ) : null}
           <ReviewSubmitBar
-            className="shrink-0 bg-white pb-12"
             disabled={isSaveDisabled}
             loading={isSaving}
             type="button"

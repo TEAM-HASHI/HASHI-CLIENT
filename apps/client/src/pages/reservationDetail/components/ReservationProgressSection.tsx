@@ -49,10 +49,10 @@ const getConnectorClassName = (
   step: ReservationProgressStep,
   nextStep: ReservationProgressStep,
 ) => {
-  const isContactingCurrentStep =
+  const isMiddleStepCurrent =
     nextStep.id === 'contacting' && nextStep.status === 'current'
 
-  if (step.status === 'completed' && isContactingCurrentStep) {
+  if (step.status === 'completed' && isMiddleStepCurrent) {
     return 'bg-gradient-to-b from-cool-gray-900 to-primary-400'
   }
 
@@ -61,16 +61,6 @@ const getConnectorClassName = (
   }
 
   return 'bg-warm-gray-300'
-}
-
-const getStepDescription = (step: ReservationProgressStep) => {
-  if (step.id !== 'confirmed') {
-    return step.description
-  }
-
-  return step.status === 'completed'
-    ? '예약이 성공적으로 확정되었어요'
-    : '식당 확인 후 예약 결과를 알려드릴게요'
 }
 
 const getStepDotClassName = (step: ReservationProgressStep) => {
@@ -99,7 +89,7 @@ export const ReservationProgressSection = ({
         {steps.map((step, index) => {
           const nextStep = steps[index + 1]
           const stepStyle = stepStyleMap[step.status]
-          const isContactingCurrentStep =
+          const isMiddleStepCurrent =
             step.id === 'contacting' && step.status === 'current'
 
           return (
@@ -122,7 +112,7 @@ export const ReservationProgressSection = ({
                 className={cn(
                   'z-raised relative size-3.5 shrink-0 rounded-full',
                   getStepDotClassName(step),
-                  isContactingCurrentStep &&
+                  isMiddleStepCurrent &&
                     'text-primary-400 animate-reservation-progress-dot',
                 )}
                 data-testid={`reservation-progress-dot-${step.id}`}
@@ -148,7 +138,7 @@ export const ReservationProgressSection = ({
                   ) : null}
                 </div>
                 <p className={cn('typo-body-8 mt-px', stepStyle.description)}>
-                  {getStepDescription(step)}
+                  {step.description}
                 </p>
               </div>
             </li>

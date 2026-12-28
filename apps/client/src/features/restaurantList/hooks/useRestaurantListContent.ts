@@ -60,9 +60,7 @@ export const useRestaurantListContent = ({
   )
   const selectedCategory = getSelectedOption(
     CATEGORY_OPTIONS,
-    restaurantType === 'sns-hot'
-      ? null
-      : (searchParams.get('genre') ?? snapshot?.category ?? null),
+    searchParams.get('genre') ?? snapshot?.category ?? null,
     DEFAULT_CATEGORY_OPTION,
   )
   const [activeBottomSheet, setActiveBottomSheet] =
@@ -247,14 +245,6 @@ export const useRestaurantListContent = ({
     }
   }
 
-  const handleChangeSort = (value: string) => {
-    const nextOption = getOptionByValue(sortOptions, value)
-
-    if (nextOption) {
-      applyFilters(nextOption, selectedCategory)
-    }
-  }
-
   const handleSelectCategory = (value: string) => {
     const nextOption = getOptionByValue(CATEGORY_OPTIONS, value)
 
@@ -264,11 +254,11 @@ export const useRestaurantListContent = ({
   }
 
   const handleResetSort = () => {
-    applyFilters(defaultSortOption, selectedCategory)
+    applyFilters(defaultSortOption, selectedCategory, true)
   }
 
   const handleResetCategory = () => {
-    applyFilters(selectedSort, DEFAULT_CATEGORY_OPTION)
+    applyFilters(selectedSort, DEFAULT_CATEGORY_OPTION, true)
   }
 
   const handleApplySort = () => {
@@ -313,12 +303,19 @@ export const useRestaurantListContent = ({
     loadMoreRef,
     selectedSort,
     visibleRestaurants,
+    seoRestaurants: restaurantsQuery.isSuccess
+      ? (restaurantsQuery.data.pages[0]?.restaurants ?? []).flatMap(
+          (restaurant) => {
+            const mapped = mapRestaurantSummaryToRestaurant(restaurant)
+            return mapped ? [mapped] : []
+          },
+        )
+      : undefined,
     handleApplyCategory,
     handleApplySort,
     handleBackClick,
     handleClickRestaurant,
     handleCloseBottomSheet,
-    handleChangeSort,
     handleOpenCategorySheet,
     handleOpenSortSheet,
     handleResetCategory,

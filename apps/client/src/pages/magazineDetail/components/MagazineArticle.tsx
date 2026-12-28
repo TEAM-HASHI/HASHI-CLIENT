@@ -1,3 +1,4 @@
+import { Button } from '@hashi/hds-ui'
 import { MagazineCoverCarousel } from '@/pages/magazineDetail/components/MagazineCoverCarousel'
 import { MagazineLikeButton } from '@/pages/magazineDetail/components/MagazineLikeButton'
 import type { MagazineDetail } from '@/pages/magazineDetail/types'
@@ -13,6 +14,7 @@ interface MagazineArticleProps {
   magazine: MagazineArticleData
   onLikeToggle: () => void
   isLikePending: boolean
+  onRetryLikeState?: () => void
 }
 
 export const MagazineArticle = ({
@@ -21,6 +23,7 @@ export const MagazineArticle = ({
   magazine,
   onLikeToggle,
   isLikePending,
+  onRetryLikeState,
 }: MagazineArticleProps) => {
   return (
     <article>
@@ -30,12 +33,23 @@ export const MagazineArticle = ({
       />
 
       <div className="border-warm-gray-50 flex items-center border-b px-5 py-2.75">
-        <MagazineLikeButton
-          count={likeCount}
-          isLiked={isLiked}
-          onClick={onLikeToggle}
-          disabled={isLikePending}
-        />
+        {onRetryLikeState ? (
+          <Button
+            size="sm"
+            variant="neutral"
+            onClick={onRetryLikeState}
+            disabled={isLikePending}
+          >
+            좋아요 상태 다시 불러오기
+          </Button>
+        ) : (
+          <MagazineLikeButton
+            count={likeCount}
+            isLiked={isLiked}
+            onClick={onLikeToggle}
+            disabled={isLikePending}
+          />
+        )}
       </div>
 
       <div className="border-primary-100 flex flex-col gap-3 border-b-8 px-5 pt-4 pb-7">

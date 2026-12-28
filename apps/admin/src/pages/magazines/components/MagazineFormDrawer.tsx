@@ -246,7 +246,7 @@ const MagazineEditor = ({
         ) : null}
         <AdminImageUploader
           label={mode === 'create' ? '배너 이미지 선택' : '새 배너로 교체'}
-          usage="magazine"
+          usage="MAGAZINE_BANNER"
           value={form.banner ? [form.banner] : []}
           previewFrames={MAGAZINE_BANNER_FRAMES}
           onChange={(images) =>
@@ -267,7 +267,7 @@ const MagazineEditor = ({
         ) : null}
         <AdminImageUploader
           label={mode === 'create' ? '썸네일 이미지 선택' : '새 썸네일로 교체'}
-          usage="magazine"
+          usage="MAGAZINE_THUMBNAIL"
           value={form.thumbnail ? [form.thumbnail] : []}
           previewFrames={MAGAZINE_THUMBNAIL_FRAMES}
           onChange={(images) =>
@@ -333,7 +333,7 @@ const MagazineEditor = ({
               ) : null}
               <AdminImageUploader
                 label="카드뉴스 이미지 선택"
-                usage="magazine"
+                usage="MAGAZINE_CARD_NEWS"
                 multiple
                 preserveOrder
                 maxFiles={MAGAZINE_CARD_NEWS_LIMIT}

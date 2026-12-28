@@ -1,4 +1,7 @@
-import type { CollectionManagementAction } from '@/features/collection/types'
+import type {
+  CollectionManagementAction,
+  CollectionViewState,
+} from '@/features/collection/types'
 import type { Location } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -8,11 +11,31 @@ import { getAuthSessionVersion } from '@/shared/auth/authSession'
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
-export const getMypageSavedBackSteps = (state: unknown) => {
-  const steps = isRecord(state) ? state.mypageSavedBackSteps : undefined
-  return typeof steps === 'number' && Number.isSafeInteger(steps) && steps > 0
-    ? steps
-    : null
+type CollectionFilters = Pick<CollectionViewState, 'sort' | 'category'>
+let pendingCollectionMapFilters:
+  | {
+      entryKey: string
+      session: number
+      filters: CollectionFilters
+    }
+  | undefined
+
+export const rememberCollectionMapFilters = (
+  entryKey: string,
+  filters: CollectionFilters,
+) => {
+  pendingCollectionMapFilters = {
+    entryKey,
+    filters,
+    session: getAuthSessionVersion(),
+  }
+}
+
+export const consumeCollectionMapFilters = (entryKey: string) => {
+  const pending = pendingCollectionMapFilters
+  if (pending?.entryKey !== entryKey) return
+  pendingCollectionMapFilters = undefined
+  if (pending.session === getAuthSessionVersion()) return pending.filters
 }
 
 let createdSaveTarget: { key: string; id: string; session: number } | undefined
@@ -115,14 +138,6 @@ export const getCollectionSaveChanges = (state: unknown) => {
       changes[id] = saved
   }
   return changes
-}
-
-// React Router가 관리하는 history index. 메모리 라우터에는 없어 POP으로 대체한다.
-export const getCollectionHistoryIndex = () => {
-  const state: unknown = window.history.state
-  return isRecord(state) && typeof state.idx === 'number'
-    ? state.idx
-    : undefined
 }
 
 export const getCollectionManagementState = (

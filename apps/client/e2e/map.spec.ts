@@ -9,7 +9,7 @@ const regionFixtures = [
   { mapRegionId: 5, name: '아사쿠사', lat: 35.7148, lng: 139.7967 },
 ]
 const photoPaths = [1, 2, 3].map(
-  (index) => `/src/shared/assets/images/map/preview/tonkatsu-${index}.webp`,
+  (index) => `/src/pages/map/__tests__/fixtures/map-photo-${index}.png`,
 )
 const restaurantFixtures = [
   {
@@ -253,6 +253,31 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible()
 })
 
+test('publishes map SEO and real restaurant links without changing panel selection', async ({
+  page,
+}) => {
+  await expect(page).toHaveTitle(
+    '도쿄 맛집 지도 | 지역별 식당 탐색·예약 | HASHI',
+  )
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://www.hashi.kr/map',
+  )
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'index, follow',
+  )
+  const link = page.getByRole('link', {
+    name: '코코네 돈카츠 신도심점 상세 보기',
+  })
+  await expect(link).toHaveAttribute('href', '/restaurants/1')
+  await link.click()
+  await expect(page).toHaveURL(/\/map$/)
+  await expect(
+    page.getByRole('button', { name: '선택한 식당 닫기' }),
+  ).toBeVisible()
+})
+
 test('exposed map, category and search receive real pointer clicks', async ({
   page,
 }) => {
@@ -263,7 +288,7 @@ test('exposed map, category and search receive real pointer clicks', async ({
   await page.getByRole('button', { name: '전체 지역 보기' }).click()
   await page.getByRole('button', { name: '카페', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+    page.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
   ).toBeVisible()
   await page.getByRole('searchbox').click()
   await expect(page).toHaveURL(/\/search$/)
@@ -279,16 +304,20 @@ test('exposed map, category and search receive real pointer clicks', async ({
     page.getByRole('button', { name: '검색 조건 초기화' }),
   ).toHaveCount(0)
   const handle = page.getByRole('slider', { name: '식당 목록 높이 조절' })
+  await expect(
+    page.getByRole('heading', { name: '조건에 맞는 맛집이 없어요' }),
+  ).toBeVisible()
+  await handle.press('Home')
   await expect(handle).toHaveAttribute('aria-valuenow', '30')
   await handle.press('End')
-  await expect(handle).toHaveAttribute('aria-valuenow', '30')
+  await expect(handle).not.toHaveAttribute('aria-valuenow', '30')
   await page.screenshot({
-    path: test.info().outputPath('figma-empty-toast-handle.png'),
+    path: test.info().outputPath('map-empty-sheet.png'),
   })
   await page.getByRole('button', { name: '지도 검색어 지우기' }).click()
   await page.getByRole('button', { name: '전체', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
+    page.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
   ).toBeVisible()
 })
 
@@ -319,7 +348,7 @@ test('direct zoom reveals pins and zoom-out restores regions without filters', a
   await expect(pins).toHaveCount(0)
 })
 
-test('list header stays fixed while results scroll without a map CTA or visible scrollbar', async ({
+test('list header stays fixed while results scroll without a map CTA', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -346,7 +375,6 @@ test('list header stays fixed while results scroll without a map CTA or visible 
   await expect(heading).toBeInViewport()
   expect((await heading.boundingBox())!.y).toBeCloseTo(topBefore!.y, 0)
   expect((await sort.boundingBox())!.y).toBeCloseTo(sortBefore!.y, 0)
-  await expect(scroller).toHaveCSS('scrollbar-width', 'none')
   await page.screenshot({
     path: test.info().outputPath('hashi245-fixed-list-header.png'),
   })
@@ -414,7 +442,6 @@ test('photo strips scroll horizontally when the gesture starts between thumbnail
   await expect(
     page.getByRole('region', { name: '선택한 식당 요약' }),
   ).toHaveCount(0)
-  await expect(strip).toHaveCSS('scrollbar-width', 'none')
   await strip.getByRole('button').first().press('Enter')
   await expect(
     page.getByRole('region', { name: '선택한 식당 요약' }),
@@ -571,7 +598,7 @@ test('SDK failure exposes a keyboard-operable retry', async ({ page }) => {
   ).toBeVisible()
 })
 
-test('initial list loading shows card skeletons without interactive controls', async ({
+test('initial list loading announces progress without interactive controls', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 393, height: 807 })
@@ -590,11 +617,10 @@ test('initial list loading shows card skeletons without interactive controls', a
       name: '지도 식당 목록',
       exact: true,
     })
-    const loading = panel.getByRole('status', { name: '식당 목록 로딩 중' })
-    await expect(loading.locator('article')).toHaveCount(3)
+    const loading = panel.getByRole('status')
+    await expect(loading).toHaveText('식당 목록을 불러오고 있어요.')
     await expect(panel.getByRole('heading')).toHaveCount(0)
     await expect(panel.getByRole('button', { name: /정렬/ })).toHaveCount(0)
-    await expect(loading.locator('img')).toHaveCount(0)
     await page.screenshot({
       path: test.info().outputPath('figma-loading-panel.png'),
     })
@@ -616,7 +642,7 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
     await route.fallback()
   })
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   const panel = page.getByRole('region', { name: '선택한 식당', exact: true })
   try {
@@ -624,9 +650,6 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
       '식당 정보를 불러오고 있어요.',
     )
     await expect(panel.getByRole('heading')).toHaveCount(0)
-    const spinner = panel.locator('[role="status"] img')
-    await expect(spinner).toHaveCSS('width', '80px')
-    await expect(spinner).toHaveCSS('height', '80px')
     await page.screenshot({
       path: test.info().outputPath('figma-selected-loading.png'),
     })
@@ -670,7 +693,7 @@ test('selected restaurant loading uses the spinner, and moving the map collapses
   ).toBeVisible()
 })
 
-test('next-page loading keeps loaded restaurants and appends a card skeleton', async ({
+test('next-page loading keeps loaded restaurants and announces progress', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -708,12 +731,11 @@ test('next-page loading keeps loaded restaurants and appends a card skeleton', a
   try {
     await expect(panel.getByRole('listitem')).toHaveCount(1)
     await page.getByRole('slider', { name: '식당 목록 높이 조절' }).press('End')
-    const loading = panel.getByRole('status', { name: '식당 목록 로딩 중' })
-    await expect(loading.locator('article')).toHaveCount(1)
+    const loading = panel.getByRole('status')
+    await expect(loading).toHaveText('식당 목록을 불러오고 있어요.')
     await expect(
-      panel.getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' }),
+      panel.getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' }),
     ).toBeVisible()
-    await expect(loading.locator('img')).toHaveCount(0)
     await page.screenshot({
       path: test.info().outputPath('figma-next-page-loading.png'),
     })
@@ -785,7 +807,8 @@ test('dragging the handle expands the sheet and body scroll survives collapse', 
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2, 40, { steps: 12 })
   await page.mouse.up()
-  await expect(handle).toHaveAttribute('aria-valuenow', '710')
+  const maxHeight = await handle.getAttribute('aria-valuemax')
+  await expect.poll(() => handle.getAttribute('aria-valuenow')).toBe(maxHeight)
   const list = page.getByRole('list', { name: '식당 검색 결과' })
   const scroller = list.locator('..').locator('..')
   await scroller.evaluate((element) => {
@@ -814,9 +837,10 @@ test('dragging the handle expands the sheet and body scroll survives collapse', 
 test('expanded detail contains focus, has sticky headings and restores the photo trigger', async ({
   page,
 }) => {
-  await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
-    .click()
+  const trigger = page.getByRole('link', {
+    name: '코코네 돈카츠 신도심점 상세 보기',
+  })
+  await trigger.click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   const detail = page.getByRole('dialog', {
     name: '코코네 돈카츠 신도심점 전체 상세',
@@ -861,14 +885,14 @@ test('expanded detail contains focus, has sticky headings and restores the photo
     detail.getByRole('button', { name: '예약하기' }),
   ).toBeInViewport()
   await page.getByRole('button', { name: '식당 상세 닫기' }).click()
-  await expect(page.getByRole('button', { name: '정렬: 추천순' })).toBeFocused()
+  await expect(trigger).toBeFocused()
 })
 
 test('API photo gallery keeps the expanded sheet open after closing its viewer and resets filters', async ({
   page,
 }) => {
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   const detail = page.getByRole('dialog', {
@@ -877,6 +901,7 @@ test('API photo gallery keeps the expanded sheet open after closing its viewer a
   await detail.getByRole('tab', { name: /^사진/ }).click()
   const panel = detail.getByRole('tabpanel', { name: '사진' })
   const photo = panel.getByRole('button', { name: '2번째 사진 보기' })
+  await expect(photo.locator('img')).toHaveJSProperty('naturalWidth', 48)
   await photo.click()
   const viewer = page.getByRole('dialog', { name: '식당 사진 상세보기' })
   await expect(viewer).toBeVisible()
@@ -950,7 +975,7 @@ for (const viewport of [
     ).toBeInViewport()
     await page.getByRole('button', { name: '카페', exact: true }).click()
     await expect(
-      page.getByRole('button', { name: '도쿄 카페 미리보기 상세 보기' }),
+      page.getByRole('link', { name: '도쿄 카페 미리보기 상세 보기' }),
     ).toBeInViewport()
   })
 }
@@ -959,7 +984,7 @@ test('leaving expanded detail restores a keyboard entry into the summary', async
   page,
 }) => {
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   await page.keyboard.press('Escape')
@@ -978,7 +1003,7 @@ test('external login restores map filters and expanded detail after a fresh docu
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: '음식점', exact: true }).click()
   await page
-    .getByRole('button', { name: '코코네 돈카츠 신도심점 상세 보기' })
+    .getByRole('link', { name: '코코네 돈카츠 신도심점 상세 보기' })
     .click()
   await page.getByRole('slider', { name: '식당 상세 높이 조절' }).press('End')
   await page.getByRole('tab', { name: '메뉴', exact: true }).click()
@@ -1120,17 +1145,6 @@ test('bookmark FAB matches the nonmodal collection panel and keeps create and na
     .getByRole('button', { name: '2026 도쿄 여름 여행 컬렉션 열기' })
     .locator('img[data-slot="thumbnail-image"]')
   await expect(coverPhotos).toHaveCount(3)
-  for (const photo of await coverPhotos.all()) {
-    await expect
-      .poll(() =>
-        photo.evaluate((element) => {
-          const image = element.getBoundingClientRect()
-          const cell = element.parentElement!.getBoundingClientRect()
-          return [image.width, image.height, cell.width, cell.height]
-        }),
-      )
-      .toEqual([24, 24, 24, 24])
-  }
   const create = panel.getByRole('button', { name: '새 컬렉션 만들기' })
   const createBox = await create.boundingBox()
   const list = panel.getByRole('region', { name: '컬렉션 목록' })

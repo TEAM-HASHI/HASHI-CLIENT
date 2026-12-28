@@ -46,7 +46,7 @@
 
 - API spec: HASHI-142 회원 목록 명세
 - Published admin OpenAPI: `/v3/api-docs/admin`
-- OpenAPI status: 2026-07-17 기준 `GET /api/v1/admin/users`가 아직 배포되지 않았습니다.
+- 회원 목록 요청 및 응답은 dev 관리자 Swagger 생성 타입을 사용합니다.
 
 ### Queries
 
@@ -72,8 +72,6 @@
 | `createdAt`       | 가입일    | no       | `yyyy-MM-dd HH:mm` 형태로 축약     |
 
 ### Missing Questions
-
-- dev admin OpenAPI에 endpoint가 배포되면 page-local 타입을 generated 타입 alias로 교체해야 합니다.
 
 ## State
 

@@ -14,10 +14,9 @@ import { AuthGateBottomSheet } from '@/features/auth/components/authGateBottomSh
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
 import { RestaurantDetailHero } from '@/features/restaurantDetail/components/RestaurantDetailHero'
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
-import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
 import { ReviewUnavailableModal } from '@/features/restaurantDetail/components/ReviewUnavailableModal'
-import { RESTAURANT_DETAIL_HEADER_HEIGHT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
-import { useRestaurantDetailTabBarFixed } from '@/features/restaurantDetail/hooks/useRestaurantDetailTabBarFixed'
+import { RESTAURANT_HEADER_TITLE_ALIGNMENT } from '@/features/restaurantDetail/constants/restaurantDetailLayout'
+import { useRestaurantDetailLayout } from '@/features/restaurantDetail/hooks/useRestaurantDetailLayout'
 import type { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import type { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantPhotos } from '@/features/restaurantDetail/hooks/useRestaurantPhotos'
@@ -28,7 +27,7 @@ import type {
   RestaurantDetailVariant,
 } from '@/features/restaurantDetail/types/restaurantDetail'
 import { useShareLink } from '@/shared/components/shareIconButton'
-import { copyTextToClipboard } from '@/shared/utils'
+import { cn, copyTextToClipboard } from '@/shared/utils'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
@@ -39,6 +38,7 @@ interface RestaurantDetailTemplateProps {
   actions: ReturnType<typeof useRestaurantDetailActions>
   shareUrl?: string
   shouldScrollToInitialTab?: boolean
+  menuReturnScrollTop?: number
   title: string
   variant: RestaurantDetailVariant
   onPressBack: () => void
@@ -50,6 +50,7 @@ export const RestaurantDetailTemplate = ({
   actions,
   shareUrl,
   shouldScrollToInitialTab = false,
+  menuReturnScrollTop,
   title,
   variant,
   onPressBack,
@@ -57,13 +58,9 @@ export const RestaurantDetailTemplate = ({
 }: RestaurantDetailTemplateProps) => {
   const {
     activeTab,
-    reviewImageViewerImageUrls,
-    reviewImageViewerInitialIndex,
-    isReviewImageViewerOpen,
     isReviewUnavailableModalOpen,
     restaurant,
     onTabChange,
-    onCloseReviewImageViewer,
     onCloseReviewUnavailableModal,
   } = content
   const {
@@ -72,7 +69,15 @@ export const RestaurantDetailTemplate = ({
     onPressReservation,
     onPressWriteReview,
   } = actions
-  const { isTabBarFixed, markerRef } = useRestaurantDetailTabBarFixed()
+  const {
+    getHeaderHeight,
+    headerRef,
+    headerHeight,
+    isTabBarFixed,
+    markerRef,
+    tabBarRef,
+    tabBarHeight,
+  } = useRestaurantDetailLayout()
   const hasScrolledToInitialTabRef = useRef(false)
   const handleShare = useShareLink(shareUrl)
   const saves = useRestaurantSaveSummary(Number(restaurant.id))
@@ -89,14 +94,13 @@ export const RestaurantDetailTemplate = ({
     }
 
     const nextScrollTop =
-      marker.getBoundingClientRect().top +
-      getPageScrollY() -
-      RESTAURANT_DETAIL_HEADER_HEIGHT
+      marker.getBoundingClientRect().top + getPageScrollY() - getHeaderHeight()
 
     scrollPageTo({ top: nextScrollTop, behavior: 'smooth' })
-  }, [markerRef])
+  }, [getHeaderHeight, markerRef])
 
   const handleTabChange = (tab: RestaurantDetailTab) => {
+    hasScrolledToInitialTabRef.current = true
     onTabChange(tab)
 
     if (tab === 'info') {
@@ -108,17 +112,41 @@ export const RestaurantDetailTemplate = ({
   }
 
   useEffect(() => {
+    if (menuReturnScrollTop !== undefined && activeTab === 'menu') {
+      if (
+        hasScrolledToInitialTabRef.current ||
+        content.isMenuListLoading ||
+        content.isRestoringMenuPages
+      )
+        return
+      const frame = requestAnimationFrame(() => {
+        hasScrolledToInitialTabRef.current = true
+        scrollPageTo({ top: menuReturnScrollTop, behavior: 'instant' })
+      })
+      return () => cancelAnimationFrame(frame)
+    }
     if (
       hasScrolledToInitialTabRef.current ||
       !shouldScrollToInitialTab ||
-      activeTab === 'info'
+      activeTab === 'info' ||
+      (activeTab === 'menu' && content.isMenuListLoading)
     ) {
       return
     }
 
-    hasScrolledToInitialTabRef.current = true
-    requestAnimationFrame(scrollToTabBarTop)
-  }, [activeTab, scrollToTabBarTop, shouldScrollToInitialTab])
+    const frame = requestAnimationFrame(() => {
+      hasScrolledToInitialTabRef.current = true
+      scrollToTabBarTop()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [
+    activeTab,
+    content.isMenuListLoading,
+    content.isRestoringMenuPages,
+    menuReturnScrollTop,
+    scrollToTabBarTop,
+    shouldScrollToInitialTab,
+  ])
 
   const handlePressCopyRestaurantName = async () => {
     const isCopied = await copyTextToClipboard(restaurant.name)
@@ -134,17 +162,35 @@ export const RestaurantDetailTemplate = ({
     })
   }
 
-  const headerTitle = activeTab === 'info' ? title : restaurant.name
+  const showsRestaurantName = activeTab !== 'info'
+  const headerTitle = showsRestaurantName ? restaurant.name : title
 
   return (
-    <main className="app-mobile-bottom-action-compact-content min-h-dvh bg-white">
+    <main className="app-mobile-bottom-action-content min-h-dvh bg-white">
+      {menuReturnScrollTop !== undefined &&
+        activeTab === 'menu' &&
+        (content.isMenuListLoading || content.isRestoringMenuPages) && (
+          <span hidden data-back-preview-loading />
+        )}
       <h1 className="sr-only">{title}</h1>
       <PageFixedArea>
         <div
-          className="z-fixed fixed inset-x-0 top-0 mx-auto w-full max-w-[var(--app-mobile-max-width,100%)]"
+          className="app-mobile-fixed-top z-fixed"
           data-testid="restaurant-detail-fixed-header"
+          ref={headerRef}
         >
           <Header
+            variant={showsRestaurantName ? 'largeTitle' : 'center'}
+            className="ios-large-text:h-auto ios-large-text:min-h-[var(--app-mobile-fixed-header-height)] h-[var(--app-mobile-fixed-header-height)]"
+            contentClassName={cn(
+              'ios-large-text:static ios-large-text:py-4 ios-large-text:[&>div]:overflow-visible ios-large-text:[&>div]:whitespace-normal ios-large-text:[&>div]:wrap-anywhere',
+              showsRestaurantName
+                ? cn(
+                    RESTAURANT_HEADER_TITLE_ALIGNMENT,
+                    'ios-large-text:mr-16 ios-large-text:ml-[57px] ios-large-text:translate-y-0',
+                  )
+                : 'ios-large-text:mx-[45px]',
+            )}
             leftAction={
               <IconButton aria-label="뒤로가기" onClick={onPressBack} size="xs">
                 <BackIcon className="size-6" />
@@ -160,10 +206,7 @@ export const RestaurantDetailTemplate = ({
           />
         </div>
       </PageFixedArea>
-      <div
-        aria-hidden="true"
-        style={{ height: RESTAURANT_DETAIL_HEADER_HEIGHT }}
-      />
+      <div aria-hidden="true" style={{ height: headerHeight }} />
 
       <RestaurantDetailHero imageUrls={restaurant.heroImages} />
 
@@ -224,20 +267,22 @@ export const RestaurantDetailTemplate = ({
 
       <RestaurantDetailBody
         content={{ ...content, onTabChange: handleTabChange }}
+        menuEmptyDescription={
+          variant === 'today'
+            ? '메뉴 리스트를 준비중이에요.'
+            : '아직 등록된 메뉴가 없어요.'
+        }
         photos={photos}
         onPressMenuItem={onPressMenuItem}
         onPressWriteReview={onPressWriteReview}
         onResetPhotoScroll={scrollToTabBarTop}
         tabBarPosition={isTabBarFixed ? 'fixed' : 'relative'}
+        headerHeight={headerHeight}
+        tabBarHeight={tabBarHeight}
+        tabBarRef={tabBarRef}
         markerRef={markerRef}
       />
 
-      <ReviewImageViewer
-        imageUrls={reviewImageViewerImageUrls}
-        initialIndex={reviewImageViewerInitialIndex}
-        onClose={onCloseReviewImageViewer}
-        open={isReviewImageViewerOpen}
-      />
       <ReviewUnavailableModal
         onClose={onCloseReviewUnavailableModal}
         open={isReviewUnavailableModalOpen}

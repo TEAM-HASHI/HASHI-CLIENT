@@ -91,7 +91,7 @@ export const WithTextAction: Story = {
 
 export const TextActionOverflow: Story = {
   args: {
-    rightAction: textAction,
+    rightAction: { ...textAction, label: '전체 선택' },
     title: '개인정보 및 알림 설정 변경',
   },
   decorators: [

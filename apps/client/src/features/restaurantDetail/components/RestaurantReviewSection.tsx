@@ -5,11 +5,18 @@ import {
   Chip,
   ExpandableText,
   StarRating,
+  showToast,
   Thumbnail,
 } from '@hashi/hds-ui'
-import type { CSSProperties, Ref } from 'react'
+import { useRef, useState, type CSSProperties, type Ref } from 'react'
 
 import { ReviewKeywordBadge } from '@/features/review/components'
+import { ReviewModerationDialog } from '@/features/restaurantDetail/components/ReviewModerationDialog'
+import { ReviewModerationMenu } from '@/features/restaurantDetail/components/ReviewModerationMenu'
+import { showReviewModerationSuccess } from '@/features/restaurantDetail/components/ReviewModerationToast'
+import { useBlockReviewAuthorMutation } from '@/features/restaurantDetail/mutations/useBlockReviewAuthorMutation'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
+import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import graphicBillUrl from '@/features/restaurantDetail/assets/graphic-bill.svg'
 import { RestaurantReviewListSkeleton } from '@/features/restaurantDetail/components/RestaurantReviewListSkeleton'
 import {
@@ -25,6 +32,7 @@ import { ListEmptyState } from '@/shared/components/listEmptyState'
 import { cn } from '@/shared/utils'
 
 interface RestaurantReviewSectionProps {
+  restaurantId: string
   rating: number
   restaurantName: string
   reviewCount: number
@@ -36,7 +44,8 @@ interface RestaurantReviewSectionProps {
   isReviewListLoading: boolean
   loadMoreRef: Ref<HTMLDivElement>
   selectedSort: ReviewSortValue
-  onPressReviewImage: (reviewId: string, imageIndex: number) => void
+  onPressReviewImage: (reviewId: number, reviewImageId: number) => void
+  onBeforeReviewLogin?: () => void
   onPressWriteReview: () => void
   onRetryReviewList?: () => void
   onSelectSort: (sort: ReviewSortValue) => void
@@ -99,7 +108,7 @@ const RatingDistribution = ({
             <span className="typo-caption-3 text-primary-200 w-3 text-center">
               {score}
             </span>
-            <div className="bg-secondary-200 h-[3px] w-[150px] overflow-hidden rounded-full">
+            <div className="bg-secondary-200 h-[3px] max-w-[150px] min-w-0 flex-1 overflow-hidden rounded-full">
               <div
                 className="animate-restaurant-rating-distribution bg-primary-400 h-full rounded-full"
                 style={
@@ -117,6 +126,7 @@ const RatingDistribution = ({
 }
 
 export const RestaurantReviewSection = ({
+  restaurantId,
   rating,
   restaurantName,
   reviewCount,
@@ -129,14 +139,50 @@ export const RestaurantReviewSection = ({
   loadMoreRef,
   selectedSort,
   onPressReviewImage,
+  onBeforeReviewLogin,
   onPressWriteReview,
   onRetryReviewList,
   onSelectSort,
 }: RestaurantReviewSectionProps) => {
+  const sessionVersion = useAuthSessionVersion()
+  const [blockTarget, setBlockTarget] = useState<{
+    reviewId: string
+    sessionVersion: number
+  } | null>(null)
+  const { mutateAsync, isPending } = useBlockReviewAuthorMutation()
+  const blocking = useRef(false)
+  const activeBlockTarget =
+    blockTarget?.sessionVersion === sessionVersion ? blockTarget : null
+
+  const blockReviewer = async () => {
+    if (
+      !activeBlockTarget ||
+      blocking.current ||
+      getAuthSessionVersion() !== sessionVersion
+    )
+      return
+    blocking.current = true
+    try {
+      await mutateAsync({
+        reviewId: Number(activeBlockTarget.reviewId),
+        restaurantId: Number(restaurantId),
+        sessionVersion,
+      })
+      if (getAuthSessionVersion() !== sessionVersion) return
+      setBlockTarget(null)
+      showReviewModerationSuccess('사용자를 차단했어요.')
+    } catch {
+      if (getAuthSessionVersion() === sessionVersion)
+        showToast({ children: '사용자를 차단하지 못했어요.' })
+    } finally {
+      blocking.current = false
+    }
+  }
+
   return (
     <section aria-label="리뷰" className="pb-8">
       <div className="relative h-[171px]">
-        <div className="absolute top-[54px] left-[42px] flex w-[90px] flex-col items-center gap-2">
+        <div className="absolute top-[54px] left-[10.69%] flex w-[90px] flex-col items-center gap-2">
           <div className="flex flex-col items-center">
             <p className="typo-sub-header-1 text-primary-200">
               {rating.toFixed(1)}
@@ -150,7 +196,7 @@ export const RestaurantReviewSection = ({
           />
         </div>
         <RatingDistribution
-          className="absolute top-7 left-[181px]"
+          className="absolute top-7 right-[10.69%] w-[43.26%] max-w-[170px]"
           distribution={ratingDistribution}
           totalCount={reviewCount}
         />
@@ -158,15 +204,15 @@ export const RestaurantReviewSection = ({
 
       <div
         className={cn(
-          'bg-cool-gray-50 flex h-[150px] flex-col items-center rounded-[10px] px-4 py-4',
+          'bg-cool-gray-50 flex min-h-[150px] flex-col items-center rounded-[10px] px-4 py-4',
           REVIEW_CONTENT_WIDTH_CLASS_NAME,
         )}
       >
         <div className="flex w-full flex-col items-center gap-2">
-          <div className="flex w-full items-center justify-between">
-            <div className="text-primary-200 flex w-[219px] shrink-0 flex-col gap-1">
+          <div className="flex w-full items-center justify-between gap-7">
+            <div className="text-primary-200 flex min-w-0 flex-1 flex-col gap-1">
               <p className="typo-sub-header-2 truncate">{restaurantName}</p>
-              <p className="typo-body-4 whitespace-nowrap">
+              <p className="typo-body-4 break-keep">
                 다녀오셨나요? 리뷰를 남겨보세요!
               </p>
             </div>
@@ -234,7 +280,7 @@ export const RestaurantReviewSection = ({
           ) : (
             reviews.map((review) => (
               <article
-                className="border-warm-gray-100 flex flex-col gap-4 overflow-hidden border-b pt-5 pb-7 last:border-b-0 last:pb-0"
+                className="border-warm-gray-100 flex min-w-0 flex-col gap-4 border-b pt-5 pb-7 last:border-b-0 last:pb-0"
                 key={`${selectedSort}:${review.id}`}
               >
                 <div className="flex flex-col gap-2">
@@ -247,6 +293,22 @@ export const RestaurantReviewSection = ({
                     <h3 className="typo-sub-header-2 text-primary-200">
                       {review.reviewerName}
                     </h3>
+                    {!review.mine && (
+                      <ReviewModerationMenu
+                        onBeforeReviewLogin={onBeforeReviewLogin}
+                        key={review.id}
+                        reported={review.reported === true}
+                        onBlock={() =>
+                          setBlockTarget({
+                            reviewId: review.id,
+                            sessionVersion,
+                          })
+                        }
+                        restaurantId={restaurantId}
+                        reviewId={review.id}
+                        reviewerName={review.reviewerName}
+                      />
+                    )}
                   </div>
                   <div className="flex items-center justify-between">
                     <StarRating
@@ -266,27 +328,36 @@ export const RestaurantReviewSection = ({
 
                 <div className={cn('w-full', HORIZONTAL_SCROLL_CLASS_NAME)}>
                   {review.images.map((imageUrl, index) => {
-                    const handleClick = () => {
-                      onPressReviewImage(review.id, index)
-                    }
+                    const reviewImageId = review.previewImageIds?.[index]
+                    const Photo = reviewImageId ? 'button' : 'div'
 
                     return (
-                      <button
-                        aria-label={`리뷰 이미지 ${index + 1}`}
+                      <Photo
                         className="bg-primary-100 size-[135px] shrink-0 overflow-hidden"
                         key={`${review.id}-${index}`}
-                        onClick={handleClick}
-                        type="button"
+                        {...(reviewImageId && {
+                          'aria-label': `리뷰 이미지 ${index + 1}`,
+                          onClick: () =>
+                            onPressReviewImage(
+                              Number(review.id),
+                              reviewImageId,
+                            ),
+                          type: 'button' as const,
+                        })}
                       >
                         <Thumbnail alt="" size="lg" src={imageUrl} />
-                      </button>
+                      </Photo>
                     )
                   })}
                 </div>
 
                 <div className={HORIZONTAL_SCROLL_CLASS_NAME}>
                   {review.keywords.map((keyword) => (
-                    <ReviewKeywordBadge key={keyword} keyword={keyword} />
+                    <ReviewKeywordBadge
+                      className="h-8"
+                      key={keyword}
+                      keyword={keyword}
+                    />
                   ))}
                 </div>
               </article>
@@ -309,6 +380,23 @@ export const RestaurantReviewSection = ({
           ) : null}
         </div>
       </div>
+      {activeBlockTarget && (
+        <ReviewModerationDialog
+          confirmLabel="차단하기"
+          description={
+            <>
+              차단하면 서로의 게시글과 리뷰를 볼 수 없으며,
+              <br />
+              차단 후에는 해제할 수 없습니다.
+            </>
+          }
+          onClose={() => setBlockTarget(null)}
+          onConfirm={() => void blockReviewer()}
+          open
+          pending={isPending}
+          title="이 유저를 차단할까요?"
+        />
+      )}
     </section>
   )
 }

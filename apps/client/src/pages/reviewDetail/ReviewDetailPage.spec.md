@@ -23,7 +23,7 @@
 
 - 상단에는 review feature의 `ReviewHeader`를 재사용해 `마이 리뷰` 타이틀과 뒤로가기 버튼을 보여준다.
 - 상단 고정 배치를 위해 페이지에서 `ReviewHeader`를 fixed wrapper 안에 렌더링한다.
-- 뒤로가기 버튼을 누르면 `ROUTES.myReviews`에 `tab=written` 검색 파라미터를 붙여 이동하고 `작성한 리뷰` 탭을 연다.
+- 리뷰 목록에서 들어왔고 이전 이력 항목이 있으면 뒤로가기로 그 항목에 복귀한다. 없으면 지정된 복귀 경로 또는 `ROUTES.myReviews?tab=written`으로 이동한다.
 - 식당 정보 영역은 review feature의 `ReviewReservationSummary`를 재사용한다.
   - 리뷰 상세에서는 `density="compact"`을 전달해 썸네일 `92px`와 상하 `12px` 여백으로 `116px` 높이를 유지한다.
   - 식당 썸네일, 식당명, 방문 일시, 방문 인원 정보를 표시한다.
@@ -79,6 +79,7 @@
 - success:
   - 해당 review detail cache를 제거한다.
   - 작성한 리뷰 목록과 방문 완료 예약 목록을 invalidate한다.
+  - 포인트 잔액 query를 invalidate해 삭제 후 서버가 계산한 보상 회수 결과를 다시 조회한다. 프론트에서 회수액을 직접 차감하지 않는다.
   - `ROUTES.myReviews`에 `tab=written` 검색 파라미터를 붙여 이동한다.
 - error:
   - 공통 mutation error toast 정책을 사용한다.
@@ -112,7 +113,7 @@
 - 수동 확인:
   - 실제 존재하는 정수 ID로 `/reviews/5` 직접 진입
   - `/reviews/1e2`, `/reviews/0`, `/reviews/not-a-number`에서 API 미호출 및 목록 복귀 액션 확인
-  - 뒤로가기 버튼 클릭 시 `/my-reviews?tab=written` 이동
+  - 목록에서 진입한 경우 뒤로가기는 이전 목록 이력으로 복귀하고, 직접 진입하면 별도 복귀 경로가 없는 경우 `/my-reviews?tab=written`으로 이동
   - 3줄을 초과하는 긴 리뷰 본문도 `더보기`/`접기` 없이 전체 노출
   - `삭제하기` 클릭 시 확인 모달 노출
   - 삭제 모달의 `취소하기` 클릭 시 닫힘

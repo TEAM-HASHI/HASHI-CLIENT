@@ -7,7 +7,6 @@ import { useEffect, useState, type ComponentProps } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { isMypageSavedPath } from '@/app/router/routePaths'
 import type { CollectionDetailData } from '@/features/collection/api/collectionApiTypes'
 import { isValidCollectionId } from '@/features/collection/api/collectionReadContracts'
 import type { UpdateCollectionBody } from '@/features/collection/api/updateCollection'
@@ -23,7 +22,7 @@ import { mapCollectionDetail } from '@/features/collection/utils/collectionReadA
 import {
   normalizeCollectionDraft,
   type CollectionDraft,
-} from '@/pages/saved/utils/collectionMutations'
+} from '@/pages/saved/utils/collectionDraft'
 import {
   getCollectionReturn,
   rememberCreatedCollectionSaveTarget,
@@ -32,6 +31,7 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 type FormCollection = NonNullable<
   ComponentProps<typeof CollectionForm>['collection']
@@ -95,6 +95,10 @@ export const CollectionFormQueryPage = () => {
   const collection = getEditableCollection(query.data)
   const handleClose = useCollectionFormClose(
     initialSessionVersion === sessionVersion,
+  )
+  useNativeBack(
+    handleClose,
+    editing && validId && isAuthenticated && !collection,
   )
   if (editing && !validId) return <Navigate to={ROUTES.saved} replace />
   if (!isAuthenticated) return null
@@ -205,9 +209,7 @@ const CollectionApiForm = ({
       }
       onClose={onClose}
       onDiscard={() => {
-        if (isMypageSavedPath(getCollectionReturn(location.state).pathname))
-          onClose()
-        else navigate(ROUTES.saved, { replace: true })
+        navigate(ROUTES.saved, { replace: true })
       }}
       onSubmitSuccess={() => {
         if (sessionVersion === getAuthSessionVersion()) onClose()
@@ -249,6 +251,7 @@ const useCollectionFormClose = (allowRestore: boolean) => {
         { pathname: returnTo.pathname, search: returnTo.search },
         { replace: true, state: returnTo.state },
       )
+    return 'navigating' as const
   }
   return handleClose
 }

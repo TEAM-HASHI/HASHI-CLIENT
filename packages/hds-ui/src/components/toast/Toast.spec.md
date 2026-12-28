@@ -68,6 +68,8 @@ showToast({ icon, children })
 
 기본 사용은 `showToast` helper를 사용합니다. `showToast`는 close 버튼이 없는 HDS Toast UX에 맞춰 고정 `timeout`을 적용합니다.
 
+메시지 요소의 `data-hds-toast`는 앱 WebView가 웹 토스트 표시 여부를 감지하는 데 사용합니다.
+
 ## Props
 
 ### `ToastContent.children`

@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { Button, Dialog } from '@hashi/hds-ui'
+import {
+  NOTICE_TYPE_OPTIONS,
+  type NoticeType,
+} from '@/pages/notices/noticeTypes'
 import { ROUTES } from '@/app/router/path'
 import { PageHeader } from '@/shared/components/PageHeader'
 import {
   noticeDetailOptions,
-  usePublishNoticeMutation,
   useSaveNoticeMutation,
 } from '@/pages/notices/queries/noticeQueries'
-import type { AdminNotice } from '@/pages/notices/api/noticeApi'
+import type {
+  AdminNotice,
+  SendNoticePushBody,
+} from '@/pages/notices/api/noticeApi'
+import { useNoticePublication } from '@/pages/notices/hooks/useNoticePublication'
 import {
   createNoticeDraft,
   noticeErrorMessage,
@@ -18,6 +25,7 @@ import {
 import { NoticeBodyEditor } from '@/pages/notices/components/NoticeBodyEditor'
 import { NoticeImages } from '@/pages/notices/components/NoticeImages'
 import type { NoticeImageItem } from '@/pages/notices/components/NoticeImages'
+import { NoticePublicationDialog } from '@/pages/notices/components/NoticePublicationDialog'
 
 export const NoticeEditorPage = () => {
   const { noticeId } = useParams()
@@ -80,7 +88,7 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
   const [error, setError] = useState('')
   const [confirmPublish, setConfirmPublish] = useState(false)
   const save = useSaveNoticeMutation()
-  const publish = usePublishNoticeMutation()
+  const publication = useNoticePublication(setSaved)
   const submitting = useRef(false)
   const mounted = useRef(false)
   const allowNavigation = useRef(false)
@@ -99,7 +107,7 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
   const imagesBlocked = images.some((image) => image.status !== 'ready')
   const dirty =
     imagesBlocked || JSON.stringify(body) !== JSON.stringify(baseline)
-  const busy = save.isPending || publish.isPending
+  const busy = save.isPending || publication.isPending
   const blocker = useBlocker(
     () => !allowNavigation.current && (dirty || submitting.current),
   )
@@ -140,6 +148,22 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
     }
   }
 
+  const handlePublish = async (push?: SendNoticePushBody) => {
+    if (!saved?.noticeId || submitting.current || dirty) return
+    submitting.current = true
+    setError('')
+    try {
+      const success = await publication.submit({
+        id: saved.noticeId,
+        isPublished: saved.status === 'PUBLISHED',
+        push,
+      })
+      if (success) setConfirmPublish(false)
+    } finally {
+      submitting.current = false
+    }
+  }
+
   return (
     <div className="min-h-dvh bg-white">
       <PageHeader
@@ -174,14 +198,14 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
             >
               {saved?.status === 'PUBLISHED' ? '수정 저장' : '임시 저장'}
             </Button>
-            {saved?.noticeId && saved.status !== 'PUBLISHED' && (
+            {saved?.noticeId && (
               <Button
                 size="sm"
                 type="button"
                 disabled={busy || dirty}
                 onClick={() => setConfirmPublish(true)}
               >
-                게시
+                {saved.status === 'PUBLISHED' ? '푸시 발송' : '게시'}
               </Button>
             )}
           </div>
@@ -194,7 +218,37 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
             {error}
           </p>
         )}
+        {publication.message && (
+          <p
+            role="status"
+            className="text-cool-gray-700 bg-cool-gray-50 rounded-md p-3 text-sm"
+          >
+            {publication.message}
+          </p>
+        )}
         <fieldset disabled={busy} className="min-w-0 space-y-6">
+          <label className="flex flex-col gap-1">
+            <span className="text-cool-gray-500 text-xs font-semibold">
+              공지 유형
+            </span>
+            <select
+              aria-label="공지 유형"
+              className="border-cool-gray-100 focus:border-primary-200 h-10 rounded-md border bg-white px-3 text-sm"
+              value={draft.type}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  type: event.target.value as NoticeType,
+                }))
+              }
+            >
+              {NOTICE_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex flex-col gap-1">
             <span className="text-cool-gray-500 text-xs font-semibold">
               제목
@@ -220,53 +274,17 @@ const NoticeEditor = ({ notice }: { notice?: AdminNotice }) => {
           <NoticeImages items={images} onChange={setImages} />
         </fieldset>
       </form>
-      <Dialog.Root
-        type="alertdialog"
+      <NoticePublicationDialog
         open={confirmPublish}
-        onOpenChange={(open) => {
-          if (!publish.isPending) setConfirmPublish(open)
-        }}
-      >
-        <Dialog.Content>
-          <Dialog.Header>
-            <Dialog.Title>공지사항을 게시할까요?</Dialog.Title>
-            <Dialog.Description>
-              게시하면 사용자 공지사항 목록에 표시됩니다.
-            </Dialog.Description>
-          </Dialog.Header>
-          <Dialog.Footer>
-            <Button
-              variant="neutral"
-              size="sm"
-              disabled={publish.isPending}
-              onClick={() => setConfirmPublish(false)}
-            >
-              취소
-            </Button>
-            <Button
-              size="sm"
-              disabled={publish.isPending || dirty}
-              loading={publish.isPending}
-              onClick={async () => {
-                if (!saved?.noticeId || submitting.current || dirty) return
-                submitting.current = true
-                setError('')
-                try {
-                  setSaved(await publish.mutateAsync(saved.noticeId))
-                  setConfirmPublish(false)
-                } catch (cause) {
-                  setError(noticeErrorMessage(cause))
-                  setConfirmPublish(false)
-                } finally {
-                  submitting.current = false
-                }
-              }}
-            >
-              게시
-            </Button>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Root>
+        noticeTitle={saved?.title ?? ''}
+        isPublished={saved?.status === 'PUBLISHED'}
+        isPending={publication.isPending}
+        isBlocked={dirty}
+        error={publication.error}
+        retryAfterSeconds={publication.retryAfterSeconds}
+        onOpenChange={setConfirmPublish}
+        onPublish={(push) => void handlePublish(push)}
+      />
       <Dialog.Root
         type="alertdialog"
         open={blocker.state === 'blocked'}

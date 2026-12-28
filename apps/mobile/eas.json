@@ -1,0 +1,98 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "qa-internal": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://mobile-qa.hashi.kr",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.hashi.kr"
+      }
+    },
+    "development": {
+      "extends": "qa-internal",
+      "developmentClient": true,
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "1" }
+      }
+    },
+    "ios-qa": {
+      "extends": "qa-internal",
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "1" }
+      }
+    },
+    "android-qa": {
+      "extends": "qa-internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "android-play-closed": {
+      "extends": "qa-internal",
+      "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "android-production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://www.hashi.kr",
+        "EXPO_PUBLIC_API_URL": "https://api.hashi.kr"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "testflight": {
+      "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": true,
+      "ios": {
+        "env": { "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "0" }
+      },
+      "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://hashi-client-qa-gyeongbinmins-projects.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.hashi.kr"
+      }
+    },
+    "ios-production": {
+      "distribution": "store",
+      "environment": "production",
+      "ios": {
+        "autoIncrement": "buildNumber",
+        "env": {
+          "HASHI_IOS_RELEASE_VERSION": "1.0",
+          "EXPO_PUBLIC_APPLE_LOGIN_ENABLED": "1",
+          "EXPO_PUBLIC_WEB_URL": "https://www.hashi.kr",
+          "EXPO_PUBLIC_API_URL": "https://api.hashi.kr"
+        }
+      }
+    },
+    "ios-qa-testflight": {
+      "extends": "qa-internal",
+      "distribution": "store",
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "testflight": {
+      "ios": {
+        "ascAppId": "6838195358"
+      }
+    },
+    "ios-qa-testflight": {
+      "ios": {
+        "ascAppId": "6838195358",
+        "groups": ["HASHI 내부 테스트"]
+      }
+    }
+  }
+}

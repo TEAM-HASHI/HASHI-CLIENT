@@ -61,7 +61,13 @@ packages/
       icons/
         index.ts
         CheckIcon.tsx
+  hds-icons-native/
+    src/
+      index.tsx
+      artwork.ts
 ```
+
+`hds-icons-native`는 앱의 SVG 렌더러를 격리하는 내부 패키지입니다. 앱은 `@hashi/hds-icons/native`만 사용하고 원본 SVG는 `hds-icons/src/rawIcons`에 둡니다.
 
 ## Public Entries
 

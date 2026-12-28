@@ -10,10 +10,12 @@ import { cn } from '../../utils'
 export type BottomSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  portalContainer?: HTMLElement | null
   title?: ReactNode
   children: ReactNode
   footer?: ReactNode
   className?: string
+  overlayClassName?: string
   headerClassName?: string
   footerClassName?: string
   showHandle?: boolean
@@ -45,12 +47,14 @@ const useBottomSheetPresence = (open: boolean) => {
 export const BottomSheet = ({
   open,
   onOpenChange,
+  portalContainer,
   title,
   children,
   footer,
   showHandle = true,
   showCloseButton = true,
   className,
+  overlayClassName,
   headerClassName,
   footerClassName,
   'aria-label': ariaLabel = '바텀시트',
@@ -62,7 +66,7 @@ export const BottomSheet = ({
     onOpenChange(false)
   }, [onOpenChange])
   const handleKeyDown = useFocusTrap({
-    enabled: open,
+    enabled: open && isMounted,
     containerRef: panelRef,
     onEscape: handlePressClose,
   })
@@ -94,13 +98,14 @@ export const BottomSheet = ({
       className={cn(
         'z-overlay bg-dim/50 fixed inset-y-0 right-0 left-0 mx-auto flex w-full max-w-(--app-mobile-max-width,100%) items-end',
         overlayAnimationClass,
+        overlayClassName,
       )}
       onClick={handlePressClose}
     >
       <div
         aria-label={title ? undefined : ariaLabel}
         aria-labelledby={title ? titleId : undefined}
-        aria-modal="true"
+        aria-modal={open || undefined}
         className={cn(
           'relative w-full rounded-t-[20px] bg-white pb-(--safe-area-bottom,0px) will-change-transform outline-none',
           panelAnimationClass,
@@ -155,6 +160,6 @@ export const BottomSheet = ({
         )}
       </div>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 
 import { cn } from '../../utils'
 
@@ -9,7 +9,7 @@ export type BottomNavigationItem = {
 }
 
 export type BottomNavigationProps = Omit<
-  ComponentPropsWithoutRef<'nav'>,
+  ComponentPropsWithRef<'nav'>,
   'children'
 > & {
   value?: string

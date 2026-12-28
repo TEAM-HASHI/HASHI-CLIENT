@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { appRoutes } from '@/app/router/routes'
 
 let isAuthenticated = false
@@ -92,7 +93,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/login-required'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
@@ -106,7 +111,9 @@ describe('route loading boundary', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
 
-    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(screen.queryByText('홈')).not.toBeInTheDocument()
     expect(screen.queryByText('마이')).not.toBeInTheDocument()
 
@@ -114,7 +121,9 @@ describe('route loading boundary', () => {
       await vi.advanceTimersByTimeAsync(299)
     })
 
-    expect(screen.getByRole('status')).toHaveTextContent('로딩 중이에요')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '맛있는 예약을 준비하고 있어요.',
+    )
     expect(screen.queryByText('로그인 필요 페이지')).not.toBeInTheDocument()
 
     await act(async () => {
@@ -132,7 +141,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/restaurants/hashi-pick'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(150)
@@ -155,13 +168,19 @@ describe('route loading boundary', () => {
       initialEntries: ['/reservations/12'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(150)
     })
 
-    expect(screen.queryByText('로딩 중이에요')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('맛있는 예약을 준비하고 있어요.'),
+    ).not.toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50)
@@ -180,7 +199,11 @@ describe('route loading boundary', () => {
       initialEntries: ['/mypage'],
     })
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)

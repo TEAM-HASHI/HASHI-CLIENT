@@ -2,11 +2,13 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 
 interface MockIntersectionObserverOptions {
-  isIntersecting?: boolean
+  isIntersecting?: boolean | (() => boolean)
+  triggerOnObserve?: boolean
 }
 
 export const mockIntersectionObserver = ({
   isIntersecting = true,
+  triggerOnObserve = false,
 }: MockIntersectionObserverOptions = {}) => {
   const observerRecords: Array<{
     callback: IntersectionObserverCallback
@@ -35,6 +37,11 @@ export const mockIntersectionObserver = ({
         observe: (target: Element) => {
           observe(target)
           targets.add(target)
+          if (triggerOnObserve)
+            queueMicrotask(() => {
+              if (targets.has(target))
+                callback(createEntries(new Set([target])), observer)
+            })
         },
         unobserve: (target: Element) => {
           unobserve(target)
@@ -61,7 +68,10 @@ export const mockIntersectionObserver = ({
     Array.from(targets).map(
       (target) =>
         ({
-          isIntersecting,
+          isIntersecting:
+            typeof isIntersecting === 'function'
+              ? isIntersecting()
+              : isIntersecting,
           target,
         }) as IntersectionObserverEntry,
     )

@@ -22,23 +22,33 @@ export const InProgressReservationCard = ({
   onContactPress,
   onDetailPress,
 }: InProgressReservationCardProps) => {
+  const isAwaitingPayment = reservation.progressStep === 'AWAITING_PAYMENT'
+  const currentStep = isAwaitingPayment
+    ? 'CONTACTING'
+    : reservation.progressStep
   const currentStepIndex = progressSteps.findIndex(
-    (step) => step.value === reservation.progressStep,
+    (step) => step.value === currentStep,
   )
   const activeStepIndex = Math.max(currentStepIndex, 0)
-  const isContacting = reservation.progressStep === 'CONTACTING'
-  const isConfirmed = reservation.progressStep === 'CONFIRMED'
+  const isMiddleStepActive = currentStep === 'CONTACTING'
 
   return (
     <article className="border-warm-gray-100 overflow-hidden rounded-[10px] border bg-white">
       <div className="typo-body-5 border-warm-gray-100 text-primary-200 flex items-center gap-1 border-b px-5 py-2.5">
         <ReservationIcon className="text-primary-200 size-4 shrink-0" />
-        <span>
-          <strong className="typo-sub-header-3 text-error">
-            {reservation.remainingDays}일
-          </strong>{' '}
-          안에 예약이 확정될 예정이에요!
-        </span>
+        {isAwaitingPayment ? (
+          <span>수수료를 입금하면 예약이 확정돼요.</span>
+        ) : reservation.remainingDays !== null &&
+          reservation.remainingDays < 0 ? (
+          <span>예약 확인이 지연되고 있어요</span>
+        ) : (
+          <span>
+            <strong className="typo-sub-header-3 text-error">
+              {reservation.remainingDays}일
+            </strong>{' '}
+            안에 예약이 확정될 예정이에요!
+          </span>
+        )}
       </div>
 
       <div className="px-4.5 pt-6 pb-5">
@@ -61,23 +71,15 @@ export const InProgressReservationCard = ({
           <span
             className={cn(
               'absolute top-3 left-[16.66%] h-px w-[33.34%]',
-              isContacting && 'bg-gradient-progress-line',
-              isConfirmed && 'bg-cool-gray-900',
-              !isContacting && !isConfirmed && 'bg-warm-gray-50',
+              isMiddleStepActive
+                ? 'bg-gradient-progress-line'
+                : 'bg-warm-gray-50',
             )}
           />
-          <span
-            className={cn(
-              'absolute top-3 left-1/2 h-px w-[33.34%]',
-              isConfirmed ? 'bg-cool-gray-900' : 'bg-warm-gray-50',
-            )}
-          />
+          <span className="bg-warm-gray-50 absolute top-3 left-1/2 h-px w-[33.34%]" />
           {progressSteps.map((step, index) => {
-            const isCompleted = index <= activeStepIndex && !isContacting
-            const isCurrent = isContacting && index === activeStepIndex
-            const isContactingCompleted =
-              isContacting && index < activeStepIndex
-            const shouldShowCheck = isCompleted || isContactingCompleted
+            const isCurrent = isMiddleStepActive && index === activeStepIndex
+            const shouldShowCheck = index <= activeStepIndex && !isCurrent
 
             return (
               <li
@@ -106,7 +108,7 @@ export const InProgressReservationCard = ({
                     isCurrent && 'text-primary-400',
                   )}
                 >
-                  {step.label}
+                  {isAwaitingPayment && isCurrent ? '입금 대기' : step.label}
                 </span>
               </li>
             )

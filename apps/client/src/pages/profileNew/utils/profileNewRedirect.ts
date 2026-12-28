@@ -1,5 +1,6 @@
 import { matchPath } from 'react-router-dom'
 
+import { getReviewReturnRestaurantId } from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
 import { ROUTES } from '@/app/router/path'
 
 const ALLOWED_PROFILE_NEW_REDIRECT_ROUTES = [
@@ -21,7 +22,7 @@ export const getAllowedProfileNewRedirectPath = (redirectTo: string | null) => {
     (route) => matchPath({ path: route, end: true }, redirectUrl.pathname),
   )
 
-  return isAllowedRedirectPath
+  return isAllowedRedirectPath || getReviewReturnRestaurantId(redirectUrl)
     ? `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`
     : ROUTES.home
 }

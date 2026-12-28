@@ -7,6 +7,7 @@ import { getRestaurantMenu } from '@/features/restaurantDetail/api/getRestaurant
 import { getRandomRestaurantRecommendation } from '@/features/restaurantDetail/api/getRandomRestaurantRecommendation'
 import { getRestaurantReviews } from '@/features/restaurantDetail/api/getRestaurantReviews'
 import { getRestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
+import { getReviewPhotos } from '@/features/restaurantDetail/api/getReviewPhotos'
 
 vi.mock('@/shared/api/request', () => ({
   request: vi.fn(),
@@ -145,6 +146,36 @@ describe('restaurant detail API', () => {
     )
   })
 
+  it('uses viewer-specific authentication for review photo details', async () => {
+    const signal = new AbortController().signal
+    const response = {
+      restaurantId: 10,
+      reviewId: 20,
+      reviewerNickname: 'Reviewer',
+      selectedIndex: 0,
+      photos: [{ reviewImageId: 30, imageUrl: '/review.jpg' }],
+    }
+    mockedRequest.mockResolvedValue(response)
+
+    await expect(
+      getReviewPhotos({
+        restaurantId: 10,
+        reviewId: 20,
+        reviewImageId: 30,
+        signal,
+      }),
+    ).resolves.toEqual(response)
+    expect(mockedRequest).toHaveBeenCalledWith(
+      '/api/v1/restaurants/10/reviews/20/photos',
+      {
+        searchParams: { selectedReviewImageId: 30 },
+        signal,
+        refreshExpiringToken: true,
+        cache: 'no-store',
+      },
+    )
+  })
+
   it('gets restaurant reviews with sort and cursor pagination params', async () => {
     mockedRequest.mockResolvedValue({
       averageRating: 4.5,
@@ -185,6 +216,7 @@ describe('restaurant detail API', () => {
     })
     expect(mockedRequest).toHaveBeenCalledWith(
       '/api/v1/restaurants/10/reviews?size=10&sort=rating-high&cursor=5',
+      { refreshExpiringToken: true, cache: 'no-store', signal: undefined },
     )
   })
 })

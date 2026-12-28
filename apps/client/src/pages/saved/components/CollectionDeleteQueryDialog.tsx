@@ -16,10 +16,11 @@ import { HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import type { NativeBackHandler } from '@/shared/navigation/nativeNavigation'
 
 type CollectionDeleteQueryDialogProps = {
   collectionId: number
-  onClose: () => void
+  onClose: NativeBackHandler
 } & (
   | { kind: 'collection'; onDeleted: () => void }
   | {
@@ -83,22 +84,23 @@ const CollectionDeleteQueryDialogContent = (
             collectionId: props.collectionId,
             restaurantIds: props.restaurantIds,
           })
-          if (!mounted.current || sessionVersion !== getAuthSessionVersion())
-            return
-          props.onRemoved?.(props.restaurantIds)
-          props.onClose()
         } else {
           await deleteCollection.mutateAsync(props.collectionId)
-          if (!mounted.current || sessionVersion !== getAuthSessionVersion())
-            return
-          toastQueue.clear()
-          showToast({
-            icon: <CheckIcon className="text-success size-6.5" />,
-            children: '컬렉션이 삭제되었어요.',
-          })
-          props.onClose()
-          props.onDeleted()
         }
+        if (!mounted.current || sessionVersion !== getAuthSessionVersion())
+          return
+
+        if (props.kind === 'collection') toastQueue.clear()
+        showToast({
+          icon: <CheckIcon className="text-success size-6.5" />,
+          children:
+            props.kind === 'collection'
+              ? '컬렉션이 삭제되었어요.'
+              : '삭제가 완료되었어요.',
+        })
+        if (props.kind === 'restaurants') props.onRemoved?.(props.restaurantIds)
+        props.onClose()
+        if (props.kind === 'collection') props.onDeleted()
       }}
     >
       {query.isPending && (

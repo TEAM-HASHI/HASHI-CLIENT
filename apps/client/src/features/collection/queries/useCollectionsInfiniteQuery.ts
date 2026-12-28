@@ -1,18 +1,31 @@
+import type { ListReturnQuerySeed } from '@/shared/hooks/useListReturnRestoration'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 import { runWithCollectionSession } from '@/features/collection/utils/collectionSession'
 
-import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  useInfiniteQuery,
+} from '@tanstack/react-query'
 
 import type { CollectionsListFiltersTypes } from '@/features/collection/api/collectionApiTypes'
 import { getCollections } from '@/features/collection/api/getCollections'
 import { collectionQueryKeys } from '@/features/collection/queries/collectionQueryKeys'
 
+type CollectionsPage = Awaited<ReturnType<typeof getCollections>>
+
 export const collectionsInfiniteQueryOptions = (
   params: CollectionsListFiltersTypes | null,
   sessionVersion = getAuthSessionVersion(),
 ) =>
-  infiniteQueryOptions({
+  infiniteQueryOptions<
+    CollectionsPage,
+    Error,
+    InfiniteData<CollectionsPage, number | null>,
+    ReturnType<typeof collectionQueryKeys.infiniteList>,
+    number | null
+  >({
     queryKey: collectionQueryKeys.infiniteList(params, sessionVersion),
     queryFn: ({ pageParam, signal }) => {
       if (params === null)
@@ -34,9 +47,11 @@ export const collectionsInfiniteQueryOptions = (
 // The consumer must pass null until the authenticated user context is ready.
 export const useCollectionsInfiniteQuery = (
   params: CollectionsListFiltersTypes | null,
+  seed?: ListReturnQuerySeed<InfiniteData<CollectionsPage, number | null>>,
 ) => {
   const sessionVersion = useCollectionSessionVersion()
-  return useInfiniteQuery(
-    collectionsInfiniteQueryOptions(params, sessionVersion),
-  )
+  return useInfiniteQuery({
+    ...collectionsInfiniteQueryOptions(params, sessionVersion),
+    ...seed,
+  })
 }

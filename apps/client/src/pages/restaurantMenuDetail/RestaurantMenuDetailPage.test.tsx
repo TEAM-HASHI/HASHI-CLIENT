@@ -7,6 +7,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
+import { ErrorBoundary } from 'react-error-boundary'
+import { HttpStatusError } from '@/shared/api/apiError'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,7 +33,9 @@ const { mockParams } = vi.hoisted(() => ({
 }))
 const { mockLocationStore } = vi.hoisted(() => ({
   mockLocationStore: {
-    state: undefined as { source?: 'today' | 'detail' | 'map' } | undefined,
+    state: undefined as
+      | { source?: 'today' | 'detail' | 'map'; reservationPrefill?: unknown }
+      | undefined,
   },
 }))
 const { mockAuthStore } = vi.hoisted(() => ({
@@ -152,15 +156,24 @@ const restaurantMenus = {
 const renderPage = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: false },
+      queries: { retry: false, throwOnError: true },
     },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <RestaurantMenuDetailPage />
+      <ErrorBoundary fallback={<p>페이지 오류</p>}>
+        <RestaurantMenuDetailPage />
+      </ErrorBoundary>
     </QueryClientProvider>,
   )
+}
+
+const reservationPrefill = {
+  restaurantId: '10',
+  guests: { adult: 2, teen: 0, child: 0 },
+  date: '2030-08-01',
+  time: '18:00',
 }
 
 describe('RestaurantMenuDetailPage', () => {
@@ -188,6 +201,10 @@ describe('RestaurantMenuDetailPage', () => {
   })
 
   afterEach(() => {
+    document.head
+      .querySelectorAll('[data-hashi-seo]')
+      .forEach((node) => node.remove())
+    document.title = ''
     cleanup()
     mockNavigate.mockClear()
     mockClipboardWriteText.mockClear()
@@ -201,6 +218,76 @@ describe('RestaurantMenuDetailPage', () => {
     mockAuthStore.isAuthenticated = false
     vi.unstubAllGlobals()
   })
+
+  it('preserves static SEO instead of publishing a 404 when the menu request fails', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    document.head.innerHTML =
+      '<meta name="robots" content="index, follow" data-hashi-seo />'
+    mockedGetRestaurantMenu.mockRejectedValue(new Error('HTTP 503'))
+    renderPage()
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('heading', { name: '404 페이지' }),
+    ).not.toBeInTheDocument()
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'index, follow',
+    )
+    consoleError.mockRestore()
+  })
+
+  it('keeps a loaded menu noindex while exposing its canonical and restaurant link', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: '시오라멘' })
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow',
+    )
+    expect(
+      document.head.querySelector('link[rel="canonical"]'),
+    ).toHaveAttribute('href', 'https://www.hashi.kr/restaurants/10/menus/100')
+    const schemas = Array.from(
+      document.head.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((node) => JSON.parse(node.textContent ?? '{}'))
+    expect(
+      schemas.find((schema) => schema['@type'] === 'BreadcrumbList')
+        .itemListElement,
+    ).toContainEqual(
+      expect.objectContaining({ item: 'https://www.hashi.kr/restaurants/10' }),
+    )
+  })
+
+  it('keeps restaurant actions and retries a failed menu detail request in place', async () => {
+    mockedGetRestaurantMenu.mockRejectedValueOnce(new Error('offline'))
+    renderPage()
+    const retry = await screen.findByRole('button', { name: '다시 시도' })
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeVisible()
+    fireEvent.click(retry)
+    expect(
+      await screen.findByRole('heading', { name: '시오라멘' }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: '예약하기' })).toBeVisible()
+    expect(screen.queryByText('페이지 오류')).not.toBeInTheDocument()
+  })
+
+  it.each(['404', 'missing data'])(
+    'shows menu-specific unavailability for %s while keeping navigation',
+    async (reason) => {
+      if (reason === '404')
+        mockedGetRestaurantMenu.mockRejectedValue(new HttpStatusError(404))
+      else mockedGetRestaurantMenu.mockResolvedValue(null)
+      renderPage()
+      expect(await screen.findByText('메뉴를 찾을 수 없어요.')).toBeVisible()
+      expect(screen.getByRole('button', { name: '뒤로가기' })).toBeVisible()
+      expect(screen.getByRole('button', { name: '예약하기' })).toBeVisible()
+      expect(screen.queryByText('404 페이지')).not.toBeInTheDocument()
+      expect(
+        document.head.querySelector('meta[name="robots"]'),
+      ).toHaveAttribute('content', 'noindex, nofollow')
+    },
+  )
 
   it('requests menu detail with route params', async () => {
     renderPage()
@@ -243,6 +330,85 @@ describe('RestaurantMenuDetailPage', () => {
     expect(await screen.findByRole('tab', { name: '사진' })).toBeInTheDocument()
   })
 
+  it('keeps server prices while won conversion is unavailable and lets the user dismiss and reopen exchange guidance', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: '시오라멘' })
+    const won = screen.getByRole('button', { name: '원화 ₩' })
+    expect(won).toBeDisabled()
+    fireEvent.click(won)
+    expect(screen.getByRole('button', { name: '엔화 ¥' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByText('1,000')).toBeVisible()
+    const information = screen.getByRole('button', { name: '환율 안내' })
+    fireEvent.click(information)
+    expect(
+      screen.getByText('원화 가격은 매일 고시되는 환율을 기준으로 해요.'),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '환율 안내 닫기' }))
+    expect(
+      screen.queryByText('원화 가격은 매일 고시되는 환율을 기준으로 해요.'),
+    ).not.toBeInTheDocument()
+    fireEvent.click(information)
+    expect(
+      screen.getByText('원화 가격은 매일 고시되는 환율을 기준으로 해요.'),
+    ).toBeVisible()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it.each(['detail', 'today'] as const)(
+    'switches selected and other menu prices together from %s',
+    async (source) => {
+      mockLocationStore.state = { source }
+      mockedGetRestaurantMenu.mockResolvedValue({
+        ...selectedMenu,
+        wonEstimate: {
+          amount: 8429,
+          appliedDate: '2026-12-14',
+          quotedDate: '2026-12-14',
+          krwPer100Jpy: 842.9,
+        },
+      })
+      mockedGetRestaurantMenus.mockResolvedValue({
+        ...restaurantMenus,
+        menus: [
+          {
+            ...restaurantMenus.menus[0],
+            wonEstimate: {
+              amount: 9272,
+              appliedDate: '2026-12-14',
+              quotedDate: '2026-12-14',
+              krwPer100Jpy: 842.9,
+            },
+          },
+          restaurantMenus.menus[1],
+        ],
+      })
+      renderPage()
+      await screen.findByRole('heading', { name: '시오라멘' })
+      await screen.findByRole('button', { name: /쇼유라멘/ })
+      fireEvent.click(screen.getByRole('button', { name: '원화 ₩' }))
+      expect(screen.getByRole('button', { name: '원화 ₩' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByText('8,429')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /쇼유라멘/ }),
+      ).toHaveTextContent('KRW9,272')
+      expect(
+        screen.getByRole('button', { name: /미소라멘/ }),
+      ).toHaveTextContent('JPY1,200')
+      fireEvent.click(screen.getByRole('button', { name: '엔화 ¥' }))
+      expect(screen.getByText('1,000')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /쇼유라멘/ }),
+      ).toHaveTextContent('JPY1,100')
+      expect(mockedGetRestaurantMenu).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('requests other menus excluding selected menu', async () => {
     renderPage()
 
@@ -265,7 +431,7 @@ describe('RestaurantMenuDetailPage', () => {
     expect(screen.queryByRole('main')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '시오라멘' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: '다른 메뉴 2' })).toBeTruthy()
-    expect(screen.getAllByText('대표')).toHaveLength(1)
+    expect(screen.getAllByText('대표')).toHaveLength(2)
     expect(screen.getByRole('button', { name: '예약하기' })).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: '다시 추천 받기' }),
@@ -369,7 +535,9 @@ describe('RestaurantMenuDetailPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /쇼유라멘/ }))
 
-    expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/101')
+    expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/101', {
+      replace: true,
+    })
   })
 
   it('keeps source state when moving to another menu detail', async () => {
@@ -380,6 +548,7 @@ describe('RestaurantMenuDetailPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /쇼유라멘/ }))
 
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/10/menus/101', {
+      replace: true,
       state: { source: 'today' },
     })
   })
@@ -413,6 +582,28 @@ describe('RestaurantMenuDetailPage', () => {
     renderPage()
 
     expect(mockScrollTo).toHaveBeenCalledWith({ top: 0 })
+  })
+
+  it('uses the original menu-list history entry when opened from a restaurant', async () => {
+    const previousState = window.history.state
+    window.history.replaceState({ idx: 2 }, '')
+    mockLocationStore.state = { source: 'detail' }
+    try {
+      renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+      expect(mockNavigate).toHaveBeenLastCalledWith(-1)
+    } finally {
+      window.history.replaceState(previousState, '')
+    }
+  })
+
+  it('returns directly to the menu list instead of another menu detail', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/restaurants/10', {
+      replace: true,
+      state: { activeTab: 'menu' },
+    })
   })
 
   it('copies the current page link when share is pressed', async () => {
@@ -465,7 +656,7 @@ describe('RestaurantMenuDetailPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /리뷰/ }))
 
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/today', {
-      state: { activeTab: 'review' },
+      state: { activeTab: 'review', restaurantId: 10 },
     })
   })
 
@@ -477,7 +668,7 @@ describe('RestaurantMenuDetailPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: '사진' }))
 
     expect(mockNavigate).toHaveBeenCalledWith('/restaurants/today', {
-      state: { activeTab: 'photo' },
+      state: { activeTab: 'photo', restaurantId: 10 },
     })
   })
 
@@ -518,6 +709,25 @@ describe('RestaurantMenuDetailPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       '/restaurants/10/reservations/new',
     )
+  })
+
+  it('forwards the reservation prefill for the same restaurant', async () => {
+    mockAuthStore.isAuthenticated = true
+    mockLocationStore.state = { source: 'detail', reservationPrefill }
+
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: '예약하기' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith(
+      '/restaurants/10/reservations/new',
+      { state: { reservationPrefill } },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /쇼유라멘/ }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/restaurants/10/menus/101', {
+      replace: true,
+      state: { source: 'detail', reservationPrefill },
+    })
   })
 
   it('opens login bottom sheet for unauthenticated like action', async () => {

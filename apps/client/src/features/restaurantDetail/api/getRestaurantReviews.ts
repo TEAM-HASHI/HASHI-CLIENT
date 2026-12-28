@@ -62,7 +62,7 @@ export const getRestaurantReviews = async ({
   })
   const response = await request<RestaurantReviewResponse>(
     `/api/v1/restaurants/${restaurantId}/reviews?${searchParams}`,
-    ...(signal ? [{ signal }] : []),
+    { signal, refreshExpiringToken: true, cache: 'no-store' },
   )
 
   if (

@@ -1,4 +1,5 @@
 import type { components } from '@/shared/api/generated/notice-openapi'
+import { isNoticeType } from '@/pages/notices/noticeTypes'
 import type { AdminNotice, SaveNotice } from '@/pages/notices/api/noticeApi'
 
 export type NoticeSpan = components['schemas']['Span'] & { text: string }
@@ -9,6 +10,7 @@ export type NoticeBlock = {
 export type NoticeDraft = Omit<SaveNotice, 'body'> & { body: NoticeBlock[] }
 
 export const createNoticeDraft = (notice?: AdminNotice): NoticeDraft => ({
+  type: notice?.type ?? 'NOTICE',
   title: notice?.title ?? '',
   body: notice?.body?.map((block) => ({
     type: block.type ?? 'PARAGRAPH',
@@ -47,6 +49,7 @@ const isSafeLink = (href: string) => {
 }
 
 export const validateNotice = (draft: NoticeDraft): string | undefined => {
+  if (!isNoticeType(draft.type)) return '공지 유형을 선택해주세요.'
   if (!draft.title.trim() || draft.title.length > 100)
     return '제목은 공백만으로 작성할 수 없으며 100자 이하여야 합니다.'
   if (!draft.body.length || draft.body.length > 1000)

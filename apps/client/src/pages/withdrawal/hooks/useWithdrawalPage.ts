@@ -1,4 +1,5 @@
 import { showToast } from '@hashi/hds-ui'
+import { ACCOUNT_WITHDRAWN_ACTION } from '@hashi/mobile-webview-protocol/auth'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom'
@@ -7,6 +8,10 @@ import { ROUTES } from '@/app/router/path'
 import { requestWithdrawal } from '@/pages/withdrawal/api/requestWithdrawal'
 import { checkIsAuthRequiredError, isApiError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
+import {
+  requestAppAuth,
+  supportsAppWithdrawalCleanup,
+} from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAuthSessionStatus,
@@ -39,8 +44,19 @@ export const useWithdrawalPage = () => {
       return true
     },
     retry: false,
-    onSuccess: (completed, version) => {
-      if (completed) finishWithdrawal(version)
+    onSuccess: async (completed, version) => {
+      if (!completed || !canHandleResponse(version)) return
+      if (supportsAppWithdrawalCleanup()) {
+        try {
+          const result = await requestAppAuth(ACCOUNT_WITHDRAWN_ACTION)
+          if (result.status !== 'signed-out')
+            throw new Error('App withdrawal cleanup could not be confirmed')
+        } catch (error) {
+          // The account is already deleted; don't turn this into a withdrawal retry.
+          captureError(error)
+        }
+      }
+      finishWithdrawal(version)
     },
     onError: (error, version) => {
       if (!canHandleResponse(version)) return

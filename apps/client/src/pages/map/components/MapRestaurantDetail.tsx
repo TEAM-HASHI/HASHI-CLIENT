@@ -10,7 +10,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { RestaurantDetailBody } from '@/features/restaurantDetail/components/RestaurantDetailBody'
 import { RestaurantBottomBar } from '@/features/restaurantDetail/components/RestaurantBottomBar'
-import { ReviewImageViewer } from '@/features/restaurantDetail/components/ReviewImageViewer'
 import type { RestaurantDetailTab } from '@/features/restaurantDetail/types/restaurantDetail'
 import type { ReviewSortValue } from '@/features/restaurantDetail/constants/restaurantReview'
 import { MapPhotoViewer } from '@/pages/map/components/MapPhotoViewer'
@@ -18,6 +17,7 @@ import { MapRestaurantImages } from '@/pages/map/components/MapRestaurantImages'
 import { MapRestaurantMeta } from '@/pages/map/components/MapRestaurantMeta'
 import { MapSaveAction } from '@/pages/map/components/MapSaveAction'
 import { MapStatusView } from '@/pages/map/components/MapStatusView'
+import { persistMapSessionForOAuth } from '@/pages/map/utils/mapSession'
 import { useMapPanelLayout } from '@/pages/map/hooks/useMapPanelLayout'
 import { useMapRestaurantDetail } from '@/pages/map/hooks/useMapRestaurantDetail'
 import type { MapPanelStage, MapRestaurant } from '@/pages/map/types'
@@ -51,7 +51,6 @@ const SelectedRestaurantDetail = (props: MapRestaurantDetailProps) => {
   const [photoViewer, setPhotoViewer] = useState<{
     images: string[]
     index: number
-    review?: boolean
   } | null>(null)
   const model = useMapRestaurantDetail(props)
   const summaryRef = useRef<HTMLDivElement>(null)
@@ -79,30 +78,15 @@ const SelectedRestaurantDetail = (props: MapRestaurantDetailProps) => {
       onPhotoSelect={(index) =>
         setPhotoViewer({ images: model.displayRestaurant.images, index })
       }
-      onReviewPhotoSelect={(reviewId, index) => {
-        const images = model.detail?.reviews.find(
-          ({ id }) => id === reviewId,
-        )?.images
-        if (images?.length) setPhotoViewer({ images, index, review: true })
-      }}
     />
   )
-  const viewer =
-    photoViewer &&
-    (photoViewer.review ? (
-      <ReviewImageViewer
-        imageUrls={photoViewer.images}
-        initialIndex={photoViewer.index}
-        open
-        onClose={() => setPhotoViewer(null)}
-      />
-    ) : (
-      <MapPhotoViewer
-        images={photoViewer.images}
-        initialIndex={photoViewer.index}
-        onClose={() => setPhotoViewer(null)}
-      />
-    ))
+  const viewer = photoViewer && (
+    <MapPhotoViewer
+      images={photoViewer.images}
+      initialIndex={photoViewer.index}
+      onClose={() => setPhotoViewer(null)}
+    />
+  )
 
   if (props.stage !== 'expanded')
     return (
@@ -152,7 +136,6 @@ const MapDetailPanel = ({
   onPressMenuItem,
   activeTab,
   onTabChange,
-  onReviewPhotoSelect,
   model,
   initialScrollTop = 0,
   onScrollTopChange,
@@ -160,7 +143,6 @@ const MapDetailPanel = ({
   activeTab: RestaurantDetailTab
   onTabChange: (tab: RestaurantDetailTab) => void
   onPhotoSelect: (index: number) => void
-  onReviewPhotoSelect: (reviewId: string, index: number) => void
   model: ReturnType<typeof useMapRestaurantDetail>
 }) => {
   const { containerRef, availableHeight } = useMapPanelLayout()
@@ -210,7 +192,7 @@ const MapDetailPanel = ({
         }
         footer={
           isExpanded && !model.isSummaryLoading ? (
-            <div className="min-h-[calc(var(--app-mobile-bottom-action-compact-height)+var(--safe-area-bottom,0px))]">
+            <div className="min-h-[calc(var(--app-mobile-bottom-action-height)+var(--safe-area-bottom,0px))]">
               <RestaurantBottomBar
                 variant="detail"
                 saved={restaurant.saved}
@@ -285,10 +267,10 @@ const MapDetailPanel = ({
               </div>
               {isExpanded && model.detail && !model.hasLoadError && (
                 <RestaurantDetailBody
+                  onBeforeReviewLogin={persistMapSessionForOAuth}
                   content={{
                     ...model,
                     restaurant: model.detail,
-                    onPressReviewImage: onReviewPhotoSelect,
                     onTabChange: (tab) => {
                       if (tab === activeTab) return
                       onTabChange(tab)

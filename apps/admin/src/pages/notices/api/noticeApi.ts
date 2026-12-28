@@ -3,8 +3,11 @@ import { request } from '@/shared/api/request'
 
 export type AdminNotice = components['schemas']['AdminNoticeResponse']
 export type NoticeList = components['schemas']['AdminNoticeListResponse']
-export type SaveNotice =
+type SaveNoticeRequest =
   paths['/api/v1/admin/notices']['post']['requestBody']['content']['application/json']
+export type SaveNotice = SaveNoticeRequest &
+  Required<Pick<SaveNoticeRequest, 'type'>>
+export type SendNoticePushBody = components['schemas']['SendNoticePushRequest']
 
 const endpoint = '/api/v1/admin/notices'
 
@@ -20,6 +23,8 @@ export const noticeApi = {
     }),
   publish: (id: number) =>
     request<AdminNotice>(`${endpoint}/${id}/publication`, { method: 'post' }),
+  sendPush: (id: number, body: SendNoticePushBody) =>
+    request<null>(`${endpoint}/${id}/push`, { method: 'post', json: body }),
   delete: (id: number) =>
     request<null>(`${endpoint}/${id}`, { method: 'delete' }),
 }

@@ -20,16 +20,13 @@
 
 ## Requirements
 
-- 기본 문구는 `로딩 중이에요`입니다.
-- loading graphic은 `apps/client/src/shared/assets/images/loading.gif`를 사용합니다.
-- chopsticks graphic은 `apps/client/src/shared/assets/images/graphic_chopsticks.svg`를 사용합니다.
+- 기본 문구는 `맛있는 예약을 준비하고 있어요.`입니다. 호출부에서 전달한 문구를 우선 표시합니다.
+- 초밥 Lottie 데이터는 화면이 표시될 때 불러오고 서비스워커 사전 캐시에 포함하지 않습니다. 일반 설정에서는 반복 재생합니다. 모션 줄이기 설정을 사용하면 첫 장면을 표시하며, 애니메이션을 불러오지 못해도 안내 문구를 표시합니다.
 - graphic은 장식 이미지로 처리하고, 안내 문구가 접근 가능한 status 역할을 담당합니다.
 - root는 전체 viewport 높이를 채우고 중앙 정렬합니다.
 - root는 landmark 중첩을 피하기 위해 `main`이 아닌 `div`로 렌더링합니다.
 - root는 `aria-busy="true"`를 가집니다.
 - 안내 문구는 `role="status"`와 `aria-live="polite"`를 가집니다.
-- Figma 기준으로 loading graphic은 216px, chopsticks graphic은 128px 너비로 노출합니다.
-- loading graphic과 chopsticks graphic 사이는 28px, chopsticks graphic과 안내 문구 사이는 32px입니다.
 
 ## Usage Policy
 

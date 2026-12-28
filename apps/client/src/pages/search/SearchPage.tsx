@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { WarningToastBridgeIcon } from '@/shared/components/WarningToastBridgeIcon'
 import { showToast } from '@hashi/hds-ui'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
@@ -25,11 +26,11 @@ import { useSearchFilterSheet } from '@/pages/search/hooks/useSearchFilterSheet'
 import { useSearchRestaurantResults } from '@/pages/search/hooks/useSearchRestaurantResults'
 import { useSearchUrlState } from '@/pages/search/hooks/useSearchUrlState'
 import { useSearchKeywordRecommendationsQuery } from '@/pages/search/queries/useSearchKeywordRecommendationsQuery'
-import searchToastWarningIcon from '@/shared/assets/icons/search-toast-warning.svg'
 import { FilterBottomSheet } from '@/shared/components/filterBottomSheet'
-import { ListEmptyState } from '@/shared/components/listEmptyState'
+import { SearchEmptyState } from '@/pages/search/components/SearchEmptyState'
 import { cn } from '@/shared/utils'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const getOptionLabel = <TValue extends string>(
   options: readonly { label: string; value: TValue }[],
@@ -62,10 +63,12 @@ export const SearchPage = () => {
     recentSearchKeywords,
     saveRecentSearchKeyword,
     clearRecentSearchKeywords,
+    removeRecentSearchKeyword,
   } = useRecentSearchKeywords()
   const searchKeywordRecommendationsQuery =
     useSearchKeywordRecommendationsQuery({ enabled: searchParams === null })
   const {
+    isRestoring: isRestoringResults,
     loadMoreRef,
     query: searchRestaurantsQuery,
     restaurants,
@@ -120,7 +123,7 @@ export const SearchPage = () => {
     if (error) {
       showToast({
         children: error,
-        icon: <img src={searchToastWarningIcon} alt="" className="size-6.5" />,
+        icon: <WarningToastBridgeIcon bridgeId="search-toast-warning" />,
       })
       return
     }
@@ -147,15 +150,16 @@ export const SearchPage = () => {
   const handleBackClick = () => {
     if (mapContext) {
       navigate(ROUTES.map, { replace: true })
-      return
+      return 'navigating' as const
     }
-    if (location.key !== 'default') {
+    if (window.history.state?.idx > 0) {
       navigate(-1)
       return
     }
 
     navigate(ROUTES.home)
   }
+  useNativeBack(handleBackClick, Boolean(mapContext), 'page', true)
 
   const handleKeywordClear = () => {
     setKeyword('')
@@ -196,17 +200,30 @@ export const SearchPage = () => {
         </div>
       </PageFixedArea>
       <div
+        data-back-preview-loading={
+          !isSearchIdle &&
+          (searchRestaurantsQuery.isLoading ||
+            (isRestoringResults && !searchRestaurantsQuery.isError))
+            ? ''
+            : undefined
+        }
         className={cn(
           'flex flex-1 flex-col',
-          isSearchIdle ? 'pt-[79px]' : 'pt-[127px]',
+          isSearchIdle
+            ? 'pt-[calc(79px-var(--app-mobile-fixed-header-trim))]'
+            : 'pt-[calc(127px-var(--app-mobile-fixed-header-trim))]',
         )}
       >
         {isSearchIdle ? (
           <SearchIdlePanel
             recentSearchKeywords={recentSearchKeywords}
             recommendedSearchKeywords={recommendedSearchKeywords}
+            recommendationsPending={
+              !mapContext && searchKeywordRecommendationsQuery.isPending
+            }
             onKeywordSelect={submitSearch}
             onRecentKeywordsClear={clearRecentSearchKeywords}
+            onRecentKeywordRemove={removeRecentSearchKeyword}
           />
         ) : (
           <>
@@ -226,10 +243,7 @@ export const SearchPage = () => {
                 )}
               </>
             ) : (
-              <ListEmptyState
-                className="min-h-0 flex-1 pb-[127px]"
-                description="검색된 식당이 없습니다."
-              />
+              <SearchEmptyState />
             )}
           </>
         )}

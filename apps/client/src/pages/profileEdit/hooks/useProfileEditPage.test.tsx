@@ -17,6 +17,10 @@ import {
   getAuthSessionVersion,
   startAuthenticatedSession,
 } from '@/shared/auth/authSession'
+import {
+  dispatchNativeBack,
+  isBackPreviewBlocked,
+} from '@/shared/navigation/nativeNavigation'
 
 vi.mock('@/shared/api/request', () => ({ request: vi.fn() }))
 
@@ -33,7 +37,7 @@ const failure = (code: string, message: string) =>
     { success: false, code, message, data: null, timestamp: '', path: '' },
     409,
   )
-const setup = () => {
+const setup = (initialEntries = ['/profile/edit']) => {
   startAuthenticatedSession('old-token')
   const client = new QueryClient()
   client.setQueryData(MY_INFO_QUERY_KEY, initial)
@@ -46,7 +50,7 @@ const setup = () => {
         { path: '/mypage', element: <div>마이페이지</div> },
         { path: '/login-required', element: <div>로그인</div> },
       ],
-      { initialEntries: ['/profile/edit'] },
+      { initialEntries },
     )
     return (
       <QueryClientProvider client={client}>
@@ -63,6 +67,50 @@ afterEach(() => {
   cleanup()
   clearAuthSession()
   vi.resetAllMocks()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('blocks the swipe preview and app back only while the profile is saving', async () => {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+    'HASHINavigation/1 HASHIBackPreview/2',
+  )
+  vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+  vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+  let rejectSave!: (error: Error) => void
+  vi.mocked(request).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        rejectSave = reject
+      }),
+  )
+  const { result, getPath } = setup(['/mypage', '/profile/edit'])
+
+  expect(isBackPreviewBlocked()).toBe(false)
+  act(() => result.current.fields.englishName.onValueChange('NEW NAME'))
+  act(() => result.current.handleSubmit(submitEvent))
+  await waitFor(() => expect(result.current.isSubmitting).toBe(true))
+
+  expect(isBackPreviewBlocked()).toBe(true)
+  act(() => {
+    expect(dispatchNativeBack()).toEqual({
+      intercepted: true,
+      navigating: false,
+    })
+  })
+  expect(getPath()).toBe('/profile/edit')
+
+  await act(async () => rejectSave(new Error('save failed')))
+  await waitFor(() => expect(result.current.isSubmitting).toBe(false))
+  expect(isBackPreviewBlocked()).toBe(false)
+
+  act(() => {
+    expect(dispatchNativeBack()).toEqual({
+      intercepted: true,
+      navigating: true,
+    })
+  })
+  expect(getPath()).toBe('/mypage')
 })
 
 it('deduplicates submission and saves a reverted field after a partial save failure', async () => {

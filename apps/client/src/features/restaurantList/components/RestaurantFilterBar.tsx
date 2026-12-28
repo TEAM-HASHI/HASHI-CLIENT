@@ -8,7 +8,7 @@ type RestaurantFilterBarProps = {
 }
 
 const filterButtonClassName =
-  'text-cool-gray-600 flex items-center gap-0.5 rounded-[5px] text-left text-[14px] leading-[1.36] font-medium'
+  'typo-body-6 text-cool-gray-600 flex items-center rounded-[5px] text-left'
 
 export const RestaurantFilterBar = ({
   sortLabel,
@@ -18,7 +18,7 @@ export const RestaurantFilterBar = ({
 }: RestaurantFilterBarProps) => {
   return (
     <div
-      className="flex h-15 items-center gap-5 p-5"
+      className="flex h-12 items-center gap-5 px-5.75"
       data-testid="restaurant-filter-bar"
     >
       <button

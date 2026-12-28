@@ -1,40 +1,35 @@
+import { completeAppleOnboarding } from '@/features/auth/api/appleOnboarding'
 import type { components } from '@/shared/api/generated/openapi'
 import { ApiError, HttpStatusError } from '@/shared/api/apiError'
-import { apiClient } from '@/shared/api/apiClient'
+import { requestApiJson } from '@/shared/api/requestApiJson'
 import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
-import type { ApiResponse } from '@/shared/api/types'
 import { extractBearerToken } from '@/shared/api/extractBearerToken'
+import { hasAppleOnboardingSession } from '@/shared/auth/authSession'
 
 export type OnboardingRequestBody =
   components['schemas']['CompleteOnboardingRequest']
 
-export type OnboardingResponseData = components['schemas']['OnboardingResponse']
+type OnboardingResponseData = components['schemas']['OnboardingResponse']
 
-export interface OnboardingResult {
+interface OnboardingResult {
   userId: number
   accessToken: string
 }
 
 const AUTHORIZATION_HEADER_MISSING_MESSAGE = 'Authorization header is missing.'
 
-export const requestOnboarding = async (body: OnboardingRequestBody) => {
-  const httpResponse = await apiClient('api/v1/users/onboarding', {
-    method: 'post',
-    credentials: 'include',
-    json: body,
-  })
-  let response: ApiResponse<OnboardingResponseData>
-
-  try {
-    response = await httpResponse.json<ApiResponse<OnboardingResponseData>>()
-  } catch (error) {
-    if (!httpResponse.ok) {
-      throw new HttpStatusError(httpResponse.status, { cause: error })
-    }
-
-    throw error
-  }
-
+export const requestOnboarding = async (
+  body: OnboardingRequestBody,
+): Promise<OnboardingResult> => {
+  if (hasAppleOnboardingSession()) return completeAppleOnboarding(body)
+  const { httpResponse, body: response } = await requestApiJson(
+    'api/v1/users/onboarding',
+    {
+      method: 'post',
+      credentials: 'include',
+      json: body,
+    },
+  )
   if (isErrorResponse(response)) {
     throw new ApiError(response, httpResponse.status)
   }

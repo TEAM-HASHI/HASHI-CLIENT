@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ReviewNewPage } from '@/pages/reviewNew'
 import { createReview } from '@/pages/reviewNew/api/createReview'
-import { getReviewContext } from '@/pages/reviewNew/api/getReviewContext'
+import { getReviewContext } from '@/features/review/api/getReviewContext'
 import { uploadReviewImages } from '@/features/review/api/uploadReviewImages'
 import { createQueryClient } from '@/shared/lib/queryClient'
 
@@ -55,7 +55,7 @@ vi.mock('@/pages/reviewNew/api/createReview', () => ({
   createReview: vi.fn(),
 }))
 
-vi.mock('@/pages/reviewNew/api/getReviewContext', () => ({
+vi.mock('@/features/review/api/getReviewContext', () => ({
   getReviewContext: vi.fn(),
 }))
 

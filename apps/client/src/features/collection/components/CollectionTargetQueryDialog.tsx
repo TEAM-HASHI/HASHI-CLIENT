@@ -3,7 +3,8 @@ import { runWithCollectionSession } from '@/features/collection/utils/collection
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 import { useCollectionSessionVersion } from '@/features/collection/hooks/useCollectionSessionVersion'
 
-import { Button } from '@hashi/hds-ui'
+import { CheckIcon } from '@hashi/hds-icons'
+import { Button, showToast } from '@hashi/hds-ui'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -31,9 +32,10 @@ import { checkHasHttpStatus, HttpStatusError } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus, useInfiniteScrollTrigger } from '@/shared/hooks'
 import { captureError } from '@/shared/lib/sentry'
+import type { NativeBackHandler } from '@/shared/navigation/nativeNavigation'
 
 type CollectionTargetQueryDialogProps = {
-  onClose: () => void
+  onClose: NativeBackHandler
   createState?: unknown
 } & (
   | { mode: 'save'; restaurantId: number }
@@ -317,6 +319,10 @@ const CollectionTargetQueryDialogContent = (
             return
           props.onMoved?.(movedIds)
           props.onClose()
+          showToast({
+            icon: <CheckIcon className="text-success size-6.5" />,
+            children: '컬렉션 이동이 완료되었어요.',
+          })
         }
       }}
     />

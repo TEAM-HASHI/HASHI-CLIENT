@@ -7,17 +7,15 @@ import {
 } from '@/pages/magazines/magazineForm'
 
 const uploadedBanner = {
-  fileKey: 'magazines/tokyo.webp',
+  assetId: 'magazines/tokyo.webp',
   fileUrl: 'https://cdn.example/tokyo.webp',
   fileName: 'tokyo.webp',
-  contentType: 'image/webp',
 }
 
 const uploadedThumbnail = {
-  fileKey: 'magazines/tokyo-thumbnail.webp',
+  assetId: 'magazines/tokyo-thumbnail.webp',
   fileUrl: 'https://cdn.example/tokyo-thumbnail.webp',
   fileName: 'tokyo-thumbnail.webp',
-  contentType: 'image/webp',
 }
 
 describe('magazineForm', () => {
@@ -25,7 +23,7 @@ describe('magazineForm', () => {
     const form = createMagazineForm()
     form.cardNews = Array.from({ length: 21 }, (_, index) => ({
       ...uploadedBanner,
-      fileKey: `card-${index}`,
+      assetId: `card-${index}`,
     }))
     expect(
       validateMagazineForm(form, 'create', new Set()).cardNews,
@@ -42,7 +40,7 @@ describe('magazineForm', () => {
       validateMagazineForm(form, 'update', new Set()).cardNews,
     ).toBeUndefined()
   })
-  it('serializes the banner and thumbnail keys for create', () => {
+  it('serializes the banner and thumbnail asset IDs for create', () => {
     expect(
       toCreateMagazineBody({
         ...createMagazineForm(),
@@ -55,14 +53,42 @@ describe('magazineForm', () => {
       }),
     ).toEqual({
       title: '도쿄의 밤',
-      bannerKey: 'magazines/tokyo.webp',
-      thumbnailKey: 'magazines/tokyo-thumbnail.webp',
+      bannerImageAssetId: 'magazines/tokyo.webp',
+      thumbnailImageAssetId: 'magazines/tokyo-thumbnail.webp',
       instagramRedirectUrl: 'https://instagram.com/p/hashi',
       content: '',
       hashtags: [],
       restaurantIds: [],
       cardNews: [],
     })
+  })
+
+  it('submits restored production photo keys alongside newly uploaded assets', () => {
+    const legacy = {
+      fileKey: 'magazines/legacy.webp',
+      fileUrl: 'https://cdn.example/legacy.webp',
+      fileName: 'legacy.webp',
+    }
+    const form = {
+      ...createMagazineForm(),
+      title: '저장해 둔 글',
+      banner: legacy,
+      thumbnail: uploadedThumbnail,
+      instagramRedirectUrl: 'https://instagram.com/p/hashi',
+      cardNews: [uploadedBanner, legacy],
+    }
+
+    expect(validateMagazineForm(form, 'create', new Set())).toEqual({})
+    const body = toCreateMagazineBody(form)
+    expect(body).toMatchObject({
+      bannerKey: 'magazines/legacy.webp',
+      thumbnailImageAssetId: uploadedThumbnail.assetId,
+      cardNews: [
+        { imageAssetId: uploadedBanner.assetId },
+        { imageKey: 'magazines/legacy.webp' },
+      ],
+    })
+    expect(body).not.toHaveProperty('bannerImageAssetId')
   })
 
   it('omits untouched fields and banner from update', () => {
@@ -91,7 +117,7 @@ describe('magazineForm', () => {
     form.thumbnail = uploadedThumbnail
 
     expect(toUpdateMagazineBody(form, new Set())).toEqual({
-      thumbnailKey: 'magazines/tokyo-thumbnail.webp',
+      thumbnailImageAssetId: 'magazines/tokyo-thumbnail.webp',
     })
   })
 

@@ -17,6 +17,8 @@ import {
 import { checkHasHttpStatus } from '@/shared/api/apiError'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 
+type OnboardingDraft = ProfileDraft & { inviteCode?: string }
+
 interface UseProfileNewMutationOptions {
   getRedirectPath: () => string
   getUploadedProfileImageKey: (file: File) => Promise<string>
@@ -49,7 +51,7 @@ export const useProfileNewMutation = ({
       profileDraft,
       sessionVersion,
     }: {
-      profileDraft: ProfileDraft
+      profileDraft: OnboardingDraft
       sessionVersion: number
     }) => {
       if (!canApplyResponse(sessionVersion)) {
@@ -99,7 +101,7 @@ export const useProfileNewMutation = ({
 
   return {
     isPending: mutation.isPending,
-    mutateAsync: async (profileDraft: ProfileDraft) => {
+    mutateAsync: async (profileDraft: OnboardingDraft) => {
       if (isSubmissionPending.current) return
       isSubmissionPending.current = true
       const sessionVersion = getAuthSessionVersion()

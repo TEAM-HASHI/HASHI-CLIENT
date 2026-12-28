@@ -6,13 +6,23 @@ export type ListReservationsQuery = NonNullable<
   paths['/api/v1/admin/reservations']['get']['parameters']['query']
 >
 export type ChangeReservationStatusBody =
-  paths['/api/v1/admin/reservations/{reservationId}/status']['post']['requestBody']['content']['application/json']
-export type AdminReservationListData =
-  components['schemas']['AdminReservationListResponse']
+  components['schemas']['ChangeReservationStatusRequest']
 export type AdminReservationData =
   components['schemas']['AdminReservationResponse']
+export type AdminReservationStatus = NonNullable<
+  AdminReservationData['reservationStatus']
+>
+export type AdminReservationListData =
+  components['schemas']['AdminReservationListResponse']
 export type AdminReservationUserData =
   components['schemas']['AdminReservationUserResponse']
+
+type AdminReservationAlternatives =
+  components['schemas']['AdminReservationAlternativesResponse']
+type SetReservationAlternativesBody =
+  components['schemas']['SetReservationAlternativesRequest']
+type CompleteReservationRefundBody =
+  components['schemas']['CompleteReservationRefundRequest']
 
 type ReservationId =
   paths['/api/v1/admin/reservations/{reservationId}/status']['post']['parameters']['path']['reservationId']
@@ -62,6 +72,30 @@ export const reservationApi = {
     return request<AdminReservationUserData>(
       ADMIN_ENDPOINTS.reservationUser(reservationId),
       { method: 'get' },
+    )
+  },
+  getAlternatives(reservationId: ReservationId) {
+    return request<AdminReservationAlternatives>(
+      ADMIN_ENDPOINTS.reservationAlternatives(reservationId),
+      { method: 'get' },
+    )
+  },
+  saveAlternatives(
+    reservationId: ReservationId,
+    restaurantIds: SetReservationAlternativesBody['restaurantIds'],
+  ) {
+    return request<AdminReservationAlternatives>(
+      ADMIN_ENDPOINTS.reservationAlternatives(reservationId),
+      { method: 'put', json: { restaurantIds }, retry: 0 },
+    )
+  },
+  completeRefund(
+    reservationId: ReservationId,
+    refundedAmount: CompleteReservationRefundBody['refundedAmount'],
+  ) {
+    return request<AdminReservationData>(
+      ADMIN_ENDPOINTS.reservationRefund(reservationId),
+      { method: 'post', json: { refundedAmount }, retry: 0 },
     )
   },
 }

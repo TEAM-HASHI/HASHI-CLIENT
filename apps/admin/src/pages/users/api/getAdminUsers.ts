@@ -1,32 +1,14 @@
 import { request } from '@/shared/api/request'
+import type { components, paths } from '@/shared/api/generated/openapi'
 
-export type AdminUserSort = 'NICKNAME' | 'CREATED_AT'
-
-export interface ListAdminUsersQuery {
-  sort: AdminUserSort
-  keyword?: string
-  page: number
-  size: number
-}
-
-export interface AdminUser {
-  userId: number
-  nickname: string
-  nameEng: string | null
-  birthDate: string
-  phone: string
-  email: string
-  profileImageUrl: string | null
-  createdAt: string
-}
-
-export interface AdminUserListData {
-  users: AdminUser[]
-  page: number
-  size: number
-  totalCount: number
-  totalPages: number
-}
+type UserQuery = NonNullable<
+  paths['/api/v1/admin/users']['get']['parameters']['query']
+>
+export type AdminUserSort = NonNullable<UserQuery['sort']>
+export type ListAdminUsersQuery = UserQuery &
+  Required<Pick<UserQuery, 'sort' | 'page' | 'size'>>
+export type AdminUser = components['schemas']['AdminUserResponse']
+export type AdminUserListData = components['schemas']['AdminUserListResponse']
 
 export const getAdminUsers = (params: ListAdminUsersQuery) => {
   const keyword = params.keyword?.trim()

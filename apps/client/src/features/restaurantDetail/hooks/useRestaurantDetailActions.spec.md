@@ -89,7 +89,7 @@ const {
 - `onAuthGateOpenChange`: auth gate bottom sheet open 상태를 외부 UI와 동기화한다.
 - `onPressKakao`: 현재 location을 redirect path로 보존한 뒤 Kakao OAuth를 시작한다.
 - `onPressLike`: 인증 전에는 auth gate를 열고, 인증 후에는 컬렉션 저장 모달 진입 상태를 현재 경로에 기록한다.
-- `onPressMenuItem`: 선택한 메뉴의 상세 route로 이동하고 source state를 전달한다.
+- `onPressMenuItem`: 선택한 메뉴의 상세 route로 이동하고 source state를 전달한다. 식당 상세·오늘의 식당의 메뉴 탭에서 들어가면 목록 복귀용 위치와 페이지 수를 메모리에 저장하고, 현재 이력에는 일회성 복원 키를 남긴다.
 - `onPressReservation`: 인증 전에는 auth gate를 열고, 인증 후에는 식당 예약 생성 route로 이동한다.
 
 ## Behavior
@@ -102,6 +102,13 @@ const {
 6. 사용자가 메뉴를 누르면 인증 여부와 무관하게 메뉴 상세 route로 이동하고 `menuDetailSource`를 route state로 전달한다.
 7. 사용자가 auth gate에서 카카오 로그인을 선택하면 현재 location 기반 path를 OAuth redirect 대상으로 전달한다.
 8. 지도에서 예약·리뷰 작성 화면으로 이동하기 전에 현재 지도 history에 일회성 복귀 표시를 남긴다. 상세 탭·스크롤·리뷰 정렬 복원은 지도 페이지의 책임이다.
+
+## Reservation Prefill Forwarding
+
+- 예약 실패 대안 화면에서 대안 식당 상세로 올 때 `location.state.reservationPrefill`이 함께 온다.
+- `onPressReservation`은 `getReservationFormPrefill(location.state)`가 있고 `restaurantId`가 이 식당과 같으면 `{ state: { reservationPrefill } }`와 함께 예약 route로 이동한다. 그렇지 않으면 기존처럼 state 없이 이동한다.
+- `onPressMenuItem`도 같은 조건의 prefill이 있으면 메뉴 상세 route state에 `reservationPrefill`을 함께 담아 메뉴 상세를 거쳐도 유지한다.
+- 서버(HASHI-SERVER#340)가 아직 배포되지 않아 실제 서버와는 검증하지 못했다.
 
 ## Side Effects
 

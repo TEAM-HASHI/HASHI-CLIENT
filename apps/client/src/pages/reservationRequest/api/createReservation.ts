@@ -42,7 +42,7 @@ const createCommonRequest = (
   }
 }
 
-const checkHasReservationId = (
+export const checkHasReservationId = (
   response: ReservationResponse | null,
 ): response is ReservationResponse & { reservationId: number } =>
   typeof response?.reservationId === 'number'

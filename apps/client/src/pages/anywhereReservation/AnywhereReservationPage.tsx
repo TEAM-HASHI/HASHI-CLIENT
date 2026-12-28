@@ -1,11 +1,7 @@
-import {
-  ANYWHERE_RESTAURANT_NAME_MAX_LENGTH,
-  ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH,
-} from '@/features/reservation/constants/anywhereReservation'
+import { ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH } from '@/features/reservation/constants/anywhereReservation'
 
 import { BackIcon } from '@hashi/hds-icons'
 import { Calendar, Header, IconButton } from '@hashi/hds-ui'
-import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -19,6 +15,7 @@ import {
   ReservationUnderlineTextField,
 } from '@/features/reservation/components'
 import { useAnywhereReservationForm } from '@/pages/anywhereReservation/hooks/useAnywhereReservationForm'
+import { useReservationExit } from '@/features/reservation/hooks/useReservationExit'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 
 const ANYWHERE_RESERVATION_FORM_ID = 'anywhere-reservation-form'
@@ -26,14 +23,10 @@ const ANYWHERE_RESERVATION_FORM_ID = 'anywhere-reservation-form'
 export const AnywhereReservationPage = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const [isExitOpen, setIsExitOpen] = useState(false)
   const { calendar, fields, guestCounters, submit, timeSelector, hasChanges } =
     useAnywhereReservationForm()
 
-  const handleBackClick = () => {
-    if (hasChanges) setIsExitOpen(true)
-    else navigate(-1)
-  }
+  const exit = useReservationExit(hasChanges, ROUTES.home)
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -54,20 +47,16 @@ export const AnywhereReservationPage = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+    <div className="app-mobile-bottom-action-content app-mobile-fixed-header-content min-h-dvh bg-white">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
           leftAction={
-            <IconButton
-              aria-label="뒤로가기"
-              onClick={handleBackClick}
-              size="xs"
-            >
+            <IconButton aria-label="뒤로가기" onClick={exit.onBack} size="xs">
               <BackIcon className="size-6" />
             </IconButton>
           }
-          title="예약하기"
+          title="어디든 예약"
         />
       </PageFixedArea>
 
@@ -81,7 +70,7 @@ export const AnywhereReservationPage = () => {
             <ReservationUnderlineTextField
               label="식당명"
               name="restaurantName"
-              maxLength={ANYWHERE_RESTAURANT_NAME_MAX_LENGTH}
+              maxLength={ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH}
               onValueChange={fields.restaurantName.onValueChange}
               placeholder="식당명을 입력해주세요."
               value={fields.restaurantName.value}
@@ -89,7 +78,7 @@ export const AnywhereReservationPage = () => {
             <ReservationUnderlineTextField
               label="식당 주소"
               name="restaurantAddress"
-              maxLength={ANYWHERE_RESTAURANT_ADDRESS_MAX_LENGTH}
+              maxLength={ANYWHERE_RESTAURANT_TEXT_MAX_LENGTH}
               onValueChange={fields.restaurantAddress.onValueChange}
               placeholder="식당 주소를 입력해주세요."
               value={fields.restaurantAddress.value}
@@ -112,13 +101,14 @@ export const AnywhereReservationPage = () => {
             >
               인원
             </h2>
-            <div className="mt-1.5">
+            <div className="mt-3 flex flex-col gap-3">
               {guestCounters.map((counter) => (
                 <GuestCounter
                   key={counter.key}
                   label={counter.label}
                   onDecrease={counter.onDecrease}
                   onIncrease={counter.onIncrease}
+                  onValueChange={counter.onValueChange}
                   value={counter.value}
                 />
               ))}
@@ -133,6 +123,7 @@ export const AnywhereReservationPage = () => {
               날짜
             </h2>
             <Calendar
+              showWeekdays
               isDateDisabled={calendar.isDateDisabled}
               minMonth={calendar.minMonth}
               month={calendar.visibleMonth}
@@ -164,14 +155,7 @@ export const AnywhereReservationPage = () => {
         </form>
       </div>
 
-      <ReservationExitDialog
-        open={isExitOpen}
-        onOpenChange={setIsExitOpen}
-        onExit={() => {
-          navigate(location.pathname, { replace: true, state: null })
-          navigate(-1)
-        }}
-      />
+      <ReservationExitDialog {...exit.dialog} />
       <ReservationBottomBar
         disabled={!submit.canSubmit}
         formId={ANYWHERE_RESERVATION_FORM_ID}

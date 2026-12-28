@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  isInaccessible,
+  render,
+  screen,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Header } from './Header'
@@ -31,6 +37,29 @@ describe('Header', () => {
     fireEvent.click(action)
 
     expect(handleSave).toHaveBeenCalledOnce()
+  })
+
+  it('exposes a text action once and hides its layout labels from assistive technology', () => {
+    const onDelete = vi.fn()
+    render(
+      <Header
+        title="최근 본 식당"
+        rightAction={{ type: 'text', label: '전체 삭제', onClick: onDelete }}
+      />,
+    )
+
+    const actions = screen.getAllByRole('button', { name: '전체 삭제' })
+    expect(actions).toHaveLength(1)
+    const labels = screen.getAllByText('전체 삭제')
+    expect(labels.filter((label) => !isInaccessible(label))).toEqual(actions)
+    expect(labels.filter((label) => label !== actions[0])).toHaveLength(2)
+    labels
+      .filter((label) => label !== actions[0])
+      .forEach((label) => {
+        expect(label).toHaveAttribute('aria-hidden', 'true')
+      })
+    fireEvent.click(actions[0])
+    expect(onDelete).toHaveBeenCalledOnce()
   })
 
   it('renders an icon right action from its typed config', () => {

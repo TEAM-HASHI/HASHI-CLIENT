@@ -4,9 +4,10 @@ import {
   DragPanel,
   DRAG_PANEL_HEIGHTS,
   IconButton,
+  showToast,
 } from '@hashi/hds-ui'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   getCollectionDetailPath,
@@ -26,7 +27,12 @@ import { useCollectionQuery } from '@/features/collection/queries/useCollectionQ
 import { SavedApiPage } from '@/pages/saved/SavedApiPage'
 import { CollectionMapMarker } from '@/pages/saved/components/CollectionMapMarker'
 import type { CollectionMapState } from '@/features/collection/types'
-import { getMypageSavedBackSteps } from '@/features/collection/utils/collectionNavigation'
+import { rememberCollectionMapFilters } from '@/features/collection/utils/collectionNavigation'
+import {
+  COLLECTION_CATEGORY_OPTIONS,
+  COLLECTION_SORT_OPTIONS,
+} from '@/features/collection/types'
+import { hasInAppBackEntry } from '@/shared/navigation/nativeNavigation'
 import { runWithCollectionSession } from '@/features/collection/utils/collectionSession'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
@@ -88,8 +94,26 @@ export const CollectionMapQueryPage = ({
     [error, detail.data, markers.data, clock],
   )
   const positions = useMemo(() => pins.map((pin) => pin.position), [pins])
+  const notifiedNoLocation = useRef(false)
+  const hasNoDisplayableLocation =
+    !error &&
+    !!regions.data &&
+    markers.isSuccess &&
+    !markers.isFetching &&
+    !detail.isFetching &&
+    (detail.data?.savedCount ?? 0) > 0 &&
+    pins.length === 0
+  useEffect(() => {
+    if (!hasNoDisplayableLocation || notifiedNoLocation.current) return
+    notifiedNoLocation.current = true
+    showToast({ children: '지도에 표시할 수 있는 식당 위치가 없어요.' })
+  }, [hasNoDisplayableLocation])
   const close = () => {
     if (view.origin === 'map') {
+      if (hasInAppBackEntry()) {
+        navigate(-1)
+        return
+      }
       navigate(ROUTES.map, {
         replace: true,
         state: {
@@ -99,13 +123,29 @@ export const CollectionMapQueryPage = ({
       })
       return
     }
-    const backSteps = getMypageSavedBackSteps(view)
+    const sort =
+      COLLECTION_SORT_OPTIONS.find(({ value }) => value === params.get('sort'))
+        ?.value ?? view.sort
+    const category =
+      COLLECTION_CATEGORY_OPTIONS.find(
+        ({ value }) => value === params.get('category'),
+      )?.value ?? view.category
+    if (
+      typeof view.collectionDetailReturnKey === 'string' &&
+      hasInAppBackEntry()
+    ) {
+      if (sort !== view.sort || category !== view.category)
+        rememberCollectionMapFilters(view.collectionDetailReturnKey, {
+          sort,
+          category,
+        })
+      navigate(-1)
+      return
+    }
     navigate(
-      `${getCollectionDetailPath(view.collectionId, view.origin === 'mypage')}?${new URLSearchParams({ sort: params.get('sort') ?? view.sort, category: params.get('category') ?? view.category })}`,
+      `${getCollectionDetailPath(view.collectionId)}?${new URLSearchParams({ sort, category })}`,
       {
         replace: true,
-        // The map entry is replaced with the filtered detail, so skip the original detail on back.
-        state: backSteps ? { mypageSavedBackSteps: backSteps + 1 } : undefined,
       },
     )
   }

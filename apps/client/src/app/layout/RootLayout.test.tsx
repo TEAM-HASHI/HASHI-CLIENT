@@ -54,6 +54,10 @@ const {
   mockWindowScrollTo: vi.fn(),
 }))
 
+vi.mock('@/features/notification/components/NativePushListener', () => ({
+  NativePushListener: () => null,
+}))
+
 vi.mock('@hashi/hds-ui', () => ({
   ToastRegion: mockToastRegion,
 }))
@@ -70,7 +74,8 @@ vi.mock('@/shared/lib/analytics', () => ({
   trackPageView: mockTrackPageView,
 }))
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   Outlet: () => <div data-testid="route-outlet" />,
   useLocation: () => mockLocationStore,
   useNavigate: () => vi.fn(),
@@ -102,13 +107,15 @@ describe('RootLayout', () => {
   it('keeps route content inside AsyncBoundary and ToastRegion outside it', () => {
     render(<RootLayout />)
 
-    const boundary = screen.getByTestId('async-boundary')
+    const boundary = screen.getAllByTestId('async-boundary')[0]
     const authGate = screen.getByTestId('auth-session-restore-gate')
     const outlet = screen.getByTestId('route-outlet')
     const toastRegion = screen.getByTestId('toast-region')
 
     expect(boundary).toContainElement(authGate)
-    expect(authGate).toContainElement(outlet)
+    const routeBoundary = screen.getAllByTestId('async-boundary')[1]
+    expect(authGate).toContainElement(routeBoundary)
+    expect(routeBoundary).toContainElement(outlet)
     expect(boundary).not.toContainElement(toastRegion)
   })
 
@@ -143,6 +150,27 @@ describe('RootLayout', () => {
     })
     expect(mockWindowScrollTo).not.toHaveBeenCalled()
   })
+
+  it.each([true, false])(
+    'only delegates home POP scroll restoration to the app (app: %s)',
+    (isApp) => {
+      if (isApp) {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'HASHINavigation/1',
+        )
+        vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() })
+      }
+      mockLocationStore.pathname = '/restaurants/restaurant-1'
+      const { rerender } = render(<RootLayout />)
+      mockScrollTo.mockClear()
+
+      mockLocationStore.pathname = '/'
+      mockNavigationType.value = 'POP'
+      rerender(<RootLayout />)
+
+      expect(mockScrollTo).toHaveBeenCalledTimes(isApp ? 0 : 1)
+    },
+  )
 
   it('updates content bounds for resized and removed fixed bars without resetting scroll', async () => {
     const observe = vi.fn()
@@ -241,6 +269,16 @@ describe('RootLayout', () => {
     expect(mockScrollTo).not.toHaveBeenCalled()
   })
 
+  it('leaves notification POP restoration to the notification page', () => {
+    mockLocationStore.pathname = '/reservations/12'
+    const { rerender } = render(<RootLayout />)
+    mockScrollTo.mockClear()
+    mockLocationStore.pathname = '/notifications'
+    mockNavigationType.value = 'POP'
+    rerender(<RootLayout />)
+    expect(mockScrollTo).not.toHaveBeenCalled()
+  })
+
   it('scrolls to the top on history navigation to another page', () => {
     const { rerender } = render(<RootLayout />)
 
@@ -270,7 +308,7 @@ describe('RootLayout', () => {
   it('uses the current pathname and search as the AsyncBoundary reset key', () => {
     const { rerender } = render(<RootLayout />)
 
-    expect(screen.getByTestId('async-boundary')).toHaveAttribute(
+    expect(screen.getAllByTestId('async-boundary')[0]).toHaveAttribute(
       'data-reset-key',
       '/',
     )
@@ -279,7 +317,7 @@ describe('RootLayout', () => {
     mockLocationStore.search = '?tab=review'
     rerender(<RootLayout />)
 
-    expect(screen.getByTestId('async-boundary')).toHaveAttribute(
+    expect(screen.getAllByTestId('async-boundary')[0]).toHaveAttribute(
       'data-reset-key',
       '/restaurants/restaurant-1?tab=review',
     )

@@ -1,3 +1,4 @@
+import { createMagazineListSeoPage, PageSeo } from '@/shared/seo'
 import { BackIcon } from '@hashi/hds-icons'
 import { Header, IconButton } from '@hashi/hds-ui'
 
@@ -9,12 +10,14 @@ import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 export const MagazinesPage = () => {
   const {
     handleBackClick,
+    seoMagazines,
     hasNextMagazinePage,
     heroBanners,
     isFetchingNextMagazinePage,
     isHeroBannerLoading,
     isRecommendedMagazineError,
     isRecommendedMagazineLoading,
+    isRestoring,
     isNextMagazinePageError,
     loadMoreRef,
     refetchRecommendedMagazines,
@@ -24,9 +27,14 @@ export const MagazinesPage = () => {
 
   return (
     <div className="min-h-dvh bg-white">
+      {seoMagazines ? (
+        <PageSeo
+          page={createMagazineListSeoPage({ magazines: seoMagazines })}
+        />
+      ) : null}
       <PageFixedArea>
         <Header
-          className="fixed top-0 right-0 left-0 z-20 mx-auto w-full max-w-[var(--app-mobile-max-width)] bg-white"
+          className="app-mobile-fixed-top fixed z-20 bg-white"
           leftAction={
             <IconButton
               aria-label="홈으로 돌아가기"
@@ -40,7 +48,16 @@ export const MagazinesPage = () => {
         />
       </PageFixedArea>
 
-      <main className="pt-[75px]">
+      <main
+        className="app-mobile-fixed-header-content"
+        data-back-preview-loading={
+          isHeroBannerLoading ||
+          isRecommendedMagazineLoading ||
+          (isRestoring && !isRecommendedMagazineError)
+            ? ''
+            : undefined
+        }
+      >
         <MagazineHeroBannerSection
           banners={heroBanners}
           isLoading={isHeroBannerLoading}

@@ -161,14 +161,16 @@ UI 변경:
 
 ## GitHub Actions Roles
 
-- `ci.yml`: `Quality & Build`와 `Client & HDS Tests`를 병렬 실행하는 코드 품질 gate입니다.
+- `ci.yml`: `Quality & Build`와 `Client, HDS & Mobile Tests`를 병렬 실행하는 코드 품질 gate입니다.
   - `Quality & Build`는 format, lint, typecheck, build 순서로 실행합니다.
   - lint, typecheck, build는 변경된 workspace와 영향을 받는 workspace만 `--affected`로 검증합니다.
   - CI, ESLint, package, lockfile, workspace, Turbo 설정처럼 전체 프로젝트에 영향을 줄 수 있는 파일이 변경되거나 비교할 commit을 찾지 못하면 전체 검증으로 fallback합니다.
-  - `Client & HDS Tests`는 client 코드, 공통 package/config, package/workspace 설정 또는 CI workflow 변경에서 `pnpm test`를 실행합니다. 이 범위에 영향을 주지 않는 문서나 admin-only 변경에서는 test를 생략합니다.
+  - `Client, HDS & Mobile Tests`는 client·mobile 코드, 공통 package/config, package/workspace/Turbo 설정 또는 CI workflow·범위 감지 스크립트 변경에서 `pnpm test`를 실행합니다. 이 범위에 영향을 주지 않는 문서나 admin-only 변경에서는 test를 생략합니다.
 - `vercel-preview.yml`: client 빌드 결과에 영향을 주는 경로가 변경된 경우에만 Preview 배포와 Preview 기반 Lighthouse 측정을 실행합니다.
-  - 모든 PR과 `develop` Preview가 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app` 별칭을 공유합니다. 배포 job을 직렬화하며, 마지막으로 별칭 연결에 성공한 배포가 표시됩니다. PR별 화면을 동시에 유지하는 주소가 아닙니다. 대기 중 workflow/job은 GitHub concurrency 정책에 따라 더 최신 실행으로 대체될 수 있습니다.
-  - 배포 후 `vercel alias set`으로 고정 별칭을 연결하며, 실패하면 성공 댓글을 남기지 않습니다. PR 댓글의 QA 링크는 고정 주소, 고유 배포 링크는 해당 PR 빌드 확인용입니다. production/admin 별칭은 변경하지 않습니다.
+  - `vercel deploy --prebuilt --archive=tgz`로 빌드 산출물을 압축해 업로드합니다. SEO HTML 등 개별 파일 수 증가에 따른 업로드 요청 한도 소모를 줄이며, 실제 배포 성공 여부는 원격 workflow에서 확인합니다.
+  - 모든 PR과 `develop` Preview가 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app`과 `https://mobile-qa.hashi.kr`을 공유합니다. 배포 job을 직렬화하고 두 별칭을 동일한 배포 URL에 연결합니다. PR별 화면을 동시에 유지하는 주소가 아닙니다. 새 실행은 대기 중인 workflow/job을 대체할 수 있지만 진행 중인 실행을 취소하지 않습니다.
+  - 새 모바일 별칭의 Vercel 도메인과 DNS를 먼저 설정해야 합니다. 별칭 조회가 실패하거나 기존 별칭이 준비된 client Preview를 가리키지 않으면 두 별칭 모두 변경하지 않습니다. 별칭이 없다고 확인된 경우에는 처음 연결할 수 있습니다. 모바일 별칭을 먼저 바꾸고, CLI 종료 코드와 관계없이 두 QA 별칭이 새 배포 ID를 가리킨다고 확인한 뒤에만 배포 결과를 게시합니다. 확인에 실패하면 갱신을 시도한 별칭 중 새 배포를 가리키는 것으로 확인된 별칭만 이전 배포로 되돌리거나, 이전에 없었다면 제거합니다. 복구 결과를 다시 확인하고 실패를 워크플로우 오류로 표시합니다. PR 댓글의 고유 배포 링크는 해당 PR 빌드 확인용입니다. production/admin 별칭은 변경하지 않습니다.
+  - 모바일 별칭 연결에 실패하면 같은 워크플로우의 웹 Preview와 Lighthouse도 통과하지 않습니다. Preview 담당자는 배포 로그에서 실패한 별칭과 복구 결과를 확인하고, 모바일 도메인의 Vercel 프로젝트 연결, DNS 및 인증서 상태를 점검한 뒤 다시 실행합니다.
   - Preview build의 `VITE_KAKAO_REDIRECT_URI`는 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app/oauth/callback/kakao`로 지정합니다. Vercel에서 내려받은 Preview 환경 변수보다 빌드 프로세스 환경 변수를 우선 사용합니다. 로컬·production 설정은 변경하지 않습니다.
   - PR에서는 Preview 배포 후 Lighthouse가 배포 URL의 홈(`/`)을 모바일 환경에서 1회 측정합니다.
   - Preview URL 불일치, Lighthouse runtime error, 브라우저 CORS 오류, 홈 필수 API non-2xx는 측정 신뢰성 오류로 보고 workflow를 실패시킵니다.
@@ -190,11 +192,21 @@ UI 변경:
 - Google Maps 웹용 키의 웹사이트 제한에도 `https://hashi-client-qa-gyeongbinmins-projects.vercel.app/*`를 추가합니다.
 - 로그인은 반드시 **고정 QA 주소에서 시작하고 같은 주소로 복귀**합니다. OAuth state와 지도 복원 데이터는 origin별 `sessionStorage`에 저장되므로, 고유 배포 주소에서 시작해 고정 주소로 돌아오는 로그인은 지원하지 않습니다. 고유 배포 주소를 강제로 고정 주소로 리다이렉트하지 않습니다. Lighthouse는 측정 대상 PR의 고유 배포 URL을 검증해야 하기 때문입니다.
 - Vercel Deployment Protection이 활성화되어 있다면 QA 사용자의 접근 권한도 별도로 확인합니다. 별칭 연결은 보호 설정을 해제하지 않습니다.
-- `pnpm test:preview-deployment`는 workflow shell의 build 환경 변수, 별칭 연결, 실패 전파를 외부 CLI 대역으로 확인합니다. 실제 도메인 소유권, Vercel 권한, 서버 CORS, 카카오 로그인 성공은 **배포 후 고정 주소에서 별도 확인**합니다.
+- `pnpm test:preview-deployment`는 workflow 동시성 설정과 shell의 build 환경 변수, 최초 별칭 연결, 실패 및 복구를 Vercel CLI 대역으로 확인합니다. 실제 도메인 소유권, Vercel 권한, 서버 CORS, 카카오 로그인 성공은 **배포 후 고정 주소에서 별도 확인**합니다.
 
 ## Before Merge
+
+- client 라우트를 추가하면 `vercel.json`과 SEO route policy도 등록하고 `vercelRouting.test.ts`의 전체 ROUTES 검사를 통과해야 합니다. 기준은 [SEO 변경 가이드](../architecture/seo.md#변경-가이드)를 따릅니다.
 
 - 최소 1명 이상의 approve를 받습니다.
 - `apps/client/**` PR은 [Client Code Review Policy](./code-review.md)에 따라 지정된 리뷰어 1명이 리뷰했는지 확인합니다.
 - 필요한 경우 Jira 상태가 `QA` 또는 `CODE REVIEW`에 있는지 확인합니다.
 - PR 병합 후 브랜치를 삭제합니다.
+
+### 네이티브 스택 PR의 CI 미생성 확인
+
+GitHub 네이티브 스택에 등록된 PR은 직접 부모 브랜치가 아닌 스택의 기준 브랜치(trunk)를 대상으로 CI와 branch filter를 평가한다. 예를 들어 `develop ← 공지 PR ← 소식 PR`에서는 소식 PR도 develop 기준으로 테스트 merge와 Preview를 생성한다. 일반적으로 부모 브랜치를 base로 지정한 PR과 네이티브 스택 등록 상태를 구분한다. [GitHub 공식 스택 동작](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)을 따른다.
+
+새 커밋의 CI가 생성되지 않고 `mergeable: null` 또는 `mergeable_state: unknown`이면 PR의 `stack.base`와 테스트 merge ref의 부모 SHA를 확인한다. 직접 부모와 충돌이 없더라도 trunk와의 충돌을 `git merge-tree --write-tree <trunk> <head>`로 확인해야 한다. trunk 충돌을 해결하고 검증한 뒤 푸시하여 최신 head의 CI가 실제 생성·통과했는지 확인한다. 과거 커밋의 CI 재실행은 현재 커밋의 검증으로 간주하지 않는다.
+
+상단 PR의 head가 trunk와 충돌 없이 병합되더라도 하단 PR에 충돌이 남아 있으면 GitHub가 `Downstack merge conflicts`로 상단 테스트 merge와 CI 생성을 중단할 수 있다. 스택 전체의 각 PR 상태를 확인하고, 하단부터 trunk 충돌을 해결한 다음 상단이 갱신된 하단 브랜치를 포함하도록 동기화한다. 최종적으로 각 하단 branch가 상단 head의 조상인지와 새 head의 원격 CI 생성을 함께 확인한다.

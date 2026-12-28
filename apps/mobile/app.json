@@ -1,0 +1,91 @@
+{
+  "expo": {
+    "name": "HASHI",
+    "slug": "hashi-mobile",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/app-icon.png",
+    "ios": {
+      "bundleIdentifier": "kr.hashi.app",
+      "associatedDomains": ["applinks:www.hashi.kr"],
+      "usesAppleSignIn": true,
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "kr.hashi.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.hashi.kr",
+              "path": "/app-review/sign-in"
+            }
+          ]
+        }
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon.png",
+        "backgroundColor": "#1d1d1d"
+      }
+    },
+    "plugins": [
+      "expo-apple-authentication",
+      "./plugins/withAndroidLauncherInset.cjs",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "networkInspector": false
+          },
+          "android": {
+            "extraMavenRepos": [
+              "https://devrepo.kakao.com/nexus/content/groups/public/"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Pretendard Variable",
+                "path": "./assets/fonts/PretendardVariable.ttf",
+                "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": ["./assets/fonts/PretendardVariable.woff2"]
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "ios": {
+            "image": "./assets/app-logo.png",
+            "imageWidth": 132
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "49dde41d-4841-4153-b1d7-266c93fb6a3b"
+      }
+    },
+    "owner": "jyeon03s-team"
+  }
+}

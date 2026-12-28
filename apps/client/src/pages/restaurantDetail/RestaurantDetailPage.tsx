@@ -1,18 +1,23 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
+import {
+  createRestaurantDetailSeoPage,
+  PageSeo,
+  parseSeoPrice,
+} from '@/shared/seo'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { removeRecentRestaurants } from '@/features/recentRestaurants/recentRestaurants'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
+import { BottomNavigationLayout } from '@/app/layout/BottomNavigationLayout'
 import { ROUTES } from '@/app/router/path'
 import { getRestaurantDetailPath } from '@/app/router/routePaths'
 import { RestaurantDetailTemplate } from '@/features/restaurantDetail'
 import { useRestaurantDetailActions } from '@/features/restaurantDetail/hooks/useRestaurantDetailActions'
 import { useRestaurantDetailContent } from '@/features/restaurantDetail/hooks/useRestaurantDetailContent'
 import { restaurantSummaryQueryOptions } from '@/features/restaurantDetail/queries/restaurantDetailQueryOptions'
-import {
-  getRestaurantDetailTabState,
-  navigateBackOrReplace,
-} from '@/features/restaurantDetail/utils/restaurantDetailRoutes'
+import { useRestaurantDetailReturnState } from '@/features/restaurantDetail/hooks/useRestaurantDetailReturnState'
+import { goBackOr } from '@/shared/navigation/nativeNavigation'
 import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { NotFoundPage } from '@/pages/notFound'
 import { checkIsNotFoundError } from '@/shared/api'
@@ -35,18 +40,25 @@ const RestaurantDetailContent = ({
   restaurantId,
 }: RestaurantDetailContentProps) => {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [initialTab] = useState(
-    () => getRestaurantDetailTabState(location.state).activeTab,
-  )
+  const {
+    activeTab: initialTab,
+    menuReturnScrollTop,
+    menuReturnPageCount,
+  } = useRestaurantDetailReturnState()
 
-  const summaryQuery = useQuery(restaurantSummaryQueryOptions(restaurantId))
+  const { isAuthenticated } = useAuthStatus()
+  const summaryQuery = useQuery({
+    ...restaurantSummaryQueryOptions(restaurantId),
+    refetchOnMount: isAuthenticated ? 'always' : true,
+  })
   useEffect(() => {
-    if (checkIsNotFoundError(summaryQuery.error))
+    if (!isAuthenticated && checkIsNotFoundError(summaryQuery.error))
       removeRecentRestaurants([restaurantId])
-  }, [restaurantId, summaryQuery.error])
+  }, [isAuthenticated, restaurantId, summaryQuery.error])
   const detailContent = useRestaurantDetailContent({
     initialTab: initialTab ?? undefined,
+    preserveInitialTabPages: menuReturnScrollTop !== undefined,
+    initialMenuPageCount: menuReturnPageCount,
     menuPageSize: RESTAURANT_DETAIL_MENU_PAGE_SIZE,
     restaurantId,
     summary: summaryQuery.data,
@@ -55,13 +67,20 @@ const RestaurantDetailContent = ({
     menuDetailSource: 'detail',
     restaurantId: String(restaurantId),
     activeTab: detailContent.activeTab,
+    menuPageCount: detailContent.menuPageCount,
     onReviewUnavailable: detailContent.onOpenReviewUnavailableModal,
   })
 
   const requestError = summaryQuery.error ?? detailContent.error
 
   if (requestError) {
-    return <NotFoundPage />
+    if (checkIsNotFoundError(requestError))
+      return (
+        <BottomNavigationLayout>
+          <NotFoundPage />
+        </BottomNavigationLayout>
+      )
+    throw requestError
   }
 
   if (detailContent.isLoading || !detailContent.restaurant) {
@@ -71,21 +90,55 @@ const RestaurantDetailContent = ({
   const { restaurant } = detailContent
 
   const handlePressBack = () => {
-    navigateBackOrReplace(navigate, ROUTES.home)
+    goBackOr(navigate, ROUTES.home)
   }
 
   return (
-    <RestaurantDetailTemplate
-      content={{ ...detailContent, restaurant }}
-      actions={detailActions}
-      onPressBack={handlePressBack}
-      shareUrl={getRestaurantDetailPath(restaurant.id)}
-      shouldScrollToInitialTab={
-        initialTab !== undefined && initialTab !== 'info'
-      }
-      title="식당 상세 정보"
-      variant="detail"
-    />
+    <>
+      <PageSeo
+        page={createRestaurantDetailSeoPage({
+          id: restaurant.id,
+          name: restaurant.name,
+          address: restaurant.address,
+          businessHours: restaurant.businessHours.map(({ day, hours }) => ({
+            label: day,
+            value: hours,
+          })),
+          cuisine: summaryQuery.data?.foodCategory ?? '',
+          description: restaurant.detailDescription || restaurant.summary,
+          images: restaurant.heroImages.filter(
+            (image): image is string =>
+              typeof image === 'string' && image.length > 0,
+          ),
+          menus: detailContent.seoMenus.map((menu) => ({
+            id: menu.id,
+            name: menu.name,
+            description: menu.description,
+            image: menu.imageUrl,
+            currency: menu.priceCurrency,
+            price: parseSeoPrice(menu.price),
+          })),
+          priceRange:
+            restaurant.priceRange === '가격 정보 없음'
+              ? undefined
+              : restaurant.priceRange,
+          rating: summaryQuery.data?.rating ?? 0,
+          reviewCount: summaryQuery.data?.reviewCount ?? 0,
+        })}
+      />
+      <RestaurantDetailTemplate
+        content={{ ...detailContent, restaurant }}
+        actions={detailActions}
+        onPressBack={handlePressBack}
+        shareUrl={getRestaurantDetailPath(restaurant.id)}
+        menuReturnScrollTop={menuReturnScrollTop}
+        shouldScrollToInitialTab={
+          initialTab !== undefined && initialTab !== 'info'
+        }
+        title="식당 상세 정보"
+        variant="detail"
+      />
+    </>
   )
 }
 
@@ -97,7 +150,11 @@ export const RestaurantDetailPage = () => {
   )
 
   if (parsedRestaurantId === null) {
-    return <NotFoundPage />
+    return (
+      <BottomNavigationLayout>
+        <NotFoundPage />
+      </BottomNavigationLayout>
+    )
   }
 
   return (

@@ -38,7 +38,11 @@ export const ProfileNewPage = () => {
         </div>
       </PageFixedArea>
 
-      <form className="px-5 pt-[75px]" id={formId} onSubmit={handleSubmit}>
+      <form
+        className="app-mobile-fixed-header-content px-5"
+        id={formId}
+        onSubmit={handleSubmit}
+      >
         <ProfileImageSection
           disabled={isSubmitting}
           errorMessage={form.profileImage.errorMessage}

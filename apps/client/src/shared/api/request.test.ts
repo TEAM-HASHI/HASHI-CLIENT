@@ -78,6 +78,64 @@ describe('request', () => {
     vi.unstubAllEnvs()
   })
 
+  it('refreshes once before concurrent viewer-specific reads can return anonymous data', async () => {
+    const expired = `header.${btoa(JSON.stringify({ exp: 1 }))}.signature`
+    startAuthenticatedSession(expired)
+    mockedRequestTokenReissue.mockResolvedValue({ accessToken: 'fresh' })
+    mockedApiClient.mockResolvedValue(
+      createHttpResponse({
+        ok: true,
+        status: 200,
+        body: { success: true, code: 'OK', message: 'ok', data: null },
+      }) as never,
+    )
+    await Promise.all(
+      ['reviews', 'photos'].map((path) =>
+        request(path, { refreshExpiringToken: true }),
+      ),
+    )
+    expect(mockedRequestTokenReissue).toHaveBeenCalledTimes(1)
+    expect(mockedApiClient).toHaveBeenCalledTimes(2)
+    for (const [, options] of mockedApiClient.mock.calls) {
+      expect(
+        new Headers(options?.headers as Headers).get('Authorization'),
+      ).toBe('Bearer fresh')
+      expect(options).not.toHaveProperty('refreshExpiringToken')
+    }
+  })
+
+  it('does not send a stale viewer request if the session changes during refresh', async () => {
+    const refresh = createDeferred<{ accessToken: string }>()
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockReturnValue(refresh.promise)
+    const pending = request('reviews', { refreshExpiringToken: true })
+    startAuthenticatedSession('another-user')
+    refresh.resolve({ accessToken: 'previous-user' })
+    await expect(pending).rejects.toThrow()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+    expect(getAccessToken()).toBe('another-user')
+  })
+
+  it('expires the viewer session on refresh 401 without sending the original read', async () => {
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockRejectedValue(new HttpStatusError(401))
+    await expect(
+      request('reviews', { refreshExpiringToken: true }),
+    ).rejects.toMatchObject({ status: 401 })
+    expect(getAccessToken()).toBeUndefined()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+  })
+
+  it('preserves authentication on a temporary refresh failure and avoids a guest response', async () => {
+    startAuthenticatedSession(`header.${btoa('{"exp":1}')}.signature`)
+    mockedRequestTokenReissue.mockRejectedValue(new HttpStatusError(503))
+    await expect(
+      request('photos', { refreshExpiringToken: true }),
+    ).rejects.toMatchObject({ status: 503 })
+    expect(getAccessToken()).toBeDefined()
+    expect(mockedApiClient).not.toHaveBeenCalled()
+  })
+
   it('returns data when success response includes data', async () => {
     mockedApiClient.mockResolvedValue(
       createHttpResponse({
@@ -93,7 +151,42 @@ describe('request', () => {
     )
 
     await expect(request<{ id: number }>('users')).resolves.toEqual({ id: 1 })
-    expect(mockedApiClient).toHaveBeenCalledWith('users', undefined)
+    expect(mockedApiClient).toHaveBeenCalledWith('users', {
+      signal: expect.any(AbortSignal),
+    })
+  })
+
+  it('keeps caller cancellation while reading the body without replaying a write', async () => {
+    const controller = new AbortController()
+    const aborted = new DOMException('Cancelled by caller', 'AbortError')
+    const bodyStarted = createDeferred<void>()
+    mockedApiClient.mockImplementationOnce(
+      (_path, options) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise((_, reject) => {
+              options?.signal?.addEventListener(
+                'abort',
+                () => reject(options.signal?.reason),
+                { once: true },
+              )
+              bodyStarted.resolve()
+            }),
+        }) as ReturnType<typeof apiClient>,
+    )
+
+    const result = request('reservations', {
+      method: 'post',
+      signal: controller.signal,
+    })
+    const rejected = expect(result).rejects.toBe(aborted)
+    await bodyStarted.promise
+    controller.abort(aborted)
+    await rejected
+    expect(mockedApiClient).toHaveBeenCalledTimes(1)
+    expect(mockedRequestTokenReissue).not.toHaveBeenCalled()
   })
 
   it('returns the success response envelope when requested', async () => {
@@ -265,7 +358,9 @@ describe('request', () => {
 
     await request('/users')
 
-    expect(mockedApiClient).toHaveBeenCalledWith('users', undefined)
+    expect(mockedApiClient).toHaveBeenCalledWith('users', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('injects stored access token as bearer Authorization header', async () => {
@@ -590,6 +685,7 @@ describe('request', () => {
     await request('api/v1/auth/me', { credentials: 'include' })
     expect(mockedApiClient).toHaveBeenCalledWith('api/v1/auth/me', {
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     })
   })
 

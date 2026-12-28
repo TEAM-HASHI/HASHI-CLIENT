@@ -26,7 +26,10 @@ export const ReviewSubmitBar = ({
     <footer
       {...props}
       aria-label={ariaLabel}
-      className={cn('flex w-full justify-center px-5 pt-11.25', className)}
+      className={cn(
+        'app-mobile-bottom-action-padding flex w-full shrink-0 justify-center bg-white px-5 pt-11.25',
+        className,
+      )}
     >
       <Button
         disabled={disabled}

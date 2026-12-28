@@ -20,6 +20,7 @@ export interface ReservationRestaurantBusinessHour {
 export interface ReservationRestaurant {
   id: string
   name: string
+  description?: string
   address: string
   imageUrl: string | null
   reservationFee: number
@@ -50,6 +51,7 @@ export const useReservationRestaurant = (restaurantId?: string) => {
     () => ({
       id: String(mainQuery.data.restaurantId),
       name: mainQuery.data.name,
+      description: mainQuery.data.summary,
       address: mainQuery.data.address,
       imageUrl:
         mainQuery.data.thumbnailUrl ?? mainQuery.data.imageUrls[0] ?? null,

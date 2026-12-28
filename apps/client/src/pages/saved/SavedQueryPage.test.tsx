@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -95,6 +102,26 @@ const intersect = async () => {
 }
 
 describe('컬렉션 서버 조회 화면', () => {
+  it('카페 필터 결과가 비어 있을 때만 분류별 안내를 표시한다', async () => {
+    vi.mocked(getCollection).mockResolvedValue({
+      collectionId: 8,
+      name: '여행',
+    })
+    vi.mocked(getSavedRestaurants).mockResolvedValue({
+      content: [],
+      hasNext: false,
+      totalCount: 0,
+    })
+    const message = '아직 이 컬렉션에 저장된 카페가 없어요'
+    const { user } = setup('/saved/collections/8?category=cafe')
+    expect(await screen.findByText(message)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '분류 선택' }))
+    await user.click(screen.getByRole('menuitemradio', { name: '전체' }))
+    await screen.findByRole('list', { name: '저장 식당' })
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+  })
+
   it('서버 전체 개수를 표시하고 추가 조회 실패에도 기존 목록을 보존해 재시도한다', async () => {
     vi.mocked(getCollections)
       .mockResolvedValueOnce({
@@ -147,6 +174,23 @@ describe('컬렉션 서버 조회 화면', () => {
     ).toHaveLength(0)
   })
 
+  it('잘못된 컬렉션 ID는 상세를 조회하지 않고 저장 목록으로 이력을 교체한다', async () => {
+    vi.mocked(getCollections).mockResolvedValue({
+      collections: [],
+      totalCount: 0,
+      hasNext: false,
+    })
+    const { router } = setup('/saved/collections/not-an-id')
+
+    expect(
+      await screen.findByRole('list', { name: '저장 컬렉션' }),
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe('/saved')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(getCollection).not.toHaveBeenCalled()
+    expect(getSavedRestaurants).not.toHaveBeenCalled()
+  })
+
   it('상세 직접 진입 중 목록으로 보내지 않고 서버 ID·정렬·분류를 사용한다', async () => {
     let finish!: (value: Awaited<ReturnType<typeof getCollection>>) => void
     vi.mocked(getCollection).mockReturnValue(
@@ -186,6 +230,60 @@ describe('컬렉션 서버 조회 화면', () => {
     expect(router.state.location.pathname).toContain('/55')
     expect(getCollections).not.toHaveBeenCalled()
     expect(actions).not.toHaveBeenCalled()
+  })
+
+  it('서버 응답에 없는 저장 수·공개 여부·평점은 화면에 만들지 않는다', async () => {
+    vi.mocked(getCollections).mockResolvedValue({
+      collections: [{ collectionId: 8, name: '여행' }],
+      hasNext: false,
+    })
+    vi.mocked(getCollection).mockResolvedValue({
+      collectionId: 8,
+      name: '여행',
+    })
+    vi.mocked(getSavedRestaurants).mockResolvedValue({
+      content: [{ restaurantId: 55, name: '스시', area: '도쿄' }],
+      hasNext: false,
+    })
+    const { user, router } = setup()
+    const collection = await screen.findByRole('button', {
+      name: '여행 컬렉션 열기',
+    })
+    expect(
+      within(collection).queryByText(/^(공개|비공개|0)$/),
+    ).not.toBeInTheDocument()
+    await user.click(collection)
+    const restaurant = await screen.findByRole('button', { name: '스시 도쿄' })
+    expect(within(restaurant).queryByText('0.0')).not.toBeInTheDocument()
+    await user.click(restaurant)
+    expect(router.state.location.pathname).toBe('/restaurants/55')
+  })
+
+  it('키보드로 선택한 정렬을 API 요청에 반영하고 필터를 바꿔도 유지한다', async () => {
+    vi.mocked(getCollection).mockResolvedValue({
+      collectionId: 8,
+      name: '여행',
+    })
+    vi.mocked(getSavedRestaurants).mockResolvedValue({
+      content: [],
+      hasNext: false,
+    })
+    const { user } = setup('/saved/collections/8')
+    const sort = await screen.findByRole('button', { name: '정렬 선택' })
+    await user.click(sort)
+    await user.keyboard('{End}{Enter}')
+    expect(sort).toHaveFocus()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '분류 선택' }))
+    await user.click(screen.getByRole('menuitemradio', { name: '카페' }))
+    await waitFor(() =>
+      expect(getSavedRestaurants).toHaveBeenLastCalledWith(
+        8,
+        { sort: 'review', placeType: 'cafe', size: 20 },
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(screen.getByText('리뷰순')).toBeVisible()
   })
 
   it('분류 변경 시 이전 식당을 새 필터 결과로 표시하지 않는다', async () => {

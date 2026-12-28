@@ -16,7 +16,7 @@ import {
   submitReview,
   useSubmitReviewMutation,
 } from '@/pages/reviewNew/mutations/useSubmitReviewMutation'
-import { reviewNewQueryKeys } from '@/pages/reviewNew/queries/reviewNewQueryKeys'
+import { reviewContextQueryKeys } from '@/features/review/queries/reviewContextQueryKeys'
 
 const { createReviewMock, uploadReviewImagesMock } = vi.hoisted(() => ({
   createReviewMock: vi.fn(),
@@ -201,7 +201,7 @@ describe('useSubmitReviewMutation', () => {
     )
 
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: reviewNewQueryKeys.context(23),
+      queryKey: reviewContextQueryKeys.context(23),
       refetchType: 'none',
     })
     expect(invalidateQueries).toHaveBeenCalledWith({

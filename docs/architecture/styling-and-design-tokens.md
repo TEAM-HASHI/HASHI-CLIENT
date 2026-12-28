@@ -98,7 +98,11 @@ App entry CSS example:
 @import '@hashi/hds-tokens/styles.css';
 ```
 
-서비스 폰트 파일은 아직 저장소에 없습니다. Pretendard 파일을 self-hosting하기 전까지는 설치된 환경에서는 Pretendard를 사용하고, 그 외 환경에서는 system font stack으로 fallback합니다.
+`apps/client`는 버전을 고정한 Pretendard 공식 패키지의 가변 WOFF2 동적 서브셋을 Vite로 자체 호스팅합니다. 브라우저는 현재 화면의 문자 범위에 필요한 파일만 요청합니다. 공식 서브셋에서 빠진 확장 문자와 기호에는 같은 버전의 원본을 대체 글꼴로 사용합니다. 버전을 갱신할 때는 원본과 서브셋의 문자 범위를 대조하고, 일반 화면에서 원본 전체가 요청되지 않는지 확인합니다. 서비스 워커는 폰트를 사전 캐시하지 않고, 요청에 성공한 같은 출처의 폰트만 제한된 런타임 캐시에 보관합니다. 다운로드 전이나 요청 실패 시에는 기존 시스템 글꼴로 대체됩니다. 웹용 라이선스는 `/licenses/pretendard.txt`에 둡니다.
+
+iOS RN은 공식 `PretendardVariable.woff2`를, Android RN은 WOFF2를 지원하지 않아 같은 버전의 공식 `PretendardVariable.ttf`를 Expo 빌드에서 등록합니다. `AppText`는 동일한 패밀리와 HDS 스타일을 사용하고 `fontWeight`로 굵기를 선택합니다. Android는 현재 쓰는 400과 600을 한 TTF에서 등록합니다. Android 10 미만에서는 가변 굵기가 정확한 인스턴스 대신 합성되어 표시될 수 있습니다. 폰트 버전을 갱신할 때는 웹 패키지와 두 네이티브 에셋을 같이 교체하고 각 플랫폼의 새 빌드에서 확인합니다.
+
+iOS 앱은 같은 출처의 최상위 WebView에 시스템 글자 배율(최소 1)을 전달합니다. 배율이 바뀌면 스와이프 미리보기 이미지만 무효화하고, 페이지를 새로고침하지 않습니다. HDS 타이포그래피와 본문 글자를 확대하며, 달력처럼 글자가 잘리는 일부 컨트롤만 크기를 조정합니다. 루트 `rem`과 아이콘 크기는 바꾸지 않으며 일반 브라우저와 Android에는 배율을 전달하지 않습니다.
 
 Tailwind CSS가 app 밖의 workspace package class를 생성해야 할 때는 app entry CSS에서 해당 package source를 `@source`로 명시합니다.
 `@hashi/hds-ui` 컴포넌트가 token utility를 내부 class로 사용하기 시작하면 `apps/client`는 `packages/hds-ui/src`를 source로 포함합니다.
@@ -120,7 +124,7 @@ Tailwind CSS가 app 밖의 workspace package class를 생성해야 할 때는 ap
 ## Font And Asset Rule
 
 - 외부 CDN font를 기본으로 추가하지 않습니다.
-- 기본은 system font stack을 사용합니다.
+- 별도 서비스 폰트를 제공하지 않는 앱은 system font stack을 사용합니다.
 - 서비스 폰트가 확정되면 외부 CDN 대신 self-hosted `woff2` 방식으로 관리합니다.
 - font asset이 필요하면 라이선스, 파일 용량, 캐싱 전략을 확인합니다.
 - font asset이 필요하면 먼저 app 로컬 asset으로 시작하고, 여러 app/package에서 공유해야 할 때 token package 또는 별도 asset package로 승격합니다.

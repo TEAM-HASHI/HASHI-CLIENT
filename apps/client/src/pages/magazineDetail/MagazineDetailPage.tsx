@@ -27,6 +27,11 @@ import { LoadingScreen } from '@/shared/components/loadingScreen'
 import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
 import { getPageScrollY, scrollPageTo } from '@/shared/utils/pageScroll'
+import {
+  goBackOr,
+  hasInAppBackEntry,
+  useNativeBack,
+} from '@/shared/navigation/nativeNavigation'
 
 let restaurantReturnScroll: { key: string; top: number } | undefined
 
@@ -93,14 +98,8 @@ const MagazineDetailContent = ({
     like.toggle()
   }
 
-  const handleBackClick = () => {
-    if (location.key !== 'default') {
-      navigate(-1)
-      return
-    }
-
-    navigate(ROUTES.magazines)
-  }
+  const handleBackClick = () => goBackOr(navigate, ROUTES.magazines)
+  useNativeBack(handleBackClick, !hasInAppBackEntry())
 
   const notFound =
     !isValidId ||
@@ -142,13 +141,21 @@ const MagazineDetailContent = ({
         </div>
       </PageFixedArea>
 
-      <div className="pt-18.75">
+      <div className="app-mobile-fixed-header-content">
         <MagazineArticle
           isLiked={query.data.liked}
           likeCount={magazine.likeCount}
-          isLikePending={like.isPending}
+          isLikePending={
+            like.isPending ||
+            (query.data.likeStateUnavailable === true && query.isFetching)
+          }
           magazine={magazine}
           onLikeToggle={handleLikeToggle}
+          onRetryLikeState={
+            query.data.likeStateUnavailable
+              ? () => void query.refetch()
+              : undefined
+          }
         />
 
         <MagazineRestaurantSection
@@ -159,6 +166,7 @@ const MagazineDetailContent = ({
         />
       </div>
       <AuthGateBottomSheet
+        appleRedirectTo={location.pathname}
         open={isAuthGateOpen}
         onOpenChange={setIsAuthGateOpen}
         onKakaoPress={() => startKakaoOAuth(location.pathname)}

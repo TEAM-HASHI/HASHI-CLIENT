@@ -18,7 +18,7 @@ const ProfileEditForm = (profile: MyInfo) => {
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <h1 className="sr-only">내 정보 수정</h1>
+      <h1 className="sr-only">프로필 수정</h1>
       <PageFixedArea>
         <div className="app-mobile-fixed-top z-fixed bg-white">
           <Header
@@ -32,13 +32,13 @@ const ProfileEditForm = (profile: MyInfo) => {
                 <BackIcon className="size-6" />
               </IconButton>
             }
-            title="내 정보 수정"
+            title="프로필 수정"
           />
         </div>
       </PageFixedArea>
 
       <form
-        className="px-5 pt-[75px]"
+        className="app-mobile-fixed-header-content px-5"
         id={PROFILE_EDIT_FORM_ID}
         onSubmit={handleSubmit}
       >
@@ -60,7 +60,7 @@ const ProfileEditForm = (profile: MyInfo) => {
       <ProfileFormBottomBar
         disabled={!canSubmit}
         formId={PROFILE_EDIT_FORM_ID}
-        label="저장"
+        label="완료"
         loading={isSubmitting}
       />
     </div>
@@ -75,14 +75,5 @@ export const ProfileEditPage = () => {
     return <LoadingScreen />
   }
 
-  return (
-    <ProfileEditForm
-      nickname={myInfoQuery.data.nickname}
-      englishName={myInfoQuery.data.englishName}
-      birthDate={myInfoQuery.data.birthDate}
-      phoneNumber={myInfoQuery.data.phoneNumber}
-      email={myInfoQuery.data.email}
-      profileImageUrl={myInfoQuery.data.profileImageUrl}
-    />
-  )
+  return <ProfileEditForm {...myInfoQuery.data} />
 }

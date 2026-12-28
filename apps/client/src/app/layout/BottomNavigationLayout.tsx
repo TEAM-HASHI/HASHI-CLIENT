@@ -6,23 +6,34 @@ import {
   SaveIcon,
 } from '@hashi/hds-icons'
 import { BottomNavigation, type BottomNavigationItem } from '@hashi/hds-ui'
+import {
+  isTabId,
+  TAB_IDS,
+  TAB_LABELS,
+  type TabId,
+} from '@hashi/mobile-webview-protocol/chrome'
+import { type ReactNode, useMemo } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
 import { isCollectionMapState } from '@/features/collection/utils/collectionMapState'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { useNativeChromeSlot } from '@/shared/navigation/useNativeChromeSlot'
 
-const bottomNavigationItems = [
-  { value: 'home', label: '홈', icon: <HomeIcon /> },
-  { value: 'save', label: '저장', icon: <SaveIcon /> },
-  { value: 'map', label: '지도', icon: <MapIcon /> },
-  {
-    value: 'myReservations',
-    label: '내 예약',
-    icon: <MyReservationIcon />,
-  },
-  { value: 'mypage', label: '마이', icon: <MyIcon /> },
-] satisfies BottomNavigationItem[]
+const tabIcons = {
+  home: <HomeIcon />,
+  save: <SaveIcon />,
+  map: <MapIcon />,
+  myReservations: <MyReservationIcon />,
+  mypage: <MyIcon />,
+}
+const bottomNavigationItems = TAB_IDS.map(
+  (value): BottomNavigationItem => ({
+    value,
+    label: TAB_LABELS[value],
+    icon: tabIcons[value],
+  }),
+)
 
 const bottomNavigationPath = {
   home: ROUTES.home,
@@ -31,8 +42,6 @@ const bottomNavigationPath = {
   myReservations: ROUTES.myReservations,
   mypage: ROUTES.mypage,
 } as const
-
-type BottomNavigationValue = (typeof bottomNavigationItems)[number]['value']
 
 type LoginRequiredLocationState = {
   from?: {
@@ -43,13 +52,16 @@ type LoginRequiredLocationState = {
 const getBottomNavigationValue = (
   pathname: string,
   fallbackPathname?: string,
-): BottomNavigationValue | undefined => {
+): TabId | undefined => {
   const targetPathname =
     pathname === ROUTES.loginRequired && fallbackPathname
       ? fallbackPathname
       : pathname
 
-  if (targetPathname === ROUTES.myReservations) {
+  if (
+    targetPathname === ROUTES.myReservations ||
+    matchPath(ROUTES.reservationAlternatives, targetPathname)
+  ) {
     return 'myReservations'
   }
 
@@ -66,7 +78,6 @@ const getBottomNavigationValue = (
 
   if (
     targetPathname === ROUTES.mypage ||
-    matchPath({ path: ROUTES.notices, end: false }, targetPathname) ||
     matchPath({ path: ROUTES.terms, end: false }, targetPathname)
   ) {
     return 'mypage'
@@ -79,7 +90,11 @@ const getBottomNavigationValue = (
   return undefined
 }
 
-export const BottomNavigationLayout = () => {
+export const BottomNavigationLayout = ({
+  children,
+}: {
+  children?: ReactNode
+}) => {
   const location = useLocation()
   const navigate = useNavigate()
   const loginRequiredState = location.state as LoginRequiredLocationState | null
@@ -89,42 +104,55 @@ export const BottomNavigationLayout = () => {
       : null
   const navigationPath =
     collectionMap && collectionMap.origin !== 'map'
-      ? collectionMap.origin === 'mypage'
-        ? ROUTES.mypageSaved
-        : ROUTES.saved
+      ? ROUTES.saved
       : location.pathname
+  const selected = getBottomNavigationValue(
+    navigationPath,
+    loginRequiredState?.from?.pathname,
+  )
+  const selectTab = (value: string) => {
+    if (!isTabId(value)) return
+    if (
+      value !== selected ||
+      (value === 'myReservations' &&
+        location.pathname !== ROUTES.myReservations)
+    )
+      navigate(bottomNavigationPath[value])
+    else if (location.pathname === ROUTES.map)
+      navigate(ROUTES.map, { replace: true, state: { resetMap: true } })
+  }
+  const tabs = useMemo(
+    () => ({ kind: 'tabs' as const, selected: selected ?? null }),
+    [selected],
+  )
+  const { ref: tabsRef, replaced } = useNativeChromeSlot<HTMLElement>(
+    tabs,
+    selectTab,
+  )
 
   return (
     <>
       <div className="app-mobile-bottom-nav-layout">
-        <Outlet />
+        {children ?? <Outlet />}
       </div>
       <PageFixedArea>
         <BottomNavigation
+          ref={tabsRef}
+          data-back-preview-bar=""
+          style={replaced ? { visibility: 'hidden' } : undefined}
           onClick={(event) => {
             if (
-              location.pathname === ROUTES.map &&
+              selected &&
               event.target instanceof Element &&
               event.target.closest('button[aria-current="page"]')
             ) {
-              navigate(ROUTES.map, { replace: true, state: { resetMap: true } })
+              selectTab(selected)
             }
           }}
-          className="app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[max(20px,var(--safe-area-bottom,0px))]"
+          className="app-mobile-fixed-bottom h-[var(--app-mobile-bottom-nav-height)] pb-[var(--app-mobile-bottom-nav-inset)]"
           items={bottomNavigationItems}
-          onValueChange={(value) => {
-            if (value in bottomNavigationPath) {
-              navigate(
-                bottomNavigationPath[
-                  value as keyof typeof bottomNavigationPath
-                ],
-              )
-            }
-          }}
-          value={getBottomNavigationValue(
-            navigationPath,
-            loginRequiredState?.from?.pathname,
-          )}
+          onValueChange={selectTab}
+          value={selected}
         />
       </PageFixedArea>
     </>

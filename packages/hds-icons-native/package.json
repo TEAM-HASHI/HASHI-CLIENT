@@ -1,0 +1,26 @@
+{
+  "name": "@hashi/hds-icons-native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint . --config ../../eslint.config.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@hashi/tsconfig": "workspace:*",
+    "@types/react": "~19.3.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-svg": "15.16.0",
+    "typescript": "catalog:"
+  }
+}

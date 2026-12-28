@@ -61,6 +61,7 @@ const meta = {
     timeSlots: { control: 'object' },
     selectedTime: { control: 'select', options: [undefined, ...TIME_SLOTS] },
     disabled: { control: 'boolean' },
+    disabledTimeSlots: { control: 'object' },
     onTimeSelect: { control: false },
     className: { control: false },
   },
@@ -75,6 +76,9 @@ export const Selected: Story = { args: { selectedTime: '11:00' } }
 export const Disabled: Story = { args: { disabled: true } }
 export const DisabledWithSelection: Story = {
   args: { disabled: true, selectedTime: '11:00' },
+}
+export const DisabledTimeSlots: Story = {
+  args: { disabledTimeSlots: ['11:30', '12:00'], selectedTime: '12:00' },
 }
 export const Interactive: Story = { render: InteractivePicker }
 export const NarrowContainer: Story = {

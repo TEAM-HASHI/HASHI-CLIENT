@@ -1,6 +1,7 @@
 import type { Options } from 'ky'
 
 import { requestTokenReissue } from '@/shared/api/requestTokenReissue'
+import { isHashiApp } from '@/shared/auth/appAuthChannel'
 import {
   clearAuthSession,
   getAccessToken,
@@ -13,11 +14,13 @@ import {
   checkIsAuthRequiredError,
 } from '@/shared/api/apiError'
 import { getApiAccessToken } from '@/shared/api/accessToken'
-import { apiClient } from '@/shared/api/apiClient'
+import { requestApiJson } from '@/shared/api/requestApiJson'
 import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import type { SuccessResponse } from '@/shared/api/types'
 
 const normalizePath = (path: string) => path.replace(/^\/+/, '')
+
+type RequestOptions = Options & { skipTokenReissue?: boolean }
 
 let pendingTokenReissue:
   | { sessionVersion: number; promise: Promise<string> }
@@ -80,22 +83,12 @@ const getRequestOptions = (
   }
 }
 
-const parseResponseBody = async (httpResponse: Response): Promise<unknown> => {
-  try {
-    return await httpResponse.json()
-  } catch (cause) {
-    if (!httpResponse.ok) {
-      throw new HttpStatusError(httpResponse.status, { cause })
-    }
-
-    throw new Error('Invalid API response', { cause })
-  }
-}
-
 const isAuthPath = (path: string) => path.startsWith('api/v1/auth/')
 
 const shouldTryTokenReissue = (path: string, cause: unknown) =>
-  checkIsAuthRequiredError(cause) && !isAuthPath(path)
+  checkIsAuthRequiredError(cause) &&
+  !isAuthPath(path) &&
+  (!isHashiApp() || Boolean(getAccessToken()))
 
 const reissueAccessToken = async () => {
   const sessionVersion = getAuthSessionVersion()
@@ -125,12 +118,10 @@ const requestSuccessResponseOnce = async <TData>(
   normalizedPath: string,
   options?: Options,
 ): Promise<SuccessResponse<TData>> => {
-  const httpResponse = await apiClient(
+  const { httpResponse, body: response } = await requestApiJson(
     normalizedPath,
     getRequestOptions(normalizedPath, options),
   )
-  const response = await parseResponseBody(httpResponse)
-
   if (isErrorResponse(response)) {
     throw new ApiError(response, httpResponse.status)
   }
@@ -146,46 +137,79 @@ const requestSuccessResponseOnce = async <TData>(
   return response
 }
 
+const refreshForSession = async (
+  sessionVersion: number,
+  originalError?: unknown,
+) => {
+  try {
+    await reissueAccessToken()
+  } catch (error) {
+    if (getAuthSessionVersion() !== sessionVersion) throw originalError ?? error
+    if (checkIsAuthRequiredError(error)) {
+      clearAuthSession('expired')
+      throw originalError ?? error
+    }
+    throw error
+  }
+}
+
 export const requestSuccessResponse = async <TData>(
   path: string,
-  options?: Options,
+  options?: RequestOptions,
 ): Promise<SuccessResponse<TData>> => {
   const normalizedPath = normalizePath(path)
+  const { skipTokenReissue, ...rest } = options ?? {}
+  const httpOptions = options ? rest : undefined
   const sessionVersion = getAuthSessionVersion()
 
   try {
-    return await requestSuccessResponseOnce<TData>(normalizedPath, options)
+    return await requestSuccessResponseOnce<TData>(normalizedPath, httpOptions)
   } catch (cause) {
     if (
+      skipTokenReissue ||
       getAuthSessionVersion() !== sessionVersion ||
       !shouldTryTokenReissue(normalizedPath, cause)
     ) {
       throw cause
     }
 
-    try {
-      await reissueAccessToken()
-    } catch (reissueCause) {
-      if (checkIsAuthRequiredError(reissueCause)) {
-        if (getAuthSessionVersion() === sessionVersion) {
-          clearAuthSession('expired')
-        }
-        throw cause
-      }
-      if (getAuthSessionVersion() !== sessionVersion) throw cause
-      throw reissueCause
-    }
-
+    await refreshForSession(sessionVersion, cause)
     if (getAuthSessionVersion() !== sessionVersion) throw cause
-    return requestSuccessResponseOnce<TData>(normalizedPath, options)
+    return requestSuccessResponseOnce<TData>(normalizedPath, httpOptions)
+  }
+}
+
+// Viewer-specific public endpoints return guest data instead of 401 for expired JWTs.
+const expiresSoon = (token: string) => {
+  const payload = token.split('.')[1]
+  if (!payload) return false
+  try {
+    const { exp } = JSON.parse(
+      atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
+    )
+    return typeof exp === 'number' && exp * 1000 <= Date.now() + 30_000
+  } catch {
+    return false
+  }
+}
+
+export const refreshExpiringAccessToken = async () => {
+  const token = getAccessToken()
+  if (!token || !expiresSoon(token)) return
+
+  const sessionVersion = getAuthSessionVersion()
+  await refreshForSession(sessionVersion)
+  if (getAuthSessionVersion() !== sessionVersion) {
+    throw new Error('Auth session ended during token reissue')
   }
 }
 
 export const request = async <TData>(
   path: string,
-  options?: Options,
+  options?: RequestOptions & { refreshExpiringToken?: boolean },
 ): Promise<TData | null> => {
-  const response = await requestSuccessResponse<TData>(path, options)
-
-  return response.data
+  if (!options) return (await requestSuccessResponse<TData>(path)).data
+  const { refreshExpiringToken, ...httpOptions } = options
+  if (refreshExpiringToken) await refreshExpiringAccessToken()
+  return (await requestSuccessResponse<TData>(path, httpOptions)).data
 }

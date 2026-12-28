@@ -4,8 +4,8 @@ export const getPageScrollElement = () =>
 export const getPageScrollTarget = (): HTMLElement | Window =>
   getPageScrollElement() ?? window
 
-export const getPageScrollY = () =>
-  getPageScrollElement()?.scrollTop ?? window.scrollY
+export const getPageScrollY = (target = getPageScrollTarget()) =>
+  target instanceof HTMLElement ? target.scrollTop : window.scrollY
 
 export const scrollPageTo = (options: ScrollToOptions) =>
   getPageScrollTarget().scrollTo(options)

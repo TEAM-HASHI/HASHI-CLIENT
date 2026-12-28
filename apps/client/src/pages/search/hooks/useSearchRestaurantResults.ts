@@ -33,6 +33,7 @@ export const useSearchRestaurantResults = (
   }
 
   return {
+    isRestoring,
     loadMoreRef,
     query,
     restaurants: mapSearchRestaurantPages(query.data?.pages),

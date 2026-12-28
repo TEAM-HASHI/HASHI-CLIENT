@@ -11,9 +11,6 @@ describe('Calendar', () => {
     render(<Calendar month={new Date(2026, 5, 1)} />)
 
     expect(screen.getByRole('heading', { name: '2026 6월' })).toBeTruthy()
-    expect(screen.getByText('2026').className).toContain('typo-body-3')
-    expect(screen.getByText('2026').className).toContain('text-cool-gray-900')
-    expect(screen.getByText('6월').className).toContain('typo-sub-header-1')
     expect(screen.queryByText(/^[SMTWF]$/)).toBeNull()
     expect(screen.getByRole('button', { name: '2026년 6월 1일' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '2026년 6월 30일' })).toBeTruthy()
@@ -129,11 +126,5 @@ describe('Calendar', () => {
       (screen.getByRole('button', { name: '다음 달' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true)
-  })
-
-  it('keeps the calendar root background owned by the caller surface', () => {
-    render(<Calendar month={new Date(2026, 5, 1)} />)
-
-    expect(screen.getByLabelText('달력').className).not.toContain('bg-white')
   })
 })

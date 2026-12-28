@@ -10,7 +10,7 @@ import {
   createReview,
   type CreateReviewBody,
 } from '@/pages/reviewNew/api/createReview'
-import { reviewNewQueryKeys } from '@/pages/reviewNew/queries/reviewNewQueryKeys'
+import { reviewContextQueryKeys } from '@/features/review/queries/reviewContextQueryKeys'
 
 export interface SubmitReviewVariables extends Omit<
   CreateReviewBody,
@@ -47,7 +47,7 @@ export const useSubmitReviewMutation = () => {
       const invalidateTasks = [
         queryClient.invalidateQueries({ queryKey: pointQueryKeys.myBalance() }),
         queryClient.invalidateQueries({
-          queryKey: reviewNewQueryKeys.context(variables.reservationId),
+          queryKey: reviewContextQueryKeys.context(variables.reservationId),
           refetchType: 'none',
         }),
         queryClient.invalidateQueries({ queryKey: myReviewQueryKeys.count() }),

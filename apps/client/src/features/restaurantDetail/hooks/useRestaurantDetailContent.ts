@@ -1,3 +1,4 @@
+import { useAuthStatus } from '@/shared/hooks/useAuthStatus'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { showToast } from '@hashi/hds-ui'
@@ -6,6 +7,7 @@ import {
   removeRecentRestaurants,
 } from '@/features/recentRestaurants/recentRestaurants'
 import { checkIsNotFoundError } from '@/shared/api'
+import { useAuthSessionVersion } from '@/shared/hooks/useAuthSessionVersion'
 
 import type { RestaurantSummary } from '@/features/restaurantDetail/api/getRestaurantSummary'
 import { useRestaurantDetailListQueries } from '@/features/restaurantDetail/hooks/useRestaurantDetailListQueries'
@@ -24,6 +26,8 @@ import { createRestaurantDetailViewModel } from '@/features/restaurantDetail/uti
 interface UseRestaurantDetailContentParams {
   enabled?: boolean
   initialTab?: RestaurantDetailTab
+  preserveInitialTabPages?: boolean
+  initialMenuPageCount?: number
   menuPageSize: number
   restaurantId: number
   summary: RestaurantSummary | undefined
@@ -32,6 +36,8 @@ interface UseRestaurantDetailContentParams {
 export const useRestaurantDetailContent = ({
   enabled = true,
   initialTab,
+  preserveInitialTabPages = false,
+  initialMenuPageCount,
   menuPageSize,
   restaurantId,
   summary,
@@ -39,16 +45,13 @@ export const useRestaurantDetailContent = ({
   const [activeTab, setActiveTab] = useState<RestaurantDetailTab>(
     initialTab ?? 'info',
   )
+  const [menuReturnPageCount, setMenuReturnPageCount] =
+    useState(initialMenuPageCount)
   const [selectedReviewSort, setSelectedReviewSort] =
     useState<ReviewSortValue>('latest')
-  const [isReviewImageViewerOpen, setIsReviewImageViewerOpen] = useState(false)
-  const [reviewImageViewerImageUrls, setReviewImageViewerImageUrls] = useState<
-    string[]
-  >([])
-  const [reviewImageViewerInitialIndex, setReviewImageViewerInitialIndex] =
-    useState(0)
   const [isReviewUnavailableModalOpen, setIsReviewUnavailableModalOpen] =
     useState(false)
+  const sessionVersion = useAuthSessionVersion()
   const client = useQueryClient()
   const sortRequest = useRef(0)
   const [isSortPending, setIsSortPending] = useState(false)
@@ -68,18 +71,20 @@ export const useRestaurantDetailContent = ({
                 restaurantId,
                 REVIEW_PAGE_SIZE,
                 'latest',
+                sessionVersion,
               )
             : undefined
       if (queryKey && client.getQueryData(queryKey)) {
         void client.resetQueries({ queryKey, exact: true })
       }
     },
-    [client, restaurantId, menuPageSize],
+    [client, restaurantId, menuPageSize, sessionVersion],
   )
 
   useEffect(() => {
-    if (enabled && initialTab) resetTabList(initialTab)
-  }, [enabled, initialTab, resetTabList])
+    if (enabled && initialTab && !preserveInitialTabPages)
+      resetTabList(initialTab)
+  }, [enabled, initialTab, preserveInitialTabPages, resetTabList])
 
   const storeInformationQuery = useQuery({
     ...restaurantStoreInformationQueryOptions(restaurantId),
@@ -89,14 +94,16 @@ export const useRestaurantDetailContent = ({
     activeTab,
     enabled,
     menuPageSize,
+    menuReturnPageCount,
     restaurantId,
     selectedReviewSort,
   })
 
   const storeInformation = storeInformationQuery.data
+  const { isAuthenticated } = useAuthStatus()
   const recordedId = useRef<number | null>(null)
   useEffect(() => {
-    if (checkIsNotFoundError(storeInformationQuery.error)) {
+    if (!isAuthenticated && checkIsNotFoundError(storeInformationQuery.error)) {
       removeRecentRestaurants([restaurantId])
       return
     }
@@ -108,11 +115,13 @@ export const useRestaurantDetailContent = ({
       !infiniteLists.isMenuListPending &&
       recordedId.current !== restaurantId
     ) {
-      saveRecentRestaurant({ id: restaurantId, name: summary.name })
+      if (!isAuthenticated)
+        saveRecentRestaurant({ id: restaurantId, name: summary.name })
       recordedId.current = restaurantId
     }
   }, [
     enabled,
+    isAuthenticated,
     summary,
     storeInformation,
     storeInformationQuery.error,
@@ -132,29 +141,18 @@ export const useRestaurantDetailContent = ({
         })
       : null
 
-  const handlePressReviewImage = (reviewId: string, imageIndex: number) => {
-    const selectedReview = restaurant?.reviews.find(
-      (review) => review.id === reviewId,
-    )
-
-    setReviewImageViewerImageUrls(selectedReview?.images ?? [])
-    setReviewImageViewerInitialIndex(imageIndex)
-    setIsReviewImageViewerOpen(true)
-  }
-
   const resetDetailState = (tab: RestaurantDetailTab = 'info') => {
+    setMenuReturnPageCount(undefined)
     sortRequest.current += 1
     setIsSortPending(false)
     setActiveTab(tab)
     setSelectedReviewSort('latest')
-    setIsReviewImageViewerOpen(false)
-    setReviewImageViewerImageUrls([])
-    setReviewImageViewerInitialIndex(0)
     setIsReviewUnavailableModalOpen(false)
   }
 
   const handleTabChange = (tab: RestaurantDetailTab) => {
     if (tab === activeTab) return
+    setMenuReturnPageCount(undefined)
     sortRequest.current += 1
     setIsSortPending(false)
     resetTabList(tab)
@@ -174,6 +172,7 @@ export const useRestaurantDetailContent = ({
           restaurantId,
           size: REVIEW_PAGE_SIZE,
           sort,
+          sessionVersion,
         }),
         staleTime: 0,
         pages: 1,
@@ -196,24 +195,22 @@ export const useRestaurantDetailContent = ({
     isMenuListError: infiniteLists.isMenuListError,
     isMenuListLoading: infiniteLists.isMenuListPending,
     isMenuNextPageError: infiniteLists.isMenuNextPageError,
+    isRestoringMenuPages: infiniteLists.isRestoringMenuPages,
+    menuPageCount: infiniteLists.menuPageCount,
     isReviewNextPageError: infiniteLists.isReviewNextPageError,
-    isReviewImageViewerOpen,
     isReviewListError: infiniteLists.isReviewListError,
     isReviewListLoading: infiniteLists.isReviewListLoading || isSortPending,
     isReviewUnavailableModalOpen,
     menuLoadMoreRef: infiniteLists.menuLoadMoreRef,
-    onCloseReviewImageViewer: () => setIsReviewImageViewerOpen(false),
     onCloseReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(false),
     onOpenReviewUnavailableModal: () => setIsReviewUnavailableModalOpen(true),
-    onPressReviewImage: handlePressReviewImage,
     onRetryMenuList: infiniteLists.onRetryMenuList,
     onRetryReviewList: infiniteLists.onRetryReviewList,
     onSelectReviewSort: handleSelectReviewSort,
     onTabChange: handleTabChange,
     resetDetailState,
     restaurant,
-    reviewImageViewerImageUrls,
-    reviewImageViewerInitialIndex,
+    seoMenus: restaurant?.menus.slice(0, menuPageSize) ?? [],
     reviewLoadMoreRef: infiniteLists.reviewLoadMoreRef,
     selectedReviewSort,
   }

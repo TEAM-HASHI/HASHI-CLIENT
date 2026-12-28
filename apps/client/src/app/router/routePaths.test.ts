@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getNoticeDetailPath,
+  getReservationAlternativesPath,
   getReservationCompletePath,
   getReservationDetailPath,
+  getReservationPaymentInfoPath,
   getRestaurantDetailPath,
   getCollectionDetailPath,
   getCollectionEditPath,
@@ -56,6 +58,18 @@ describe('routePaths', () => {
   it('creates an encoded reservation complete path from a raw id', () => {
     expect(getReservationCompletePath('reservation/31')).toBe(
       '/reservations/reservation%2F31/complete',
+    )
+  })
+
+  it('creates an encoded reservation payment info path from a raw id', () => {
+    expect(getReservationPaymentInfoPath('reservation/31')).toBe(
+      '/reservations/reservation%2F31/payment',
+    )
+  })
+
+  it('creates a reservation alternatives path from a raw id', () => {
+    expect(getReservationAlternativesPath('31')).toBe(
+      '/reservations/31/alternatives',
     )
   })
 

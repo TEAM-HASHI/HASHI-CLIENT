@@ -36,7 +36,7 @@ HASHI 앱의 데이터 레이어는 앱 내부에서 먼저 조립하고, 실제
 
 ## Lighthouse CI Runtime
 
-Lighthouse는 별도 로컬 build가 아니라 PR의 Vercel Preview 배포 URL을 측정합니다. Client runtime API 주소는 GitHub Actions Variable이 아니라 Vercel Preview Environment의 `VITE_API_BASE_URL`에서 build 시 주입됩니다.
+일반 GitHub Actions CI의 Build job은 repository variable `VITE_API_BASE_URL`을 `pnpm build`에 주입해 build-time SEO 수집을 실행합니다. Lighthouse는 별도 로컬 build가 아니라 PR의 Vercel Preview 배포 URL을 측정합니다. 이 Preview build의 Client runtime 및 build-time SEO API 주소는 GitHub Actions Variable이 아니라 Vercel Preview Environment의 `VITE_API_BASE_URL`에서 주입됩니다.
 
 - Preview에는 production이 아닌 개발 또는 staging API의 HTTP(S) 절대 URL을 등록합니다.
 - API 서버 CORS allowlist는 HASHI Client의 Vercel Preview origin을 허용해야 합니다.
@@ -44,6 +44,24 @@ Lighthouse는 별도 로컬 build가 아니라 PR의 Vercel Preview 배포 URL�
 - Preview URL 불일치, runtime error, 브라우저 CORS 오류, 필수 API 누락·non-2xx는 측정 신뢰성 오류로 workflow를 실패시킵니다.
 - Lighthouse category 점수 미달은 API 연결 실패와 구분해 warning으로만 기록합니다.
 - Vercel Preview의 자동 `X-Robots-Tag: noindex`가 SEO 점수에 포함되므로 이 결과를 production SEO 색인 가능 여부의 최종 검증으로 사용하지 않습니다.
+
+## Build-time SEO API Boundary
+
+`apps/client/seo`는 production build에서만 실행되는 공개 조회 API 경계입니다. 브라우저 runtime의 `ky`, TanStack Query cache, 인증 상태를 사용하지 않고 native `fetch`와 generated OpenAPI component type으로 식당·메뉴·매거진 inventory를 수집합니다.
+
+전체 색인 정책, 정적 HTML 생성과 browser head 동기화 설계는 `docs/architecture/seo.md`를 따릅니다.
+
+- `VITE_API_BASE_URL`만 사용하며 인증 credential이나 사용자 데이터를 요청하지 않습니다.
+- 기존 `{ success, data, code, message }` 응답 봉투를 검증하고 `data`가 없는 성공 응답도 build 오류로 처리합니다.
+- 응답 봉투를 통과한 뒤에도 endpoint별 목록 배열, `hasNext` boolean과 cursor 타입을 runtime에서 검증합니다. malformed success payload를 빈 마지막 페이지로 간주하지 않습니다.
+- network, timeout, HTTP 5xx만 최초 요청 포함 최대 3회 시도하며 500ms, 1,000ms 간격으로 재시도합니다.
+- HTTP 4xx와 malformed 응답은 재시도하지 않습니다.
+- cursor는 끝까지 순차 순회하고 반복 cursor 또는 `hasNext: true`인데 `nextCursor`가 없는 응답은 build 오류로 처리합니다.
+- 식당 상세 수집은 최대 4개 restaurant job만 동시에 실행합니다.
+- query key, mutation, runtime cache synchronization을 만들지 않습니다. 기존 페이지 query의 ownership과 동작은 그대로 유지합니다.
+- 홈·매거진 SEO 링크는 browser와 build 모두 현재 UI와 같은 `/magazines/{id}` 내부 상세 URL을 사용합니다. 외부 Instagram 주소를 SEO 탐색 링크로 직렬화하지 않습니다.
+
+수집한 데이터는 정적 HTML, `sitemap.xml`, `robots.txt` 생성에만 사용하며 응답 봉투 전체를 산출물이나 로그에 직렬화하지 않습니다.
 
 ## Provider Boundary
 
@@ -74,6 +92,7 @@ apps/admin/src/shared/api/
 - client access token은 `apps/client/src/shared/auth/authSession.ts`의 메모리 상태에서 조회하고, 로컬 개발의 일반 API 요청에서만 `VITE_DEV_USER_ACCESS_TOKEN`을 fallback으로 사용할 수 있습니다. 인증 endpoint와 앱 시작 시 세션 복원에는 개발용 토큰을 사용하지 않습니다.
 - `requestTokenReissue`는 공통 request의 인증 복구에 필요한 기반 endpoint로 `apps/client/src/shared/api`가 소유합니다.
 - 공통 request는 인증 필요 오류에서 token 재발급을 한 번 수행하고 원 요청을 한 번 재시도합니다. 앱 시작 시 복원과 동시 인증 오류는 동일 세션의 재발급 요청을 공유합니다. 재발급이 401로 실패할 때만 해당 세션을 초기화하고, 네트워크·5xx 오류에서는 세션을 유지합니다.
+- 식당 리뷰 목록, 사진 목록, 리뷰 사진 상세의 공개 조회 API는 토큰이 만료돼도 비회원 결과를 반환할 수 있습니다. 이 조회는 `refreshExpiringToken`을 켜서 로그인 세션의 JWT 만료까지 30초 이하이면 요청 전에 재발급합니다. 갱신에 실패하거나 세션이 바뀌면 기존 조회를 보내지 않습니다.
 - 재발급 실패로 만료된 요청 오류는 `checkIsCurrentSessionExpiredError`로 구분합니다. 같은 재발급을 기다린 요청들도 만료 결과를 공유하며, 이후 직접 로그아웃·새 로그인이 발생하면 이전 만료 표시는 무효화됩니다. 화면은 이 구분과 자신의 요청 수명을 함께 확인해 로그인 안내 여부를 결정합니다.
 - 브라우저가 BFCache에서 이전 문서를 복원하면(`pageshow.persisted`) 화면을 재마운트하거나 새로고침하지 않고 쿠키 기반 인증을 재확인합니다. 일반 SPA 뒤로가기에는 추가 요청을 하지 않으며, 같은 세션의 중복 확인 요청은 공유합니다. 확인 중 새 로그인·로그아웃·토큰 갱신이 발생하면 이전 응답을 무시합니다.
 - 로그인·가입·복원 시 사용자 ID를 메모리 세션에 기록합니다. BFCache 복원 결과가 기존 사용자와 다르거나 기존 사용자 ID를 확인할 수 없으면 새 세션 버전을 시작하고 비활성 Query와 Mutation 캐시를 제거합니다. 활성 Query는 이전 조회를 취소하고 초기화한 뒤 새 토큰으로 재조회해 표시 데이터도 갱신합니다. 화면은 재마운트하지 않으며, 같은 사용자의 재발급은 캐시와 세션 버전을 유지합니다.
@@ -106,11 +125,11 @@ apps/admin/src/shared/api/
 - ErrorBoundary가 소비한 오류는 공통 Sentry 필터를 거쳐 unknown/render error, 5xx status error, 405 integration error만 기록합니다.
 - 인증 token refresh와 request replay는 error boundary가 아니라 `shared/api/request.ts`의 인증 복구 흐름이 소유하고, 인증 세션 상태 전이는 `shared/auth/authSession.ts`가 관리합니다.
 
-route content용 `AsyncBoundary`는 `RootLayout` 내부에서 `Outlet`을 감싸며,
+route content용 `AsyncBoundary`는 `RootLayout`의 인증 복원 영역 안에서 `Outlet`과 페이지 조립을 감싸며,
 retry 시 React error state와 TanStack Query error state를 함께 reset합니다. 또한
 pathname 또는 search params가 변경되면 이전 route에서 잡힌 error state를
 reset합니다. hash만 변경되는 경우에는 route data가 바뀌지 않으므로 reset하지
-않습니다. `AsyncBoundary`는 기본적으로 `AsyncErrorFallback`을 사용하고, route나
+않습니다. 새 유효 푸시 delivery ID는 같은 pathname/search에서도 내부 route boundary를 reset합니다. HASHI-306의 `NativePushListener`는 route boundary의 형제로 유지해 페이지 오류 화면에서도 새 푸시로 이동할 수 있게 합니다. 인증 복원 자체의 오류는 바깥 boundary가 처리합니다. `AsyncBoundary`는 기본적으로 `AsyncErrorFallback`을 사용하고, route나
 page에서 별도 error UX가 필요하면 `FallbackComponent`를 주입할 수 있습니다.
 
 ## API Integration Workflow
@@ -259,9 +278,14 @@ page-local에서 시작하고, page spec이나 PR에 "다른 page에서 재사�
   강하게 의존하는 제출 adapter이므로 page-local에 둡니다.
 - 리뷰 관련 `getMyReviews`, `getMyReviewDetail`은 삭제/수정/작성 후 같은
   `myReviewQueryKeys` cache synchronization 기준을 공유하므로 `features/review`에
-  둡니다. `reviewNew`의 작성 context와 제출 adapter는 작성 page 전용으로
-  page-local에 둡니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
+  둡니다. `reviewNew`의 작성 context query와 제출 adapter는 page-local에 둡니다. context endpoint와 key는 소식 알림의 현재 리뷰 가능 여부·목적지 캐시 갱신에도 사용하므로 `features/review/api/getReviewContext.ts`, `features/review/queries/reviewContextQueryKeys.ts`에서 공유합니다. 작성·수정 화면이 함께 쓰는 리뷰 이미지 업로드는
   `features/review/api`에 둡니다.
+
+## 공지 조회와 읽음 기록
+
+`features/notice`는 기존 공지 목록·상세와 알림의 서비스 공지가 공유하는 API·세션별 query·읽음 동기화를 소유한다. 공지 목록에는 회원별 `read`가 포함되므로 query key에 인증 session version을 포함한다.
+
+공지 상세 GET은 회원 조회 시 서버 읽음을 기록하는 계약이다. 목록에서 상세를 선조회하지 않으며, 캐시가 있어도 실제 상세 진입 시 재조회한다. 새 네트워크 조회가 성공한 현재 회원 세션에서만 공지 목록의 읽음을 갱신하고 목록을 stale 처리한다. 별도 읽음 mutation을 만들지 않으며 공지 읽음은 소식 알림의 홈 빨간 점에 영향을 주지 않는다.
 
 ## Query Key Rules
 
@@ -339,3 +363,19 @@ page spec이 있는 경우 `Data Dependencies`와 `Verification` 섹션을 실�
 - `packages/hds-ui`는 API, query, mutation, route, tracking, product copy, domain data를 알면 안 됩니다.
 - `packages/hds-icons`는 데이터 레이어와 무관해야 합니다.
 - 여러 앱이나 패키지가 같은 API helper를 요구하게 되면 별도 shared package 도입을 검토합니다.
+
+## 소식 알림과 홈 미읽음
+
+features/notification은 회원 소식 목록·미읽음 조회·개별 읽음 API와 notificationQueryKeys를 소유한다. Home과 Notifications가 동일한 미읽음/읽음 무효화 계약을 공유하므로 feature에 둔다. DTO는 generated OpenAPI에서 좁히고 nullable cursor/targetId를 보완한다.
+
+목록 GET은 읽음을 바꾸지 않는다. 선택한 안 읽은 항목의 POST 성공 후 해당 세션의 이전 목록/미읽음 GET을 취소하고 행을 갱신하며, 목록을 stale 처리하고 미읽음 여부를 서버에서 다시 조회한다. 목록은 부분 데이터이므로 읽은 행 수로 전체 hasUnread를 계산하지 않는다. 비회원 query는 disabled이고, 세션 전환 후 이전 응답/선택이 새 캐시·화면 이동에 영향을 주지 않는다. 서버 읽음은 history 저장소에 기록하지 않는다.
+
+목록 선택에서 읽음 저장의 5xx·네트워크·timeout은 미읽음을 유지하고 안내한 뒤 목적지 확인·이동을 계속한다. 개인 푸시 선택은 같은 hook의 명시적인 push 모드로 처리하며 이러한 실패 시 목적지 조회와 ACK 없이 재시도 화면을 유지한다. 읽음 저장의 4xx는 기존 인증·권한·삭제 처리를 유지하고 이동을 중단한다. 일시 오류를 읽음 성공으로 캐시에 반영하지 않는다.
+
+목적지 판단에 필요한 예약 상세/리뷰 context는 선택 시 새로 조회한다. 현재 대상 상태를 알림 행마다 선조회하거나 발송 당시 본문에서 역으로 추정하지 않는다. 소식 표시 모델과 페이지 수/스크롤 복원은 pages/notifications에 유지한다.
+
+소식 선택 시 새로 조회한 대상 응답은 이동할 화면의 같은 query cache에 전달한다. 현재 인증 세션과 선택 entry가 유지되는 동안 해당 목적지의 이전 GET을 취소한 뒤 저장하며, 늦은 이전 응답이 최신 판단을 되돌리지 않도록 한다. review context key 값은 기존 reviewNew prefix를 유지한다.
+
+## 최근 본 식당 계정 이력
+
+`features/recentRestaurants`가 검색·마이에서 공유하는 계정 이력 endpoint·세션별 Query·삭제 및 로그인 병합을 소유한다. 비회원 기기 이력 저장소는 기존 모듈을 유지하며, 인증 시 병합 성공 이후 전송한 기록만 제거한다. 저장·컬렉션 mutation은 최근 이력의 저장 상태·수를 함께 무효화한다.

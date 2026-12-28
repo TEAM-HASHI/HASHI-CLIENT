@@ -27,7 +27,7 @@ shared/assets/
     hashi-logo.svg
   images/
     empty.webp
-    not-found.webp
+    not-found-redesign.svg
 ```
 
 `app/`은 앱을 실행하기 위해 조립하는 코드만 둡니다.
@@ -64,6 +64,8 @@ pages/{pageName}/
   {PageName}.spec.md
   index.ts
 ```
+
+저장처럼 여러 라우트가 화면 모듈을 각각 lazy import하는 경우에는 공용 `index.ts`를 두지 않습니다.
 
 페이지가 커지면 page 폴더 안에서만 필요한 코드를 아래처럼 분리합니다.
 
@@ -104,8 +106,8 @@ features/{featureName}/
 ### 컬렉션 기능 경계
 
 - `features/collection`은 저장 화면·지도·식당 상세에서 함께 사용하는 컬렉션·식당 저장 요약 API, Query/Mutation, 인증 세션 보호, 공용 조회 모델, 저장/이동 대상 선택창과 커버를 소유합니다.
-- `pages/saved`는 목록·상세·생성·편집 라우트 화면과 페이지 전용 배치, 퍼블리싱 fixture·목 Provider를 소유합니다. 기존 지도 컴포넌트를 조립하는 컬렉션 지도 화면과 전용 핀 adapter도 페이지 계층에 유지합니다.
-- 공용 선택창은 실제 API 흐름에서 사용하고, 목 데이터용 wrapper는 `pages/saved`에 남깁니다. `features/collection`의 제품 코드는 `pages/**`를 import하지 않습니다.
+- `pages/saved`는 공용 컬렉션 API를 사용하는 목록·상세·생성·편집 화면과 페이지 전용 배치를 소유합니다. 기존 지도 컴포넌트를 조립하는 컬렉션 지도 화면과 전용 핀 adapter도 페이지 계층에 유지합니다.
+- 공용 저장·이동 선택창은 `features/collection`에서 제공하며, 이 기능의 제품 코드는 `pages/**`를 import하지 않습니다.
 - 지도와 상세의 저장 요약 캐시를 무효화할 때도 기존 key 값을 유지하며, 지도에서 공유하는 저장 요약 key factory는 `features/collection/queries/collectionQueryKeys.ts`를 사용합니다.
 
 ## Shared Structure
@@ -173,7 +175,7 @@ page 단위 구현, form/data fetching/mutation 흐름, HDS component, 여러 �
 - 새 shared component scaffold는 `pnpm gen:component`를 우선 사용합니다.
 - 새 shared hook scaffold는 `pnpm gen:hook`을 우선 사용합니다.
 - 제품 의미가 없는 UI primitive만 `packages/hds-ui`로 승격합니다.
-- 아이콘은 앱 한정이면 앱 내부에 두고, 공통 아이콘이면 `packages/hds-icons`로 승격합니다.
+- UI 아이콘과 앱 전용 그래픽의 위치는 [아이콘 배치 기준](./design-system-icons.md#placement-criteria)을 따릅니다.
 - 구조 변경만을 위해 관련 없는 기존 파일을 이동하지 않습니다.
 
 ## Routing Rules

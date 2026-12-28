@@ -5,7 +5,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ROUTES } from '@/app/router/path'
-import { getReservationCompletePath } from '@/app/router/routePaths'
+import {
+  getReservationAlternativesPath,
+  getReservationCompletePath,
+  getRestaurantReservationNewPath,
+} from '@/app/router/routePaths'
 import { reservationCompletionQueryKeys } from '@/features/reservation/queries/reservationCompletion'
 import { myPointBalanceQueryOptions } from '@/features/point/queries/pointQueryOptions'
 import {
@@ -24,6 +28,7 @@ import type { ReservationRequestDraft } from '@/pages/reservationRequest/hooks/u
 import { checkIsTodayOrBefore } from '@/shared/utils/date'
 import { BottomActionBar } from '@/shared/components/bottomActionBar'
 import { PageFixedArea } from '@/shared/components/pageFixedArea/PageFixedArea'
+import { goBackOr, useNativeBack } from '@/shared/navigation/nativeNavigation'
 
 const ANYWHERE_RESERVATION_FEE = 4_000
 
@@ -62,6 +67,20 @@ const ReservationRequestContent = ({
   const handleBackClick = () => {
     navigate(-1)
   }
+  useNativeBack(() => {
+    if (isRequestLockedRef.current || createReservationMutation.isPending)
+      return
+    if (isConfirmOpen) setIsConfirmOpen(false)
+    else
+      return goBackOr(
+        navigate,
+        reservationDraft.source === 'anywhere'
+          ? ROUTES.anywhereReservation
+          : getRestaurantReservationNewPath(
+              String(reservationDraft.restaurantId),
+            ),
+      )
+  })
 
   const handleRequestClick = () => {
     setIsConfirmOpen(true)
@@ -91,11 +110,28 @@ const ReservationRequestContent = ({
       {
         onSuccess: (response) => {
           const { reservationId } = response
+          setIsConfirmOpen(false)
+          if (
+            reservationDraft.source !== 'anywhere' &&
+            reservationDraft.rebook &&
+            response.reservationStatus === 'CANCELED'
+          ) {
+            queryClient.removeQueries({
+              queryKey: reservationCompletionQueryKeys.detail(reservationId),
+              exact: true,
+            })
+            navigate(
+              getReservationAlternativesPath(
+                reservationDraft.rebook.reservationId,
+              ),
+              { replace: true },
+            )
+            return
+          }
           queryClient.setQueryData(
             reservationCompletionQueryKeys.detail(reservationId),
             response,
           )
-          setIsConfirmOpen(false)
           navigate(getReservationCompletePath(String(reservationId)), {
             replace: true,
           })
@@ -108,7 +144,7 @@ const ReservationRequestContent = ({
   }
 
   return (
-    <div className="min-h-dvh bg-white pt-18.75 pb-5">
+    <div className="app-mobile-fixed-header-content min-h-dvh bg-white pb-5">
       <PageFixedArea>
         <Header
           className="app-mobile-fixed-top z-fixed fixed"
@@ -147,14 +183,8 @@ const ReservationRequestContent = ({
 
       <BottomActionBar
         aria-label="예약 요청 액션"
-        layout="padded"
         endAction={
-          <Button
-            className="h-[46px]"
-            onClick={handleRequestClick}
-            size="lg"
-            width="full"
-          >
+          <Button onClick={handleRequestClick} size="lg" width="full">
             예약 요청
           </Button>
         }
@@ -166,7 +196,9 @@ const ReservationRequestContent = ({
         guestText={guestText}
         isConfirming={createReservationMutation.isPending}
         onConfirm={handleConfirmClick}
-        onOpenChange={setIsConfirmOpen}
+        onOpenChange={(nextOpen) => {
+          if (!isRequestLockedRef.current) setIsConfirmOpen(nextOpen)
+        }}
         open={isConfirmOpen}
         restaurantAddress={restaurantAddress}
         visitDateTime={visitDateTime}

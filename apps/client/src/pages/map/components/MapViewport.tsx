@@ -68,7 +68,7 @@ const MapFailure = ({ configuration = false }: { configuration?: boolean }) => (
       message={
         configuration
           ? '지도 설정을 확인해주세요.'
-          : '지도를 불러오지 못했어요!'
+          : '지도를 불러오지 못했어요.'
       }
       onRetry={() => window.location.reload()}
     />
@@ -408,7 +408,7 @@ const GoogleMapSurface = ({
           hasUserMoved &&
           boundsChanged &&
           currentBounds && (
-            <div className="absolute inset-x-0 bottom-8 text-center">
+            <div className="absolute inset-x-0 bottom-10 text-center">
               <MapSearchAreaButton
                 onClick={() => {
                   userMovedRef.current = false

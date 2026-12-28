@@ -12,6 +12,10 @@ import {
 import type { CollectionSummaryReadModelTypes } from '@/features/collection/types/collectionReadModels'
 import { cn } from '@/shared/utils'
 import { getErrorPresentation } from '@/shared/api/errorPresentation'
+import {
+  useNativeBack,
+  type NativeBackHandler,
+} from '@/shared/navigation/nativeNavigation'
 
 type CollectionTargetDialogViewProps = {
   createState?: unknown
@@ -21,7 +25,7 @@ type CollectionTargetDialogViewProps = {
   >[]
   selectedId: string | null
   onSelect: (id: string) => void
-  onClose: () => void
+  onClose: NativeBackHandler
   title: string
   excludeId?: string
   isDisabled?: (id: string) => boolean
@@ -59,8 +63,9 @@ export const CollectionTargetDialogView = ({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const close = () => {
-    if (!submitting.current) onClose()
+    if (!submitting.current) return onClose()
   }
+  useNativeBack(close, true, 'overlay')
   const setListRef = useCallback(
     (node: HTMLDivElement | null) => {
       onListMount?.(

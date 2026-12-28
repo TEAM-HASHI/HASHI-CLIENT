@@ -1,6 +1,6 @@
 import { ApiError, HttpStatusError } from '@/shared/api/apiError'
-import { apiClient } from '@/shared/api/apiClient'
 import { extractBearerToken } from '@/shared/api/extractBearerToken'
+import { requestApiJson } from '@/shared/api/requestApiJson'
 import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
@@ -17,19 +17,13 @@ let pendingReissue:
   | undefined
 
 const requestTokenReissueOnce = async (): Promise<TokenReissueResult> => {
-  const httpResponse = await apiClient(TOKEN_REISSUE_PATH, {
-    method: 'post',
-    credentials: 'include',
-  })
-  let response: unknown
-  try {
-    response = await httpResponse.json()
-  } catch (cause) {
-    if (!httpResponse.ok)
-      throw new HttpStatusError(httpResponse.status, { cause })
-    throw new Error('Invalid API response', { cause })
-  }
-
+  const { httpResponse, body: response } = await requestApiJson(
+    TOKEN_REISSUE_PATH,
+    {
+      method: 'post',
+      credentials: 'include',
+    },
+  )
   if (isErrorResponse(response)) {
     throw new ApiError(response, httpResponse.status)
   }

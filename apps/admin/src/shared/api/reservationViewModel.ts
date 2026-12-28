@@ -1,14 +1,11 @@
-import type { components } from '@/shared/api/generated/openapi'
+import type {
+  AdminReservationData,
+  AdminReservationListData,
+  AdminReservationStatus,
+  AdminReservationUserData,
+} from '@/shared/api/reservationApi'
 
-type AdminReservationData = components['schemas']['AdminReservationResponse']
-type AdminReservationListData =
-  components['schemas']['AdminReservationListResponse']
-type AdminReservationUserData =
-  components['schemas']['AdminReservationUserResponse']
-
-export type ReservationStatus =
-  | NonNullable<AdminReservationData['reservationStatus']>
-  | 'UNKNOWN'
+export type ReservationStatus = AdminReservationStatus | 'UNKNOWN'
 export type ReservationPaymentStatus =
   | NonNullable<AdminReservationData['paymentStatus']>
   | 'UNKNOWN'
@@ -23,6 +20,10 @@ export interface AdminReservationView {
   confirmDDay: number
   id: number
   paymentStatus: ReservationPaymentStatus
+  paymentWaitStartedAt: string | null
+  paymentDeadline: string | null
+  refundedAmount: number | null
+  refundedAt: string | null
   requestNote: string
   reservationStatus: ReservationStatus
   reservationType: ReservationType
@@ -63,6 +64,10 @@ export const toReservationView = (
   confirmDDay: data.confirmDDay ?? 0,
   id: data.reservationId ?? 0,
   paymentStatus: data.paymentStatus ?? 'UNKNOWN',
+  paymentWaitStartedAt: data.paymentWaitStartedAt ?? null,
+  paymentDeadline: data.paymentDeadline ?? null,
+  refundedAmount: data.refundedAmount ?? null,
+  refundedAt: data.refundedAt ?? null,
   requestNote: data.requestNote ?? '',
   reservationStatus: data.reservationStatus ?? 'UNKNOWN',
   reservationType: data.reservationType ?? 'UNKNOWN',
