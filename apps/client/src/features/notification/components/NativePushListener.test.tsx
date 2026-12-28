@@ -101,12 +101,11 @@ it('비회원 클릭은 상세 정보 없이 이동하고 인증 후에만 선�
 it('같은 세션의 중복 전달은 새 history entry를 만들지 않는다', async () => {
   startAuthenticatedSession('token')
   setup()
-  receive(opened)
-  await waitFor(() =>
-    expect(screen.getByTestId('location')).toHaveTextContent('nativePush'),
-  )
+  await act(async () => receive(opened))
+  expect(screen.getByTestId('location')).toHaveTextContent('nativePush')
+
   const current = screen.getByTestId('location').textContent
-  receive(opened)
+  await act(async () => receive(opened))
   expect(screen.getByTestId('location').textContent).toBe(current)
 })
 
