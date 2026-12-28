@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { NativePushListener } from '@/features/notification/components/NativePushListener'
@@ -76,29 +76,36 @@ it('수신만으로 읽음 처리나 이동 없이 현재 세션 목록/빨간 �
   ).toBe(true)
   expect(screen.getByTestId('location')).toHaveTextContent('/:null')
 })
-it('비회원 클릭은 로그인 화면으로 보내고 인증 후에만 선택 메타데이터를 전달한다', async () => {
+it('비회원 클릭은 상세 정보 없이 이동하고 인증 후에만 선택 메타데이터를 전달한다', async () => {
   setup()
-  receive(opened)
-  await waitFor(() =>
-    expect(screen.getByTestId('location')).toHaveTextContent('/notifications:'),
+
+  await act(async () => receive(opened))
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/notifications:null:',
   )
-  expect(screen.getByTestId('location')).not.toHaveTextContent('nativePush')
-  startAuthenticatedSession('new-user')
-  await waitFor(() => expect(connectNativePush).toHaveBeenCalledTimes(2))
-  receive(opened)
-  await waitFor(() =>
-    expect(screen.getByTestId('location')).toHaveTextContent('nativePush'),
+
+  await act(async () => startAuthenticatedSession('new-user'))
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/notifications:null:',
+  )
+
+  await act(async () => receive(opened))
+  const expectedState = {
+    nativePush: opened,
+    nativePushSessionVersion: getAuthSessionVersion(),
+  }
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    `/notifications:${JSON.stringify(expectedState)}:`,
   )
 })
 it('같은 세션의 중복 전달은 새 history entry를 만들지 않는다', async () => {
   startAuthenticatedSession('token')
   setup()
-  receive(opened)
-  await waitFor(() =>
-    expect(screen.getByTestId('location')).toHaveTextContent('nativePush'),
-  )
+  await act(async () => receive(opened))
+  expect(screen.getByTestId('location')).toHaveTextContent('nativePush')
+
   const current = screen.getByTestId('location').textContent
-  receive(opened)
+  await act(async () => receive(opened))
   expect(screen.getByTestId('location').textContent).toBe(current)
 })
 
