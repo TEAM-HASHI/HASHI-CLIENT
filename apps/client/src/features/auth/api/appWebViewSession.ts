@@ -1,5 +1,6 @@
 import {
   ACCOUNT_WITHDRAWN_ACTION,
+  APPLE_LOGIN_ACTION,
   APPLE_ONBOARDING_REQUEST,
 } from '@hashi/mobile-webview-protocol/auth'
 
@@ -10,6 +11,7 @@ import { requestAppAuth } from '@/shared/auth/appAuthChannel'
 import { getAuthSessionVersion } from '@/shared/auth/authSession'
 
 let queue: Promise<unknown> = Promise.resolve()
+let loginAttempt = 0
 
 export const requestAppWebViewSession = (
   ...call: Exclude<
@@ -17,9 +19,11 @@ export const requestAppWebViewSession = (
     ['logout' | typeof ACCOUNT_WITHDRAWN_ACTION]
   >
 ) => {
+  if (call[0] === 'login' || call[0] === APPLE_LOGIN_ACTION) loginAttempt += 1
+  const loginAttemptAtStart = loginAttempt
   const version = getAuthSessionVersion()
   const isCurrent = () => getAuthSessionVersion() === version
-  const result = queue.then(async () => {
+  const run = async () => {
     if (!isCurrent()) return { status: 'signed-out' } as const
     const reply = await requestAppAuth(...call)
     if (!isCurrent()) return { status: 'signed-out' } as const
@@ -61,6 +65,13 @@ export const requestAppWebViewSession = (
         throw error
       return recoverSignupExchange(error)
     }
+  }
+  const result = queue.then(run).catch((error: unknown) => {
+    // A newer explicit login takes priority over a failed background restore.
+    if (call[0] === 'restore' && loginAttempt !== loginAttemptAtStart) {
+      return { status: 'cancelled' } as const
+    }
+    throw error
   })
   queue = result.catch(() => undefined)
   return result

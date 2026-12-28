@@ -142,12 +142,12 @@ describe('AuthSessionRestoreGate', () => {
     expect(getAuthSessionStatus()).toBe('unauthenticated')
   })
 
-  it('shows app session loading on a blocked route, then opens it as a guest if restore fails', async () => {
+  it('shows app session loading, then opens as a guest when native confirms sign-out', async () => {
     vi.mocked(isHashiApp).mockReturnValue(true)
-    let failRestore!: (error: Error) => void
+    let finishRestore!: () => void
     vi.mocked(requestAppAuth).mockReturnValueOnce(
-      new Promise((_, reject) => {
-        failRestore = reject
+      new Promise((resolve) => {
+        finishRestore = () => resolve({ status: 'signed-out' })
       }),
     )
 
@@ -162,7 +162,7 @@ describe('AuthSessionRestoreGate', () => {
     )
     expect(screen.queryByText('홈 화면')).not.toBeInTheDocument()
 
-    await act(async () => failRestore(new Error('App auth timed out')))
+    await act(async () => finishRestore())
 
     expect(screen.getByText('홈 화면')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
@@ -170,15 +170,24 @@ describe('AuthSessionRestoreGate', () => {
     expect(mockedRequestTokenReissue).not.toHaveBeenCalled()
   })
 
-  it.each(['bridge', 'exchange'] as const)(
-    'retries the saved app session after a temporary %s failure during handoff',
-    async (failure) => {
+  it.each([
+    ['bridge', false],
+    ['exchange', false],
+    ['bridge', true],
+    ['exchange', true],
+  ] as const)(
+    'retries the app session after a temporary %s failure (handoff: %s)',
+    async (failure, duringHandoff) => {
       const consoleError = vi
         .spyOn(console, 'error')
         .mockImplementation(() => {})
       const userAgent = vi
         .spyOn(window.navigator, 'userAgent', 'get')
-        .mockReturnValue(`HASHIApp/1 ${APP_SESSION_HANDOFF_USER_AGENT}`)
+        .mockReturnValue(
+          duringHandoff
+            ? `HASHIApp/1 ${APP_SESSION_HANDOFF_USER_AGENT}`
+            : 'HASHIApp/1',
+        )
       vi.mocked(isHashiApp).mockReturnValue(true)
       const bridge = vi.mocked(requestAppAuth)
       const exchange = vi.mocked(requestSuccessResponse)
