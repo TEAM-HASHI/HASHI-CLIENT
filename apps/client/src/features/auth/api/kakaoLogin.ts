@@ -1,7 +1,7 @@
 import type { components } from '@/shared/api/generated/openapi'
 import { ApiError, HttpStatusError } from '@/shared/api/apiError'
-import { apiClient } from '@/shared/api/apiClient'
-import { isErrorResponse, type ApiResponse } from '@/shared/api/types'
+import { requestApiJson } from '@/shared/api/requestApiJson'
+import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import { extractBearerToken } from '@/shared/api/extractBearerToken'
 
 type KakaoLoginRequest = components['schemas']['KakaoLoginRequest']
@@ -19,23 +19,14 @@ export const requestKakaoLogin = async (
   code: string,
 ): Promise<KakaoLoginResult> => {
   const requestBody: KakaoLoginRequest = { code }
-  const httpResponse = await apiClient(KAKAO_LOGIN_PATH, {
-    method: 'post',
-    json: requestBody,
-    credentials: 'include',
-  })
-  let response: ApiResponse<KakaoLoginData>
-
-  try {
-    response = await httpResponse.json<ApiResponse<KakaoLoginData>>()
-  } catch (error) {
-    if (!httpResponse.ok) {
-      throw new HttpStatusError(httpResponse.status, { cause: error })
-    }
-
-    throw error
-  }
-
+  const { httpResponse, body: response } = await requestApiJson(
+    KAKAO_LOGIN_PATH,
+    {
+      method: 'post',
+      json: requestBody,
+      credentials: 'include',
+    },
+  )
   if (isErrorResponse(response)) {
     throw new ApiError(response, httpResponse.status)
   }
@@ -44,7 +35,9 @@ export const requestKakaoLogin = async (
     throw new HttpStatusError(httpResponse.status)
   }
 
-  const registered = response.data?.registered
+  const registered = isSuccessResponse<KakaoLoginData>(response)
+    ? response.data?.registered
+    : undefined
 
   if (typeof registered !== 'boolean') {
     throw new Error('Invalid API response')

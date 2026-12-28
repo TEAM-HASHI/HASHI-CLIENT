@@ -1,6 +1,7 @@
-import { isNetworkError, isTimeoutError } from 'ky'
+import { isNetworkError } from 'ky'
 
 import { checkHasHttpStatus, isApiError } from '@/shared/api/apiError'
+import { checkIsApiTimeoutError } from '@/shared/api/apiTimeout'
 import {
   getCommonErrorCatalogEntryByStatus,
   getErrorCatalogEntry,
@@ -43,7 +44,7 @@ export const getErrorPresentation = (error: unknown): ErrorPresentation => {
       : { message: DEFAULT_ERROR_MESSAGE }
   }
 
-  if (isTimeoutError(error)) {
+  if (checkIsApiTimeoutError(error)) {
     return { message: TIMEOUT_ERROR_MESSAGE }
   }
 

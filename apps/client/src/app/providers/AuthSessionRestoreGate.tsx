@@ -1,9 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { showToast } from '@hashi/hds-ui'
-import {
-  APP_SESSION_HANDOFF_ENDED,
-  APP_SESSION_HANDOFF_USER_AGENT,
-} from '@hashi/mobile-webview-protocol/auth'
+import { APP_SESSION_HANDOFF_ENDED } from '@hashi/mobile-webview-protocol/auth'
 
 import { ROUTES } from '@/app/router/path'
 import { getShouldRenderDuringAuthRestore } from '@/app/providers/authSessionRestorePolicy'
@@ -60,13 +57,10 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
 
   if (isHashiApp()) {
     if (previousToken) return
-    const expectsSavedSession = () =>
+    const hasEndedSessionHandoff = () =>
       (window as Window & { [APP_SESSION_HANDOFF_ENDED]?: boolean })[
         APP_SESSION_HANDOFF_ENDED
-      ] !== true &&
-      window.navigator.userAgent
-        .split(/\s+/)
-        .includes(APP_SESSION_HANDOFF_USER_AGENT)
+      ] === true
     const canResumeAppleOnboarding = () =>
       supportsAppAppleOnboarding() && getCurrentPathname() === ROUTES.profileNew
     const resumeAppleOnboarding = canResumeAppleOnboarding()
@@ -95,7 +89,7 @@ const restoreAuthSessionOnce = async (revalidate: boolean) => {
     } catch (error) {
       if (
         canRestore() &&
-        (expectsSavedSession() ||
+        (!hasEndedSessionHandoff() ||
           (resumeAppleOnboarding && canResumeAppleOnboarding()))
       )
         throw error
@@ -213,9 +207,7 @@ export const AuthSessionRestoreGate = ({
   if (restoreError) throw restoreError
 
   if (!shouldRenderChildren) {
-    return isHashiApp() ? (
-      <LoadingScreen message="로그인 상태를 확인하고 있어요" />
-    ) : null
+    return <LoadingScreen message="로그인 상태를 확인하고 있어요" />
   }
 
   return children

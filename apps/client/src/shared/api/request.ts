@@ -14,7 +14,7 @@ import {
   checkIsAuthRequiredError,
 } from '@/shared/api/apiError'
 import { getApiAccessToken } from '@/shared/api/accessToken'
-import { apiClient } from '@/shared/api/apiClient'
+import { requestApiJson } from '@/shared/api/requestApiJson'
 import { isErrorResponse, isSuccessResponse } from '@/shared/api/types'
 import type { SuccessResponse } from '@/shared/api/types'
 
@@ -83,18 +83,6 @@ const getRequestOptions = (
   }
 }
 
-const parseResponseBody = async (httpResponse: Response): Promise<unknown> => {
-  try {
-    return await httpResponse.json()
-  } catch (cause) {
-    if (!httpResponse.ok) {
-      throw new HttpStatusError(httpResponse.status, { cause })
-    }
-
-    throw new Error('Invalid API response', { cause })
-  }
-}
-
 const isAuthPath = (path: string) => path.startsWith('api/v1/auth/')
 
 const shouldTryTokenReissue = (path: string, cause: unknown) =>
@@ -130,12 +118,10 @@ const requestSuccessResponseOnce = async <TData>(
   normalizedPath: string,
   options?: Options,
 ): Promise<SuccessResponse<TData>> => {
-  const httpResponse = await apiClient(
+  const { httpResponse, body: response } = await requestApiJson(
     normalizedPath,
     getRequestOptions(normalizedPath, options),
   )
-  const response = await parseResponseBody(httpResponse)
-
   if (isErrorResponse(response)) {
     throw new ApiError(response, httpResponse.status)
   }

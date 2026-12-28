@@ -57,6 +57,7 @@ describe('requestKakaoLogin', () => {
       method: 'post',
       json: { code: 'kakao-code' },
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     })
   })
 

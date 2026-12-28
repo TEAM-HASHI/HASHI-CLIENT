@@ -1,8 +1,8 @@
 import ky, { type Options } from 'ky'
 
+import { API_TIMEOUT } from '@/shared/api/apiTimeout'
 import { isHashiApp } from '@/shared/auth/appAuthChannel'
 
-const API_TIMEOUT = 10_000
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 if (!API_BASE_URL) {

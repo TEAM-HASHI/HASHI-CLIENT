@@ -120,6 +120,7 @@ describe('useLogoutMutation', () => {
     expect(apiClient).toHaveBeenCalledWith('api/v1/auth/logout', {
       method: 'post',
       credentials: 'include',
+      signal: expect.any(AbortSignal),
     })
     expect(getAccessToken()).toBeUndefined()
     expect(client.getQueryCache().getAll()).toHaveLength(0)
