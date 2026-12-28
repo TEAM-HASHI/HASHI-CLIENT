@@ -75,8 +75,8 @@
         {
           "backgroundColor": "#FFFFFF",
           "ios": {
-            "image": "./assets/app-logo.png",
-            "imageWidth": 132
+            "image": "./assets/ios-launch-splash.png",
+            "imageWidth": 220
           }
         }
       ]
